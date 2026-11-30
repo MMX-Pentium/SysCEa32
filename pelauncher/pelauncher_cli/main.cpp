@@ -1,0 +1,190 @@
+// pelauncher_cli.cpp : console front-end for the RunPE loader.
+//
+// Usage:
+//   pelauncher_cli.exe [--stub <stub.exe>] <target.exe> [target args...]
+//
+// All loader diagnostics go to stdout (AppendLog falls back to fputws when
+// hDlg == NULL), so a plain `cmd.exe` redirect captures the full log.
+
+#include "stdafx.h"
+#include "state.h"
+#include "logging.h"
+#include "loader.h"
+#include "util.h"
+
+#include <stdio.h>
+#include <vector>
+
+static VOID PrintUsage()
+{
+    fputws(L"Usage: pelauncher_cli.exe [options] <target.exe> [target args...]\n", stdout);
+    fputws(L"  --stub <stub.exe>  Host process template (default: pelauncher_stub.exe next to this exe)\n", stdout);
+    fputws(L"  --debug            Attach as debugger and trace child debug events\n", stdout);
+    fputws(L"  --force-unmap      Unmap the stub image even when the preferred base is free\n", stdout);
+    fputws(L"  --skip-peb64       Do not update the WOW64 PEB64 ImageBaseAddress\n", stdout);
+    fflush(stdout);
+}
+
+// Default stub lives in the same directory as the CLI executable.
+static BOOL ResolveDefaultStub(LPWSTR Buffer, size_t Count)
+{
+    WCHAR ModulePath[MAX_PATH] = { };
+    if (!GetModuleFileNameW(NULL, ModulePath, MAX_PATH))
+        return FALSE;
+
+    WCHAR* Slash = wcsrchr(ModulePath, L'\\');
+    if (!Slash)
+        return FALSE;
+    *(Slash + 1) = L'\0';
+
+    if (wcscat_s(ModulePath, MAX_PATH, L"pelauncher_stub.exe") != 0)
+        return FALSE;
+
+    return wcscpy_s(Buffer, Count, ModulePath) == 0;
+}
+
+static BOOL AppendTargetArg(LPWSTR Buffer, size_t Count, LPCWSTR Arg)
+{
+    BOOL Quote = (wcschr(Arg, L' ') != NULL || wcschr(Arg, L'\t') != NULL || wcschr(Arg, L'"') != NULL);
+
+    if (Buffer[0] && wcscat_s(Buffer, Count, L" ") != 0) return FALSE;
+    if (Quote && wcscat_s(Buffer, Count, L"\"") != 0) return FALSE;
+    if (wcscat_s(Buffer, Count, Arg) != 0) return FALSE;
+    if (Quote && wcscat_s(Buffer, Count, L"\"") != 0) return FALSE;
+    return TRUE;
+}
+
+int main()
+{
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv)
+    {
+        fprintf(stderr, "CommandLineToArgvW failed: %lu\n", (unsigned long)GetLastError());
+        return 2;
+    }
+
+    LPCWSTR Target = NULL;
+    LPCWSTR Stub = NULL;
+    std::vector<LPCWSTR> TargetArgs;
+
+    for (int i = 1; i < argc; ++i)
+    {
+        if (wcscmp(argv[i], L"--stub") == 0)
+        {
+            if (i + 1 >= argc)
+            {
+                fputws(L"error: --stub requires a path\n", stderr);
+                PrintUsage();
+                LocalFree(argv);
+                return 2;
+            }
+            Stub = argv[++i];
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--help") == 0 || wcscmp(argv[i], L"-h") == 0 || wcscmp(argv[i], L"/?") == 0)
+        {
+            PrintUsage();
+            LocalFree(argv);
+            return 0;
+        }
+
+        if (wcscmp(argv[i], L"--debug") == 0)
+        {
+            DebugTraceChild = TRUE;
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--force-unmap") == 0)
+        {
+            ForceUnmapStub = TRUE;
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--skip-peb64") == 0)
+        {
+            SkipPeb64Update = TRUE;
+            continue;
+        }
+
+        if (!Target)
+            Target = argv[i];
+        else
+            TargetArgs.push_back(argv[i]);
+    }
+
+    if (!Target)
+    {
+        fputws(L"error: no target executable given\n", stderr);
+        PrintUsage();
+        LocalFree(argv);
+        return 2;
+    }
+
+    if (wcscpy_s(FilePathSafe, MAX_PATH, Target) != 0)
+    {
+        fputws(L"error: target path is too long\n", stderr);
+        LocalFree(argv);
+        return 2;
+    }
+
+    FilePathArgs[0] = L'\0';
+    for (size_t i = 0; i < TargetArgs.size(); ++i)
+    {
+        if (!AppendTargetArg(FilePathArgs, ARGS_LEN, TargetArgs[i]))
+        {
+            fputws(L"error: target arguments are too long\n", stderr);
+            LocalFree(argv);
+            return 2;
+        }
+    }
+
+    if (Stub)
+    {
+        if (wcscpy_s(StubPath, MAX_PATH, Stub) != 0)
+        {
+            fputws(L"error: stub path is too long\n", stderr);
+            LocalFree(argv);
+            return 2;
+        }
+    }
+    else if (!ResolveDefaultStub(StubPath, MAX_PATH))
+    {
+        fputws(L"error: cannot locate the default pelauncher_stub.exe\n", stderr);
+        LocalFree(argv);
+        return 2;
+    }
+
+    if (!FileExists(FilePathSafe))
+    {
+        fwprintf(stderr, L"error: target not found: %s\n", FilePathSafe);
+        LocalFree(argv);
+        return 2;
+    }
+
+    if (!FileExists(StubPath))
+    {
+        fwprintf(stderr, L"error: stub not found: %s\n", StubPath);
+        LocalFree(argv);
+        return 2;
+    }
+
+    fputws(L"=== pelauncher_cli (ARMNT) ===\n", stdout);
+    fwprintf(stdout, L"Target : %s\n", FilePathSafe);
+    fwprintf(stdout, L"Stub   : %s\n", StubPath);
+    fwprintf(stdout, L"Args   : %s\n", FilePathArgs);
+    fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d\n",
+        (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update);
+    fputws(L"------------------------------\n", stdout);
+    fflush(stdout);
+
+    int result = RunPortableExecutable(NULL);
+
+    fputws(L"------------------------------\n", stdout);
+    fwprintf(stdout, L"pelauncher_cli: result=%d (0x%08X)\n", result, (unsigned)result);
+    fflush(stdout);
+
+    LocalFree(argv);
+    return result == 0 ? 0 : 1;
+}

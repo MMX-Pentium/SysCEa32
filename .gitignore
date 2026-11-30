@@ -1,0 +1,26 @@
+# Build outputs
+build/
+dist/
+*.o
+*.obj
+*.res
+*.exe
+*.dll
+*.lib
+*.a
+*.exp
+*.pdb
+*.ilk
+*.manifest
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

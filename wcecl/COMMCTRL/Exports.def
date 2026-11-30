@@ -1,0 +1,74 @@
+LIBRARY commctrl
+
+EXPORTS
+    InitCommonControls = InitCommonControls_WCE @1
+    InitCommonControlsEx = InitCommonControlsEx_WCE @2
+    CommandBar_Create = CommandBar_Create_WCE @3
+    CommandBar_Show = CommandBar_Show_WCE @4
+    CommandBar_AddBitmap = CommandBar_AddBitmap_WCE @5
+    CommandBar_InsertComboBox = CommandBar_InsertComboBox_WCE @6
+    CommandBar_InsertControl = CommandBar_InsertControl_WCE @7
+    CommandBar_InsertMenubar = CommandBar_InsertMenubar_WCE @8
+    CommandBar_GetMenu = CommandBar_GetMenu_WCE @9
+    CommandBar_AddAdornments = CommandBar_AddAdornments_WCE @10
+    CommandBar_GetItemWindow = CommandBar_GetItemWindow_WCE @11
+    CommandBar_Height = CommandBar_Height_WCE @12
+    IsCommandBarMessage = IsCommandBarMessage_WCE @13
+    CreateUpDownControl @14
+    CreateToolbarEx @16
+    CreateStatusWindowW @17
+    PropertySheetW @18
+    CreatePropertySheetPageW @19
+    DestroyPropertySheetPage @20
+    DrawStatusTextW @21
+    InvertRect = InvertRect_WCE @22
+    DSA_Create = DSA_Create_WCE @23
+    DSA_Destroy = DSA_Destroy_WCE @24
+    DSA_GetItem = DSA_GetItem_WCE @25
+    DSA_GetItemPtr = DSA_GetItemPtr_WCE @26
+    DSA_InsertItem = DSA_InsertItem_WCE @27
+    DSA_SetItem = DSA_SetItem_WCE @28
+    DSA_DeleteItem = DSA_DeleteItem_WCE @29
+    DSA_DeleteAllItems = DSA_DeleteAllItems_WCE @30
+    DPA_Destroy = DPA_Destroy_WCE @31
+    DPA_GetPtr = DPA_GetPtr_WCE @32
+    Str_SetPtrW = Str_SetPtrW_WCE @33
+    Header_Init = InitClassStub_WCE @34
+    CenterWindow = CenterWindow_WCE @35
+    CommandBands_Create = CommandBands_Create_WCE @36
+    CommandBands_AddBands = CommandBands_AddBands_WCE @37
+    CommandBands_GetCommandBar = CommandBands_GetCommandBar_WCE @38
+    CommandBands_AddAdornments = CommandBands_AddAdornments_WCE @39
+    CommandBands_Show = CommandBands_Show_WCE @40
+    CommandBands_GetRestoreInformation = CommandBands_GetRestoreInformation_WCE @41
+    CommandBar_InsertMenubarEx = CommandBar_InsertMenubarEx_WCE @42
+    CommandBar_DrawMenuBar = CommandBar_DrawMenuBar_WCE @43
+    CommandBar_AlignAdornments = CommandBar_AlignAdornments_WCE @44
+    DSA_Search = DSA_Search_WCE @45
+    DSA_Clone = DSA_Clone_WCE @46
+    DSA_DestroyCallback = DSA_DestroyCallback_WCE @47
+    DSA_EnumCallback = DSA_EnumCallback_WCE @48
+    ListView_Init = InitClassStub_WCE @49
+    DPA_Create = DPA_Create_WCE @50
+    DPA_InsertPtr = DPA_InsertPtr_WCE @51
+    DPA_Sort = DPA_Sort_WCE @52
+    DPA_SetPtr = DPA_SetPtr_WCE @53
+    DPA_Grow = DPA_Grow_WCE @54
+    DPA_DestroyCallback = DPA_DestroyCallback_WCE @56
+    TV_Init = InitClassStub_WCE @63
+    InitAnimateClass = InitClassStub_WCE @64
+    InitCapEdit = InitClassStub_WCE @65
+    InitDateClasses = InitClassStub_WCE @66
+    InitLabelEditClass = InitClassStub_WCE @67
+    InitProgressClass = InitClassStub_WCE @68
+    InitReBarClass = InitClassStub_WCE @69
+    InitSBEdit = InitClassStub_WCE @70
+    InitStatusClass = InitClassStub_WCE @71
+    InitTTButton = InitClassStub_WCE @72
+    InitTTStatic = InitClassStub_WCE @73
+    InitToolTipsClass = InitClassStub_WCE @74
+    InitToolbarClass = InitClassStub_WCE @75
+    InitTrackBar = InitClassStub_WCE @76
+    InitUpDownClass = InitClassStub_WCE @77
+    ListView_SetItemSpacing = ListView_SetItemSpacing_WCE @78
+    Tab_Init = InitClassStub_WCE @79

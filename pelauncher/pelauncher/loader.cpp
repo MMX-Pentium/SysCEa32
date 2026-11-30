@@ -1,0 +1,1923 @@
+#include "stdafx.h"
+#include <vector>
+#include <string>
+#include <limits>
+#include <stdio.h>
+
+#include "resource.h"
+#include "platform.h"
+#include "state.h"
+#include "logging.h"
+#include "pe_logging.h"
+#include "util.h"
+
+// Not declared by the MinGW headers, exported by ntdll.
+extern "C" NTSTATUS NTAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress);
+
+// Hidden by the default _WIN32_WINNT in the MinGW headers; exported by kernel32.
+extern "C" WINBASEAPI DWORD WINAPI GetFinalPathNameByHandleW(HANDLE hFile, LPWSTR lpszFilePath, DWORD cchFilePath, DWORD dwFlags);
+
+#define RunPEResult (!success ? GetLastError() : rc)
+
+static LPCWSTR MemStateName(DWORD State)
+{
+    switch (State)
+    {
+    case MEM_COMMIT:  return L"COMMIT";
+    case MEM_RESERVE: return L"RESERVE";
+    case MEM_FREE:    return L"FREE";
+    default:          return L"?";
+    }
+}
+
+static LPCWSTR MemProtectName(DWORD Protect)
+{
+    switch (Protect & 0xFF)
+    {
+    case PAGE_NOACCESS:          return L"NOACCESS";
+    case PAGE_READONLY:          return L"READONLY";
+    case PAGE_READWRITE:         return L"READWRITE";
+    case PAGE_WRITECOPY:         return L"WRITECOPY";
+    case PAGE_EXECUTE:           return L"EXECUTE";
+    case PAGE_EXECUTE_READ:      return L"EXECUTE_READ";
+    case PAGE_EXECUTE_READWRITE: return L"EXECUTE_READWRITE";
+    case PAGE_EXECUTE_WRITECOPY: return L"EXECUTE_WRITECOPY";
+    default:                     return L"?";
+    }
+}
+
+static LPCWSTR MemTypeName(DWORD Type)
+{
+    switch (Type)
+    {
+    case MEM_IMAGE:   return L"IMAGE";
+    case MEM_MAPPED:  return L"MAPPED";
+    case MEM_PRIVATE: return L"PRIVATE";
+    case 0:           return L"NONE";
+    default:          return L"?";
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Base relocation helpers
+//
+// The encode/decode helpers below intentionally use no Windows types. The
+// block between the BEGIN/END markers is extracted verbatim by the host unit
+// test, so keep it self-contained.
+// BEGIN_BASE_RELOCATION_HELPERS
+
+struct BaseRelocCounts
+{
+    unsigned absolute;
+    unsigned highlow;
+    unsigned dir64;
+    unsigned thumbMov32;
+    unsigned armMov32;
+    unsigned unknown;
+};
+
+static unsigned short ReadU16LE(const unsigned char* p)
+{
+    return (unsigned short)(p[0] | ((unsigned short)p[1] << 8));
+}
+
+static void WriteU16LE(unsigned char* p, unsigned short v)
+{
+    p[0] = (unsigned char)(v & 0xFF);
+    p[1] = (unsigned char)(v >> 8);
+}
+
+static unsigned int ReadU32LE(const unsigned char* p)
+{
+    return (unsigned int)p[0] |
+           ((unsigned int)p[1] << 8) |
+           ((unsigned int)p[2] << 16) |
+           ((unsigned int)p[3] << 24);
+}
+
+static void WriteU32LE(unsigned char* p, unsigned int v)
+{
+    p[0] = (unsigned char)(v & 0xFF);
+    p[1] = (unsigned char)((v >> 8) & 0xFF);
+    p[2] = (unsigned char)((v >> 16) & 0xFF);
+    p[3] = (unsigned char)((v >> 24) & 0xFF);
+}
+
+static unsigned long long ReadU64LE(const unsigned char* p)
+{
+    return (unsigned long long)ReadU32LE(p) | ((unsigned long long)ReadU32LE(p + 4) << 32);
+}
+
+static void WriteU64LE(unsigned char* p, unsigned long long v)
+{
+    WriteU32LE(p, (unsigned int)(v & 0xFFFFFFFFu));
+    WriteU32LE(p + 4, (unsigned int)(v >> 32));
+}
+
+// Thumb-2 MOVW/MOVT: 11110 i 10 0100 imm4 | 0 imm3 Rd imm8.
+// The fixed mask excludes i (bit 10) and imm4 (bits 3:0).
+static bool IsThumbMovW(unsigned short hw)
+{
+    return (hw & 0xFBF0) == 0xF240;
+}
+
+static bool IsThumbMovT(unsigned short hw)
+{
+    return (hw & 0xFBF0) == 0xF2C0;
+}
+
+static unsigned short DecodeThumbMovImm(unsigned short hw1, unsigned short hw2)
+{
+    const unsigned imm4 = hw1 & 0xF;
+    const unsigned i = (hw1 >> 10) & 1;
+    const unsigned imm3 = (hw2 >> 12) & 0x7;
+    const unsigned imm8 = hw2 & 0xFF;
+    return (unsigned short)((imm4 << 12) | (i << 11) | (imm3 << 8) | imm8);
+}
+
+static unsigned short EncodeThumbMovHw1(bool movt, unsigned short imm16)
+{
+    const unsigned imm4 = (imm16 >> 12) & 0xF;
+    const unsigned i = (imm16 >> 11) & 1;
+    return (unsigned short)((movt ? 0xF2C0u : 0xF240u) | (i << 10) | imm4);
+}
+
+static unsigned short EncodeThumbMovHw2(unsigned short imm16, unsigned rd)
+{
+    const unsigned imm3 = (imm16 >> 8) & 0x7;
+    const unsigned imm8 = imm16 & 0xFF;
+    return (unsigned short)((imm3 << 12) | ((rd & 0xF) << 8) | imm8);
+}
+
+// IMAGE_REL_BASED_THUMB_MOV32 (7): MOVW + MOVT, four 16-bit halfwords.
+static bool DecodeThumbMov32Pair(const unsigned char* p, unsigned int* value, unsigned* rd)
+{
+    const unsigned short hw1 = ReadU16LE(p);
+    const unsigned short hw2 = ReadU16LE(p + 2);
+    const unsigned short hw3 = ReadU16LE(p + 4);
+    const unsigned short hw4 = ReadU16LE(p + 6);
+
+    if (!IsThumbMovW(hw1) || !IsThumbMovT(hw3))
+        return false;
+
+    const unsigned rdW = (hw2 >> 8) & 0xF;
+    const unsigned rdT = (hw4 >> 8) & 0xF;
+    if (rdW != rdT)
+        return false;
+
+    const unsigned int lo = DecodeThumbMovImm(hw1, hw2);
+    const unsigned int hi = DecodeThumbMovImm(hw3, hw4);
+    *value = (hi << 16) | lo;
+    *rd = rdW;
+    return true;
+}
+
+static void EncodeThumbMov32Pair(unsigned char* p, unsigned int value, unsigned rd)
+{
+    const unsigned short lo = (unsigned short)(value & 0xFFFF);
+    const unsigned short hi = (unsigned short)(value >> 16);
+
+    WriteU16LE(p, EncodeThumbMovHw1(false, lo));
+    WriteU16LE(p + 2, EncodeThumbMovHw2(lo, rd));
+    WriteU16LE(p + 4, EncodeThumbMovHw1(true, hi));
+    WriteU16LE(p + 6, EncodeThumbMovHw2(hi, rd));
+}
+
+// A32 MOVW/MOVT: cond 0011 0000 imm4 Rd imm12 / cond 0011 0100 imm4 Rd imm12.
+static bool IsArmMovW(unsigned int w)
+{
+    return (w & 0x0FF00000u) == 0x03000000u;
+}
+
+static bool IsArmMovT(unsigned int w)
+{
+    return (w & 0x0FF00000u) == 0x03400000u;
+}
+
+static unsigned short DecodeArmMovImm(unsigned int w)
+{
+    return (unsigned short)(((w >> 4) & 0xF000) | (w & 0xFFF));
+}
+
+static unsigned int EncodeArmMov(unsigned int original, unsigned short imm16, unsigned rd)
+{
+    return (original & 0xFFF00000u) |
+           (((unsigned int)((imm16 >> 12) & 0xF)) << 16) |
+           (((unsigned int)(rd & 0xF)) << 12) |
+           (unsigned int)(imm16 & 0xFFF);
+}
+
+// IMAGE_REL_BASED_ARM_MOV32 (5): MOVW + MOVT, two 32-bit instructions.
+static bool DecodeArmMov32Pair(const unsigned char* p, unsigned int* value, unsigned* rd)
+{
+    const unsigned int w1 = ReadU32LE(p);
+    const unsigned int w2 = ReadU32LE(p + 4);
+
+    if (!IsArmMovW(w1) || !IsArmMovT(w2))
+        return false;
+
+    const unsigned rd1 = (w1 >> 12) & 0xF;
+    const unsigned rd2 = (w2 >> 12) & 0xF;
+    if (rd1 != rd2)
+        return false;
+
+    const unsigned int lo = DecodeArmMovImm(w1);
+    const unsigned int hi = DecodeArmMovImm(w2);
+    *value = (hi << 16) | lo;
+    *rd = rd1;
+    return true;
+}
+
+static void EncodeArmMov32Pair(unsigned char* p, unsigned int value, unsigned rd)
+{
+    const unsigned short lo = (unsigned short)(value & 0xFFFF);
+    const unsigned short hi = (unsigned short)(value >> 16);
+
+    WriteU32LE(p, EncodeArmMov(ReadU32LE(p), lo, rd));
+    WriteU32LE(p + 4, EncodeArmMov(ReadU32LE(p + 4), hi, rd));
+}
+
+// END_BASE_RELOCATION_HELPERS
+
+// [start, start+size) and [otherStart, otherEnd) intersect?
+static BOOL RangesOverlap(ULONGLONG start, SIZE_T size, ULONGLONG otherStart, ULONGLONG otherEnd)
+{
+    const ULONGLONG end = start + size;
+    return start < otherEnd && otherStart < end;
+}
+
+// Sum the contiguous regions that belong to one mapped image. Sections with
+// different protections are reported as separate regions by VirtualQueryEx.
+static BOOL QueryMappedImageSpan(HANDLE hProcess, ULONG_PTR base, ULONGLONG* spanStart, SIZE_T* spanSize)
+{
+    *spanStart = base;
+    *spanSize = 0;
+
+    if (!base)
+        return FALSE;
+
+    ULONGLONG end = base;
+    ULONG_PTR address = base;
+
+    for (unsigned i = 0; i < 1024; ++i)
+    {
+        MEMORY_BASIC_INFORMATION mbi;
+        SecureZeroMemory(&mbi, sizeof(mbi));
+
+        if (VirtualQueryEx(hProcess, (LPCVOID)address, &mbi, sizeof(mbi)) != sizeof(mbi))
+            break;
+        if ((ULONG_PTR)mbi.AllocationBase != base)
+            break;
+        if (mbi.State == MEM_FREE)
+            break;
+
+        const ULONGLONG regionEnd = (ULONGLONG)(ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
+        if (regionEnd <= end)
+            break;
+
+        end = regionEnd;
+
+        const ULONG_PTR next = (ULONG_PTR)end;
+        if ((ULONGLONG)next != end)
+            break;
+        address = next;
+    }
+
+    *spanSize = (SIZE_T)(end - base);
+    return end > base;
+}
+
+static BOOL ImageRangeValid(ULONGLONG offset, SIZE_T length, SIZE_T imageSize)
+{
+    return offset <= (ULONGLONG)imageSize &&
+           (ULONGLONG)length <= (ULONGLONG)imageSize - offset;
+}
+
+static BOOL ApplyBaseRelocations(HWND hDlg, BYTE* image, SIZE_T imageSize,
+    DWORD relocRva, DWORD relocSize, ULONGLONG preferredBase, ULONGLONG remoteBase,
+    BaseRelocCounts* counts)
+{
+    SecureZeroMemory(counts, sizeof(*counts));
+
+    if (!relocRva || relocSize < sizeof(IMAGE_BASE_RELOCATION) ||
+        !ImageRangeValid(relocRva, relocSize, imageSize))
+    {
+        Logf(hDlg, L"Base relocation directory is invalid: RVA=0x%X Size=0x%X ImageSize=0x%llX",
+            (unsigned)relocRva, (unsigned)relocSize, (unsigned long long)imageSize);
+        return FALSE;
+    }
+
+    const unsigned int delta32 = (unsigned int)(remoteBase - preferredBase);
+    const unsigned long long delta64 = remoteBase - preferredBase;
+
+    Logf(hDlg, L"Applying base relocations: delta=0x%llX (remote=0x%llX preferred=0x%llX)",
+        delta64, remoteBase, preferredBase);
+
+    SIZE_T offset = 0;
+    unsigned blocks = 0;
+
+    while (offset + sizeof(IMAGE_BASE_RELOCATION) <= relocSize)
+    {
+        const IMAGE_BASE_RELOCATION* const block =
+            (const IMAGE_BASE_RELOCATION*)(image + relocRva + offset);
+        const DWORD blockSize = block->SizeOfBlock;
+
+        if (blockSize < sizeof(IMAGE_BASE_RELOCATION) ||
+            (ULONGLONG)offset + blockSize > relocSize)
+        {
+            Logf(hDlg, L"Malformed relocation block at offset 0x%X: SizeOfBlock=0x%X (dirSize=0x%X)",
+                (unsigned)offset, (unsigned)blockSize, (unsigned)relocSize);
+            return FALSE;
+        }
+
+        const DWORD entryCount = (blockSize - sizeof(IMAGE_BASE_RELOCATION)) / sizeof(WORD);
+        const WORD* const entries =
+            (const WORD*)((const BYTE*)block + sizeof(IMAGE_BASE_RELOCATION));
+
+        for (DWORD i = 0; i < entryCount; ++i)
+        {
+            const unsigned type = entries[i] >> 12;
+            const unsigned entryOffset = entries[i] & 0xFFF;
+            const ULONGLONG target64 = (ULONGLONG)block->VirtualAddress + entryOffset;
+            const SIZE_T target = (SIZE_T)target64;
+
+            switch (type)
+            {
+            case IMAGE_REL_BASED_ABSOLUTE:
+                counts->absolute++;
+                break;
+
+            case IMAGE_REL_BASED_HIGHLOW:
+                if (!ImageRangeValid(target64, 4, imageSize))
+                {
+                    Logf(hDlg, L"HIGHLOW relocation out of range: RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+                WriteU32LE(image + target, ReadU32LE(image + target) + delta32);
+                counts->highlow++;
+                break;
+
+            case IMAGE_REL_BASED_DIR64:
+                if (!ImageRangeValid(target64, 8, imageSize))
+                {
+                    Logf(hDlg, L"DIR64 relocation out of range: RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+                WriteU64LE(image + target, ReadU64LE(image + target) + delta64);
+                counts->dir64++;
+                break;
+
+            case IMAGE_REL_BASED_THUMB_MOV32:
+            {
+                if (!ImageRangeValid(target64, 8, imageSize))
+                {
+                    Logf(hDlg, L"THUMB_MOV32 relocation out of range: RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+
+                unsigned int value = 0;
+                unsigned rd = 0;
+                if (!DecodeThumbMov32Pair(image + target, &value, &rd))
+                {
+                    Logf(hDlg, L"Invalid THUMB_MOV32 MOVW/MOVT pair at RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+
+                EncodeThumbMov32Pair(image + target, value + delta32, rd);
+                counts->thumbMov32++;
+                break;
+            }
+
+            case IMAGE_REL_BASED_ARM_MOV32:
+            {
+                if (!ImageRangeValid(target64, 8, imageSize))
+                {
+                    Logf(hDlg, L"ARM_MOV32 relocation out of range: RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+
+                unsigned int value = 0;
+                unsigned rd = 0;
+                if (!DecodeArmMov32Pair(image + target, &value, &rd))
+                {
+                    Logf(hDlg, L"Invalid ARM_MOV32 MOVW/MOVT pair at RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+
+                EncodeArmMov32Pair(image + target, value + delta32, rd);
+                counts->armMov32++;
+                break;
+            }
+
+            default:
+                counts->unknown++;
+                Logf(hDlg, L"Unsupported base relocation type %u at RVA=0x%X",
+                    type, (unsigned)target64);
+                break;
+            }
+        }
+
+        blocks++;
+        offset += blockSize;
+    }
+
+    const unsigned total = counts->highlow + counts->dir64 + counts->thumbMov32 +
+        counts->armMov32 + counts->unknown;
+    Logf(hDlg, L"Base relocations applied: HIGHLOW=%u DIR64=%u THUMB_MOV32=%u ARM_MOV32=%u ABSOLUTE=%u UNKNOWN=%u (applied=%u blocks=%u)",
+        counts->highlow, counts->dir64, counts->thumbMov32, counts->armMov32,
+        counts->absolute, counts->unknown, total, blocks);
+
+    return counts->unknown == 0;
+}
+
+// One VirtualQueryEx result, including allocation base and protection modifiers.
+static BOOL LogMemoryRegion(HWND hDlg, HANDLE hProcess, ULONG_PTR Address, LPCWSTR Label)
+{
+    MEMORY_BASIC_INFORMATION mbi;
+    SecureZeroMemory(&mbi, sizeof(mbi));
+
+    if (VirtualQueryEx(hProcess, (LPCVOID)Address, &mbi, sizeof(mbi)) != sizeof(mbi))
+    {
+        Logf(hDlg, L"  %s 0x%08X: VirtualQueryEx failed: %u", Label, (unsigned)Address, GetLastError());
+        return FALSE;
+    }
+
+    Logf(hDlg, L"  %s 0x%08X: Base=0x%08X Size=0x%08X State=0x%04X(%-7s) Protect=0x%02X(%-16s) Type=0x%08X(%s) AllocBase=0x%08X",
+        Label, (unsigned)Address,
+        (unsigned)(ULONG_PTR)mbi.BaseAddress, (unsigned)mbi.RegionSize,
+        (unsigned)mbi.State, MemStateName(mbi.State),
+        (unsigned)(mbi.Protect & 0xFF), MemProtectName(mbi.Protect),
+        (unsigned)mbi.Type, MemTypeName(mbi.Type),
+        (unsigned)(ULONG_PTR)mbi.AllocationBase);
+    return TRUE;
+}
+
+// Walk the child address space region by region, printing Base/Size/State/Protect/Type.
+static VOID LogMemoryMap(HWND hDlg, HANDLE hProcess, ULONG_PTR Start, ULONG_PTR End)
+{
+    Logf(hDlg, L"Child memory map 0x%08X-0x%08X:", (unsigned)Start, (unsigned)End);
+
+    ULONG_PTR Address = Start;
+    while (Address < End)
+    {
+        MEMORY_BASIC_INFORMATION mbi;
+        SecureZeroMemory(&mbi, sizeof(mbi));
+
+        if (VirtualQueryEx(hProcess, (LPCVOID)Address, &mbi, sizeof(mbi)) != sizeof(mbi))
+        {
+            Logf(hDlg, L"  VirtualQueryEx(0x%08X) failed: %u", (unsigned)Address, GetLastError());
+            return;
+        }
+
+        Logf(hDlg, L"  Base=0x%08X Size=0x%08X State=0x%04X(%-7s) Protect=0x%02X(%-16s) Type=0x%08X(%s)",
+            (unsigned)(ULONG_PTR)mbi.BaseAddress, (unsigned)mbi.RegionSize,
+            (unsigned)mbi.State, MemStateName(mbi.State),
+            (unsigned)(mbi.Protect & 0xFF), MemProtectName(mbi.Protect),
+            (unsigned)mbi.Type, MemTypeName(mbi.Type));
+
+        ULONG_PTR Next = (ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
+        if (Next <= Address)
+            break;
+        Address = Next;
+    }
+}
+
+static LPCWSTR ExceptionName(DWORD Code)
+{
+    switch (Code)
+    {
+    case EXCEPTION_ACCESS_VIOLATION:         return L"ACCESS_VIOLATION";
+    case EXCEPTION_DATATYPE_MISALIGNMENT:    return L"DATATYPE_MISALIGNMENT";
+    case EXCEPTION_BREAKPOINT:               return L"BREAKPOINT";
+    case EXCEPTION_SINGLE_STEP:              return L"SINGLE_STEP";
+    case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:    return L"ARRAY_BOUNDS_EXCEEDED";
+    case EXCEPTION_FLT_DENORMAL_OPERAND:     return L"FLT_DENORMAL_OPERAND";
+    case EXCEPTION_FLT_DIVIDE_BY_ZERO:       return L"FLT_DIVIDE_BY_ZERO";
+    case EXCEPTION_FLT_INEXACT_RESULT:       return L"FLT_INEXACT_RESULT";
+    case EXCEPTION_FLT_INVALID_OPERATION:    return L"FLT_INVALID_OPERATION";
+    case EXCEPTION_FLT_OVERFLOW:             return L"FLT_OVERFLOW";
+    case EXCEPTION_FLT_STACK_CHECK:          return L"FLT_STACK_CHECK";
+    case EXCEPTION_FLT_UNDERFLOW:            return L"FLT_UNDERFLOW";
+    case EXCEPTION_INT_DIVIDE_BY_ZERO:       return L"INT_DIVIDE_BY_ZERO";
+    case EXCEPTION_INT_OVERFLOW:             return L"INT_OVERFLOW";
+    case EXCEPTION_PRIV_INSTRUCTION:         return L"PRIV_INSTRUCTION";
+    case EXCEPTION_IN_PAGE_ERROR:            return L"IN_PAGE_ERROR";
+    case EXCEPTION_ILLEGAL_INSTRUCTION:      return L"ILLEGAL_INSTRUCTION";
+    case EXCEPTION_NONCONTINUABLE_EXCEPTION: return L"NONCONTINUABLE_EXCEPTION";
+    case EXCEPTION_STACK_OVERFLOW:           return L"STACK_OVERFLOW";
+    case EXCEPTION_INVALID_DISPOSITION:      return L"INVALID_DISPOSITION";
+    case EXCEPTION_GUARD_PAGE:               return L"GUARD_PAGE";
+    case EXCEPTION_INVALID_HANDLE:           return L"INVALID_HANDLE";
+    // NTSTATUS values that the Windows loader reports as exceptions while
+    // resolving WinCE imports. These are not in the EXCEPTION_* list above.
+    case 0xC0000138:                         return L"STATUS_ORDINAL_NOT_FOUND";
+    case 0xC0000139:                         return L"STATUS_ENTRYPOINT_NOT_FOUND";
+    case 0xC0000135:                         return L"STATUS_DLL_NOT_FOUND";
+    case 0xC000007B:                         return L"STATUS_INVALID_IMAGE_FORMAT";
+    case 0xC0000142:                         return L"STATUS_DLL_INIT_FAILED";
+    case 0xC000013A:                         return L"STATUS_CONTROL_C_EXIT";
+    default:                                 return L"?";
+    }
+}
+
+static LPCWSTR AccessOperationName(ULONG_PTR Operation)
+{
+    switch (Operation)
+    {
+    case 0:  return L"read";
+    case 1:  return L"write";
+    case 8:  return L"execute";
+    default: return L"?";
+    }
+}
+
+// Read the faulting thread's context while the debug event is still pending,
+// then dump the instruction bytes at the reported PC. The dump makes an
+// unresolved import/blx through a null IAT slot immediately obvious.
+static VOID LogDebugThreadContext(HWND hDlg, HANDLE hProcess, DWORD ThreadId)
+{
+    HANDLE hThread = OpenThread(THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, ThreadId);
+    if (!hThread)
+    {
+        Logf(hDlg, L"  thread %u: OpenThread failed: %u", (unsigned)ThreadId, GetLastError());
+        return;
+    }
+
+    CONTEXT dbgCtx;
+    SecureZeroMemory(&dbgCtx, sizeof(dbgCtx));
+    dbgCtx.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+
+    if (!GetThreadContext(hThread, &dbgCtx))
+    {
+        Logf(hDlg, L"  thread %u: GetThreadContext failed: %u", (unsigned)ThreadId, GetLastError());
+    }
+    else
+    {
+        ULONG_PTR pc = 0;
+#if defined(EnvARM)
+        Logf(hDlg, L"  thread %u CONTEXT: R0=0x%08X R1=0x%08X R2=0x%08X R3=0x%08X R11=0x%08X Sp=0x%08X Lr=0x%08X Pc=0x%08X Cpsr=0x%08X",
+            (unsigned)ThreadId, (unsigned)dbgCtx.R0, (unsigned)dbgCtx.R1,
+            (unsigned)dbgCtx.R2, (unsigned)dbgCtx.R3, (unsigned)dbgCtx.R11,
+            (unsigned)dbgCtx.Sp, (unsigned)dbgCtx.Lr, (unsigned)dbgCtx.Pc,
+            (unsigned)dbgCtx.Cpsr);
+        pc = (ULONG_PTR)(dbgCtx.Pc & ~1u);
+#elif defined(Env64)
+        Logf(hDlg, L"  thread %u CONTEXT: Rip=0x%p Rsp=0x%p Rbp=0x%p Rax=0x%p",
+            (unsigned)ThreadId, (void*)dbgCtx.Rip, (void*)dbgCtx.Rsp,
+            (void*)dbgCtx.Rbp, (void*)dbgCtx.Rax);
+        pc = (ULONG_PTR)dbgCtx.Rip;
+#else
+        Logf(hDlg, L"  thread %u CONTEXT: Eip=0x%08X Esp=0x%08X Ebp=0x%08X Eax=0x%08X",
+            (unsigned)ThreadId, (unsigned)dbgCtx.Eip, (unsigned)dbgCtx.Esp,
+            (unsigned)dbgCtx.Ebp, (unsigned)dbgCtx.Eax);
+        pc = (ULONG_PTR)dbgCtx.Eip;
+#endif
+
+        BYTE code[16] = { 0 };
+        SIZE_T codeRead = 0;
+        if (hProcess && pc && ReadProcessMemory(hProcess, (LPCVOID)pc, code,
+                sizeof(code), &codeRead) && codeRead)
+        {
+            WCHAR hex[16 * 3 + 1] = { 0 };
+            for (SIZE_T i = 0; i < codeRead; ++i)
+                swprintf_s(hex + i * 3, _countof(hex) - i * 3, L"%02X ", code[i]);
+            Logf(hDlg, L"  code @0x%08X (%u bytes): %s",
+                (unsigned)pc, (unsigned)codeRead, hex);
+        }
+        else
+        {
+            Logf(hDlg, L"  code @0x%08X: ReadProcessMemory failed: %u",
+                (unsigned)pc, GetLastError());
+        }
+    }
+
+    CloseHandle(hThread);
+}
+
+static VOID LogDebugImagePath(HWND hDlg, HANDLE hFile)
+{
+    if (!hFile)
+    {
+        Logf(hDlg, L"  path: <unavailable>");
+        return;
+    }
+
+    WCHAR path[MAX_PATH] = { };
+    DWORD len = GetFinalPathNameByHandleW(hFile, path, _countof(path), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (len > 0 && len < _countof(path))
+        Logf(hDlg, L"  path: %s", path);
+    else
+        Logf(hDlg, L"  path: <GetFinalPathNameByHandleW failed: %u>", GetLastError());
+}
+
+static VOID LogDebugStringEvent(HWND hDlg, HANDLE hProcess, DWORD threadId,
+    const OUTPUT_DEBUG_STRING_INFO* info)
+{
+    if (!info)
+        return;
+
+    Logf(hDlg, L"DEBUG OUTPUT_DEBUG_STRING: tid=%u length=%u unicode=%d address=0x%p",
+        (unsigned)threadId, (unsigned)info->nDebugStringLength, (int)info->fUnicode,
+        (void*)info->lpDebugStringData);
+
+    if (!hProcess || !info->lpDebugStringData || !info->nDebugStringLength)
+        return;
+
+    // The string lives in the debuggee; keep the copy bounded so a bad length
+    // cannot stall the trace. nDebugStringLength is a byte count for both the
+    // ANSI and UTF-16 forms.
+    SIZE_T bytes = info->nDebugStringLength;
+    if (bytes > 1024)
+        bytes = 1024;
+
+    if (info->fUnicode)
+    {
+        WCHAR text[513] = { };
+        SIZE_T read = 0;
+        const SIZE_T chars = bytes / sizeof(WCHAR);
+        if (chars && ReadProcessMemory(hProcess, info->lpDebugStringData, text,
+                chars * sizeof(WCHAR), &read) && read >= sizeof(WCHAR))
+        {
+            SIZE_T count = read / sizeof(WCHAR);
+            if (count > _countof(text) - 1)
+                count = _countof(text) - 1;
+            text[count] = 0;
+            while (count && (text[count - 1] == L'\r' || text[count - 1] == L'\n'))
+                text[--count] = 0;
+            Logf(hDlg, L"  debug string (UTF-16): \"%s\"", text);
+        }
+        else
+        {
+            Logf(hDlg, L"  debug string (UTF-16): <ReadProcessMemory failed: %u>", GetLastError());
+        }
+    }
+    else
+    {
+        char ansi[1025] = { };
+        SIZE_T read = 0;
+        if (ReadProcessMemory(hProcess, info->lpDebugStringData, ansi, bytes, &read) && read)
+        {
+            WCHAR text[1025] = { };
+            const int count = MultiByteToWideChar(CP_ACP, 0, ansi, (int)read, text, _countof(text) - 1);
+            if (count > 0)
+            {
+                text[count] = 0;
+                int len = count;
+                while (len && (text[len - 1] == L'\r' || text[len - 1] == L'\n'))
+                    text[--len] = 0;
+                Logf(hDlg, L"  debug string (ANSI): \"%s\"", text);
+            }
+        }
+        else
+        {
+            Logf(hDlg, L"  debug string (ANSI): <ReadProcessMemory failed: %u>", GetLastError());
+        }
+    }
+}
+
+// Child debug-event trace used by --debug. This must only be called after
+// ResumeThread so the initial breakpoint and loader activity are observed.
+static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess)
+{
+    Logf(hDlg, L"Debug trace: waiting for events (initial breakpoint is continued with DBG_CONTINUE)");
+
+    for (;;)
+    {
+        DEBUG_EVENT de;
+        SecureZeroMemory(&de, sizeof(de));
+
+        if (!WaitForDebugEvent(&de, INFINITE))
+        {
+            Logf(hDlg, L"WaitForDebugEvent failed: %u", GetLastError());
+            return;
+        }
+
+        DWORD continueStatus = DBG_EXCEPTION_NOT_HANDLED;
+
+        switch (de.dwDebugEventCode)
+        {
+        case CREATE_PROCESS_DEBUG_EVENT:
+            Logf(hDlg, L"DEBUG CREATE_PROCESS: pid=%u tid=%u imageBase=0x%p image=0x%p",
+                (unsigned)de.dwProcessId, (unsigned)de.dwThreadId,
+                de.u.CreateProcessInfo.lpBaseOfImage, de.u.CreateProcessInfo.lpStartAddress);
+            LogDebugImagePath(hDlg, de.u.CreateProcessInfo.hFile);
+            if (de.u.CreateProcessInfo.hFile)
+                CloseHandle(de.u.CreateProcessInfo.hFile);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        case CREATE_THREAD_DEBUG_EVENT:
+            Logf(hDlg, L"DEBUG CREATE_THREAD: tid=%u start=0x%p",
+                (unsigned)de.dwThreadId, de.u.CreateThread.lpStartAddress);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        case LOAD_DLL_DEBUG_EVENT:
+            Logf(hDlg, L"DEBUG LOAD_DLL: tid=%u base=0x%p",
+                (unsigned)de.dwThreadId, de.u.LoadDll.lpBaseOfDll);
+            LogDebugImagePath(hDlg, de.u.LoadDll.hFile);
+            if (de.u.LoadDll.hFile)
+                CloseHandle(de.u.LoadDll.hFile);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        case UNLOAD_DLL_DEBUG_EVENT:
+            Logf(hDlg, L"DEBUG UNLOAD_DLL: tid=%u base=0x%p",
+                (unsigned)de.dwThreadId, de.u.UnloadDll.lpBaseOfDll);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        case EXCEPTION_DEBUG_EVENT:
+        {
+            EXCEPTION_DEBUG_INFO* const info = &de.u.Exception;
+            EXCEPTION_RECORD* const er = &info->ExceptionRecord;
+
+            Logf(hDlg, L"DEBUG EXCEPTION: code=0x%08X (%s) firstChance=%d flags=0x%08X address=0x%p thread=%u",
+                (unsigned)er->ExceptionCode, ExceptionName(er->ExceptionCode),
+                (int)info->dwFirstChance, (unsigned)er->ExceptionFlags,
+                er->ExceptionAddress, (unsigned)de.dwThreadId);
+
+            if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
+            {
+                Logf(hDlg, L"  AccessViolation: %s address=0x%p",
+                    AccessOperationName(er->ExceptionInformation[0]),
+                    (void*)(ULONG_PTR)er->ExceptionInformation[1]);
+            }
+
+            LogDebugThreadContext(hDlg, hProcess, de.dwThreadId);
+
+            if (er->ExceptionCode == EXCEPTION_BREAKPOINT)
+            {
+                Logf(hDlg, L"  continuing with DBG_CONTINUE (breakpoint)");
+                continueStatus = DBG_CONTINUE;
+            }
+            else
+            {
+                Logf(hDlg, L"  continuing with DBG_EXCEPTION_NOT_HANDLED");
+                continueStatus = DBG_EXCEPTION_NOT_HANDLED;
+            }
+            break;
+        }
+
+        case EXIT_THREAD_DEBUG_EVENT:
+            Logf(hDlg, L"DEBUG EXIT_THREAD: tid=%u exitCode=%u (0x%08X)",
+                (unsigned)de.dwThreadId, (unsigned)de.u.ExitThread.dwExitCode,
+                (unsigned)de.u.ExitThread.dwExitCode);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        case EXIT_PROCESS_DEBUG_EVENT:
+            Logf(hDlg, L"DEBUG EXIT_PROCESS: pid=%u exitCode=%u (0x%08X)",
+                (unsigned)de.dwProcessId, (unsigned)de.u.ExitProcess.dwExitCode,
+                (unsigned)de.u.ExitProcess.dwExitCode);
+            ContinueDebugEvent(de.dwProcessId, de.dwThreadId, DBG_CONTINUE);
+            return;
+
+        case OUTPUT_DEBUG_STRING_EVENT:
+            LogDebugStringEvent(hDlg, hProcess, de.dwThreadId, &de.u.DebugString);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        case RIP_EVENT:
+            Logf(hDlg, L"DEBUG RIP_EVENT: tid=%u error=%u type=%u",
+                (unsigned)de.dwThreadId, (unsigned)de.u.RipInfo.dwError,
+                (unsigned)de.u.RipInfo.dwType);
+            continueStatus = DBG_CONTINUE;
+            break;
+
+        default:
+            Logf(hDlg, L"DEBUG event code=%u (unhandled)", (unsigned)de.dwDebugEventCode);
+            continueStatus = DBG_CONTINUE;
+            break;
+        }
+
+        if (!ContinueDebugEvent(de.dwProcessId, de.dwThreadId, continueStatus))
+        {
+            Logf(hDlg, L"ContinueDebugEvent(pid=%u tid=%u) failed: %u",
+                (unsigned)de.dwProcessId, (unsigned)de.dwThreadId, GetLastError());
+            return;
+        }
+    }
+}
+
+DWORD FinalizeRunPE(int success, int rc, HANDLE hProcess, HANDLE hThread, CONTEXT* ctx)
+{
+    DWORD result = RunPEResult;
+
+    if (IsDebuggerPresent()) DebugBreak();
+
+    if (ctx)
+        VirtualFree(ctx, 0, MEM_RELEASE);
+
+    if (hThread && hThread != INVALID_HANDLE_VALUE)
+        CloseHandle(hThread);
+
+    if (hProcess && hProcess != INVALID_HANDLE_VALUE)
+    {
+        TerminateProcess(hProcess, 0);
+        CloseHandle(hProcess);
+    }
+
+    return result;
+}
+
+static BOOL ReadImageDword(const BYTE* image, SIZE_T imageSize, DWORD rva, DWORD* value)
+{
+    if ((ULONGLONG)rva > (ULONGLONG)imageSize ||
+        sizeof(DWORD) > imageSize - (SIZE_T)rva)
+    {
+        return FALSE;
+    }
+
+    *value = ReadU32LE(image + rva);
+    return TRUE;
+}
+
+// Some packed WinCE images (notably UPX) leave the IAT slots zero and only
+// keep the import lookup table. ntdll resolves through OriginalFirstThunk, but
+// an all-zero FirstThunk contents can make the packed entry stub jump through
+// a null slot before its own unpacker runs. Seed each empty IAT from the ILT
+// so both tables start in the same shape. All accesses are bounds checked.
+static VOID FixWceEmptyIat(HWND hDlg, BYTE* image, SIZE_T imageSize,
+    const IMAGE_OPTIONAL_HEADER32* oh)
+{
+    const IMAGE_DATA_DIRECTORY* const dir =
+        &oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    const DWORD importRva = dir->VirtualAddress;
+    const DWORD importSize = dir->Size;
+
+    if (!importRva || !importSize)
+    {
+        Logf(hDlg, L"WinCE PE IAT fix: import directory is empty");
+        return;
+    }
+
+    if (!ImageRangeValid(importRva, importSize, imageSize) ||
+        importSize < sizeof(IMAGE_IMPORT_DESCRIPTOR))
+    {
+        Logf(hDlg, L"WinCE PE IAT fix: import directory out of range (RVA=0x%X Size=0x%X ImageSize=0x%llX)",
+            importRva, importSize, (unsigned long long)imageSize);
+        return;
+    }
+
+    unsigned descriptors = 0;
+    unsigned emptyIats = 0;
+    unsigned totalCopied = 0;
+
+    for (DWORD offset = 0;
+        (ULONGLONG)offset + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= importSize;
+        offset += sizeof(IMAGE_IMPORT_DESCRIPTOR))
+    {
+        IMAGE_IMPORT_DESCRIPTOR desc;
+        memcpy(&desc, image + importRva + offset, sizeof(desc));
+
+        if (!desc.OriginalFirstThunk && !desc.FirstThunk && !desc.Name)
+            break;
+
+        descriptors++;
+
+        if (!desc.OriginalFirstThunk || !desc.FirstThunk)
+        {
+            Logf(hDlg, L"WinCE PE IAT fix: descriptor %u skipped (OFT=0x%X FT=0x%X)",
+                descriptors, desc.OriginalFirstThunk, desc.FirstThunk);
+            continue;
+        }
+
+        char dllName[64] = { 0 };
+        if (desc.Name && desc.Name < imageSize)
+        {
+            const SIZE_T maxChars = imageSize - desc.Name;
+            SIZE_T n = 0;
+            while (n < maxChars && n < _countof(dllName) - 1 &&
+                image[desc.Name + n] != 0)
+            {
+                dllName[n] = (char)image[desc.Name + n];
+                ++n;
+            }
+            dllName[n] = 0;
+        }
+        else
+        {
+            static const char invalidName[] = "<invalid-name>";
+            memcpy(dllName, invalidName, sizeof(invalidName));
+        }
+
+        DWORD firstThunkValue = 0;
+        if (!ReadImageDword(image, imageSize, desc.FirstThunk, &firstThunkValue))
+        {
+            Logf(hDlg, L"WinCE PE IAT fix: %hs FirstThunk=0x%X is out of range",
+                dllName, desc.FirstThunk);
+            continue;
+        }
+
+        if (firstThunkValue != 0)
+            continue;
+
+        emptyIats++;
+
+        // First pass: find the ILT terminator and validate the whole copy range
+        // before modifying the image. A non-terminated ILT is rejected.
+        DWORD count = 0;
+        BOOL valid = TRUE;
+        for (;;)
+        {
+            const ULONGLONG iltRva = (ULONGLONG)desc.OriginalFirstThunk +
+                (ULONGLONG)count * sizeof(DWORD);
+            if (iltRva > 0xFFFFFFFFull)
+            {
+                valid = FALSE;
+                break;
+            }
+
+            DWORD thunk = 0;
+            if (!ReadImageDword(image, imageSize, (DWORD)iltRva, &thunk))
+            {
+                valid = FALSE;
+                break;
+            }
+            if (!thunk)
+                break;
+            count++;
+        }
+
+        if (!valid)
+        {
+            Logf(hDlg, L"WinCE PE IAT fix: %hs ILT=0x%X is not terminated inside the image; skipped",
+                dllName, desc.OriginalFirstThunk);
+            continue;
+        }
+
+        if (count &&
+            !ImageRangeValid(desc.FirstThunk, (SIZE_T)count * sizeof(DWORD), imageSize))
+        {
+            Logf(hDlg, L"WinCE PE IAT fix: %hs IAT=0x%X count=%u is out of range; skipped",
+                dllName, desc.FirstThunk, count);
+            continue;
+        }
+
+        // Second pass: copy exactly the non-zero ILT entries. The terminator is
+        // not copied so a following descriptor's IAT is never overwritten.
+        for (DWORD i = 0; i < count; ++i)
+        {
+            const DWORD thunk = ReadU32LE(image + desc.OriginalFirstThunk +
+                (SIZE_T)i * sizeof(DWORD));
+            WriteU32LE(image + desc.FirstThunk + (SIZE_T)i * sizeof(DWORD), thunk);
+        }
+
+        totalCopied += count;
+        Logf(hDlg, L"WinCE PE IAT fix: %hs ILT=0x%X -> IAT=0x%X copied=%u (first IAT slot was 0)",
+            dllName, desc.OriginalFirstThunk, desc.FirstThunk, count);
+    }
+
+    Logf(hDlg, L"WinCE PE IAT fix: descriptors=%u emptyIAT=%u copied=%u",
+        descriptors, emptyIats, totalCopied);
+}
+
+// Apply the in-memory header fixes required by the ARMNT (SysArm32) loader to
+// a Windows CE ARM/THUMB PE32 image. This only touches the local copy that is
+// about to be written with WriteProcessMemory; the file on disk is untouched.
+static BOOL PatchWcePe32Image(HWND hDlg, IMAGE_NT_HEADERS32* nt,
+    BYTE* localImage, SIZE_T localImageSize)
+{
+    if (!nt || !localImage)
+        return FALSE;
+
+    IMAGE_OPTIONAL_HEADER32* const oh = &nt->OptionalHeader;
+    const WORD originalMachine = nt->FileHeader.Machine;
+    const WORD originalSubsystem = oh->Subsystem;
+    const BOOL wceMachine = originalMachine == 0x01C0 || originalMachine == 0x01C2;
+    const BOOL wceSubsystem = originalSubsystem == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI;
+
+    if (!wceMachine && !wceSubsystem)
+        return FALSE;
+
+    Logf(hDlg, L"WinCE PE detected: Machine=0x%04X Subsystem=%u EntryRVA=0x%X",
+        originalMachine, (unsigned)originalSubsystem, oh->AddressOfEntryPoint);
+
+    if (originalMachine == 0x01C0 || originalMachine == 0x01C2)
+    {
+        nt->FileHeader.Machine = IMAGE_FILE_MACHINE_ARMNT;
+        Logf(hDlg, L"WinCE PE patch: FileHeader.Machine 0x%04X -> 0x%04X (ARMNT)",
+            originalMachine, nt->FileHeader.Machine);
+    }
+    else
+    {
+        Logf(hDlg, L"WinCE PE patch: FileHeader.Machine=0x%04X left unchanged",
+            originalMachine);
+    }
+
+    if (oh->Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI)
+    {
+        oh->Subsystem = IMAGE_SUBSYSTEM_WINDOWS_GUI;
+        Logf(hDlg, L"WinCE PE patch: OptionalHeader.Subsystem 9 (WINDOWS_CE_GUI) -> %u (WINDOWS_GUI)",
+            (unsigned)oh->Subsystem);
+    }
+    else
+    {
+        Logf(hDlg, L"WinCE PE patch: OptionalHeader.Subsystem=%u left unchanged",
+            (unsigned)oh->Subsystem);
+    }
+
+    const WORD oldDllCharacteristics = oh->DllCharacteristics;
+    const WORD clearedMask = (WORD)(IMAGE_DLLCHARACTERISTICS_GUARD_CF | IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE);
+    oh->DllCharacteristics &= (WORD)~clearedMask;
+    Logf(hDlg, L"WinCE PE patch: DllCharacteristics 0x%04X -> 0x%04X (CFG/DynamicBase cleared)",
+        oldDllCharacteristics, oh->DllCharacteristics);
+
+    const WORD oldMajor = oh->MajorSubsystemVersion;
+    const WORD oldMinor = oh->MinorSubsystemVersion;
+    if (oldMajor < 4)
+    {
+        oh->MajorSubsystemVersion = 4;
+        Logf(hDlg, L"WinCE PE patch: SubsystemVersion %u.%u -> %u.%u",
+            (unsigned)oldMajor, (unsigned)oldMinor,
+            (unsigned)oh->MajorSubsystemVersion, (unsigned)oh->MinorSubsystemVersion);
+    }
+    else
+    {
+        Logf(hDlg, L"WinCE PE patch: SubsystemVersion %u.%u (>= 4.0, preserved)",
+            (unsigned)oldMajor, (unsigned)oldMinor);
+    }
+
+    const DWORD importRva = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+    const DWORD importSize = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size;
+    Logf(hDlg, L"WinCE PE layout: SectionAlignment=0x%X FileAlignment=0x%X SizeOfImage=0x%X",
+        oh->SectionAlignment, oh->FileAlignment, oh->SizeOfImage);
+    Logf(hDlg, L"WinCE PE import directory: RVA=0x%X Size=0x%X (IAT can be inside a read-only section)",
+        importRva, importSize);
+
+    if (importRva && importSize)
+    {
+        const PIMAGE_SECTION_HEADER sections = IMAGE_FIRST_SECTION(nt);
+        for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i)
+        {
+            const PIMAGE_SECTION_HEADER sh = &sections[i];
+            const DWORD span = sh->Misc.VirtualSize > sh->SizeOfRawData
+                ? sh->Misc.VirtualSize : sh->SizeOfRawData;
+            if (importRva >= sh->VirtualAddress && importRva < sh->VirtualAddress + span)
+            {
+                char name[9] = { 0 };
+                memcpy(name, sh->Name, 8);
+                Logf(hDlg, L"WinCE PE import section: %-8hs VA=0x%X Characteristics=0x%08X",
+                    name, sh->VirtualAddress, sh->Characteristics);
+                break;
+            }
+        }
+    }
+
+    // WinCE .pdata is a table of 8-byte {begin,end} pairs, whereas ARMNT
+    // expects .pdata records with .xdata indices. Handing the WinCE table to
+    // ntdll makes RtlLookupFunctionEntry walk incompatible data while an
+    // exception is being dispatched. Clear the directory in the in-memory copy
+    // only; unwind information for the VEH-emulated A32 code is not needed.
+    IMAGE_DATA_DIRECTORY* const exceptionDir =
+        &oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+    if (exceptionDir->VirtualAddress || exceptionDir->Size)
+    {
+        Logf(hDlg, L"WinCE PE patch: ExceptionDirectory (WinCE 8-byte .pdata) RVA=0x%X Size=0x%X -> cleared",
+            exceptionDir->VirtualAddress, exceptionDir->Size);
+        exceptionDir->VirtualAddress = 0;
+        exceptionDir->Size = 0;
+    }
+    else
+    {
+        Logf(hDlg, L"WinCE PE patch: ExceptionDirectory already empty");
+    }
+
+    FixWceEmptyIat(hDlg, localImage, localImageSize, oh);
+
+    // The entry RVA itself is intentionally not modified. A WinCE A32 image
+    // has bit 0 clear, and the launcher sets R0 to remoteBase + entryRVA later.
+    Logf(hDlg, L"WinCE PE entry: RVA=0x%X bit0=%u (A32 entry RVA preserved)",
+        oh->AddressOfEntryPoint, (unsigned)(oh->AddressOfEntryPoint & 1u));
+    return TRUE;
+}
+
+#define WCE_TRAMPOLINE_PAGE_SIZE  4096
+#define WCE_TRAMPOLINE_ARG_OFFSET 0x100
+
+// Build the WinCE entry trampoline in the child. The WinCE entry point follows
+// the Windows CE signature
+//     int WINAPI WinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
+// while the ARMNT thread start thunk enters ENTRY_REG directly. The trampoline
+// supplies the four arguments, calls the real entry with BLX (so both A32 with
+// bit0=0 and Thumb with bit0=1 work), and returns the entry's exit code to the
+// caller through r0.
+//
+// The instruction words below were verified with:
+//   clang -target armv7-none-eabi -c trampoline.s
+//   llvm-objdump -d trampoline.o
+// The three literal words start at +0x24 and hold:
+//   +0x24 hInstance  = remoteBase
+//   +0x28 lpCmdLine  = trampBase + 0x100
+//   +0x2C realEntry  = remoteBase + entryRVA (bit0 preserved)
+static PVOID PrepareWceEntryTrampoline(HWND hDlg, HANDLE hProcess,
+    PVOID remoteBase, DWORD entryRVA)
+{
+    PVOID const trampBase = VirtualAllocEx(hProcess, NULL, WCE_TRAMPOLINE_PAGE_SIZE,
+        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!trampBase)
+    {
+        Logf(hDlg, L"WinCE PE trampoline: VirtualAllocEx(0x%X) failed: %u",
+            WCE_TRAMPOLINE_PAGE_SIZE, GetLastError());
+        return NULL;
+    }
+
+    const DWORD_PTR tramp = (DWORD_PTR)trampBase;
+    const DWORD_PTR realEntry = (DWORD_PTR)remoteBase + entryRVA;
+
+    static const DWORD trampolineCode[] =
+    {
+        0xE92D4010u, // push {r4, lr}          (SP stays 8-byte aligned)
+        0xE59F0018u, // ldr  r0, [pc, #0x18]   -> +0x24 (hInstance)
+        0xE3A01000u, // mov  r1, #0            (hPrevInstance = NULL)
+        0xE59F2014u, // ldr  r2, [pc, #0x14]   -> +0x28 (lpCmdLine)
+        0xE3A03001u, // mov  r3, #1            (nCmdShow = SW_SHOWNORMAL)
+        0xE59F4010u, // ldr  r4, [pc, #0x10]   -> +0x2C (real entry)
+        0xE12FFF34u, // blx  r4                (A32 or Thumb, bit0 decides)
+        0xE8BD4010u, // pop  {r4, lr}
+        0xE12FFF1Eu, // bx   lr                (return r0 to BaseThreadInitThunk)
+    };
+
+    BYTE page[WCE_TRAMPOLINE_PAGE_SIZE];
+    SecureZeroMemory(page, sizeof(page));
+    memcpy(page, trampolineCode, sizeof(trampolineCode));
+
+    WriteU32LE(page + 0x24, (DWORD)(DWORD_PTR)remoteBase);
+    WriteU32LE(page + 0x28, (DWORD)(tramp + WCE_TRAMPOLINE_ARG_OFFSET));
+    WriteU32LE(page + 0x2C, (DWORD)realEntry);
+
+    WCHAR args[1024] = { 0 };
+    if (FilePathArgs[0])
+    {
+        wcsncpy(args, FilePathArgs, _countof(args) - 1);
+        args[_countof(args) - 1] = 0;
+    }
+    memcpy(page + WCE_TRAMPOLINE_ARG_OFFSET, args, sizeof(args));
+
+    SIZE_T written = 0;
+    if (!WriteProcessMemory(hProcess, trampBase, page, sizeof(page), &written) ||
+        written != sizeof(page))
+    {
+        Logf(hDlg, L"WinCE PE trampoline: WriteProcessMemory(0x%p) failed: %u (written=%llu)",
+            trampBase, GetLastError(), (unsigned long long)written);
+        VirtualFreeEx(hProcess, trampBase, 0, MEM_RELEASE);
+        return NULL;
+    }
+
+    if (!FlushInstructionCache(hProcess, trampBase, WCE_TRAMPOLINE_PAGE_SIZE))
+    {
+        Logf(hDlg, L"WinCE PE trampoline: FlushInstructionCache(0x%p) failed: %u",
+            trampBase, GetLastError());
+        VirtualFreeEx(hProcess, trampBase, 0, MEM_RELEASE);
+        return NULL;
+    }
+
+    Logf(hDlg, L"WinCE PE trampoline: base=0x%p size=0x%X PAGE_EXECUTE_READWRITE",
+        trampBase, WCE_TRAMPOLINE_PAGE_SIZE);
+    Logf(hDlg, L"WinCE PE trampoline: hInstance=0x%p lpCmdLine=0x%p (base+0x%X) nCmdShow=1 realEntry=0x%p (bit0=%u, RVA=0x%X)",
+        remoteBase, (void*)(tramp + WCE_TRAMPOLINE_ARG_OFFSET), WCE_TRAMPOLINE_ARG_OFFSET,
+        (void*)realEntry, (unsigned)(realEntry & 1u), (unsigned)entryRVA);
+    Logf(hDlg, L"WinCE PE trampoline: code=push {r4,lr}; ldr r0,lit; mov r1,#0; ldr r2,lit; mov r3,#1; ldr r4,lit; blx r4; pop {r4,lr}; bx lr; FlushInstructionCache OK");
+
+    return trampBase;
+}
+
+int RunPortableExecutable(HWND hDlg)
+{
+#ifndef IgnoreMainCode
+    WCHAR LogBuf[512] = { };
+    WCHAR SizeBuf[128] = { };
+    TCHAR FilePath[MAX_PATH] = { };
+
+    if (!GetFullPathName(FilePathSafe, MAX_PATH, FilePath, NULL))
+    {
+        DWORD err = GetLastError();
+        Logf(hDlg, L"GetFullPathName failed: %u", err);
+        return err;
+    }
+
+    Logf(hDlg, L"Target: %s", FilePath);
+
+    // Load file
+    HANDLE hFile = CreateFile(
+        FilePath,
+        GENERIC_READ,
+        FILE_SHARE_READ,
+        NULL,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        NULL);
+
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        DWORD err = GetLastError();
+        Logf(hDlg, L"CreateFile failed: %u", err);
+        return err;
+    }
+
+    LARGE_INTEGER fileSizeLi = {};
+    if (!GetFileSizeEx(hFile, &fileSizeLi))
+    {
+        DWORD err = GetLastError();
+        CloseHandle(hFile);
+        Logf(hDlg, L"GetFileSizeEx failed: %u", err);
+        return err;
+    }
+
+    if (fileSizeLi.QuadPart <= 0 || (unsigned long long)fileSizeLi.QuadPart > (std::numeric_limits<SIZE_T>::max)())
+    {
+        CloseHandle(hFile);
+        Logf(hDlg, L"File size invalid or too large");
+        return ERROR_FILE_INVALID;
+    }
+
+    const SIZE_T fLen = (SIZE_T)fileSizeLi.QuadPart;
+    DWORD fRead = 0;
+    std::vector<char> binary;
+    try { binary.resize(fLen); }
+    catch (...) { CloseHandle(hFile); return ERROR_NOT_ENOUGH_MEMORY; }
+
+    StrFormatByteSizeW(hDlg, fLen, SizeBuf, 128);
+    swprintf_s(LogBuf, 512, L"Reading %s...", SizeBuf);
+    SetStatus(hDlg, LogBuf);
+
+    if (!ReadFile(hFile, binary.data(), (DWORD)fLen, &fRead, NULL) || fRead != (DWORD)fLen)
+    {
+        DWORD err = GetLastError();
+        CloseHandle(hFile);
+        Logf(hDlg, L"ReadFile failed or short read: %u (read=%u expected=%u)", err, fRead, (DWORD)fLen);
+        return err ? err : ERROR_READ_FAULT;
+    }
+
+    CloseHandle(hFile);
+
+    SetStatus(hDlg, L"Working with headers...");
+
+    int success = 1, rc = 0;
+    IMAGE_DOS_HEADER* const dos = (IMAGE_DOS_HEADER*)binary.data();
+
+    if (!dos || dos->e_magic != IMAGE_DOS_SIGNATURE)
+    {
+        rc = -2;
+        Logf(hDlg, L"Invalid DOS header signature: 0x%04X", dos ? dos->e_magic : 0);
+        return rc;
+    }
+
+    LogDosHeader(hDlg, dos);
+
+    if ((SIZE_T)dos->e_lfanew >= fLen)
+    {
+        rc = -2;
+        Logf(hDlg, L"e_lfanew out of range: 0x%08X (file len=%llu)", (UINT)dos->e_lfanew, (unsigned long long)fLen);
+        return rc;
+    }
+
+    BYTE* nt_base = (BYTE*)binary.data() + dos->e_lfanew;
+
+    // The fixed part of the NT headers must be inside the file before any
+    // field is dereferenced.
+    if ((SIZE_T)dos->e_lfanew + sizeof(DWORD) + sizeof(IMAGE_FILE_HEADER) + sizeof(WORD) > fLen)
+    {
+        rc = -2;
+        Logf(hDlg, L"NT headers truncated: e_lfanew=0x%08X file len=%llu",
+            (UINT)dos->e_lfanew, (unsigned long long)fLen);
+        return rc;
+    }
+
+    if (((IMAGE_NT_HEADERS*)nt_base)->Signature != IMAGE_NT_SIGNATURE) {
+        rc = -2;
+        Logf(hDlg, L"Invalid NT signature: 0x%08X", ((IMAGE_NT_HEADERS*)nt_base)->Signature);
+        return RunPEResult;
+    }
+
+    bool is64 = (((IMAGE_NT_HEADERS*)nt_base)->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC);
+
+    if ((SIZE_T)dos->e_lfanew + (is64 ? sizeof(IMAGE_NT_HEADERS64) : sizeof(IMAGE_NT_HEADERS32)) > fLen)
+    {
+        rc = -2;
+        Logf(hDlg, L"NT optional header truncated: e_lfanew=0x%08X file len=%llu is64=%d",
+            (UINT)dos->e_lfanew, (unsigned long long)fLen, is64 ? 1 : 0);
+        return rc;
+    }
+    Logf(hDlg, L"NT Headers: Signature=0x%08X Magic=0x%04X (is64=%d)",
+        ((IMAGE_NT_HEADERS*)nt_base)->Signature,
+        ((IMAGE_NT_HEADERS*)nt_base)->OptionalHeader.Magic,
+        is64 ? 1 : 0);
+
+    DWORD entryRVA;
+    SIZE_T sizeOfImage, sizeOfHeaders;
+    PVOID preferredBase;
+    WORD  numberOfSections;
+    WORD  fileCharacteristics;
+    DWORD baseRelocRva, baseRelocSize;
+    PIMAGE_SECTION_HEADER firstSection;
+
+    if (is64) {
+        auto nt = (IMAGE_NT_HEADERS64*)nt_base;
+        LogFileHeader(hDlg, &nt->FileHeader);
+        LogOptionalHeader64(hDlg, &nt->OptionalHeader);
+        entryRVA = nt->OptionalHeader.AddressOfEntryPoint;
+        sizeOfImage = nt->OptionalHeader.SizeOfImage;
+        sizeOfHeaders = nt->OptionalHeader.SizeOfHeaders;
+        preferredBase = (PVOID)(ULONG_PTR)nt->OptionalHeader.ImageBase;
+        numberOfSections = nt->FileHeader.NumberOfSections;
+        fileCharacteristics = nt->FileHeader.Characteristics;
+        baseRelocRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC].VirtualAddress;
+        baseRelocSize = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC].Size;
+        firstSection = IMAGE_FIRST_SECTION(nt);
+    }
+    else {
+        auto nt = (IMAGE_NT_HEADERS32*)nt_base;
+        LogFileHeader(hDlg, &nt->FileHeader);
+        LogOptionalHeader32(hDlg, &nt->OptionalHeader);
+        entryRVA = nt->OptionalHeader.AddressOfEntryPoint;
+        sizeOfImage = nt->OptionalHeader.SizeOfImage;
+        sizeOfHeaders = nt->OptionalHeader.SizeOfHeaders;
+        preferredBase = (PVOID)(ULONG_PTR)nt->OptionalHeader.ImageBase;
+        numberOfSections = nt->FileHeader.NumberOfSections;
+        fileCharacteristics = nt->FileHeader.Characteristics;
+        baseRelocRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC].VirtualAddress;
+        baseRelocSize = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC].Size;
+        firstSection = IMAGE_FIRST_SECTION(nt);
+    }
+
+    const SIZE_T sectionTableOffset = (SIZE_T)((const BYTE*)firstSection - (const BYTE*)binary.data());
+    if (sectionTableOffset > fLen ||
+        (SIZE_T)numberOfSections * sizeof(IMAGE_SECTION_HEADER) > fLen - sectionTableOffset)
+    {
+        Logf(hDlg, L"Section table out of range: offset=0x%llX count=%u file len=%llu",
+            (unsigned long long)sectionTableOffset, (unsigned)numberOfSections,
+            (unsigned long long)fLen);
+        return ERROR_BAD_EXE_FORMAT;
+    }
+
+    LogSections(hDlg, firstSection, numberOfSections);
+
+    const BOOL relocsStripped = (fileCharacteristics & IMAGE_FILE_RELOCS_STRIPPED) != 0;
+    const BOOL relocDirUsable = baseRelocRva != 0 &&
+        baseRelocSize >= sizeof(IMAGE_BASE_RELOCATION) &&
+        ImageRangeValid(baseRelocRva, baseRelocSize, sizeOfImage);
+    const BOOL canRelocate = !relocsStripped && relocDirUsable;
+
+    Logf(hDlg, L"Base relocations: dirRVA=0x%X dirSize=0x%X RELOCS_STRIPPED=%d usable=%d",
+        (unsigned)baseRelocRva, (unsigned)baseRelocSize,
+        relocsStripped ? 1 : 0, canRelocate ? 1 : 0);
+
+    if (!sizeOfImage || !sizeOfHeaders || sizeOfHeaders > sizeOfImage)
+    {
+        Logf(hDlg, L"Invalid image sizes: SizeOfImage=0x%llX SizeOfHeaders=0x%llX",
+            (unsigned long long)sizeOfImage, (unsigned long long)sizeOfHeaders);
+        return ERROR_BAD_EXE_FORMAT;
+    }
+
+    const SIZE_T ntHeaderEnd = (SIZE_T)dos->e_lfanew +
+        (is64 ? sizeof(IMAGE_NT_HEADERS64) : sizeof(IMAGE_NT_HEADERS32));
+    if (sizeOfHeaders < ntHeaderEnd)
+    {
+        Logf(hDlg, L"SizeOfHeaders 0x%llX does not cover the NT headers (end=0x%llX)",
+            (unsigned long long)sizeOfHeaders, (unsigned long long)ntHeaderEnd);
+        return ERROR_BAD_EXE_FORMAT;
+    }
+
+    // Build a contiguous local image at its RVA layout. Base relocations and
+    // the OptionalHeader.ImageBase patch are applied to this buffer before it
+    // is written to the child.
+    SetStatus(hDlg, L"Preparing local image...");
+
+    std::vector<BYTE> image;
+    try { image.assign(sizeOfImage, 0); }
+    catch (...) { Logf(hDlg, L"Out of memory for local image (0x%llX bytes)", (unsigned long long)sizeOfImage); return ERROR_NOT_ENOUGH_MEMORY; }
+
+    const SIZE_T headersInFile = (sizeOfHeaders <= fLen) ? sizeOfHeaders : fLen;
+    if (headersInFile)
+        memcpy(image.data(), binary.data(), headersInFile);
+
+    for (WORD i = 0; i < numberOfSections; ++i)
+    {
+        const PIMAGE_SECTION_HEADER sh = &firstSection[i];
+        if (!sh->SizeOfRawData)
+            continue;
+
+        const ULONGLONG rawEnd = (ULONGLONG)sh->PointerToRawData + sh->SizeOfRawData;
+        const ULONGLONG virtualEnd = (ULONGLONG)sh->VirtualAddress + sh->SizeOfRawData;
+
+        if (rawEnd > (ULONGLONG)fLen || virtualEnd > (ULONGLONG)sizeOfImage)
+        {
+            Logf(hDlg, L"Section %u out of range: raw=0x%X+0x%X (file=0x%llX) va=0x%X+0x%X (image=0x%llX)",
+                (unsigned)i,
+                (unsigned)sh->PointerToRawData, (unsigned)sh->SizeOfRawData, (unsigned long long)fLen,
+                (unsigned)sh->VirtualAddress, (unsigned)sh->SizeOfRawData, (unsigned long long)sizeOfImage);
+            return ERROR_BAD_EXE_FORMAT;
+        }
+
+        memcpy(image.data() + sh->VirtualAddress, binary.data() + sh->PointerToRawData, sh->SizeOfRawData);
+    }
+
+    Logf(hDlg, L"Local image prepared: SizeOfImage=0x%llX SizeOfHeaders=0x%llX headersInFile=0x%llX",
+        (unsigned long long)sizeOfImage, (unsigned long long)sizeOfHeaders, (unsigned long long)headersInFile);
+
+    // Detect Windows CE ARM/THUMB PE32 from the original headers and patch the
+    // local image copy only (localImage == image). The child receives these
+    // bytes through WriteProcessMemory; the file on disk is never modified.
+    BOOL wcePeImage = FALSE;
+    if (!is64)
+    {
+        auto localNt = (IMAGE_NT_HEADERS32*)(image.data() + dos->e_lfanew);
+        wcePeImage = PatchWcePe32Image(hDlg, localNt, image.data(), sizeOfImage);
+    }
+
+    SetStatus(hDlg, L"Launching new instance...");
+
+    STARTUPINFOW startup_info;
+    PROCESS_INFORMATION process_info;
+
+    SecureZeroMemory(&startup_info, sizeof(startup_info));
+    SecureZeroMemory(&process_info, sizeof(process_info));
+    startup_info.cb = sizeof(startup_info);
+
+    WCHAR Args[ARGS_LEN] = { };
+    swprintf_s(Args, ARGS_LEN, L"\"%s\" %s", StubPath, FilePathArgs);
+    DWORD creationFlags = CREATE_SUSPENDED | (DebugTraceChild ? DEBUG_ONLY_THIS_PROCESS : 0);
+    Logf(hDlg, L"CreateProcess: '%s' args='%s' flags=0x%X", StubPath, Args, (unsigned)creationFlags);
+    success = CreateProcessW(StubPath, Args, NULL, NULL, FALSE, creationFlags, NULL, NULL, &startup_info, &process_info);
+
+    if (!success)
+    {
+        DWORD err = GetLastError();
+        Logf(hDlg, L"CreateProcess failed: %u", err);
+        return RunPEResult;
+    }
+
+    Logf(hDlg, L"Child created suspended: PID=%u TID=%u",
+        (unsigned)process_info.dwProcessId, (unsigned)process_info.dwThreadId);
+
+    // Dump the child address space while it is still suspended.
+    LogMemoryMap(hDlg, process_info.hProcess, 0x00000000, 0x02000000);
+    LogMemoryRegion(hDlg, process_info.hProcess, 0x00010000, L"Probe");
+
+    SetStatus(hDlg, L"Allocating context...");
+
+    CONTEXT* const ctx = (CONTEXT*)VirtualAlloc(NULL, sizeof(CONTEXT), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+#if defined(Env64)
+    if (!ctx) { Logf(hDlg, L"VirtualAlloc for CONTEXT failed: %u", GetLastError()); return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, NULL); }
+    ctx->ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+#else
+    if (!ctx) { Logf(hDlg, L"VirtualAlloc for CONTEXT failed: %u", GetLastError()); return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, NULL); }
+    ctx->ContextFlags = CONTEXT_FULL;
+#endif
+
+    SetStatus(hDlg, L"Getting context...");
+
+    success = GetThreadContext(process_info.hThread, ctx);
+    if (!success)
+    {
+        Logf(hDlg, L"GetThreadContext failed: %u", GetLastError());
+        return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx);
+    }
+
+#if defined(EnvARM)
+    Logf(hDlg, L"Initial CONTEXT: R0=0x%08X R1=0x%08X R2=0x%08X R3=0x%08X R11=0x%08X Sp=0x%08X Lr=0x%08X Pc=0x%08X Cpsr=0x%08X",
+        (unsigned)ctx->R0, (unsigned)ctx->R1, (unsigned)ctx->R2, (unsigned)ctx->R3,
+        (unsigned)ctx->R11, (unsigned)ctx->Sp, (unsigned)ctx->Lr, (unsigned)ctx->Pc,
+        (unsigned)ctx->Cpsr);
+#else
+    Logf(hDlg, L"Initial CONTEXT: PEB reg=0x%p Entry reg=0x%p",
+        (void*)ctx->PEB_PTR_REG, (void*)ctx->ENTRY_REG);
+#endif
+
+    // The register pointing at the PEB is not guaranteed to be valid on every
+    // platform (SysArm32 in particular), so ask the kernel and prefer its answer.
+    PROCESS_BASIC_INFORMATION pbi;
+    ULONG pbiLength = 0;
+    SecureZeroMemory(&pbi, sizeof(pbi));
+
+    NTSTATUS pbiStatus = NtQueryInformationProcess(
+        process_info.hProcess,
+        ProcessBasicInformation,
+        &pbi,
+        sizeof(pbi),
+        &pbiLength);
+
+    ULONG_PTR pebBase = (ULONG_PTR)pbi.PebBaseAddress;
+    ULONG_PTR ctxPeb = (ULONG_PTR)ctx->PEB_PTR_REG;
+
+    if (pbiStatus >= 0)
+        Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation): status=0x%08X PEB=0x%08X len=%u",
+            (unsigned)pbiStatus, (unsigned)pebBase, (unsigned)pbiLength);
+    else
+        Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation) failed: status=0x%08X",
+            (unsigned)pbiStatus);
+
+    Logf(hDlg, L"PEB check: ctx->PEB_PTR_REG=0x%08X PebBaseAddress=0x%08X %s",
+        (unsigned)ctxPeb, (unsigned)pebBase,
+        (pbiStatus >= 0 && pebBase == ctxPeb) ? L"(match)" : L"(mismatch)");
+
+    if (pbiStatus < 0 || pebBase == 0)
+    {
+        pebBase = ctxPeb;
+        Logf(hDlg, L"PEB: falling back to ctx->PEB_PTR_REG=0x%08X", (unsigned)pebBase);
+    }
+    else if (pebBase != ctxPeb)
+    {
+        Logf(hDlg, L"PEB: preferring PebBaseAddress=0x%08X over ctx->PEB_PTR_REG=0x%08X",
+            (unsigned)pebBase, (unsigned)ctxPeb);
+    }
+
+    if (!pebBase)
+    {
+        Logf(hDlg, L"PEB address is null; cannot continue");
+        return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+    }
+
+    void* const pebImageBaseField = (void*)(pebBase + PEB_IMAGEBASE_OFF);
+    Logf(hDlg, L"PEB ImageBase field: PEB=0x%08X + 0x%X = 0x%p",
+        (unsigned)pebBase, PEB_IMAGEBASE_OFF, pebImageBaseField);
+
+    ULONG_PTR stubImageBase = 0;
+    SIZE_T pebRead = 0;
+    if (ReadProcessMemory(process_info.hProcess, pebImageBaseField, &stubImageBase, sizeof(stubImageBase), &pebRead))
+    {
+        Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)stubImageBase);
+    }
+    else
+    {
+        Logf(hDlg, L"ReadProcessMemory(PEB ImageBaseAddress) failed: %u", GetLastError());
+    }
+
+#if !defined(Env64)
+    // SysArm32 (WOW64) exposes two PEBs in the child: PEB32 at PebBaseAddress
+    // and PEB64 at PebBaseAddress - 0x1000. The 64-bit loader reads its image
+    // base from PEB64+0x10 (8 bytes), so a stale value there faults after the
+    // stub image is unmapped. Probe and remember the field before touching it.
+    ULONGLONG peb64ImageBase = 0;
+    ULONG_PTR peb64ImageBaseField = 0;
+    BOOL peb64Detected = FALSE;
+
+    if (pebBase >= 0x1000)
+    {
+        peb64ImageBaseField = pebBase - 0x1000 + 0x10;
+        SIZE_T peb64Read = 0;
+        if (ReadProcessMemory(process_info.hProcess, (LPCVOID)peb64ImageBaseField,
+                &peb64ImageBase, sizeof(peb64ImageBase), &peb64Read))
+        {
+            Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX)",
+                (unsigned)peb64ImageBaseField,
+                (unsigned long long)peb64ImageBase,
+                (unsigned long long)stubImageBase);
+
+            if (stubImageBase && (ULONG_PTR)peb64ImageBase == stubImageBase)
+            {
+                peb64Detected = TRUE;
+                Logf(hDlg, L"PEB64 detected: ImageBaseAddress matches the stub image");
+            }
+            else
+            {
+                Logf(hDlg, L"PEB64 not recognised: ImageBaseAddress does not match the stub image");
+            }
+        }
+        else
+        {
+            Logf(hDlg, L"ReadProcessMemory(PEB64 ImageBaseAddress 0x%08X) failed: %u",
+                (unsigned)peb64ImageBaseField, GetLastError());
+        }
+    }
+    else
+    {
+        Logf(hDlg, L"PEB64 probe skipped: PEB32=0x%08X is below 0x1000", (unsigned)pebBase);
+    }
+#endif
+
+    // Remove the stub image only when the target's preferred base actually
+    // collides with the stub image itself. On SysArm32 the stub may live far
+    // away (for example 0x00E30000 while the target prefers 0x00400000), and
+    // 0x00400000 may be occupied by an unrelated MEM_PRIVATE reservation.
+    // Unmapping the stub in that case would only invalidate PEB64 references.
+    BOOL unmapStub = ForceUnmapStub;
+    MEMORY_BASIC_INFORMATION preferredInfo;
+    SecureZeroMemory(&preferredInfo, sizeof(preferredInfo));
+
+    const BOOL preferredQueried =
+        VirtualQueryEx(process_info.hProcess, preferredBase, &preferredInfo, sizeof(preferredInfo)) == sizeof(preferredInfo);
+    const DWORD preferredQueryError = preferredQueried ? 0 : GetLastError();
+
+    ULONGLONG stubSpanStart = 0;
+    SIZE_T stubSpanSize = 0;
+    if (stubImageBase && QueryMappedImageSpan(process_info.hProcess, stubImageBase, &stubSpanStart, &stubSpanSize))
+    {
+        Logf(hDlg, L"Stub image span: 0x%llX-0x%llX (0x%llX bytes)",
+            stubSpanStart, stubSpanStart + stubSpanSize,
+            (unsigned long long)stubSpanSize);
+    }
+    else
+    {
+        Logf(hDlg, L"Stub image span: unavailable");
+    }
+
+    if (unmapStub)
+    {
+        Logf(hDlg, L"ForceUnmapStub is set; unmapping the stub image regardless of the preferred base");
+    }
+    else if (!preferredQueried)
+    {
+        Logf(hDlg, L"VirtualQueryEx(preferred=0x%p) failed: %u; leaving the stub mapped",
+            preferredBase, (unsigned)preferredQueryError);
+    }
+    else
+    {
+        Logf(hDlg, L"Preferred base check: 0x%p State=0x%04X(%-7s) Base=0x%p Size=0x%08X Type=0x%08X(%s) AllocBase=0x%p",
+            preferredBase, (unsigned)preferredInfo.State, MemStateName(preferredInfo.State),
+            (void*)(ULONG_PTR)preferredInfo.BaseAddress, (unsigned)preferredInfo.RegionSize,
+            (unsigned)preferredInfo.Type, MemTypeName(preferredInfo.Type),
+            (void*)(ULONG_PTR)preferredInfo.AllocationBase);
+
+        const BOOL stubAllocation = preferredInfo.State != MEM_FREE &&
+            (ULONG_PTR)preferredInfo.AllocationBase == stubImageBase;
+        const BOOL stubOverlap = stubSpanSize != 0 &&
+            RangesOverlap((ULONGLONG)(ULONG_PTR)preferredBase, sizeOfImage,
+                stubSpanStart, stubSpanStart + stubSpanSize);
+
+        if (preferredInfo.State != MEM_FREE)
+        {
+            if (stubAllocation || stubOverlap)
+            {
+                Logf(hDlg, L"Preferred base 0x%p collides with the stub image; unmapping the stub",
+                    preferredBase);
+                unmapStub = TRUE;
+            }
+            else
+            {
+                Logf(hDlg, L"Preferred base 0x%p is occupied by an unrelated region (Type=0x%08X(%s) AllocBase=0x%p); leaving the stub mapped",
+                    preferredBase, (unsigned)preferredInfo.Type, MemTypeName(preferredInfo.Type),
+                    (void*)(ULONG_PTR)preferredInfo.AllocationBase);
+            }
+        }
+        else if (preferredInfo.RegionSize < sizeOfImage)
+        {
+            if (stubAllocation || stubOverlap)
+            {
+                Logf(hDlg, L"Preferred base 0x%p is free but too small and overlaps the stub image; unmapping the stub",
+                    preferredBase);
+                unmapStub = TRUE;
+            }
+            else
+            {
+                Logf(hDlg, L"Preferred base 0x%p is FREE but only 0x%X bytes (< SizeOfImage 0x%llX); leaving the stub mapped and using the relocation fallback",
+                    preferredBase, (unsigned)preferredInfo.RegionSize,
+                    (unsigned long long)sizeOfImage);
+            }
+        }
+        else
+        {
+            Logf(hDlg, L"Preferred base 0x%p is FREE with 0x%X bytes; skipping NtUnmapViewOfSection(0x%p)",
+                preferredBase, (unsigned)preferredInfo.RegionSize, (void*)stubImageBase);
+        }
+    }
+
+    if (unmapStub && stubImageBase)
+    {
+        NTSTATUS unmapStatus = NtUnmapViewOfSection(process_info.hProcess, (PVOID)stubImageBase);
+        Logf(hDlg, L"NtUnmapViewOfSection(0x%p) status=0x%08X (%s)",
+            (void*)stubImageBase, (unsigned)unmapStatus,
+            unmapStatus >= 0 ? L"success" : L"failure");
+    }
+    else if (!stubImageBase)
+    {
+        Logf(hDlg, L"Stub ImageBaseAddress is null; skipping NtUnmapViewOfSection");
+    }
+
+    const ULONGLONG preferredBase64 = (ULONGLONG)(ULONG_PTR)preferredBase;
+
+    Logf(hDlg, L"Allocating remote image: preferred=0x%p size=0x%llX",
+        preferredBase, (unsigned long long)sizeOfImage);
+    void* remoteBase = VirtualAllocEx(process_info.hProcess, preferredBase, sizeOfImage,
+        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    BOOL usedRelocationFallback = FALSE;
+
+    if (!remoteBase)
+    {
+        const DWORD preferredAllocError = GetLastError();
+        Logf(hDlg, L"VirtualAllocEx(preferred=0x%p) failed: %u",
+            preferredBase, (unsigned)preferredAllocError);
+
+        if (!canRelocate)
+        {
+            Logf(hDlg, L"Preferred base is unavailable and the image cannot be relocated (RELOCS_STRIPPED=%d dirRVA=0x%X dirSize=0x%X)",
+                relocsStripped ? 1 : 0, (unsigned)baseRelocRva, (unsigned)baseRelocSize);
+            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+        }
+
+        Logf(hDlg, L"Falling back to an arbitrary base; base relocations will be applied");
+        remoteBase = VirtualAllocEx(process_info.hProcess, NULL, sizeOfImage,
+            MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (!remoteBase)
+        {
+            Logf(hDlg, L"VirtualAllocEx(fallback) failed: %u", GetLastError());
+            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+        }
+        usedRelocationFallback = TRUE;
+    }
+
+    Logf(hDlg, L"Remote image allocation: MEM_COMMIT|MEM_RESERVE PAGE_EXECUTE_READWRITE (IAT in read-only sections stays writable for the ntdll loader%s)",
+        wcePeImage ? L", WinCE PE" : L"");
+
+    const ULONGLONG remoteBase64 = (ULONGLONG)(ULONG_PTR)remoteBase;
+    Logf(hDlg, L"Remote base: 0x%p (preferred=0x%p, relocationFallback=%d)",
+        remoteBase, preferredBase, usedRelocationFallback ? 1 : 0);
+
+    if (remoteBase64 != preferredBase64)
+    {
+        if (!canRelocate)
+        {
+            Logf(hDlg, L"Remote base differs from the preferred base but the image has no usable base relocations");
+            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+        }
+
+        BaseRelocCounts relocCounts;
+        if (!ApplyBaseRelocations(hDlg, image.data(), sizeOfImage,
+                baseRelocRva, baseRelocSize, preferredBase64, remoteBase64, &relocCounts))
+        {
+            Logf(hDlg, L"Base relocation failed; aborting");
+            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+        }
+    }
+    else
+    {
+        Logf(hDlg, L"Base relocations: not required (remote base matches the preferred base)");
+    }
+
+    // The child loader reads the image base from the PE headers too, so patch
+    // the local copy to the address actually allocated in the child.
+    if (is64)
+    {
+        auto nt = (IMAGE_NT_HEADERS64*)(image.data() + dos->e_lfanew);
+        const ULONGLONG oldBase = nt->OptionalHeader.ImageBase;
+        nt->OptionalHeader.ImageBase = remoteBase64;
+        Logf(hDlg, L"OptionalHeader.ImageBase (PE32+): 0x%llX -> 0x%llX",
+            oldBase, (unsigned long long)remoteBase64);
+    }
+    else
+    {
+        auto nt = (IMAGE_NT_HEADERS32*)(image.data() + dos->e_lfanew);
+        const DWORD oldBase = nt->OptionalHeader.ImageBase;
+        nt->OptionalHeader.ImageBase = (DWORD)remoteBase64;
+        Logf(hDlg, L"OptionalHeader.ImageBase (PE32): 0x%X -> 0x%X",
+            (unsigned)oldBase, (unsigned)(DWORD)remoteBase64);
+    }
+
+    success = WriteProcessMemory(process_info.hProcess, remoteBase, image.data(), sizeOfHeaders, NULL);
+    if (!success) { Logf(hDlg, L"Write headers failed: %u", GetLastError()); return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx); }
+
+    for (WORD i = 0; i < numberOfSections; ++i) {
+        const PIMAGE_SECTION_HEADER sh = &firstSection[i];
+        if (!sh->SizeOfRawData) continue;
+
+        void* const dst = (BYTE*)remoteBase + sh->VirtualAddress;
+        void* const src = image.data() + sh->VirtualAddress;
+
+        success = WriteProcessMemory(process_info.hProcess, dst, src, sh->SizeOfRawData, NULL);
+        if (!success) { Logf(hDlg, L"Section write failed idx=%u: %u", i, GetLastError()); return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx); }
+    }
+
+    if (wcePeImage)
+    {
+        // Keep the whole WinCE image writable/executable. In particular, the
+        // import address table may live in a section whose on-disk
+        // characteristics are read-only (.rdata); ntdll must still be able to
+        // patch it when it resolves imports after ResumeThread.
+        DWORD oldImageProtect = 0;
+        if (VirtualProtectEx(process_info.hProcess, remoteBase, sizeOfImage,
+                PAGE_EXECUTE_READWRITE, &oldImageProtect))
+        {
+            Logf(hDlg, L"WinCE PE IAT support: VirtualProtectEx(0x%p, 0x%X, PAGE_EXECUTE_READWRITE) old=0x%X",
+                remoteBase, (unsigned)sizeOfImage, oldImageProtect);
+        }
+        else
+        {
+            Logf(hDlg, L"WinCE PE IAT support: VirtualProtectEx failed: %u (allocation remains PAGE_EXECUTE_READWRITE)",
+                GetLastError());
+        }
+    }
+
+    // ARM cores cache instructions separately from data; the copy above is only
+    // guaranteed to be visible to the target after an explicit cache flush.
+    if (FlushInstructionCache(process_info.hProcess, remoteBase, sizeOfImage))
+        Logf(hDlg, L"FlushInstructionCache(0x%p, 0x%X): OK", remoteBase, (unsigned)sizeOfImage);
+    else
+        Logf(hDlg, L"FlushInstructionCache failed: %u", GetLastError());
+
+    PVOID newBase = remoteBase;
+    success = WriteProcessMemory(process_info.hProcess, pebImageBaseField, &newBase, sizeof(newBase), NULL);
+    if (!success) { Logf(hDlg, L"Write PEB ImageBase failed: %u", GetLastError()); return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx); }
+    Logf(hDlg, L"PEB ImageBaseAddress updated: 0x%p -> 0x%p",
+        (void*)stubImageBase, remoteBase);
+
+#if !defined(Env64)
+    if (peb64Detected)
+    {
+        if (SkipPeb64Update)
+        {
+            Logf(hDlg, L"PEB64 ImageBaseAddress update skipped by --skip-peb64 (still 0x%llX)",
+                (unsigned long long)peb64ImageBase);
+        }
+        else
+        {
+            ULONGLONG newPeb64Base = (ULONGLONG)(ULONG_PTR)remoteBase;
+            SIZE_T peb64Written = 0;
+            if (WriteProcessMemory(process_info.hProcess, (LPVOID)peb64ImageBaseField,
+                    &newPeb64Base, sizeof(newPeb64Base), &peb64Written))
+            {
+                Logf(hDlg, L"PEB64 ImageBaseAddress updated: 0x%llX -> 0x%llX",
+                    (unsigned long long)peb64ImageBase, (unsigned long long)newPeb64Base);
+            }
+            else
+            {
+                Logf(hDlg, L"WriteProcessMemory(PEB64 ImageBaseAddress 0x%08X) failed: %u",
+                    (unsigned)peb64ImageBaseField, GetLastError());
+            }
+        }
+    }
+    else
+    {
+        Logf(hDlg, L"PEB64 not detected; only PEB32 ImageBaseAddress was updated");
+    }
+#endif
+
+    SetStatus(hDlg, L"Setting thread context...");
+
+    // WinCE images receive the four WinMain arguments through a trampoline.
+    // Ordinary ARMNT PEs keep the direct entry behaviour.
+    PVOID wceTrampoline = NULL;
+    if (wcePeImage)
+    {
+        wceTrampoline = PrepareWceEntryTrampoline(hDlg, process_info.hProcess,
+            remoteBase, entryRVA);
+        if (!wceTrampoline)
+            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+    }
+
+    DWORD_PTR previousEntry = (DWORD_PTR)ctx->ENTRY_REG;
+    ctx->ENTRY_REG = wceTrampoline
+        ? (DWORD_PTR)wceTrampoline
+        : (DWORD_PTR)remoteBase + entryRVA;
+    Logf(hDlg, L"Entry: ENTRY_REG (R0 on ARMNT) 0x%p -> 0x%p (bit0=%u, RVA=0x%X%s)",
+        (void*)previousEntry, (void*)ctx->ENTRY_REG,
+        (unsigned)(ctx->ENTRY_REG & 1), (unsigned)entryRVA,
+        wceTrampoline ? L", WinCE trampoline" : L", direct");
+
+    success = SetThreadContext(process_info.hThread, ctx);
+    if (!success)
+    {
+        Logf(hDlg, L"SetThreadContext failed: %u", GetLastError());
+        return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx);
+    }
+
+    SetStatus(hDlg, L"Finalizing...");
+    DWORD suspendCount = ResumeThread(process_info.hThread);
+    if (suspendCount == (DWORD)-1)
+    {
+        Logf(hDlg, L"ResumeThread failed: %u", GetLastError());
+        return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+    }
+    Logf(hDlg, L"ResumeThread: previous suspend count=%u", (unsigned)suspendCount);
+
+    if (DebugTraceChild)
+        TraceChildDebugEvents(hDlg, process_info.hProcess);
+
+    // In console mode there is no checkbox, so always wait for the child.
+    BOOL waitForExit = hDlg
+        ? (SendMessage(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), BM_GETCHECK, 0, 0) == BST_CHECKED)
+        : TRUE;
+
+    if (waitForExit)
+    {
+        SetStatus(hDlg, L"Waiting for target exit...");
+        DWORD waitResult = WaitForSingleObject(process_info.hProcess, INFINITE);
+        if (waitResult == WAIT_OBJECT_0)
+        {
+            DWORD exitCode = 0;
+            if (GetExitCodeProcess(process_info.hProcess, &exitCode))
+                Logf(hDlg, L"Target exited with code: %u (0x%08X)", exitCode, exitCode);
+            else
+                Logf(hDlg, L"GetExitCodeProcess failed: %u", GetLastError());
+        }
+        else
+        {
+            Logf(hDlg, L"WaitForSingleObject returned 0x%08X: %u", waitResult, GetLastError());
+        }
+    }
+
+    if (ctx)
+        VirtualFree(ctx, 0, MEM_RELEASE);
+    if (process_info.hThread && process_info.hThread != INVALID_HANDLE_VALUE)
+        CloseHandle(process_info.hThread);
+    if (process_info.hProcess && process_info.hProcess != INVALID_HANDLE_VALUE)
+        CloseHandle(process_info.hProcess);
+
+    return RunPEResult;
+#else
+    MessageBox(0, L"Platform unsupported: returning -1", L"PELauncher", 0);
+    return -1;
+#endif
+}
+
