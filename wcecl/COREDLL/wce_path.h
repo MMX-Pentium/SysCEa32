@@ -19,6 +19,11 @@ std::wstring WceTranslatePath(LPCWSTR path);
 // or DLL (Machine == 0x01C0 or 0x01C2, or Subsystem == 9).
 BOOL WceIsWinCePeFile(LPCWSTR path, BOOL* outIsDll = NULL);
 
+// Return TRUE if the DLL basename is one of WCECL's built-in ARMNT runtime shims
+// (coredll, commctrl, aygshell, gx, ws2, winsock, toolhelp) that must never be
+// shadowed by copies placed in <targetDir> or <WCECL_ROOT>\Windows.
+BOOL WceIsBuiltInShimDll(LPCWSTR name);
+
 // Resolve a bare filename or WinCE path to an existing file (checking translated
 // path first, then target exe directory).
 std::wstring WceResolveExistingFile(LPCWSTR path, LPCWSTR defaultExt = NULL);

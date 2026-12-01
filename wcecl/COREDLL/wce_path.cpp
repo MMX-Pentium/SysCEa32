@@ -432,6 +432,21 @@ static bool RvaToFileOffset(const IMAGE_SECTION_HEADER* secs, WORD numSecs, DWOR
 	return false;
 }
 
+BOOL WceIsBuiltInShimDll(LPCWSTR name)
+{
+	if (!name || !name[0])
+		return FALSE;
+	std::wstring base = BaseNameOf(name);
+	for (WCHAR& c : base) c = towlower(c);
+	return (base == L"coredll.dll"  || base == L"coredll"  ||
+	        base == L"commctrl.dll" || base == L"commctrl" ||
+	        base == L"aygshell.dll" || base == L"aygshell" ||
+	        base == L"gx.dll"       || base == L"gx"       ||
+	        base == L"ws2.dll"      || base == L"ws2"      ||
+	        base == L"winsock.dll"  || base == L"winsock"  ||
+	        base == L"toolhelp.dll" || base == L"toolhelp") ? TRUE : FALSE;
+}
+
 static bool PatchWinCeDllRecursive(
 	const std::wstring& srcPath,
 	const std::wstring& cacheDir,
@@ -441,10 +456,7 @@ static bool PatchWinCeDllRecursive(
 	std::wstring base = BaseNameOf(srcPath);
 	std::wstring key = base;
 	for (WCHAR& c : key) c = towlower(c);
-	if (key == L"coredll.dll" || key == L"commctrl.dll" ||
-		key == L"aygshell.dll" || key == L"gx.dll" ||
-		key == L"ws2.dll" || key == L"winsock.dll" ||
-		key == L"toolhelp.dll")
+	if (WceIsBuiltInShimDll(base.c_str()))
 	{
 		return false;
 	}

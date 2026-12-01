@@ -1130,8 +1130,21 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 	if (!lpLibFileName || !lpLibFileName[0])
 		return NULL;
 
-	// If a bundled WinCE ARMv4/ARMv4I DLL exists at the resolved path, patch it into
-	// the per-process shadow cache so ARMNT ntdll can load it natively.
+	// 1. Never shadow built-in WCECL ARMNT runtime shims (COREDLL, commctrl, aygshell,
+	//    gx, ws2, winsock, toolhelp) with stale or WinCE copies located in <targetDir>
+	//    or <WCECL_ROOT>\Windows. Always load by basename so the active WCECL shim is reused.
+	if (WceIsBuiltInShimDll(lpLibFileName))
+	{
+		LPCWSTR slash1 = wcsrchr(lpLibFileName, L'\\');
+		LPCWSTR slash2 = wcsrchr(lpLibFileName, L'/');
+		LPCWSTR base = lpLibFileName;
+		if (slash1 && slash1 + 1 > base) base = slash1 + 1;
+		if (slash2 && slash2 + 1 > base) base = slash2 + 1;
+		return ::LoadLibraryW(base);
+	}
+
+	// 2. If a bundled WinCE ARMv4/ARMv4I DLL exists at the resolved path, patch it into
+	//    the per-process shadow cache so ARMNT ntdll can load it natively.
 	std::wstring resolved = WceResolveExistingFile(lpLibFileName, L".dll");
 	if (!resolved.empty() && WceIsWinCePeFile(resolved.c_str()))
 	{
@@ -1149,27 +1162,26 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 		}
 	}
 
-	// If resolved points to an existing native ARMNT DLL (in <targetDir> or <WCECL_ROOT>\Windows),
-	// load it directly.
-	if (!resolved.empty())
-	{
-		HMODULE hMod = ::LoadLibraryW(resolved.c_str());
-		if (hMod)
-			return hMod;
-	}
-
-	// Bare DLL names (no path separator/colon) must use the standard Windows loader search path
-	// (WCECL shim directory / AddDllDirectory / System32) rather than being prefixed with targetDir.
+	// 3. Bare DLL names (no path separator/colon): prefer the standard Windows loader
+	//    search path first (already-loaded modules, WCECL shim dir, System32), then fall
+	//    back to an existing resolved host path if any.
 	const bool isBareName = (wcspbrk(lpLibFileName, L"\\/:") == NULL);
 	if (isBareName)
-		return ::LoadLibraryW(lpLibFileName);
+	{
+		HMODULE hMod = ::LoadLibraryW(lpLibFileName);
+		if (!hMod && !resolved.empty())
+			hMod = ::LoadLibraryW(resolved.c_str());
+		return hMod;
+	}
 
+	// 4. Explicit paths: load via VFS-translated path (falling back to resolved with .dll).
 	std::wstring translated = WceTranslatePath(lpLibFileName);
 	HMODULE hMod = ::LoadLibraryW(translated.empty() ? lpLibFileName : translated.c_str());
+	if (!hMod && !resolved.empty() && resolved != translated)
+		hMod = ::LoadLibraryW(resolved.c_str());
 	if (!hMod)
 	{
-		// Fallback for explicit "\Windows\<shim>.dll" referencing built-in WCECL shims
-		// (e.g. \Windows\coredll.dll, \Windows\aygshell.dll) that live next to pelauncher.
+		// Fallback for explicit "\Windows\<dll>" referencing system/WCECL DLLs.
 		if ((_wcsnicmp(lpLibFileName, L"\\Windows\\", 9) == 0 || _wcsnicmp(lpLibFileName, L"/Windows/", 9) == 0) &&
 			wcspbrk(lpLibFileName + 9, L"\\/:") == NULL && lpLibFileName[9] != L'\0')
 		{
