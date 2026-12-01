@@ -465,7 +465,7 @@ EXPORTS
     wcstok @77
     _wtol @78
     Random @80
-    GlobalMemoryStatus @88
+    GlobalMemoryStatus = GlobalMemoryStatus_WCECL @88
     CreateDIBSection @90
     EqualRgn @91
     CreateAcceleratorTableW @92

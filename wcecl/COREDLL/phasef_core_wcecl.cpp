@@ -24,6 +24,34 @@ extern "C" {
 extern const double _HUGE_wcecl = HUGE_VAL;
 
 // ---------------------------------------------------------------------------
+// GlobalMemoryStatus (@88): clamp 4GB+ host values to 512MB so WinCE apps
+// casting dwAvailPhys/dwTotalPhys to signed 32-bit int do not see -1 (OOM).
+// ---------------------------------------------------------------------------
+void WINAPI GlobalMemoryStatus_WCECL(LPMEMORYSTATUS lpBuffer)
+{
+    if (!lpBuffer)
+        return;
+    MEMORYSTATUSEX ex = {};
+    ex.dwLength = sizeof(ex);
+    if (::GlobalMemoryStatusEx(&ex))
+    {
+        constexpr DWORDLONG kCap = 512ULL * 1024ULL * 1024ULL;
+        lpBuffer->dwLength = sizeof(MEMORYSTATUS);
+        lpBuffer->dwMemoryLoad = ex.dwMemoryLoad;
+        lpBuffer->dwTotalPhys = static_cast<DWORD>(ex.ullTotalPhys < kCap ? ex.ullTotalPhys : kCap);
+        lpBuffer->dwAvailPhys = static_cast<DWORD>(ex.ullAvailPhys < kCap ? ex.ullAvailPhys : kCap);
+        lpBuffer->dwTotalPageFile = static_cast<DWORD>(ex.ullTotalPageFile < kCap ? ex.ullTotalPageFile : kCap);
+        lpBuffer->dwAvailPageFile = static_cast<DWORD>(ex.ullAvailPageFile < kCap ? ex.ullAvailPageFile : kCap);
+        lpBuffer->dwTotalVirtual = static_cast<DWORD>(ex.ullTotalVirtual < 0x7FFF0000ULL ? ex.ullTotalVirtual : 0x7FFF0000ULL);
+        lpBuffer->dwAvailVirtual = static_cast<DWORD>(ex.ullAvailVirtual < 0x7FFF0000ULL ? ex.ullAvailVirtual : 0x7FFF0000ULL);
+    }
+    else
+    {
+        ::GlobalMemoryStatus(lpBuffer);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // docviewer.exe (W97READER.dll) & GDI / Charset / HAL APIs
 // ---------------------------------------------------------------------------
 BOOL WINAPI TranslateCharsetInfo_WCECL(DWORD* lpSrc, LPCHARSETINFO lpCs, DWORD dwFlags)

@@ -777,8 +777,10 @@ HLOCAL WINAPI LocalReAlloc_WCECL(
 	UINT cbBytes,
 	UINT fuFlags)
 {
-	auto result = LocalReAlloc(hMem, cbBytes, fuFlags);
-	return result;
+	// WinCE LocalAlloc blocks are always fixed pointers; desktop LocalReAlloc needs
+	// LMEM_MOVEABLE to relocate a fixed block and ignores unsupported WinCE flags.
+	UINT desktopFlags = fuFlags & (LMEM_MOVEABLE | LMEM_ZEROINIT);
+	return ::LocalReAlloc(hMem, cbBytes, desktopFlags);
 }
 
 DWORD WINAPI GetFileAttributesW_WCECL(LPCWSTR lpFileName)
@@ -1144,8 +1146,11 @@ HLOCAL WINAPI LocalAlloc_WCECL(
 	UINT fuFlags,
 	UINT cbBytes)
 {
-	auto result = ::LocalAlloc(fuFlags, cbBytes);
-	return result;
+	// WinCE has no moveable heap handles (LocalLock is a no-op macro); passing
+	// LMEM_MOVEABLE to desktop LocalAlloc returns a handle-table entry instead of
+	// a direct pointer and crashes WinCE code. Always allocate LMEM_FIXED.
+	UINT desktopFlags = fuFlags & LMEM_ZEROINIT;
+	return ::LocalAlloc(desktopFlags, cbBytes);
 }
 
 HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)

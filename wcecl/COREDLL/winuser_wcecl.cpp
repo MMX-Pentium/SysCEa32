@@ -877,7 +877,21 @@ BOOL WINAPI TransparentBlt_WCECL(
 	int hSrc,
 	UINT crTransparent)
 {
-	return TransparentBlt(
+	// WinCE TransparentImage (@906) accepts either an HDC or an HBITMAP for hSrc.
+	if (hdcSrc && ::GetObjectType(hdcSrc) == OBJ_BITMAP)
+	{
+		HDC hMem = ::CreateCompatibleDC(hdcDest);
+		if (!hMem)
+			return FALSE;
+		HGDIOBJ hOld = ::SelectObject(hMem, reinterpret_cast<HGDIOBJ>(hdcSrc));
+		BOOL ok = ::TransparentBlt(
+			hdcDest, xoriginDest, yoriginDest, wDest, hDest,
+			hMem, xoriginSrc, yoriginSrc, wSrc, hSrc, crTransparent);
+		::SelectObject(hMem, hOld);
+		::DeleteDC(hMem);
+		return ok;
+	}
+	return ::TransparentBlt(
 		hdcDest,
 		xoriginDest,
 		yoriginDest,
