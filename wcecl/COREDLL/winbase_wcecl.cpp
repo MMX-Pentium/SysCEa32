@@ -1,5 +1,19 @@
 // winbase_wcecl.cpp : wce/winbase.h functions
 #include "stdafx.h"
+#include "a32_veh_wcecl.h"
+#include <vector>
+
+static inline HANDLE NormalizeWceThreadHandle(HANDLE hThread)
+{
+	// WinCE GetCurrentThread() is inlined to pseudo-handle 0x41.
+	return (hThread == (HANDLE)0x41) ? ::GetCurrentThread() : hThread;
+}
+
+static inline HANDLE NormalizeWceProcessHandle(HANDLE hProcess)
+{
+	// WinCE GetCurrentProcess() is inlined to pseudo-handle 0x42.
+	return (hProcess == (HANDLE)0x42) ? ::GetCurrentProcess() : hProcess;
+}
 
 // Functions
 BOOL SystemTimeToFileTime_WCECL(
@@ -61,8 +75,13 @@ int WINAPI LoadStringW_WCECL(
 	LPWSTR lpBuffer,
 	int nBufferMax)
 {
-	auto result = ::LoadStringW(NULL, uID, lpBuffer, nBufferMax);
-	Assert32Failed(result == NULL, LoadStringW_WCECL);
+	int result = ::LoadStringW(hInstance, uID, lpBuffer, nBufferMax);
+	if (result == 0 && hInstance != NULL)
+	{
+		HMODULE hSelf = ::GetModuleHandleW(NULL);
+		if (hInstance != hSelf)
+			result = ::LoadStringW(hSelf, uID, lpBuffer, nBufferMax);
+	}
 	return result;
 }
 
@@ -110,8 +129,13 @@ HRSRC WINAPI FindResourceW_WCECL(
 	LPCWSTR lpName,
 	LPCWSTR lpType)
 {
-	auto result = FindResourceW(NULL, lpName, lpType);
-	Assert32Failed(result == NULL, FindResourceW_WCECL);
+	HRSRC result = ::FindResourceW(hModule, lpName, lpType);
+	if (!result && hModule != NULL)
+	{
+		HMODULE hSelf = ::GetModuleHandleW(NULL);
+		if (hModule != hSelf)
+			result = ::FindResourceW(hSelf, lpName, lpType);
+	}
 	return result;
 }
 
@@ -125,8 +149,13 @@ HGLOBAL WINAPI LoadResource_WCECL(
 	HMODULE hModule,
 	HRSRC hResInfo)
 {
-	auto result = LoadResource(NULL, hResInfo);
-	Assert32Failed(result == NULL, LoadResource_WCECL);
+	HGLOBAL result = ::LoadResource(hModule, hResInfo);
+	if (!result && hModule != NULL)
+	{
+		HMODULE hSelf = ::GetModuleHandleW(NULL);
+		if (hModule != hSelf)
+			result = ::LoadResource(hSelf, hResInfo);
+	}
 	return result;
 }
 
@@ -139,12 +168,7 @@ DWORD WINAPI FormatMessageW_WCECL(
 	DWORD nSize,
 	va_list* Arguments)
 {
-	BOOL FormatMessageW_Fixed = FALSE;
-	Assert32(FormatMessageW_Fixed == TRUE);
-
-	// fix me
-	auto result = FormatMessageW(dwFlags, lpSource, dwMessageId, dwLanguageId, lpBuffer, nSize, Arguments);
-	return result;
+	return ::FormatMessageW(dwFlags, lpSource, dwMessageId, dwLanguageId, lpBuffer, nSize, Arguments);
 }
 
 HLOCAL WINAPI LocalFree_WCECL(HLOCAL hMem)
@@ -171,23 +195,63 @@ BOOL WINAPI CreateProcessW_WCECL(
 	LPSTARTUPINFO psiStartInfo,
 	LPPROCESS_INFORMATION pProcInfo)
 {
-	std::wstring commandLine = std::wstring(pszImageName) + L" " + std::wstring(pszCmdLine);
-	wchar_t* commandLineCString = new wchar_t[commandLine.length() + 1];
-	wcscpy(commandLineCString, commandLine.c_str());
+	std::wstring cmd;
+	if (pszImageName && pszImageName[0])
+	{
+		if (wcschr(pszImageName, L' ') != NULL)
+		{
+			cmd.push_back(L'"');
+			cmd.append(pszImageName);
+			cmd.push_back(L'"');
+		}
+		else
+		{
+			cmd.append(pszImageName);
+		}
+		if (pszCmdLine && pszCmdLine[0])
+		{
+			cmd.push_back(L' ');
+			cmd.append(pszCmdLine);
+		}
+	}
+	else if (pszCmdLine && pszCmdLine[0])
+	{
+		cmd.append(pszCmdLine);
+	}
 
-	auto result = CreateProcessW(
+	std::vector<WCHAR> mutableCmd;
+	LPWSTR lpCmdArg = NULL;
+	if (!cmd.empty())
+	{
+		mutableCmd.assign(cmd.begin(), cmd.end());
+		mutableCmd.push_back(L'\0');
+		lpCmdArg = mutableCmd.data();
+	}
+
+	STARTUPINFOW defaultSi = { };
+	defaultSi.cb = sizeof(defaultSi);
+	LPSTARTUPINFOW si = psiStartInfo ? psiStartInfo : &defaultSi;
+
+	PROCESS_INFORMATION localPi = { };
+	LPPROCESS_INFORMATION pi = pProcInfo ? pProcInfo : &localPi;
+
+	BOOL result = ::CreateProcessW(
 		pszImageName,
-		commandLineCString,
+		lpCmdArg,
 		psaProcess,
 		psaThread,
 		fInheritHandles,
 		fdwCreate,
 		pvEnvironment,
 		pszCurDir,
-		psiStartInfo,
-		pProcInfo);
+		si,
+		pi);
 
-	Assert32Failed(result == NULL, CreateProcessW_WCECL);
+	if (result && !pProcInfo)
+	{
+		if (localPi.hThread) CloseHandle(localPi.hThread);
+		if (localPi.hProcess) CloseHandle(localPi.hProcess);
+	}
 
 	return result;
 }
@@ -248,24 +312,107 @@ HANDLE WINAPI CreateEventW_WCECL(
 
 LPVOID WINAPI TlsGetValue_WCECL(DWORD dwTlsIndex)
 {
-	auto result = TlsGetValue(dwTlsIndex);
-	return result;
+	return WceTlsGetValue(dwTlsIndex);
 }
 
 BOOL WINAPI TlsSetValue_WCECL(
 	DWORD dwTlsIndex,
 	LPVOID lpvTlsValue)
 {
-	auto result = TlsSetValue(dwTlsIndex, lpvTlsValue);
-	return result;
+	return WceTlsSetValue(dwTlsIndex, lpvTlsValue);
 }
 
 BOOL WINAPI SetThreadPriority_WCECL(
 	HANDLE hThread,
 	int nPriority)
 {
-	auto result = SetThreadPriority(hThread, nPriority);
-	return result;
+	return ::SetThreadPriority(NormalizeWceThreadHandle(hThread), nPriority);
+}
+
+int WINAPI GetThreadPriority_WCECL(HANDLE hThread)
+{
+	return ::GetThreadPriority(NormalizeWceThreadHandle(hThread));
+}
+
+DWORD WINAPI SuspendThread_WCECL(HANDLE hThread)
+{
+	return ::SuspendThread(NormalizeWceThreadHandle(hThread));
+}
+
+DWORD WINAPI ResumeThread_WCECL(HANDLE hThread)
+{
+	return ::ResumeThread(NormalizeWceThreadHandle(hThread));
+}
+
+BOOL WINAPI GetExitCodeThread_WCECL(HANDLE hThread, LPDWORD lpExitCode)
+{
+	return ::GetExitCodeThread(NormalizeWceThreadHandle(hThread), lpExitCode);
+}
+
+BOOL WINAPI GetThreadTimes_WCECL(
+	HANDLE hThread,
+	LPFILETIME lpCreationTime,
+	LPFILETIME lpExitTime,
+	LPFILETIME lpKernelTime,
+	LPFILETIME lpUserTime)
+{
+	return ::GetThreadTimes(
+		NormalizeWceThreadHandle(hThread),
+		lpCreationTime,
+		lpExitTime,
+		lpKernelTime,
+		lpUserTime);
+}
+
+BOOL WINAPI GetThreadContext_WCECL(HANDLE hThread, LPCONTEXT lpContext)
+{
+	return ::GetThreadContext(NormalizeWceThreadHandle(hThread), lpContext);
+}
+
+BOOL WINAPI SetThreadContext_WCECL(HANDLE hThread, CONST CONTEXT* lpContext)
+{
+	return ::SetThreadContext(NormalizeWceThreadHandle(hThread), lpContext);
+}
+
+BOOL WINAPI ReadProcessMemory_WCECL(
+	HANDLE hProcess,
+	LPCVOID lpBaseAddress,
+	LPVOID lpBuffer,
+	SIZE_T nSize,
+	SIZE_T* lpNumberOfBytesRead)
+{
+	return ::ReadProcessMemory(
+		NormalizeWceProcessHandle(hProcess),
+		lpBaseAddress,
+		lpBuffer,
+		nSize,
+		lpNumberOfBytesRead);
+}
+
+BOOL WINAPI WriteProcessMemory_WCECL(
+	HANDLE hProcess,
+	LPVOID lpBaseAddress,
+	LPCVOID lpBuffer,
+	SIZE_T nSize,
+	SIZE_T* lpNumberOfBytesWritten)
+{
+	return ::WriteProcessMemory(
+		NormalizeWceProcessHandle(hProcess),
+		lpBaseAddress,
+		lpBuffer,
+		nSize,
+		lpNumberOfBytesWritten);
+}
+
+BOOL WINAPI FlushInstructionCache_WCECL(
+	HANDLE hProcess,
+	LPCVOID lpBaseAddress,
+	SIZE_T dwSize)
+{
+	return ::FlushInstructionCache(
+		NormalizeWceProcessHandle(hProcess),
+		lpBaseAddress,
+		dwSize);
 }
 
 HANDLE WINAPI OpenProcess_WCECL(
@@ -289,8 +436,7 @@ BOOL WINAPI GetExitCodeProcess_WCECL(
 	HANDLE hProcess,
 	LPDWORD lpExitCode)
 {
-	auto result = GetExitCodeProcess(hProcess, lpExitCode);
-	return result;
+	return ::GetExitCodeProcess(NormalizeWceProcessHandle(hProcess), lpExitCode);
 }
 
 LONG WINAPI CompareFileTime_WCECL(const FILETIME* lpft1, const FILETIME* lpft2)
@@ -463,22 +609,24 @@ HMODULE WINAPI GetModuleHandleW_WCECL(LPCWSTR lpModuleName)
 	return result;
 }
 
-std::string WStringToString(const std::wstring& s)
-{
-	std::string temp(s.length(), ' ');
-	std::copy(s.begin(), s.end(), temp.begin());
-	return temp;
-}
-
 FARPROC WINAPI GetProcAddressW_WCECL(
 	HMODULE hModule,
 	LPCWSTR lpProcName)
 {
-	std::string narrow_str(WStringToString(lpProcName));
-	LPCSTR win_str = narrow_str.c_str();
+	if (!lpProcName)
+		return NULL;
+	// WinCE frequently resolves DLL exports by ordinal via MAKEINTRESOURCEW(ord).
+	if (IS_INTRESOURCE(lpProcName))
+	{
+		return ::GetProcAddress(hModule, reinterpret_cast<LPCSTR>(lpProcName));
+	}
 
-	auto result = GetProcAddress(hModule, win_str);
-	return result;
+	int needed = ::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, NULL, 0, NULL, NULL);
+	if (needed <= 0)
+		return NULL;
+	std::string narrow(static_cast<size_t>(needed), '\0');
+	::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, &narrow[0], needed, NULL, NULL);
+	return ::GetProcAddress(hModule, narrow.c_str());
 }
 
 BOOL WINAPI DeviceIoControl_WCECL(
@@ -522,8 +670,7 @@ BOOL WINAPI TerminateThread_WCECL(
 	HANDLE hThread,
 	DWORD dwExitCode)
 {
-	auto result = TerminateThread(hThread, dwExitCode);
-	return result;
+	return ::TerminateThread(NormalizeWceThreadHandle(hThread), dwExitCode);
 }
 
 HANDLE WINAPI CreateThread_WCECL(
@@ -588,18 +735,12 @@ BOOL WINAPI TerminateProcess_WCECL(
 	HANDLE hProcess,
 	DWORD uExitCode)
 {
-	/* GetCurrentProcess() seems to be inlined to 0x42 for WinCE */
-	if (hProcess == (HANDLE)0x42)
-	{
-		hProcess = GetCurrentProcess();
-	}
-	auto result = ::TerminateProcess(hProcess, uExitCode);
-	return result;
+	return ::TerminateProcess(NormalizeWceProcessHandle(hProcess), uExitCode);
 }
 
 int WINAPI MulDiv_WCECL(int nNumber, int nNumerator, int nDenominator)
 {
-	return MulDiv(nNumber, nNumber, nDenominator);
+	return ::MulDiv(nNumber, nNumerator, nDenominator);
 }
 
 ATOM WINAPI GlobalAddAtomW_WCECL(LPCWSTR lpString)

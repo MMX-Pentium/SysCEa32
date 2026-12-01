@@ -11,4 +11,12 @@ int EnumFontFamiliesW_WCECL(
 	return result;
 }
 
-Stub(GetMouseMovePoints_WCECL);
+BOOL WINAPI GetMouseMovePoints_WCECL(PPOINT pptBuf, UINT nBufPoints, PUINT pnPointsRetrieved)
+{
+	(void)pptBuf;
+	(void)nBufPoints;
+	if (pnPointsRetrieved)
+		*pnPointsRetrieved = 0;
+	SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+	return FALSE;
+}

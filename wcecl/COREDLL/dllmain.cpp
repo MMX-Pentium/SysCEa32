@@ -189,9 +189,12 @@ BOOL __stdcall DllMain(HMODULE hModule,
 		break;
 	};
 	case DLL_THREAD_ATTACH:
+		break;
 	case DLL_THREAD_DETACH:
+		WceA32VehThreadDetach();
 		break;
 	case DLL_PROCESS_DETACH:
+		WceA32VehThreadDetach();
 		if (g_wceA32VehHandle)
 		{
 			RemoveVectoredExceptionHandler(g_wceA32VehHandle);

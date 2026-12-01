@@ -42,7 +42,7 @@ static BOOL WceclConsoleClearScreen(
 	screenInfo.dwCursorPosition.X = 0;
 	screenInfo.dwCursorPosition.Y = 0;
 
-	SetConsoleCursorPosition(hDevice, screenInfo.dwCursorPosition);
+	return SetConsoleCursorPosition(hDevice, screenInfo.dwCursorPosition);
 }
 
 static DWORD GetWin32ConsoleModeFromWce(DWORD wceConsoleMode)
@@ -192,16 +192,15 @@ BOOL WceclConsoleSetControlHandler(PHANDLER_ROUTINE* pInBuffer, DWORD nInBufSize
 		SetLastError(ERROR_INSUFFICIENT_BUFFER);
 		return FALSE;
 	}
-	return SetConsoleCtrlHandler(*pInBuffer, FALSE);
+	return SetConsoleCtrlHandler(*pInBuffer, TRUE);
 }
 
 BOOL __stdcall WceclConsoleSignalControlEvent(DWORD ctrlType)
 {
+	(void)ctrlType;
 	if (ControlEvent != NULL)
 	{
 		SetEvent(ControlEvent);
-
-		/* TODO: what should this return? */
 		return TRUE;
 	}
 	return FALSE;
@@ -215,7 +214,7 @@ BOOL WceclConsoleSetControlEvent(HANDLE* pInBuffer, DWORD nInBufSize)
 		return FALSE;
 	}
 	ControlEvent = *pInBuffer;
-	return SetConsoleCtrlHandler(WceclConsoleSignalControlEvent, FALSE);
+	return SetConsoleCtrlHandler(WceclConsoleSignalControlEvent, TRUE);
 }
 BOOL WceclConsoleIoControl(
 	HANDLE hDevice,
@@ -265,7 +264,7 @@ FILE* WINAPI _getstdfilex_WCECL(DWORD type)
 	case 2:
 		return stderr;
 	default:
-		Assert32(FALSE);
+		SetLastError(ERROR_INVALID_PARAMETER);
 		return NULL;
 	}
 }
@@ -274,7 +273,8 @@ BOOL WINAPI SetStdioPathW_WCECL(
 	DWORD id,
 	PWSTR pwszPath)
 {
-	/* TODO: test */
+	if (!pwszPath)
+		return FALSE;
 	switch (id)
 	{
 	case 0:
@@ -284,8 +284,8 @@ BOOL WINAPI SetStdioPathW_WCECL(
 	case 2:
 		return (_wfreopen(pwszPath, L"w", stderr) != NULL);
 	default:
-		Assert32(FALSE);
-		return NULL;
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
 	}
 }
 
@@ -358,8 +358,6 @@ static BOOL WceclAllocateStdio()
 		bConsoleAllocated = FALSE;
 	}
 
-	assert(hOldStdErr == NULL || hOldStdIn == NULL || hOldStdOut == NULL);
-
 	if (hOldStdIn == NULL)
 	{
 		if (freopen("CONIN$", "r", stdin) == NULL)
@@ -369,14 +367,14 @@ static BOOL WceclAllocateStdio()
 	}
 	if (hOldStdOut == NULL)
 	{
-		if(freopen("CONOUT$", "w", stdout) == NULL)
+		if (freopen("CONOUT$", "w", stdout) == NULL)
 		{
 			goto CLEANUP;
 		}
 	}
 	if (hOldStdErr == NULL)
 	{
-		if(freopen("CONERR$", "w", stderr) == NULL)
+		if (freopen("CONOUT$", "w", stderr) == NULL)
 		{
 			goto CLEANUP;
 		}
@@ -395,19 +393,20 @@ CLEANUP:
    used. */
 HANDLE WceclTryGetOrAllocStdHandle(FILE* file)
 {
-	HANDLE hFile;
+	HANDLE hFile = NULL;
 
 	if (WceclTryGetStdHandle(file, &hFile) == FALSE)
 	{
 		return NULL;
 	}
 
-	if (hFile == NULL)
+	if (hFile == NULL || hFile == INVALID_HANDLE_VALUE)
 	{
 		if (WceclAllocateStdio() == FALSE)
 		{
-			return FALSE;
+			return NULL;
 		}
+		WceclTryGetStdHandle(file, &hFile);
 	}
 
 	return hFile;

@@ -10,3 +10,12 @@
 // convention are identical, and the WINAPI macro in stdafx.h is deliberately
 // not used here (it is redefined to __cdecl for WinCE API compatibility).
 LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS ExceptionInfo);
+
+// Unified WinCE 64-slot per-thread TLS helpers shared between KDataStruct
+// (0xFFFFC800 offset 0x00 lpvTls) and COREDLL TlsCall/TlsGetValue/TlsSetValue.
+DWORD* WceGetThreadTlsArray();
+DWORD WceTlsAlloc();
+BOOL WceTlsFree(DWORD dwTlsIndex);
+LPVOID WceTlsGetValue(DWORD dwTlsIndex);
+BOOL WceTlsSetValue(DWORD dwTlsIndex, LPVOID lpvTlsValue);
+void WceA32VehThreadDetach();

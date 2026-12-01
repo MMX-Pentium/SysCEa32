@@ -41,10 +41,18 @@ LONG APIENTRY RegOpenKeyExW_WCECL(
 	REGSAM samDesired,
 	PHKEY phkResult)
 {
-	// source: https://docs.microsoft.com/en-us/previous-versions/windows/embedded/ms891460(v%3Dmsdn.10)
-	// samDesired and ulOptions are 0 always
-	auto result = ::RegOpenKeyExW(hKey, lpSubKey, 0, 0, phkResult);
-	return result;
+	(void)ulOptions;
+	// On WinCE, samDesired is reserved and callers pass 0. On desktop Windows,
+	// samDesired == 0 produces a handle that fails subsequent reads/writes with
+	// ERROR_ACCESS_DENIED. Request KEY_READ | KEY_WRITE, falling back to KEY_READ.
+	if (samDesired == 0)
+	{
+		LONG result = ::RegOpenKeyExW(hKey, lpSubKey, 0, KEY_READ | KEY_WRITE, phkResult);
+		if (result == ERROR_ACCESS_DENIED)
+			result = ::RegOpenKeyExW(hKey, lpSubKey, 0, KEY_READ, phkResult);
+		return result;
+	}
+	return ::RegOpenKeyExW(hKey, lpSubKey, 0, samDesired, phkResult);
 }
 
 LONG APIENTRY RegSetValueExW_WCECL(
@@ -70,16 +78,30 @@ LONG APIENTRY RegCreateKeyExW_WCECL(
 	PHKEY phkResult,
 	LPDWORD lpdwDisposition)
 {
-	auto result = RegCreateKeyExW(
+	REGSAM access = samDesired ? samDesired : (KEY_READ | KEY_WRITE);
+	LONG result = ::RegCreateKeyExW(
 		hKey,
 		lpSubKey,
 		Reserved,
 		lpClass,
 		dwOptions,
-		samDesired,
+		access,
 		lpSecurityAttributes,
 		phkResult,
 		lpdwDisposition);
+	if (samDesired == 0 && result == ERROR_ACCESS_DENIED)
+	{
+		result = ::RegCreateKeyExW(
+			hKey,
+			lpSubKey,
+			Reserved,
+			lpClass,
+			dwOptions,
+			KEY_READ,
+			lpSecurityAttributes,
+			phkResult,
+			lpdwDisposition);
+	}
 	return result;
 }
 

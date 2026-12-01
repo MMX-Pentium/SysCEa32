@@ -28,5 +28,18 @@ BOOL WINAPI ImmReleaseContext_WCECL(HWND hWnd, HIMC hImc)
 
 
 // Stubs
-Stub(ImmSIPanelState); // ret: BOOL; args: UINT dwCmd, LPVOID pValue
-Stub(ImmSetHotKey_WCECL);
+BOOL WINAPI ImmSIPanelState(UINT dwCmd, LPVOID pValue)
+{
+    (void)dwCmd;
+    (void)pValue;
+    return FALSE;
+}
+
+BOOL WINAPI ImmSetHotKey_WCECL(DWORD dwHotKeyID, UINT uModifiers, UINT uVKey, HKL hKL)
+{
+    (void)dwHotKeyID;
+    (void)uModifiers;
+    (void)uVKey;
+    (void)hKL;
+    return FALSE;
+}

@@ -2,10 +2,9 @@
 #include "stdafx.h"
 
 // Functions
-BOOL SHGetSpecialFolderPath_WCECL(HWND hwndOwner, LPSTR lpszPath, int nFolder, BOOL fCreate)
+BOOL WINAPI SHGetSpecialFolderPath_WCECL(HWND hwndOwner, LPWSTR lpszPath, int nFolder, BOOL fCreate)
 {
-	auto result = ::SHGetSpecialFolderPathA(hwndOwner, lpszPath, nFolder, fCreate);
-	return result;
+	return ::SHGetSpecialFolderPathW(hwndOwner, lpszPath, nFolder, fCreate);
 }
 
 BOOL WINAPI ShellExecuteEx_WCECL(LPSHELLEXECUTEINFO lpExecInfo)
@@ -35,4 +34,10 @@ DWORD WINAPI SHGetFileInfo_WCECL(LPCTSTR pszPath, DWORD dwFileAttributes, SHFILE
 }
 
 // Stubs
-Stub(SHCreateShortcut_WCECL);
+BOOL WINAPI SHCreateShortcut_WCECL(LPWSTR szShortcut, LPWSTR szTarget)
+{
+	(void)szShortcut;
+	(void)szTarget;
+	SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+	return FALSE;
+}

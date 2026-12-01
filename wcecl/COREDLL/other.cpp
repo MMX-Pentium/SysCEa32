@@ -1,5 +1,6 @@
-// other.cpp : contains unknown for me and other weird functions )
+// other.cpp : WinCE-specific kernel/CRT/UI helpers and silent compatibility stubs
 #include "stdafx.h"
+#include "a32_veh_wcecl.h"
 #include <io.h>
 
 // Functions
@@ -9,9 +10,15 @@ HANDLE GetOwnerProcess_WCECL()
 	return result;
 }
 
-void DeleteAndRenameFile_WCECL()
+BOOL WINAPI DeleteAndRenameFile_WCECL(LPCWSTR lpszDestFile, LPCWSTR lpszSourceFile)
 {
-	// wtf is this?
+	// WinCE DeleteAndRenameFile(dest, src) atomically replaces dest with src.
+	if (!lpszDestFile || !lpszSourceFile)
+	{
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	return ::MoveFileExW(lpszSourceFile, lpszDestFile, MOVEFILE_REPLACE_EXISTING);
 }
 
 void* new_WCECL(size_t size)
@@ -262,54 +269,116 @@ DWORD GetProcessVersion_WCECL(DWORD ProcessId)
 	return GetProcessVersion(ProcessId);
 }
 
-// Stubs
-Stub(_chkstk_WCECL);
-Stub(WaitForAPIReady);
-Stub(RegisterDefaultGestureHandler_WCECL);
-Stub(CloseGestureInfoHandle_WCECL);
-Stub(GetGestureExtraArguments_WCECL);
-Stub(GetGestureInfo_WCECL);
-Stub(_setjmp3_WCECL);
-Stub(_allmul_WCECL);
-Stub(_alldiv_WCECL);
-Stub(_SEH_epilog_WCECL);
-Stub(_SEH_prolog_WCECL);
-Stub(__security_gen_cookie_WCECL);
-Stub(GetProcessIndexFromID);
-Stub(type_info);
-Stub(CeLogReSync);
-Stub(TlsCall_WCECL) // DWORD WINAPI TlsCall(DWORD p1, DWORD p2);
-Stub(EventModify_WCECL); // HANDLE hEvent, DWORD func
-Stub(_ftol_WCECL);
-Stub(THCreateSnapshot);
-Stub(GetHeapSnapshot);
-Stub(CloseGestureInfoHandle);
-Stub(Gesture);
-Stub(GetGestureExtraArguments);
-Stub(SetWindowPosOnRotate);
-Stub(SetAssociatedMenu);
-Stub(GetAssociatedMenu);
-Stub(__dtou);
-Stub(__rt_ursh);
-Stub(SetDialogAutoScrollBar);
-Stub(GetAnimateMessageInfo);
-Stub(GetWindowAutoGesture);
-Stub(SetWindowAutoGesture);
-Stub(GetMessageSource);
-Stub(__GetUserKData);
-Stub(GetAPIAddress);
-Stub(GetGweApiSetTables);
-Stub(RegisterDefaultGestureHandler);
-Stub(lineAddProvider);
-Stub(DSA_Clone_WCECL)
-Stub(DSA_Search);
-Stub(WeirdThing1865);
-Stub(WeirdThing1866);
-Stub(WeirdThing1846);
-Stub(WeirdThing1849);
-Stub(WeirdThing1841);
-Stub(WeirdThing1840);
-Stub(_ftol2_WCECL);
-Stub(_ftol2_sse_WCECL);
-Stub(_CIsqrt_WCECL);
-Stub(_aulldiv_WCECL);
+// WinCE inlined kernel APIs (formerly popup stubs)
+
+BOOL WINAPI EventModify_WCECL(HANDLE hEvent, DWORD func)
+{
+	// WinCE winbase.h: EVENT_PULSE=1, EVENT_RESET=2, EVENT_SET=3
+	switch (func)
+	{
+	case 1:
+		return ::PulseEvent(hEvent);
+	case 2:
+		return ::ResetEvent(hEvent);
+	case 3:
+		return ::SetEvent(hEvent);
+	default:
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+}
+
+DWORD WINAPI TlsCall_WCECL(DWORD p1, DWORD p2)
+{
+	// WinCE winbase.h: TLS_FUNCALLOC=0, TLS_FUNCFREE=1
+	if (p1 == 0)
+		return WceTlsAlloc();
+	if (p1 == 1)
+		return WceTlsFree(p2) ? 1u : 0u;
+	SetLastError(ERROR_INVALID_PARAMETER);
+	return 0;
+}
+
+DWORD WINAPI __security_gen_cookie_WCECL()
+{
+	DWORD cookie = GetTickCount() ^ GetCurrentProcessId() ^ (GetCurrentThreadId() << 16) ^ 0xBB40E64Eu;
+	return cookie ? cookie : 0xBB40E64Eu;
+}
+
+DWORD WINAPI WaitForAPIReady(DWORD dwAPISet, DWORD dwTimeout)
+{
+	(void)dwAPISet;
+	(void)dwTimeout;
+	return WAIT_OBJECT_0;
+}
+
+static const WCHAR kWceAssocMenuProp[] = L"WCE_ASSOC_MENU";
+
+BOOL WINAPI SetAssociatedMenu(HWND hwnd, HMENU hmenu)
+{
+	if (!hwnd)
+		return FALSE;
+	return ::SetPropW(hwnd, kWceAssocMenuProp, reinterpret_cast<HANDLE>(hmenu));
+}
+
+HMENU WINAPI GetAssociatedMenu(HWND hwnd)
+{
+	if (!hwnd)
+		return NULL;
+	HMENU hmenu = reinterpret_cast<HMENU>(::GetPropW(hwnd, kWceAssocMenuProp));
+	return hmenu ? hmenu : ::GetMenu(hwnd);
+}
+
+BOOL WINAPI SetDialogAutoScrollBar(HWND hDlg)
+{
+	(void)hDlg;
+	return TRUE;
+}
+
+BOOL WINAPI SetWindowPosOnRotate(HWND hWnd, int x, int y, int cx, int cy, BOOL fNoMove)
+{
+	(void)hWnd; (void)x; (void)y; (void)cx; (void)cy; (void)fNoMove;
+	return TRUE;
+}
+
+DWORD WINAPI GetMessageSource()
+{
+	return 0;
+}
+
+BOOL WINAPI CeLogReSync()
+{
+	return TRUE;
+}
+
+DWORD WINAPI GetProcessIndexFromID(HANDLE hProc)
+{
+	(void)hProc;
+	return 0;
+}
+
+// Silent compatibility stubs for WinCE-only gesture/internal APIs (no popup dialogs)
+StubSilent(RegisterDefaultGestureHandler_WCECL);
+StubSilent(CloseGestureInfoHandle_WCECL);
+StubSilent(GetGestureExtraArguments_WCECL);
+StubSilent(GetGestureInfo_WCECL);
+StubSilent(CloseGestureInfoHandle);
+StubSilent(Gesture);
+StubSilent(GetGestureExtraArguments);
+StubSilent(RegisterDefaultGestureHandler);
+StubSilent(GetAnimateMessageInfo);
+StubSilent(GetWindowAutoGesture);
+StubSilent(SetWindowAutoGesture);
+StubSilent(THCreateSnapshot);
+StubSilent(GetHeapSnapshot);
+StubSilent(__GetUserKData);
+StubSilent(GetAPIAddress);
+StubSilent(GetGweApiSetTables);
+StubSilent(lineAddProvider);
+StubSilent(type_info);
+StubSilent(WeirdThing1865);
+StubSilent(WeirdThing1866);
+StubSilent(WeirdThing1846);
+StubSilent(WeirdThing1849);
+StubSilent(WeirdThing1841);
+StubSilent(WeirdThing1840);

@@ -26,9 +26,13 @@
 
 #define WCE_KDATA_BASE 0xFFFFC800u
 #define WCE_KDATA_SIZE 0x800u
+#define WCE_TLS_SLOTS  64u
 
 static BYTE g_kdataPage[WCE_KDATA_SIZE] = { };
-static DWORD g_wceTlsArray[64] = { };
+static DWORD g_fallbackTlsArray[WCE_TLS_SLOTS] = { };
+static DWORD g_hostTlsSlot = TLS_OUT_OF_INDEXES;
+static ULONGLONG g_wceTlsBitmap = 0xFull; // slots 0..3 reserved for WinCE system/CRT
+static CRITICAL_SECTION g_wceTlsCs;
 static INIT_ONCE g_kdataOnce = INIT_ONCE_STATIC_INIT;
 
 static void WceA32Trace(const WCHAR* format, ...)
@@ -49,8 +53,11 @@ static BOOL CALLBACK WceInitKdataOnce(PINIT_ONCE initOnce, PVOID parameter, PVOI
 	(void)parameter;
 	(void)context;
 
-	// offset 0x00: lpvTls -> a valid static TLS array
-	const DWORD tlsPointer = (DWORD)(ULONG_PTR)g_wceTlsArray;
+	InitializeCriticalSection(&g_wceTlsCs);
+	g_hostTlsSlot = TlsAlloc();
+
+	// offset 0x00: fallback lpvTls (live reads of offset 0x00 return per-thread TLS pointer)
+	const DWORD tlsPointer = (DWORD)(ULONG_PTR)g_fallbackTlsArray;
 	memcpy(g_kdataPage + 0x00, &tlsPointer, sizeof(tlsPointer));
 
 	// offset 0x04: recognizable marker ("WCE\0" little endian)
@@ -63,6 +70,102 @@ static BOOL CALLBACK WceInitKdataOnce(PINIT_ONCE initOnce, PVOID parameter, PVOI
 static void WceEnsureKdataInitialized()
 {
 	InitOnceExecuteOnce(&g_kdataOnce, WceInitKdataOnce, NULL, NULL);
+}
+
+DWORD* WceGetThreadTlsArray()
+{
+	WceEnsureKdataInitialized();
+	if (g_hostTlsSlot == TLS_OUT_OF_INDEXES)
+		return g_fallbackTlsArray;
+
+	DWORD lastErr = GetLastError();
+	DWORD* arr = static_cast<DWORD*>(TlsGetValue(g_hostTlsSlot));
+	if (!arr)
+	{
+		arr = static_cast<DWORD*>(calloc(WCE_TLS_SLOTS, sizeof(DWORD)));
+		if (arr)
+			TlsSetValue(g_hostTlsSlot, arr);
+		else
+			arr = g_fallbackTlsArray;
+	}
+	SetLastError(lastErr);
+	return arr;
+}
+
+DWORD WceTlsAlloc()
+{
+	WceEnsureKdataInitialized();
+	EnterCriticalSection(&g_wceTlsCs);
+	DWORD found = TLS_OUT_OF_INDEXES;
+	ULONGLONG freeBits = (~g_wceTlsBitmap) & ~0xFull;
+	if (freeBits != 0)
+	{
+		found = static_cast<DWORD>(__builtin_ctzll(freeBits));
+		g_wceTlsBitmap |= (1ULL << found);
+	}
+	LeaveCriticalSection(&g_wceTlsCs);
+	if (found != TLS_OUT_OF_INDEXES)
+	{
+		DWORD* arr = WceGetThreadTlsArray();
+		arr[found] = 0;
+	}
+	return found;
+}
+
+BOOL WceTlsFree(DWORD dwTlsIndex)
+{
+	WceEnsureKdataInitialized();
+	if (dwTlsIndex < 4 || dwTlsIndex >= WCE_TLS_SLOTS)
+	{
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	EnterCriticalSection(&g_wceTlsCs);
+	BOOL wasSet = (g_wceTlsBitmap & (1ULL << dwTlsIndex)) != 0;
+	g_wceTlsBitmap &= ~(1ULL << dwTlsIndex);
+	LeaveCriticalSection(&g_wceTlsCs);
+	if (!wasSet)
+	{
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	DWORD* arr = WceGetThreadTlsArray();
+	arr[dwTlsIndex] = 0;
+	return TRUE;
+}
+
+LPVOID WceTlsGetValue(DWORD dwTlsIndex)
+{
+	if (dwTlsIndex < WCE_TLS_SLOTS)
+	{
+		DWORD* arr = WceGetThreadTlsArray();
+		SetLastError(ERROR_SUCCESS);
+		return reinterpret_cast<LPVOID>(static_cast<ULONG_PTR>(arr[dwTlsIndex]));
+	}
+	return ::TlsGetValue(dwTlsIndex);
+}
+
+BOOL WceTlsSetValue(DWORD dwTlsIndex, LPVOID lpvTlsValue)
+{
+	if (dwTlsIndex < WCE_TLS_SLOTS)
+	{
+		DWORD* arr = WceGetThreadTlsArray();
+		arr[dwTlsIndex] = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(lpvTlsValue));
+		return TRUE;
+	}
+	return ::TlsSetValue(dwTlsIndex, lpvTlsValue);
+}
+
+void WceA32VehThreadDetach()
+{
+	if (g_hostTlsSlot == TLS_OUT_OF_INDEXES)
+		return;
+	DWORD* arr = static_cast<DWORD*>(TlsGetValue(g_hostTlsSlot));
+	if (arr && arr != g_fallbackTlsArray)
+	{
+		TlsSetValue(g_hostTlsSlot, NULL);
+		free(arr);
+	}
 }
 
 static BOOL WceA32ConditionPassed(DWORD cpsr, DWORD condition)
@@ -297,7 +400,15 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 	if (isLoad)
 	{
 		DWORD value = 0;
-		memcpy(&value, g_kdataPage + accessOffset, accessSize);
+		if (accessOffset == 0 && accessSize == 4)
+		{
+			// KDataStruct offset 0x00 (lpvTls) is per-thread.
+			value = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(WceGetThreadTlsArray()));
+		}
+		else
+		{
+			memcpy(&value, g_kdataPage + accessOffset, accessSize);
+		}
 		WceA32SetReg(context, rd, value);
 
 		WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",

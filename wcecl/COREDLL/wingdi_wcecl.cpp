@@ -124,9 +124,28 @@ HGDIOBJ WINAPI SelectObject_WCECL(HDC hdc, HGDIOBJ h)
 	return result;
 }
 
+static HBRUSH NormalizeWceBrushHandle(HBRUSH hbr)
+{
+	// WinCE sets SYS_COLOR_INDEX_FLAG (0x40000000) on COLOR_* constants, so callers
+	// may pass (HBRUSH)(COLOR_BTNFACE + 1) = 0x40000010 to FillRect.
+	ULONG_PTR val = reinterpret_cast<ULONG_PTR>(hbr);
+	if ((val & 0x40000000u) != 0 && (val & ~0x40000000u) <= 0x40u)
+	{
+		ULONG_PTR idxPlusOne = val & ~0x40000000u;
+		if (idxPlusOne == 26u) // WinCE COLOR_STATIC (25) + 1
+			idxPlusOne = COLOR_BTNFACE + 1;
+		else if (idxPlusOne == 27u) // WinCE COLOR_STATICTEXT (26) + 1
+			idxPlusOne = COLOR_WINDOWTEXT + 1;
+		else if (idxPlusOne == 0u || idxPlusOne > 31u)
+			idxPlusOne = COLOR_WINDOW + 1;
+		return reinterpret_cast<HBRUSH>(idxPlusOne);
+	}
+	return hbr;
+}
+
 int WINAPI FillRect_WCECL(HDC hdc, CONST RECT* lprc, HBRUSH hbr)
 {
-	auto result = FillRect(hdc, lprc, hbr);
+	auto result = FillRect(hdc, lprc, NormalizeWceBrushHandle(hbr));
 	return result;
 }
 

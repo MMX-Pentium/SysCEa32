@@ -222,4 +222,20 @@ BOOL WINAPI ImageList_SetImageCount_WCECL(HIMAGELIST hImageList, UINT uNewCount)
 }
 
 // Stubs
-Stub(ImageList_CopyDitherImage); // ret: void; args: HIMAGELIST himlDest, WORD iDst, int xDst, int yDst, HIMAGELIST himlSrc, int iSrc, UINT fStyle)
+void WINAPI ImageList_CopyDitherImage(
+    HIMAGELIST himlDest,
+    WORD iDst,
+    int xDst,
+    int yDst,
+    HIMAGELIST himlSrc,
+    int iSrc,
+    UINT fStyle)
+{
+    (void)himlDest;
+    (void)iDst;
+    (void)xDst;
+    (void)yDst;
+    (void)himlSrc;
+    (void)iSrc;
+    (void)fStyle;
+}

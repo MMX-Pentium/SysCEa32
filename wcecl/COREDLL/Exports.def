@@ -555,15 +555,15 @@ EXPORTS
     RegEnumKeyExW @460
     GetOpenFileNameW @488
     GetSaveFileNameW @489
-    SuspendThread @499
-    ResumeThread @500
-    SetThreadContext @502
-    ReadProcessMemory @506
-    WriteProcessMemory @507
-    FlushInstructionCache @508
+    SuspendThread = SuspendThread_WCECL @499
+    ResumeThread = ResumeThread_WCECL @500
+    SetThreadContext = SetThreadContext_WCECL @502
+    ReadProcessMemory = ReadProcessMemory_WCECL @506
+    WriteProcessMemory = WriteProcessMemory_WCECL @507
+    FlushInstructionCache = FlushInstructionCache_WCECL @508
     THCreateSnapshot @511
-    GetThreadPriority @515
-    GetExitCodeThread @518
+    GetThreadPriority = GetThreadPriority_WCECL @515
+    GetExitCodeThread = GetExitCodeThread_WCECL @518
     SizeofResource @534
     GetSystemInfo @542
     RaiseException @543
@@ -741,10 +741,10 @@ EXPORTS
     fgetws @1143
     fputws @1144
     _wfopen @1145
-    GetThreadContext @1148
+    GetThreadContext = GetThreadContext_WCECL @1148
     GetKeyboardLayoutNameW @1160
     GetDCEx @1185
-    GetThreadTimes @1186
+    GetThreadTimes = GetThreadTimes_WCECL @1186
     ImmCreateContext @1198
     ImmDestroyContext @1199
     ImmGetStatusWindowPos @1200
@@ -790,32 +790,32 @@ EXPORTS
     EnumDisplaySettings = EnumDisplaySettingsW @1777
     GetIconInfo @1822
     GetStretchBltMode @1824
-    DPA_Create @1837
-    DPA_CreateEx @1838
-    DPA_Clone @1839
+    DPA_Create = DPA_Create_WCECL @1837
+    DPA_CreateEx = DPA_CreateEx_WCECL @1838
+    DPA_Clone = DPA_Clone_WCECL @1839
     WeirdThing1840 @1840
     WeirdThing1841 @1841
-    DPA_Destroy @1842
-    DPA_DestroyCallback @1843
-    DPA_EnumCallback @1844
-    DPA_GetPtr @1845
+    DPA_Destroy = DPA_Destroy_WCECL @1842
+    DPA_DestroyCallback = DPA_DestroyCallback_WCECL @1843
+    DPA_EnumCallback = DPA_EnumCallback_WCECL @1844
+    DPA_GetPtr = DPA_GetPtr_WCECL @1845
     WeirdThing1846 @1846
-    DPA_Grow @1847
-    DPA_InsertPtr @1848
+    DPA_Grow = DPA_Grow_WCECL @1847
+    DPA_InsertPtr = DPA_InsertPtr_WCECL @1848
     WeirdThing1849 @1849
-    DPA_SetPtr @1850
-    DPA_Sort @1851
-    DSA_Create @1852
-    DSA_DeleteAllItems @1854
-    DSA_DeleteItem @1855
-    DSA_Destroy @1856
-    DSA_DestroyCallback @1857
-    DSA_EnumCallback @1858
-    DSA_GetItem @1859
-    DSA_GetItemPtr @1860
-    DSA_InsertItem @1862
-    DSA_Search @1863
-    DSA_SetItem @1864
+    DPA_SetPtr = DPA_SetPtr_WCECL @1850
+    DPA_Sort = DPA_Sort_WCECL @1851
+    DSA_Create = DSA_Create_WCECL @1852
+    DSA_DeleteAllItems = DSA_DeleteAllItems_WCECL @1854
+    DSA_DeleteItem = DSA_DeleteItem_WCECL @1855
+    DSA_Destroy = DSA_Destroy_WCECL @1856
+    DSA_DestroyCallback = DSA_DestroyCallback_WCECL @1857
+    DSA_EnumCallback = DSA_EnumCallback_WCECL @1858
+    DSA_GetItem = DSA_GetItem_WCECL @1859
+    DSA_GetItemPtr = DSA_GetItemPtr_WCECL @1860
+    DSA_InsertItem = DSA_InsertItem_WCECL @1862
+    DSA_Search = DSA_Search_WCECL @1863
+    DSA_SetItem = DSA_SetItem_WCECL @1864
     WeirdThing1865 @1865
     WeirdThing1866 @1866
     GetGweApiSetTables @1867

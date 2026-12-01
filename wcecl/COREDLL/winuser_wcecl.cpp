@@ -225,12 +225,11 @@ DWORD CeWsToWin(DWORD dwStyle)
 VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 {
 #ifndef OK_BUTTON_UNIMPLEMENTED
-	// Create window
 	HWND okHwnd = CreateWindowExW(0, L"BUTTON", L"OK", WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON, 0, 0, 25, 25, hwnd, NULL, hInstance, NULL);
-
-	Assert32Failed(!okHwnd, CreateWindowCaptionOKButton);
+	(void)okHwnd;
 #else
-	ActuallyAssert(TRUE == FALSE, L"Caption OK Button is not implemented yet.", FALSE);
+	(void)hInstance;
+	(void)hwnd;
 #endif
 }
 
@@ -370,29 +369,38 @@ LRESULT __cdecl WndProcReverseWrapper(
 
 BOOL WINAPI GetClassInfoW_WCECL(HINSTANCE hInstance, LPCWSTR lpClassName, PWNDCLASSW_WCECL lpWceClass)
 {
-	WNDCLASSW win32class;
-	BOOL result;
+	WNDCLASSW win32class = { };
+	BOOL result = ::GetClassInfoW(hInstance, lpClassName, &win32class);
+	if (!result)
+		return FALSE;
 
-	result = GetClassInfoW(hInstance, lpClassName, &win32class);
-	lpWceClass->style = win32class.style;
-	if (WrappedWndProcs.count(std::wstring(win32class.lpszClassName)) > 0)
+	if (lpWceClass)
 	{
-		lpWceClass->lpfnWndProc = WrappedWndProcs.at(std::wstring(win32class.lpszClassName));
+		lpWceClass->style = win32class.style;
+#if defined(_M_ARM) || defined(__arm__)
+		lpWceClass->lpfnWndProc = reinterpret_cast<WNDPROCWCE>(win32class.lpfnWndProc);
+#else
+		if (win32class.lpszClassName && !IS_INTRESOURCE(win32class.lpszClassName) &&
+			WrappedWndProcs.count(std::wstring(win32class.lpszClassName)) > 0)
+		{
+			lpWceClass->lpfnWndProc = WrappedWndProcs.at(std::wstring(win32class.lpszClassName));
+		}
+		else
+		{
+			lpWceClass->lpfnWndProc = WndProcReverseWrapper;
+		}
+#endif
+		lpWceClass->cbClsExtra = win32class.cbClsExtra;
+		lpWceClass->cbWndExtra = win32class.cbWndExtra;
+		lpWceClass->hInstance = win32class.hInstance;
+		lpWceClass->hIcon = win32class.hIcon;
+		lpWceClass->hCursor = win32class.hCursor;
+		lpWceClass->hbrBackground = win32class.hbrBackground;
+		lpWceClass->lpszMenuName = win32class.lpszMenuName;
+		lpWceClass->lpszClassName = win32class.lpszClassName;
 	}
-	else
-	{
-		lpWceClass->lpfnWndProc = WndProcReverseWrapper;
-	}
-	lpWceClass->cbClsExtra = win32class.cbClsExtra;
-	lpWceClass->cbWndExtra = win32class.cbWndExtra;
-	lpWceClass->hInstance = win32class.hInstance;
-	lpWceClass->hIcon = win32class.hIcon;
-	lpWceClass->hCursor = win32class.hCursor;
-	lpWceClass->hbrBackground = win32class.hbrBackground;
-	lpWceClass->lpszMenuName = win32class.lpszMenuName;
-	lpWceClass->lpszClassName = win32class.lpszClassName;
 
-	return result;
+	return TRUE;
 }
 
 WNDPROC WceclWrapWndProc(LPCWSTR wszClassName, WNDPROCWCE lpfnWceWndProc)
@@ -716,28 +724,11 @@ HWND WINAPI CreateDialogIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
-	DLGTEMPLATE *dlgTemplate = (DLGTEMPLATE*)malloc(sizeof(DLGTEMPLATE));
-	RtlZeroMemory(dlgTemplate, sizeof(DLGTEMPLATE));
+	HWND result = ::CreateDialogIndirectParamW(hInstance, lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
+	if (!result && hInstance != NULL)
+		result = ::CreateDialogIndirectParamW(NULL, lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
 
-	DWORD style = CeWsToWin(lpTemplate->style);
-	DWORD exstyle = CeWsExToWin(lpTemplate->dwExtendedStyle);
-
-	dlgTemplate->cdit = lpTemplate->cdit;
-	dlgTemplate->cx = lpTemplate->cx;
-	dlgTemplate->cy = lpTemplate->cy;
-	dlgTemplate->x = lpTemplate->x;
-	dlgTemplate->y = lpTemplate->y;
-	dlgTemplate->style = style;
-	dlgTemplate->dwExtendedStyle = exstyle;
-
-	AssertFailed(dlgTemplate->style != style, CreateDialogIndirectParamW_WCECL);
-	AssertFailed(dlgTemplate->dwExtendedStyle != exstyle, CreateDialogIndirectParamW_WCECL);
-
-	auto result = CreateDialogIndirectParamW(NULL, /*dlgTemplate*/ lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
-
-	Assert32Failed(!result, CreateDialogIndirectParamW_WCECL);
-
-	if (result != NULL)
+	if (result != NULL && lpTemplate != NULL)
 	{
 		CheckWsEx(hInstance, result, lpTemplate->dwExtendedStyle);
 	}
@@ -752,13 +743,21 @@ int WINAPI DialogBoxIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
-	(void)hInstance;
-	auto result = ::DialogBoxIndirectParamW(
-		NULL,
+	INT_PTR result = ::DialogBoxIndirectParamW(
+		hInstance,
 		hDialogTemplate,
 		hWndParent,
 		lpDialogFunc,
 		dwInitParam);
+	if (result == -1 && hInstance != NULL)
+	{
+		result = ::DialogBoxIndirectParamW(
+			NULL,
+			hDialogTemplate,
+			hWndParent,
+			lpDialogFunc,
+			dwInitParam);
+	}
 	return (int)result;
 }
 
@@ -936,6 +935,10 @@ LONG WINAPI SetWindowLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
 			ShowWindow(hWnd, SW_HIDE);
 		}
 		return prev;
+	}
+	if (nIndex == GWL_EXSTYLE)
+	{
+		return SetWindowLongW(hWnd, nIndex, static_cast<LONG>(CeWsExToWin(static_cast<DWORD>(dwNewLong))));
 	}
 	return SetWindowLongW(hWnd, nIndex, dwNewLong);
 }
@@ -1171,4 +1174,10 @@ BOOL WINAPI SendNotifyMessageW_WCECL(
 }
 
 // Stubs
-Stub(GetGestureInfo);
+BOOL WINAPI GetGestureInfo(HGESTUREINFO hGestureInfo, PGESTUREINFO pGestureInfo)
+{
+	(void)hGestureInfo;
+	(void)pGestureInfo;
+	SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+	return FALSE;
+}
