@@ -304,32 +304,39 @@ def format_directory(pe: PEImage, index: int) -> str:
     return f"RVA=0x{rva:08X} Size=0x{size:08X}"
 
 
-def check_target(pe: PEImage, coredll_names: set[str], coredll_ordinals: dict[int, str]) -> bool:
-    print(f"== {pe.path} ==")
-    print(f"Machine: {describe_machine(pe.machine)}")
-    print(f"Subsystem: {describe_subsystem(pe.subsystem)}")
-    print(f"ImageBase: 0x{pe.image_base:08X}")
+def check_target(
+    pe: PEImage,
+    coredll_names: set[str],
+    coredll_ordinals: dict[int, str],
+    stats: dict | None = None,
+    quiet: bool = False,
+) -> bool:
+    if not quiet:
+        print(f"== {pe.path} ==")
+        print(f"Machine: {describe_machine(pe.machine)}")
+        print(f"Subsystem: {describe_subsystem(pe.subsystem)}")
+        print(f"ImageBase: 0x{pe.image_base:08X}")
 
-    bit0 = pe.entry_rva & 1
-    mode = "Thumb" if bit0 else "A32"
-    print(f"EntryRVA: 0x{pe.entry_rva:08X} (bit0={bit0}, {mode})")
+        bit0 = pe.entry_rva & 1
+        mode = "Thumb" if bit0 else "A32"
+        print(f"EntryRVA: 0x{pe.entry_rva:08X} (bit0={bit0}, {mode})")
 
-    exception_rva, exception_size = pe.directory(IMAGE_DIRECTORY_ENTRY_EXCEPTION)
-    if exception_rva or exception_size:
-        extra = ""
-        if (exception_size and exception_size % 8 == 0 and
-                pe.machine in (0x01C0, 0x01C2)):
-            extra = f" ({exception_size // 8} x 8-byte WinCE-style entries)"
-        print(f"ExceptionTable(.pdata): {format_directory(pe, IMAGE_DIRECTORY_ENTRY_EXCEPTION)}{extra}")
-    else:
-        print("ExceptionTable(.pdata): none")
+        exception_rva, exception_size = pe.directory(IMAGE_DIRECTORY_ENTRY_EXCEPTION)
+        if exception_rva or exception_size:
+            extra = ""
+            if (exception_size and exception_size % 8 == 0 and
+                    pe.machine in (0x01C0, 0x01C2)):
+                extra = f" ({exception_size // 8} x 8-byte WinCE-style entries)"
+            print(f"ExceptionTable(.pdata): {format_directory(pe, IMAGE_DIRECTORY_ENTRY_EXCEPTION)}{extra}")
+        else:
+            print("ExceptionTable(.pdata): none")
 
-    reloc_rva, reloc_size = pe.directory(IMAGE_DIRECTORY_ENTRY_BASERELOC)
-    stripped = bool(pe.characteristics & IMAGE_FILE_RELOCS_STRIPPED)
-    if reloc_rva or reloc_size:
-        print(f"BaseReloc: {format_directory(pe, IMAGE_DIRECTORY_ENTRY_BASERELOC)} stripped={int(stripped)}")
-    else:
-        print(f"BaseReloc: none stripped={int(stripped)}")
+        reloc_rva, reloc_size = pe.directory(IMAGE_DIRECTORY_ENTRY_BASERELOC)
+        stripped = bool(pe.characteristics & IMAGE_FILE_RELOCS_STRIPPED)
+        if reloc_rva or reloc_size:
+            print(f"BaseReloc: {format_directory(pe, IMAGE_DIRECTORY_ENTRY_BASERELOC)} stripped={int(stripped)}")
+        else:
+            print(f"BaseReloc: none stripped={int(stripped)}")
 
     descriptors = pe.imports()
     empty = []
@@ -339,21 +346,30 @@ def check_target(pe: PEImage, coredll_names: set[str], coredll_ordinals: dict[in
         ):
             empty.append(desc)
 
-    if empty:
-        detail = ", ".join(
-            f"{d.dll} IAT=0x{d.iat_rva:08X} ({d.first_iat_source})" for d in empty
-        )
-        print(f"Empty IAT: YES: {detail}")
-    else:
-        print(f"Empty IAT: no ({len(descriptors)} descriptor(s) checked)")
+    if not quiet:
+        if empty:
+            detail = ", ".join(
+                f"{d.dll} IAT=0x{d.iat_rva:08X} ({d.first_iat_source})" for d in empty
+            )
+            print(f"Empty IAT: YES: {detail}")
+        else:
+            print(f"Empty IAT: no ({len(descriptors)} descriptor(s) checked)")
 
-    if descriptors:
-        deps = ", ".join(
-            f"{d.dll} ({len(d.symbols)} imports)" for d in descriptors
-        )
-        print(f"Dependencies: {deps}")
-    else:
-        print("Dependencies: none")
+        if descriptors:
+            deps = ", ".join(
+                f"{d.dll} ({len(d.symbols)} imports)" for d in descriptors
+            )
+            print(f"Dependencies: {deps}")
+        else:
+            print("Dependencies: none")
+
+    if stats is not None:
+        stats["total"] += 1
+        for desc in descriptors:
+            key = desc.dll.lower()
+            if key != "coredll.dll":
+                stats["ext_dlls"][key] = stats["ext_dlls"].get(key, 0) + 1
+                stats["ext_syms"][key] = stats["ext_syms"].get(key, 0) + len(desc.symbols)
 
     coredll_imports = [
         symbol
@@ -372,23 +388,45 @@ def check_target(pe: PEImage, coredll_names: set[str], coredll_ordinals: dict[in
             if symbol.name not in coredll_names:
                 missing_names.append(symbol.name)
 
-    if not coredll_imports:
-        print("COREDLL check: no COREDLL.dll imports")
-    else:
-        print(
-            f"COREDLL check: {len(coredll_imports)} import(s), "
-            f"missing ordinals={len(missing_ordinals)}, "
-            f"missing names={len(missing_names)}"
-        )
-        for ordinal in sorted(set(missing_ordinals)):
-            print(f"  missing ordinal: {ordinal}")
-        for name in sorted(set(missing_names)):
-            print(f"  missing name: {name}")
+    if stats is not None:
+        for ordinal in set(missing_ordinals):
+            stats["missing_ord"][ordinal] = stats["missing_ord"].get(ordinal, 0) + 1
+        for name in set(missing_names):
+            stats["missing_name"][name] = stats["missing_name"].get(name, 0) + 1
         if not missing_ordinals and not missing_names:
-            print("  result: OK (all COREDLL imports resolved)")
+            stats["ok"] += 1
 
-    print()
+    if not quiet:
+        if not coredll_imports:
+            print("COREDLL check: no COREDLL.dll imports")
+        else:
+            print(
+                f"COREDLL check: {len(coredll_imports)} import(s), "
+                f"missing ordinals={len(missing_ordinals)}, "
+                f"missing names={len(missing_names)}"
+            )
+            for ordinal in sorted(set(missing_ordinals)):
+                print(f"  missing ordinal: {ordinal}")
+            for name in sorted(set(missing_names)):
+                print(f"  missing name: {name}")
+            if not missing_ordinals and not missing_names:
+                print("  result: OK (all COREDLL imports resolved)")
+        print()
+
     return not missing_ordinals and not missing_names
+
+
+def expand_targets(raw_targets: list[str]) -> list[str]:
+    files: list[str] = []
+    for target in raw_targets:
+        if os.path.isdir(target):
+            for root, _, names in os.walk(target):
+                for name in sorted(names):
+                    if name.lower().endswith((".exe", ".dll")):
+                        files.append(os.path.join(root, name))
+        else:
+            files.append(target)
+    return files
 
 
 def main() -> int:
@@ -400,8 +438,20 @@ def main() -> int:
         default="COREDLL.dll",
         help="COREDLL.dll used for the export cross-check (default: COREDLL.dll)",
     )
-    parser.add_argument("targets", nargs="+", help="target .exe/.dll files")
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="Print aggregated missing COREDLL ordinals and external DLL counts across all targets",
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Only print the aggregated summary (implies --summary)",
+    )
+    parser.add_argument("targets", nargs="+", help="target .exe/.dll files or directories")
     args = parser.parse_args()
+    if args.quiet:
+        args.summary = True
 
     coredll_path = args.coredll
     if not os.path.exists(coredll_path):
@@ -421,20 +471,50 @@ def main() -> int:
     print(f"COREDLL: {coredll_path} (names={len(coredll_names)}, ordinals={len(coredll_ordinals)})")
     print()
 
+    stats: dict = {
+        "total": 0,
+        "ok": 0,
+        "missing_ord": {},
+        "missing_name": {},
+        "ext_dlls": {},
+        "ext_syms": {},
+    }
+
     all_ok = True
-    for target in args.targets:
+    for target in expand_targets(args.targets):
         try:
             pe = PEImage(target)
         except (OSError, PEError) as exc:
-            print(f"error: {target}: {exc}", file=sys.stderr)
+            if not args.quiet:
+                print(f"error: {target}: {exc}", file=sys.stderr)
             all_ok = False
             continue
         try:
-            if not check_target(pe, coredll_names, coredll_ordinals):
+            if not check_target(pe, coredll_names, coredll_ordinals, stats=stats, quiet=args.quiet):
                 all_ok = False
         except (PEError, struct.error) as exc:
-            print(f"error: {target}: {exc}", file=sys.stderr)
+            if not args.quiet:
+                print(f"error: {target}: {exc}", file=sys.stderr)
             all_ok = False
+
+    if args.summary:
+        print(f"=== Summary: {stats['ok']}/{stats['total']} PE(s) resolved all COREDLL imports ===")
+        if stats["missing_ord"]:
+            print("Missing COREDLL ordinals (count of PEs):")
+            for ordinal, cnt in sorted(stats["missing_ord"].items(), key=lambda kv: (-kv[1], kv[0])):
+                print(f"  @{ordinal}: {cnt} PE(s)")
+        else:
+            print("Missing COREDLL ordinals: none")
+        if stats["missing_name"]:
+            print("Missing COREDLL names (count of PEs):")
+            for name, cnt in sorted(stats["missing_name"].items(), key=lambda kv: (-kv[1], kv[0])):
+                print(f"  {name}: {cnt} PE(s)")
+        if stats["ext_dlls"]:
+            print("External (non-COREDLL) DLL dependencies:")
+            for dll, cnt in sorted(stats["ext_dlls"].items(), key=lambda kv: (-kv[1], kv[0])):
+                print(f"  {dll}: {cnt} PE(s), {stats['ext_syms'][dll]} total import(s)")
+        else:
+            print("External (non-COREDLL) DLL dependencies: none")
 
     return 0 if all_ok else 1
 

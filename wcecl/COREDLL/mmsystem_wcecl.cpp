@@ -440,6 +440,38 @@ BOOL APIENTRY sndPlaySoundW_WCECL(LPCWSTR lpszSoundName, UINT fuSound)
 	return result;
 }
 
+BOOL APIENTRY PlaySoundW_WCECL(LPCWSTR pszSound, HMODULE hmod, DWORD fdwSound)
+{
+	return ::PlaySoundW(pszSound, hmod, fdwSound);
+}
+
+MMRESULT WINAPI waveOutGetDevCaps_WCECL(UINT_PTR uDeviceID, LPWAVEOUTCAPSW pwoc, UINT cbwoc)
+{
+	MMRESULT mr = ::waveOutGetDevCapsW(uDeviceID, pwoc, cbwoc);
+	if (mr == MMSYSERR_NOERROR)
+		return mr;
+
+	if (!pwoc || cbwoc < sizeof(WAVEOUTCAPSW))
+		return MMSYSERR_INVALPARAM;
+
+	memset(pwoc, 0, cbwoc);
+	pwoc->wMid = 1;
+	pwoc->wPid = 1;
+	pwoc->vDriverVersion = 0x0100;
+	wcsncpy(pwoc->szPname, L"WCECL WASAPI Audio", MAXPNAMELEN - 1);
+	pwoc->dwFormats = WAVE_FORMAT_1M08 | WAVE_FORMAT_1S08 | WAVE_FORMAT_1M16 | WAVE_FORMAT_1S16 |
+		WAVE_FORMAT_2M08 | WAVE_FORMAT_2S08 | WAVE_FORMAT_2M16 | WAVE_FORMAT_2S16 |
+		WAVE_FORMAT_4M08 | WAVE_FORMAT_4S08 | WAVE_FORMAT_4M16 | WAVE_FORMAT_4S16;
+	pwoc->wChannels = 2;
+	pwoc->dwSupport = WAVECAPS_VOLUME | WAVECAPS_LRVOLUME;
+	return MMSYSERR_NOERROR;
+}
+
+MMRESULT WINAPI waveInGetDevCaps_WCECL(UINT_PTR uDeviceID, LPWAVEINCAPSW pwic, UINT cbwic)
+{
+	return ::waveInGetDevCapsW(uDeviceID, pwic, cbwic);
+}
+
 UINT WINAPI waveOutGetNumDevs_WCECL(void)
 {
 	UINT n = ::waveOutGetNumDevs();

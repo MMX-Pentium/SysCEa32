@@ -364,3 +364,95 @@ extern "C" BOOL WINAPI DPA_Sort_WCECL(HDPA hdpa, PFNDACOMPARE pfnCompare, LPARAM
 	}
 	return TRUE;
 }
+
+extern "C" BOOL WINAPI DPA_DeleteAllPtrs_WCECL(HDPA hdpa)
+{
+	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
+	if (!d)
+		return FALSE;
+	d->count = 0;
+	return TRUE;
+}
+
+extern "C" void* WINAPI DPA_DeletePtr_WCECL(HDPA hdpa, int i)
+{
+	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
+	if (!d || i < 0 || i >= d->count)
+		return NULL;
+	void* old = d->items[i];
+	if (i + 1 < d->count)
+		memmove(d->items + i, d->items + i + 1, static_cast<size_t>(d->count - i - 1) * sizeof(void*));
+	d->count--;
+	return old;
+}
+
+extern "C" int WINAPI DPA_GetPtrIndex_WCECL(HDPA hdpa, const void* p)
+{
+	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
+	if (!d)
+		return -1;
+	for (int i = 0; i < d->count; ++i)
+	{
+		if (d->items[i] == p)
+			return i;
+	}
+	return -1;
+}
+
+extern "C" int WINAPI DPA_Search_WCECL(
+	HDPA hdpa,
+	void* pFind,
+	int iStart,
+	PFNDACOMPARE pfnCompare,
+	LPARAM lParam,
+	UINT options)
+{
+	(void)options;
+	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
+	if (!d || !pfnCompare)
+		return -1;
+	for (int i = iStart < 0 ? 0 : iStart; i < d->count; ++i)
+	{
+		if (pfnCompare(pFind, d->items[i], lParam) == 0)
+			return i;
+	}
+	return -1;
+}
+
+extern "C" BOOL WINAPI DSA_SetRange_WCECL(HDSA hdsa, int iFirst, int cItems, const void* pItems)
+{
+	WceCoreDsa* d = reinterpret_cast<WceCoreDsa*>(hdsa);
+	if (!d || iFirst < 0 || cItems < 0 || (cItems > 0 && !pItems))
+		return FALSE;
+	for (int i = 0; i < cItems; ++i)
+	{
+		if (!DSA_SetItem_WCECL(hdsa, iFirst + i, static_cast<const unsigned char*>(pItems) + i * d->itemSize))
+			return FALSE;
+	}
+	return TRUE;
+}
+
+extern "C" BOOL WINAPI DSA_Sort_WCECL(HDSA hdsa, PFNDACOMPARE pfnCompare, LPARAM lParam)
+{
+	WceCoreDsa* d = reinterpret_cast<WceCoreDsa*>(hdsa);
+	if (!d || !pfnCompare)
+		return FALSE;
+	if (d->count <= 1)
+		return TRUE;
+	unsigned char* tmp = static_cast<unsigned char*>(malloc(static_cast<size_t>(d->itemSize)));
+	if (!tmp)
+		return FALSE;
+	for (int i = 1; i < d->count; ++i)
+	{
+		memcpy(tmp, d->data + i * d->itemSize, static_cast<size_t>(d->itemSize));
+		int j = i - 1;
+		while (j >= 0 && pfnCompare(d->data + j * d->itemSize, tmp, lParam) > 0)
+		{
+			memcpy(d->data + (j + 1) * d->itemSize, d->data + j * d->itemSize, static_cast<size_t>(d->itemSize));
+			--j;
+		}
+		memcpy(d->data + (j + 1) * d->itemSize, tmp, static_cast<size_t>(d->itemSize));
+	}
+	free(tmp);
+	return TRUE;
+}

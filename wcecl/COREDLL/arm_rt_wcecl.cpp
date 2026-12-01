@@ -10,6 +10,7 @@
 
 #include "stdafx.h"
 #include <errno.h>
+#include <float.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -397,6 +398,43 @@ extern "C" uint64_t sqrt_wcecl(uint64_t a)
     return double_to_bits(sqrt(bits_to_double(a)));
 }
 
+extern "C" uint64_t sin_wcecl(uint64_t a) { return double_to_bits(sin(bits_to_double(a))); }
+extern "C" uint64_t cos_wcecl(uint64_t a) { return double_to_bits(cos(bits_to_double(a))); }
+extern "C" uint64_t tan_wcecl(uint64_t a) { return double_to_bits(tan(bits_to_double(a))); }
+extern "C" uint64_t asin_wcecl(uint64_t a) { return double_to_bits(asin(bits_to_double(a))); }
+extern "C" uint64_t acos_wcecl(uint64_t a) { return double_to_bits(acos(bits_to_double(a))); }
+extern "C" uint64_t atan_wcecl(uint64_t a) { return double_to_bits(atan(bits_to_double(a))); }
+extern "C" uint64_t atan2_wcecl(uint64_t y, uint64_t x) { return double_to_bits(atan2(bits_to_double(y), bits_to_double(x))); }
+extern "C" uint64_t sinh_wcecl(uint64_t a) { return double_to_bits(sinh(bits_to_double(a))); }
+extern "C" uint64_t cosh_wcecl(uint64_t a) { return double_to_bits(cosh(bits_to_double(a))); }
+extern "C" uint64_t tanh_wcecl(uint64_t a) { return double_to_bits(tanh(bits_to_double(a))); }
+extern "C" uint64_t ceil_wcecl(uint64_t a) { return double_to_bits(ceil(bits_to_double(a))); }
+extern "C" uint64_t fabs_wcecl(uint64_t a) { return double_to_bits(fabs(bits_to_double(a))); }
+extern "C" uint64_t fmod_wcecl(uint64_t a, uint64_t b) { return double_to_bits(fmod(bits_to_double(a), bits_to_double(b))); }
+extern "C" uint64_t exp_wcecl(uint64_t a) { return double_to_bits(exp(bits_to_double(a))); }
+extern "C" uint64_t log_wcecl(uint64_t a) { return double_to_bits(log(bits_to_double(a))); }
+extern "C" uint64_t frexp_wcecl(uint64_t a, int* expPtr) { return double_to_bits(frexp(bits_to_double(a), expPtr)); }
+extern "C" uint64_t ldexp_wcecl(uint64_t a, int expVal) { return double_to_bits(ldexp(bits_to_double(a), expVal)); }
+extern "C" int _isnan_wcecl(uint64_t a) { return _isnan(bits_to_double(a)); }
+extern "C" int _finite_wcecl(uint64_t a) { return _finite(bits_to_double(a)); }
+extern "C" int _fpclass_wcecl(uint64_t a) { return _fpclass(bits_to_double(a)); }
+extern "C" uint64_t _copysign_wcecl(uint64_t a, uint64_t b) { return double_to_bits(_copysign(bits_to_double(a), bits_to_double(b))); }
+extern "C" uint64_t _scalb_wcecl(uint64_t a, long expVal) { return double_to_bits(_scalb(bits_to_double(a), expVal)); }
+extern "C" uint64_t _chgsign_wcecl(uint64_t a) { return double_to_bits(_chgsign(bits_to_double(a))); }
+extern "C" uint64_t _logb_wcecl(uint64_t a) { return double_to_bits(_logb(bits_to_double(a))); }
+extern "C" uint64_t _hypot_wcecl(uint64_t a, uint64_t b) { return double_to_bits(_hypot(bits_to_double(a), bits_to_double(b))); }
+extern "C" uint64_t _j0_wcecl(uint64_t a) { return double_to_bits(_j0(bits_to_double(a))); }
+extern "C" uint64_t _j1_wcecl(uint64_t a) { return double_to_bits(_j1(bits_to_double(a))); }
+extern "C" uint64_t _jn_wcecl(int n, uint64_t a) { return double_to_bits(_jn(n, bits_to_double(a))); }
+extern "C" uint64_t _y0_wcecl(uint64_t a) { return double_to_bits(_y0(bits_to_double(a))); }
+extern "C" uint64_t _y1_wcecl(uint64_t a) { return double_to_bits(_y1(bits_to_double(a))); }
+extern "C" uint64_t _yn_wcecl(int n, uint64_t a) { return double_to_bits(_yn(n, bits_to_double(a))); }
+extern "C" uint64_t atof_wcecl(const char* s) { return double_to_bits(s ? atof(s) : 0.0); }
+extern "C" uint64_t strtod_wcecl(const char* s, char** end) { return double_to_bits(strtod(s, end)); }
+extern "C" uint64_t wcstod_wcecl(const wchar_t* s, wchar_t** end) { return double_to_bits(wcstod(s, end)); }
+extern "C" char* _ecvt_wcecl(uint64_t val, int count, int* dec, int* sign) { return _ecvt(bits_to_double(val), count, dec, sign); }
+extern "C" char* _fcvt_wcecl(uint64_t val, int count, int* dec, int* sign) { return _fcvt(bits_to_double(val), count, dec, sign); }
+
 // --- WinCE CRT 12-byte long-double string conversion (@1087 / @1089) ---
 // Used by WinCE MSVC's statically linked atof() / _fltin2() in calc.exe.
 
@@ -505,4 +543,195 @@ extern "C" void WINAPI CacheSync_WCECL(int flags)
 {
     (void)flags;
     FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+}
+
+// --- Phase B: High-frequency Win32 Kernel / Sync / GDI / User wrappers ---
+
+static inline HANDLE NormProc(HANDLE h)
+{
+    return (h == (HANDLE)0x42) ? ::GetCurrentProcess() : h;
+}
+
+static inline HANDLE NormObj(HANDLE h)
+{
+    if (h == (HANDLE)0x42) return ::GetCurrentProcess();
+    if (h == (HANDLE)0x41) return ::GetCurrentThread();
+    return h;
+}
+
+extern "C" HANDLE WINAPI CreateSemaphoreW_WCECL(
+    LPSECURITY_ATTRIBUTES lpSemaphoreAttributes,
+    LONG lInitialCount,
+    LONG lMaximumCount,
+    LPCWSTR lpName)
+{
+    return ::CreateSemaphoreW(lpSemaphoreAttributes, lInitialCount, lMaximumCount, lpName);
+}
+
+extern "C" BOOL WINAPI ReleaseSemaphore_WCECL(
+    HANDLE hSemaphore,
+    LONG lReleaseCount,
+    LPLONG lpPreviousCount)
+{
+    return ::ReleaseSemaphore(hSemaphore, lReleaseCount, lpPreviousCount);
+}
+
+extern "C" HANDLE WINAPI OpenEventW_WCECL(DWORD dwDesiredAccess, BOOL bInheritHandle, LPCWSTR lpName)
+{
+    return ::OpenEventW(dwDesiredAccess ? dwDesiredAccess : EVENT_ALL_ACCESS, bInheritHandle, lpName);
+}
+
+extern "C" BOOL WINAPI TryEnterCriticalSection_WCECL(LPCRITICAL_SECTION lpCriticalSection)
+{
+    return ::TryEnterCriticalSection(lpCriticalSection);
+}
+
+extern "C" BOOL WINAPI VirtualProtect_WCECL(LPVOID lpAddress, SIZE_T dwSize, DWORD flNewProtect, PDWORD lpflOldProtect)
+{
+    return ::VirtualProtect(lpAddress, dwSize, flNewProtect, lpflOldProtect);
+}
+
+extern "C" SIZE_T WINAPI VirtualQuery_WCECL(LPCVOID lpAddress, PMEMORY_BASIC_INFORMATION lpBuffer, SIZE_T dwLength)
+{
+    return ::VirtualQuery(lpAddress, lpBuffer, dwLength);
+}
+
+extern "C" LONG WINAPI InterlockedIncrement_WCECL(volatile LONG* lpAddend)
+{
+    return ::InterlockedIncrement(lpAddend);
+}
+
+extern "C" LONG WINAPI InterlockedDecrement_WCECL(volatile LONG* lpAddend)
+{
+    return ::InterlockedDecrement(lpAddend);
+}
+
+extern "C" LONG WINAPI InterlockedExchange_WCECL(volatile LONG* target, LONG value)
+{
+    return ::InterlockedExchange(target, value);
+}
+
+extern "C" LONG WINAPI InterlockedCompareExchange_WCECL(volatile LONG* dest, LONG exchange, LONG comparand)
+{
+    return ::InterlockedCompareExchange(dest, exchange, comparand);
+}
+
+extern "C" LONG WINAPI InterlockedExchangeAdd_WCECL(volatile LONG* addend, LONG value)
+{
+    return ::InterlockedExchangeAdd(addend, value);
+}
+
+extern "C" BOOL WINAPI SetSystemTime_WCECL(const SYSTEMTIME* lpSystemTime)
+{
+    return ::SetSystemTime(lpSystemTime);
+}
+
+extern "C" BOOL WINAPI LocalFileTimeToFileTime_WCECL(const FILETIME* lpLocalFileTime, LPFILETIME lpFileTime)
+{
+    return ::LocalFileTimeToFileTime(lpLocalFileTime, lpFileTime);
+}
+
+extern "C" void WINAPI GetCurrentFT_WCECL(LPFILETIME lpFileTime)
+{
+    ::GetSystemTimeAsFileTime(lpFileTime);
+}
+
+extern "C" BOOL WINAPI DuplicateHandle_WCECL(
+    HANDLE hSourceProcessHandle,
+    HANDLE hSourceHandle,
+    HANDLE hTargetProcessHandle,
+    LPHANDLE lpTargetHandle,
+    DWORD dwDesiredAccess,
+    BOOL bInheritHandle,
+    DWORD dwOptions)
+{
+    return ::DuplicateHandle(
+        NormProc(hSourceProcessHandle),
+        NormObj(hSourceHandle),
+        NormProc(hTargetProcessHandle),
+        lpTargetHandle,
+        dwDesiredAccess,
+        bInheritHandle,
+        dwOptions);
+}
+
+extern "C" HANDLE WINAPI CreateFileForMappingW_WCECL(
+    LPCWSTR lpFileName,
+    DWORD dwDesiredAccess,
+    DWORD dwShareMode,
+    LPSECURITY_ATTRIBUTES lpSecurityAttributes,
+    DWORD dwCreationDisposition,
+    DWORD dwFlagsAndAttributes,
+    HANDLE hTemplateFile)
+{
+    return ::CreateFileW(
+        lpFileName,
+        dwDesiredAccess,
+        dwShareMode,
+        lpSecurityAttributes,
+        dwCreationDisposition,
+        dwFlagsAndAttributes,
+        hTemplateFile);
+}
+
+extern "C" int WINAPI SetStretchBltMode_WCECL(HDC hdc, int mode)
+{
+    return ::SetStretchBltMode(hdc, mode);
+}
+
+extern "C" BOOL WINAPI AlphaBlend_WCECL(
+    HDC hdcDest, int xoriginDest, int yoriginDest, int wDest, int hDest,
+    HDC hdcSrc, int xoriginSrc, int yoriginSrc, int wSrc, int hSrc,
+    BLENDFUNCTION ftn)
+{
+    return ::AlphaBlend(hdcDest, xoriginDest, yoriginDest, wDest, hDest,
+        hdcSrc, xoriginSrc, yoriginSrc, wSrc, hSrc, ftn);
+}
+
+extern "C" int WINAPI SetDIBitsToDevice_WCECL(
+    HDC hdc, int xDest, int yDest, DWORD w, DWORD h,
+    int xSrc, int ySrc, UINT StartScan, UINT cLines,
+    const VOID* lpvBits, const BITMAPINFO* lpbmi, UINT ColorUse)
+{
+    return ::SetDIBitsToDevice(hdc, xDest, yDest, w, h, xSrc, ySrc, StartScan, cLines, lpvBits, lpbmi, ColorUse);
+}
+
+extern "C" UINT WINAPI SetDIBColorTable_WCECL(HDC hdc, UINT iStart, UINT cEntries, const RGBQUAD* prgbq)
+{
+    return ::SetDIBColorTable(hdc, iStart, cEntries, prgbq);
+}
+
+extern "C" HPALETTE WINAPI CreatePalette_WCECL(const LOGPALETTE* plpal)
+{
+    return ::CreatePalette(plpal);
+}
+
+extern "C" int WINAPI SetWindowRgn_WCECL(HWND hWnd, HRGN hRgn, BOOL bRedraw)
+{
+    return ::SetWindowRgn(hWnd, hRgn, bRedraw);
+}
+
+extern "C" BOOL WINAPI SetCaretPos_WCECL(int X, int Y)
+{
+    return ::SetCaretPos(X, Y);
+}
+
+extern "C" UINT WINAPI MapVirtualKeyW_WCECL(UINT uCode, UINT uMapType)
+{
+    return ::MapVirtualKeyW(uCode, uMapType);
+}
+
+extern "C" void WINAPI keybd_event_WCECL(BYTE bVk, BYTE bScan, DWORD dwFlags, ULONG_PTR dwExtraInfo)
+{
+    ::keybd_event(bVk, bScan, dwFlags, dwExtraInfo);
+}
+
+extern "C" void WINAPI mouse_event_WCECL(DWORD dwFlags, DWORD dx, DWORD dy, DWORD dwData, ULONG_PTR dwExtraInfo)
+{
+    ::mouse_event(dwFlags, dx, dy, dwData, dwExtraInfo);
+}
+
+extern "C" BOOL WINAPI GetMonitorInfoW_WCECL(HMONITOR hMonitor, LPMONITORINFO lpmi)
+{
+    return ::GetMonitorInfoW(hMonitor, lpmi);
 }

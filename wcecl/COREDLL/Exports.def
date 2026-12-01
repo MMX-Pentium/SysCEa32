@@ -51,6 +51,9 @@ EXPORTS
 
     ; mmsystem_wcecl.cpp
     sndPlaySoundW = sndPlaySoundW_WCECL @377
+    PlaySoundW = PlaySoundW_WCECL @378
+    waveOutGetDevCaps = waveOutGetDevCaps_WCECL @380
+    waveInGetDevCaps = waveInGetDevCaps_WCECL @401
 
     ; other.cpp
     DeleteAndRenameFile = DeleteAndRenameFile_WCECL @183
@@ -774,7 +777,7 @@ EXPORTS
     GlobalFindAtomW @1521
     MonitorFromRect @1523
     MonitorFromWindow @1524
-    GetMonitorInfoA @1525
+    GetMonitorInfoW = GetMonitorInfoW_WCECL @1525
     EnumDisplayMonitors @1526
     _CxxThrowException @1551
     type_info @1580
@@ -793,16 +796,16 @@ EXPORTS
     DPA_Create = DPA_Create_WCECL @1837
     DPA_CreateEx = DPA_CreateEx_WCECL @1838
     DPA_Clone = DPA_Clone_WCECL @1839
-    WeirdThing1840 @1840
-    WeirdThing1841 @1841
+    DPA_DeleteAllPtrs = DPA_DeleteAllPtrs_WCECL @1840
+    DPA_DeletePtr = DPA_DeletePtr_WCECL @1841
     DPA_Destroy = DPA_Destroy_WCECL @1842
     DPA_DestroyCallback = DPA_DestroyCallback_WCECL @1843
     DPA_EnumCallback = DPA_EnumCallback_WCECL @1844
     DPA_GetPtr = DPA_GetPtr_WCECL @1845
-    WeirdThing1846 @1846
+    DPA_GetPtrIndex = DPA_GetPtrIndex_WCECL @1846
     DPA_Grow = DPA_Grow_WCECL @1847
     DPA_InsertPtr = DPA_InsertPtr_WCECL @1848
-    WeirdThing1849 @1849
+    DPA_Search = DPA_Search_WCECL @1849
     DPA_SetPtr = DPA_SetPtr_WCECL @1850
     DPA_Sort = DPA_Sort_WCECL @1851
     DSA_Create = DSA_Create_WCECL @1852
@@ -816,8 +819,8 @@ EXPORTS
     DSA_InsertItem = DSA_InsertItem_WCECL @1862
     DSA_Search = DSA_Search_WCECL @1863
     DSA_SetItem = DSA_SetItem_WCECL @1864
-    WeirdThing1865 @1865
-    WeirdThing1866 @1866
+    DSA_SetRange = DSA_SetRange_WCECL @1865
+    DSA_Sort = DSA_Sort_WCECL @1866
     GetGweApiSetTables @1867
     GetCharABCWidthsI @1887
     GetFontData @1888
@@ -837,3 +840,132 @@ EXPORTS
     GetWindowAutoGesture @2869
     SetWindowAutoGesture @2870
     GetAnimateMessageInfo @2871
+
+    ; Phase B: Soft-float CRT math & FP conversion (arm_rt_wcecl.cpp)
+    acos = acos_wcecl @989
+    asin = asin_wcecl @990
+    atan = atan_wcecl @991
+    atan2 = atan2_wcecl @992
+    atof = atof_wcecl @995
+    ceil = ceil_wcecl @999
+    _chgsign = _chgsign_wcecl @1000
+    _copysign = _copysign_wcecl @1003
+    cos = cos_wcecl @1004
+    cosh = cosh_wcecl @1005
+    _ecvt = _ecvt_wcecl @1008
+    exp = exp_wcecl @1009
+    fabs = fabs_wcecl @1010
+    _fcvt = _fcvt_wcecl @1011
+    _finite = _finite_wcecl @1012
+    fmod = fmod_wcecl @1014
+    _fpclass = _fpclass_wcecl @1015
+    frexp = frexp_wcecl @1019
+    _hypot = _hypot_wcecl @1023
+    _isnan = _isnan_wcecl @1024
+    _j0 = _j0_wcecl @1027
+    _j1 = _j1_wcecl @1028
+    _jn = _jn_wcecl @1029
+    ldexp = ldexp_wcecl @1031
+    log = log_wcecl @1033
+    _logb = _logb_wcecl @1035
+    _scalb = _scalb_wcecl @1057
+    sin = sin_wcecl @1058
+    sinh = sinh_wcecl @1059
+    tan = tan_wcecl @1075
+    tanh = tanh_wcecl @1076
+    wcstod = wcstod_wcecl @1081
+    _y0 = _y0_wcecl @1084
+    _y1 = _y1_wcecl @1085
+    _yn = _yn_wcecl @1086
+    strtod = strtod_wcecl @1403
+
+    ; Phase B: Standard C CRT (crt_wcecl.cpp)
+    wcscspn = wcscspn_wcecl @62
+    _wcsrev = _wcsrev_wcecl @70
+    wcsspn = wcsspn_wcecl @72
+    _wtoll = _wtoll_wcecl @79
+    sscanf = sscanf_wcecl @653
+    _snprintf = _snprintf_wcecl @729
+    fwscanf = fwscanf_wcecl @735
+    abs = abs_wcecl @988
+    atoi = atoi_wcecl @993
+    atol = atol_wcecl @994
+    div = div_wcecl @1007
+    labs = labs_wcecl @1030
+    ldiv = ldiv_wcecl @1032
+    _ltoa = _ltoa_wcecl @1039
+    strcat = strcat_wcecl @1063
+    strcmp = strcmp_wcecl @1065
+    strcpy = strcpy_wcecl @1066
+    strcspn = strcspn_wcecl @1067
+    strncat = strncat_wcecl @1069
+    strncpy = strncpy_wcecl @1071
+    strstr = strstr_wcecl @1072
+    strtok = strtok_wcecl @1073
+    _ultoa = _ultoa_wcecl @1079
+    _ultow = _ultow_wcecl @1080
+    wcstoul = wcstoul_wcecl @1083
+    tolower = tolower_wcecl @1090
+    toupper = toupper_wcecl @1091
+    vswprintf = vswprintf_wcecl @1099
+    printf = printf_wcecl @1102
+    fgetc = fgetc_wcecl @1108
+    fgets = fgets_wcecl @1109
+    fputc = fputc_wcecl @1110
+    fputs = fputs_wcecl @1111
+    ungetc = ungetc_wcecl @1112
+    fopen = fopen_wcecl @1113
+    fscanf = fscanf_wcecl @1114
+    fprintf = fprintf_wcecl @1115
+    vfprintf = vfprintf_wcecl @1116
+    fwrite = fwrite_wcecl @1121
+    _vsnwprintf = _vsnwprintf_wcecl @1132
+    wprintf = wprintf_wcecl @1134
+    vwprintf = vwprintf_wcecl @1135
+    getwchar = getwchar_wcecl @1136
+    putwchar = putwchar_wcecl @1137
+    fgetwc = fgetwc_wcecl @1140
+    ungetwc = ungetwc_wcecl @1142
+    vsprintf = vsprintf_wcecl @1146
+    _vsnprintf = _vsnprintf_wcecl @1147
+    strtol = strtol_wcecl @1404
+    strtoul = strtoul_wcecl @1405
+    strpbrk = strpbrk_wcecl @1406
+    strrchr = strrchr_wcecl @1407
+    strspn = strspn_wcecl @1408
+    _stricmp = _stricmp_wcecl @1410
+    _strnicmp = _strnicmp_wcecl @1411
+    _strrev = _strrev_wcecl @1413
+    _strlwr = _strlwr_wcecl @1415
+    _strupr = _strupr_wcecl @1416
+    new_array = new_array_WCECL @1456
+    delete_array = delete_array_WCECL @1457
+
+    ; Phase B: Win32 Kernel / Sync / GDI / User (arm_rt_wcecl.cpp)
+    InterlockedIncrement = InterlockedIncrement_WCECL @10
+    InterlockedDecrement = InterlockedDecrement_WCECL @11
+    InterlockedExchange = InterlockedExchange_WCECL @12
+    LocalFileTimeToFileTime = LocalFileTimeToFileTime_WCECL @22
+    SetSystemTime = SetSystemTime_WCECL @26
+    GetCurrentFT = GetCurrentFT_WCECL @29
+    VirtualProtect = VirtualProtect_WCECL @526
+    VirtualQuery = VirtualQuery_WCECL @527
+    CreateFileForMapping = CreateFileForMappingW_WCECL @552
+    SetCaretPos = SetCaretPos_WCECL @662
+    mouse_event = mouse_event_WCECL @824
+    MapVirtualKeyW = MapVirtualKeyW_WCECL @831
+    keybd_event = keybd_event_WCECL @833
+    CreatePalette = CreatePalette_WCECL @947
+    CreateFileForMappingW = CreateFileForMappingW_WCECL @1167
+    TryEnterCriticalSection = TryEnterCriticalSection_WCECL @1233
+    CreateSemaphoreW = CreateSemaphoreW_WCECL @1238
+    ReleaseSemaphore = ReleaseSemaphore_WCECL @1239
+    SetWindowRgn = SetWindowRgn_WCECL @1398
+    InterlockedExchangeAdd = InterlockedExchangeAdd_WCECL @1491
+    InterlockedCompareExchange = InterlockedCompareExchange_WCECL @1492
+    OpenEventW = OpenEventW_WCECL @1496
+    DuplicateHandle = DuplicateHandle_WCECL @1535
+    SetDIBColorTable = SetDIBColorTable_WCECL @1666
+    SetDIBitsToDevice = SetDIBitsToDevice_WCECL @1726
+    SetStretchBltMode = SetStretchBltMode_WCECL @1825
+    AlphaBlend = AlphaBlend_WCECL @1883

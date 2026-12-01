@@ -1,0 +1,148 @@
+// crt_wcecl.cpp : Standard C CRT wrappers for COREDLL.dll (Phase B)
+// Provides explicit symbol exports for functions that UCRT headers may define
+// inline (such as printf/fprintf/sscanf/_snprintf/vswprintf) as well as common
+// ANSI/wide string, conversion, stdio, and C++ array allocation routines.
+
+#include "stdafx.h"
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+extern "C" {
+
+// --- String & character ---
+char* strcpy_wcecl(char* dst, const char* src) { return strcpy(dst, src); }
+char* strncpy_wcecl(char* dst, const char* src, size_t n) { return strncpy(dst, src, n); }
+char* strcat_wcecl(char* dst, const char* src) { return strcat(dst, src); }
+char* strncat_wcecl(char* dst, const char* src, size_t n) { return strncat(dst, src, n); }
+int strcmp_wcecl(const char* a, const char* b) { return strcmp(a, b); }
+int _stricmp_wcecl(const char* a, const char* b) { return _stricmp(a, b); }
+int _strnicmp_wcecl(const char* a, const char* b, size_t n) { return _strnicmp(a, b, n); }
+const char* strrchr_wcecl(const char* s, int c) { return strrchr(s, c); }
+const char* strstr_wcecl(const char* h, const char* n) { return strstr(h, n); }
+const char* strpbrk_wcecl(const char* s, const char* a) { return strpbrk(s, a); }
+size_t strspn_wcecl(const char* s, const char* a) { return strspn(s, a); }
+size_t strcspn_wcecl(const char* s, const char* r) { return strcspn(s, r); }
+char* strtok_wcecl(char* s, const char* d) { return strtok(s, d); }
+char* _strrev_wcecl(char* s) { return _strrev(s); }
+char* _strlwr_wcecl(char* s) { return _strlwr(s); }
+char* _strupr_wcecl(char* s) { return _strupr(s); }
+wchar_t* _wcsrev_wcecl(wchar_t* s) { return _wcsrev(s); }
+size_t wcscspn_wcecl(const wchar_t* s, const wchar_t* r) { return wcscspn(s, r); }
+size_t wcsspn_wcecl(const wchar_t* s, const wchar_t* a) { return wcsspn(s, a); }
+int tolower_wcecl(int c) { return tolower(c); }
+int toupper_wcecl(int c) { return toupper(c); }
+
+// --- Numeric conversion & integer math ---
+int atoi_wcecl(const char* s) { return atoi(s); }
+long atol_wcecl(const char* s) { return atol(s); }
+long strtol_wcecl(const char* s, char** end, int base) { return strtol(s, end, base); }
+unsigned long strtoul_wcecl(const char* s, char** end, int base) { return strtoul(s, end, base); }
+unsigned long wcstoul_wcecl(const wchar_t* s, wchar_t** end, int base) { return wcstoul(s, end, base); }
+long long _wtoll_wcecl(const wchar_t* s) { return s ? wcstoll(s, NULL, 10) : 0; }
+wchar_t* _ultow_wcecl(unsigned long v, wchar_t* buf, int radix) { return _ultow(v, buf, radix); }
+char* _ultoa_wcecl(unsigned long v, char* buf, int radix) { return _ultoa(v, buf, radix); }
+char* _ltoa_wcecl(long v, char* buf, int radix) { return _ltoa(v, buf, radix); }
+int abs_wcecl(int n) { return abs(n); }
+long labs_wcecl(long n) { return labs(n); }
+div_t div_wcecl(int numer, int denom) { return div(numer, denom); }
+ldiv_t ldiv_wcecl(long numer, long denom) { return ldiv(numer, denom); }
+
+// --- File & formatted stdio ---
+FILE* fopen_wcecl(const char* path, const char* mode) { return fopen(path, mode); }
+size_t fwrite_wcecl(const void* ptr, size_t size, size_t count, FILE* stream) { return fwrite(ptr, size, count, stream); }
+char* fgets_wcecl(char* buf, int maxCount, FILE* stream) { return fgets(buf, maxCount, stream); }
+int fputs_wcecl(const char* s, FILE* stream) { return fputs(s, stream); }
+int fgetc_wcecl(FILE* stream) { return fgetc(stream); }
+int fputc_wcecl(int c, FILE* stream) { return fputc(c, stream); }
+int ungetc_wcecl(int c, FILE* stream) { return ungetc(c, stream); }
+wint_t fgetwc_wcecl(FILE* stream) { return fgetwc(stream); }
+wint_t ungetwc_wcecl(wint_t c, FILE* stream) { return ungetwc(c, stream); }
+wint_t getwchar_wcecl(void) { return getwchar(); }
+wint_t putwchar_wcecl(wchar_t c) { return putwchar(c); }
+
+int vfprintf_wcecl(FILE* stream, const char* fmt, va_list ap) { return vfprintf(stream, fmt, ap); }
+int fprintf_wcecl(FILE* stream, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vfprintf(stream, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+int printf_wcecl(const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vprintf(fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+int vwprintf_wcecl(const wchar_t* fmt, va_list ap) { return vwprintf(fmt, ap); }
+int wprintf_wcecl(const wchar_t* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vwprintf(fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+int vsprintf_wcecl(char* buf, const char* fmt, va_list ap) { return vsprintf(buf, fmt, ap); }
+int _vsnprintf_wcecl(char* buf, size_t count, const char* fmt, va_list ap) { return _vsnprintf(buf, count, fmt, ap); }
+int _snprintf_wcecl(char* buf, size_t count, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = _vsnprintf(buf, count, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+int vswprintf_wcecl(wchar_t* buf, const wchar_t* fmt, va_list ap)
+{
+    return _vswprintf(buf, fmt, ap);
+}
+
+int _vsnwprintf_wcecl(wchar_t* buf, size_t count, const wchar_t* fmt, va_list ap)
+{
+    return _vsnwprintf(buf, count, fmt, ap);
+}
+
+int sscanf_wcecl(const char* buf, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vsscanf(buf, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+int fscanf_wcecl(FILE* stream, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vfscanf(stream, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+int fwscanf_wcecl(FILE* stream, const wchar_t* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vfwscanf(stream, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+// --- C++ array allocation (@1456 operator new[], @1457 operator delete[]) ---
+void* new_array_WCECL(size_t size) { return ::malloc(size); }
+void delete_array_WCECL(void* p) { ::free(p); }
+
+} // extern "C"

@@ -891,12 +891,39 @@ BOOL WINAPI TransparentBlt_WCECL(
 		crTransparent);
 }
 
+static BOOL CopyWceSpiString(PVOID pvParam, UINT cbParam, LPCWSTR str)
+{
+	if (!pvParam || cbParam < sizeof(WCHAR))
+	{
+		SetLastError(ERROR_INSUFFICIENT_BUFFER);
+		return FALSE;
+	}
+	size_t maxChars = cbParam / sizeof(WCHAR);
+	wcsncpy(reinterpret_cast<LPWSTR>(pvParam), str, maxChars - 1);
+	reinterpret_cast<LPWSTR>(pvParam)[maxChars - 1] = L'\0';
+	return TRUE;
+}
+
 BOOL WINAPI SystemParametersInfoW_WCECL(
 	UINT uiAction,
 	UINT uiParam,
 	PVOID pvParam,
 	UINT fWinIni)
 {
+	// WinCE-specific SPI_GET* platform queries (uiParam is buffer size in bytes).
+	switch (uiAction)
+	{
+	case 257: // SPI_GETPLATFORMTYPE
+		return CopyWceSpiString(pvParam, uiParam, L"PocketPC");
+	case 258: // SPI_GETOEMINFO
+		return CopyWceSpiString(pvParam, uiParam, L"WCECL-ARMNT");
+	case 260: // SPI_GETPLATFORMNAME
+		return CopyWceSpiString(pvParam, uiParam, L"WindowsCE");
+	case 262: // SPI_GETPLATFORMMANUFACTURER
+		return CopyWceSpiString(pvParam, uiParam, L"WCECL");
+	default:
+		break;
+	}
 	return SystemParametersInfoW(uiAction, uiParam, pvParam, fWinIni);
 }
 
