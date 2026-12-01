@@ -17,6 +17,15 @@ static inline HANDLE NormalizeWceProcessHandle(HANDLE hProcess)
 	return (hProcess == (HANDLE)0x42) ? ::GetCurrentProcess() : hProcess;
 }
 
+static inline HANDLE NormalizeWceWaitHandle(HANDLE h)
+{
+	if (h == (HANDLE)0x41)
+		return ::GetCurrentThread();
+	if (h == (HANDLE)0x42)
+		return ::GetCurrentProcess();
+	return h;
+}
+
 // Functions
 BOOL SystemTimeToFileTime_WCECL(
 	const SYSTEMTIME* lpSystemTime,
@@ -108,6 +117,10 @@ extern "C" BOOL WceMsgQueueCloseIfOwned(HANDLE h);
 BOOL WINAPI CloseHandle_WCECL(
 	HANDLE hObject)
 {
+	// WinCE GetCurrentThread()=0x41 and GetCurrentProcess()=0x42 pseudo-handles:
+	// NT masks low 2 handle bits so passing them to ::CloseHandle would close real handle 0x40.
+	if (hObject == (HANDLE)0x41 || hObject == (HANDLE)0x42)
+		return TRUE;
 	if (WceVfsIsFindHandle(hObject))
 	{
 		SetLastError(ERROR_INVALID_HANDLE);
@@ -402,12 +415,59 @@ BOOL WINAPI SetThreadPriority_WCECL(
 	HANDLE hThread,
 	int nPriority)
 {
-	return ::SetThreadPriority(NormalizeWceThreadHandle(hThread), nPriority);
+	// WinCE SetThreadPriority uses the 0..7 THREAD_PRIORITY_* scale (not 0..255 CeSetThreadPriority).
+	int win32Prio;
+	switch (nPriority)
+	{
+	case 0: // THREAD_PRIORITY_TIME_CRITICAL
+		win32Prio = THREAD_PRIORITY_TIME_CRITICAL;
+		break;
+	case 1: // THREAD_PRIORITY_HIGHEST
+		win32Prio = THREAD_PRIORITY_HIGHEST;
+		break;
+	case 2: // THREAD_PRIORITY_ABOVE_NORMAL
+		win32Prio = THREAD_PRIORITY_ABOVE_NORMAL;
+		break;
+	case 3: // THREAD_PRIORITY_NORMAL
+		win32Prio = THREAD_PRIORITY_NORMAL;
+		break;
+	case 4: // THREAD_PRIORITY_BELOW_NORMAL
+		win32Prio = THREAD_PRIORITY_BELOW_NORMAL;
+		break;
+	case 5: // THREAD_PRIORITY_LOWEST
+	case 6: // THREAD_PRIORITY_ABOVE_IDLE
+		win32Prio = THREAD_PRIORITY_LOWEST;
+		break;
+	case 7: // THREAD_PRIORITY_IDLE
+		win32Prio = THREAD_PRIORITY_IDLE;
+		break;
+	default:
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	return ::SetThreadPriority(NormalizeWceThreadHandle(hThread), win32Prio);
 }
 
 int WINAPI GetThreadPriority_WCECL(HANDLE hThread)
 {
-	return ::GetThreadPriority(NormalizeWceThreadHandle(hThread));
+	int p = ::GetThreadPriority(NormalizeWceThreadHandle(hThread));
+	if (p == THREAD_PRIORITY_ERROR_RETURN)
+		return THREAD_PRIORITY_ERROR_RETURN;
+	if (p >= THREAD_PRIORITY_TIME_CRITICAL)
+		return 0;
+	if (p >= THREAD_PRIORITY_HIGHEST)
+		return 1;
+	if (p >= THREAD_PRIORITY_ABOVE_NORMAL)
+		return 2;
+	if (p == THREAD_PRIORITY_NORMAL)
+		return 3;
+	if (p == THREAD_PRIORITY_BELOW_NORMAL)
+		return 4;
+	if (p == THREAD_PRIORITY_LOWEST)
+		return 5;
+	if (p <= THREAD_PRIORITY_IDLE)
+		return 7;
+	return (p > THREAD_PRIORITY_NORMAL) ? 2 : 5;
 }
 
 DWORD WINAPI SuspendThread_WCECL(HANDLE hThread)
@@ -1008,10 +1068,128 @@ LPWSTR WINAPI GetCommandLineW_WCECL()
 	return g_wceCmdLineCache.empty() ? ::GetCommandLineW() : const_cast<LPWSTR>(g_wceCmdLineCache.c_str());
 }
 
+static LPCWSTR ExtractModuleBaseName(LPCWSTR path)
+{
+	LPCWSTR slash1 = wcsrchr(path, L'\\');
+	LPCWSTR slash2 = wcsrchr(path, L'/');
+	LPCWSTR base = path;
+	if (slash1 && slash1 + 1 > base) base = slash1 + 1;
+	if (slash2 && slash2 + 1 > base) base = slash2 + 1;
+	return base;
+}
+
 HMODULE WINAPI GetModuleHandleW_WCECL(LPCWSTR lpModuleName)
 {
-	auto result = GetModuleHandleW(lpModuleName);
-	return result;
+	if (!lpModuleName || !lpModuleName[0])
+		return ::GetModuleHandleW(NULL);
+
+	LPCWSTR base = ExtractModuleBaseName(lpModuleName);
+
+	// 1. Built-in WCECL ARMNT runtime shims always resolve by basename.
+	if (WceIsBuiltInShimDll(lpModuleName))
+		return ::GetModuleHandleW(base);
+
+	const bool isBareName = (wcspbrk(lpModuleName, L"\\/:") == NULL);
+	const bool baseHasDot = (wcschr(base, L'.') != NULL);
+
+	bool vfsResolved = false;
+	VfsResult vfs = {};
+	std::wstring hostPath;
+	auto ensureVfsResolved = [&]()
+	{
+		if (vfsResolved)
+			return;
+		vfsResolved = true;
+		vfs = WceVfsResolve(lpModuleName, VfsIntent::Lookup);
+		hostPath = vfs.hostPath;
+		if (hostPath.empty())
+			hostPath = WceTranslatePath(lpModuleName);
+	};
+
+	// 2. Match against target WinCE executable (full translated host path or bare filename).
+	const std::wstring& targetExe = WceGetTargetExePath();
+	if (!targetExe.empty())
+	{
+		LPCWSTR targetBase = ExtractModuleBaseName(targetExe.c_str());
+		if (isBareName)
+		{
+			if (_wcsicmp(base, targetBase) == 0 ||
+				(!baseHasDot && _wcsicmp((std::wstring(base) + L".exe").c_str(), targetBase) == 0))
+				return ::GetModuleHandleW(NULL);
+		}
+		else
+		{
+			if (_wcsicmp(lpModuleName, targetExe.c_str()) == 0)
+				return ::GetModuleHandleW(NULL);
+			ensureVfsResolved();
+			if ((!hostPath.empty() && _wcsicmp(hostPath.c_str(), targetExe.c_str()) == 0) ||
+				(!baseHasDot && !hostPath.empty() &&
+					_wcsicmp((hostPath + L".exe").c_str(), targetExe.c_str()) == 0))
+				return ::GetModuleHandleW(NULL);
+		}
+	}
+
+	// 3. Direct desktop lookup (also matches loaded shadow DLLs when queried by bare basename).
+	HMODULE hDirect = ::GetModuleHandleW(lpModuleName);
+	if (hDirect)
+		return hDirect;
+	DWORD modErr = ::GetLastError();
+
+	// 4. VFS-resolved host path & WinCE shadow-cache mapping (verifies module is still loaded).
+	ensureVfsResolved();
+	auto tryHostCandidate = [](const std::wstring& hp) -> HMODULE
+	{
+		if (hp.empty())
+			return NULL;
+		std::wstring shadowPath;
+		if (WceLookupShadowPathByOriginal(hp, shadowPath) && !shadowPath.empty())
+		{
+			HMODULE h = ::GetModuleHandleW(shadowPath.c_str());
+			if (h)
+				return h;
+		}
+		return ::GetModuleHandleW(hp.c_str());
+	};
+
+	if (!hostPath.empty())
+	{
+		HMODULE h = tryHostCandidate(hostPath);
+		if (h)
+			return h;
+		if (!baseHasDot)
+		{
+			h = tryHostCandidate(hostPath + L".dll");
+			if (h)
+				return h;
+		}
+	}
+	if (!vfs.lowerHostPath.empty() && vfs.lowerHostPath != hostPath)
+	{
+		HMODULE h = tryHostCandidate(vfs.lowerHostPath);
+		if (h)
+			return h;
+		if (!baseHasDot)
+		{
+			h = tryHostCandidate(vfs.lowerHostPath + L".dll");
+			if (h)
+				return h;
+		}
+	}
+
+	// 5. Fallback for explicit "\Windows\<dll>" (no deeper subdirectories).
+	if ((_wcsnicmp(lpModuleName, L"\\Windows\\", 9) == 0 ||
+		 _wcsnicmp(lpModuleName, L"/Windows/", 9) == 0) &&
+		wcspbrk(lpModuleName + 9, L"\\/:") == NULL &&
+		lpModuleName[9] != L'\0')
+	{
+		HMODULE h = ::GetModuleHandleW(base);
+		if (h)
+			return h;
+		modErr = ::GetLastError();
+	}
+
+	::SetLastError(modErr ? modErr : ERROR_MOD_NOT_FOUND);
+	return NULL;
 }
 
 FARPROC WINAPI GetProcAddressW_WCECL(
@@ -1122,7 +1300,7 @@ DWORD WINAPI WaitForSingleObject_WCECL(
 	HANDLE hHandle,
 	DWORD dwMilliseconds)
 {
-	auto result = WaitForSingleObject(hHandle, dwMilliseconds);
+	auto result = ::WaitForSingleObject(NormalizeWceWaitHandle(hHandle), dwMilliseconds);
 	return result;
 }
 
@@ -1132,8 +1310,47 @@ DWORD WINAPI WaitForMultipleObjects_WCECL(
 	BOOL fWaitAll,
 	DWORD dwTimeout)
 {
-	auto result = WaitForMultipleObjects(cObjects, lphObjects, fWaitAll, dwTimeout);
-	return result;
+	if (cObjects > 0 && lphObjects != NULL && cObjects <= MAXIMUM_WAIT_OBJECTS)
+	{
+		// NtWaitForMultipleObjects rejects pseudo-handles (-1/-2); duplicate WinCE
+		// 0x41/0x42 into real SYNCHRONIZE handles for the duration of the wait.
+		HANDLE normalized[MAXIMUM_WAIT_OBJECTS];
+		HANDLE toClose[MAXIMUM_WAIT_OBJECTS];
+		DWORD closeCount = 0;
+		for (DWORD i = 0; i < cObjects; ++i)
+		{
+			HANDLE h = lphObjects[i];
+			if (h == (HANDLE)0x41 || h == (HANDLE)0x42)
+			{
+				HANDLE pseudo = (h == (HANDLE)0x41) ? ::GetCurrentThread() : ::GetCurrentProcess();
+				HANDLE realH = NULL;
+				if (::DuplicateHandle(::GetCurrentProcess(), pseudo, ::GetCurrentProcess(),
+						&realH, SYNCHRONIZE, FALSE, 0) && realH)
+				{
+					normalized[i] = realH;
+					toClose[closeCount++] = realH;
+				}
+				else
+				{
+					normalized[i] = pseudo;
+				}
+			}
+			else
+			{
+				normalized[i] = h;
+			}
+		}
+		DWORD res = ::WaitForMultipleObjects(cObjects, normalized, fWaitAll, dwTimeout);
+		if (closeCount > 0)
+		{
+			DWORD savedErr = ::GetLastError();
+			for (DWORD i = 0; i < closeCount; ++i)
+				::CloseHandle(toClose[i]);
+			::SetLastError(savedErr);
+		}
+		return res;
+	}
+	return ::WaitForMultipleObjects(cObjects, lphObjects, fWaitAll, dwTimeout);
 }
 
 DWORD WINAPI Random()

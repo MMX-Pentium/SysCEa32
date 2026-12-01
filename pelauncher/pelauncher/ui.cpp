@@ -146,7 +146,10 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
 
         if (RunArgument)
         {
-            SetWindowText(GetDlgItem(hDlg, IDC_EXE_PATH), RunArgumentPath);
+            SetWindowText(GetDlgItem(hDlg, IDC_EXE_PATH), RunArgumentExe);
+            if (RunArgumentArgs[0])
+                SetWindowText(GetDlgItem(hDlg, IDC_EXE_ARGS), RunArgumentArgs);
+            UpdateButton(hDlg);
             DoLaunch(hDlg);
         }
 
@@ -174,7 +177,7 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
                 ofn.lStructSize = sizeof(ofn);
                 ofn.hwndOwner = hDlg;
                 ofn.lpstrFile = StubPath;
-                ofn.nMaxFile = sizeof(StubPath);
+                ofn.nMaxFile = _countof(StubPath);
                 ofn.lpstrFilter = TEXT("Executables (*.exe)\0*.exe\0All Files (*.*)\0*.*\0");
                 ofn.nFilterIndex = 1;
                 ofn.lpstrFileTitle = NULL;
@@ -228,7 +231,7 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
             ofn.lStructSize = sizeof(ofn);
             ofn.hwndOwner = hDlg;
             ofn.lpstrFile = FilePathSafe;
-            ofn.nMaxFile = sizeof(FilePathSafe);
+            ofn.nMaxFile = _countof(FilePathSafe);
             ofn.lpstrFilter = TEXT("Executables (*.exe)\0*.exe\0All Files (*.*)\0*.*\0");
             ofn.nFilterIndex = 1;
             ofn.lpstrFileTitle = NULL;

@@ -3,7 +3,8 @@
 
 TCHAR FilePathSafe[MAX_PATH] = { };
 TCHAR FilePathArgs[ARGS_LEN] = { };
-LPWSTR RunArgumentPath = nullptr;
+TCHAR RunArgumentExe[MAX_PATH] = { };
+TCHAR RunArgumentArgs[ARGS_LEN] = { };
 BOOL RunArgument = FALSE;
 TCHAR StubPath[MAX_PATH] = { };
 BOOL DebugTraceChild = FALSE;

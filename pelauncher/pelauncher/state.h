@@ -7,7 +7,8 @@
 // Shared UI/loader state
 extern TCHAR FilePathSafe[MAX_PATH];
 extern TCHAR FilePathArgs[ARGS_LEN];
-extern LPWSTR RunArgumentPath;
+extern TCHAR RunArgumentExe[MAX_PATH];
+extern TCHAR RunArgumentArgs[ARGS_LEN];
 extern BOOL RunArgument;
 extern TCHAR StubPath[MAX_PATH];
 extern BOOL DebugTraceChild;

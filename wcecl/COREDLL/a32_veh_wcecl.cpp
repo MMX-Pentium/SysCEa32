@@ -21,6 +21,7 @@
 #include "a32_veh_wcecl.h"
 
 #include <stdarg.h>
+#include <stddef.h>
 
 #if defined(_M_ARM) || defined(__arm__)
 
@@ -28,10 +29,19 @@
 #define WCE_KDATA_SIZE 0x800u
 #define WCE_TLS_SLOTS  64u
 
+struct WceThreadTlsNode {
+	DWORD slots[WCE_TLS_SLOTS]; // MUST be at offset 0 so pointer to node == DWORD* array
+	WceThreadTlsNode* prev;
+	WceThreadTlsNode* next;
+};
+static_assert(offsetof(WceThreadTlsNode, slots) == 0, "WceThreadTlsNode::slots must be at offset 0");
+static_assert(sizeof(DWORD) == sizeof(LPVOID), "ARM32 DWORD/LPVOID TLS slot size mismatch");
+
 static BYTE g_kdataPage[WCE_KDATA_SIZE] = { };
 static DWORD g_fallbackTlsArray[WCE_TLS_SLOTS] = { };
 static DWORD g_hostTlsSlot = TLS_OUT_OF_INDEXES;
 static ULONGLONG g_wceTlsBitmap = 0xFull; // slots 0..3 reserved for WinCE system/CRT
+static WceThreadTlsNode* g_wceTlsHead = NULL;
 static CRITICAL_SECTION g_wceTlsCs;
 static INIT_ONCE g_kdataOnce = INIT_ONCE_STATIC_INIT;
 
@@ -79,17 +89,37 @@ DWORD* WceGetThreadTlsArray()
 		return g_fallbackTlsArray;
 
 	DWORD lastErr = GetLastError();
-	DWORD* arr = static_cast<DWORD*>(TlsGetValue(g_hostTlsSlot));
-	if (!arr)
+	WceThreadTlsNode* node = static_cast<WceThreadTlsNode*>(TlsGetValue(g_hostTlsSlot));
+	if (!node)
 	{
-		arr = static_cast<DWORD*>(calloc(WCE_TLS_SLOTS, sizeof(DWORD)));
-		if (arr)
-			TlsSetValue(g_hostTlsSlot, arr);
-		else
-			arr = g_fallbackTlsArray;
+		node = static_cast<WceThreadTlsNode*>(
+			::HeapAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(WceThreadTlsNode)));
+		if (node)
+		{
+			if (TlsSetValue(g_hostTlsSlot, node))
+			{
+				EnterCriticalSection(&g_wceTlsCs);
+				node->prev = NULL;
+				node->next = g_wceTlsHead;
+				if (g_wceTlsHead)
+					g_wceTlsHead->prev = node;
+				g_wceTlsHead = node;
+				LeaveCriticalSection(&g_wceTlsCs);
+			}
+			else
+			{
+				::HeapFree(::GetProcessHeap(), 0, node);
+				node = NULL;
+			}
+		}
+		if (!node)
+		{
+			SetLastError(lastErr);
+			return g_fallbackTlsArray;
+		}
 	}
 	SetLastError(lastErr);
-	return arr;
+	return node->slots;
 }
 
 DWORD WceTlsAlloc()
@@ -102,13 +132,13 @@ DWORD WceTlsAlloc()
 	{
 		found = static_cast<DWORD>(__builtin_ctzll(freeBits));
 		g_wceTlsBitmap |= (1ULL << found);
+		for (WceThreadTlsNode* node = g_wceTlsHead; node != NULL; node = node->next)
+		{
+			node->slots[found] = 0;
+		}
+		g_fallbackTlsArray[found] = 0;
 	}
 	LeaveCriticalSection(&g_wceTlsCs);
-	if (found != TLS_OUT_OF_INDEXES)
-	{
-		DWORD* arr = WceGetThreadTlsArray();
-		arr[found] = 0;
-	}
 	return found;
 }
 
@@ -122,15 +152,21 @@ BOOL WceTlsFree(DWORD dwTlsIndex)
 	}
 	EnterCriticalSection(&g_wceTlsCs);
 	BOOL wasSet = (g_wceTlsBitmap & (1ULL << dwTlsIndex)) != 0;
-	g_wceTlsBitmap &= ~(1ULL << dwTlsIndex);
+	if (wasSet)
+	{
+		for (WceThreadTlsNode* node = g_wceTlsHead; node != NULL; node = node->next)
+		{
+			node->slots[dwTlsIndex] = 0;
+		}
+		g_fallbackTlsArray[dwTlsIndex] = 0;
+		g_wceTlsBitmap &= ~(1ULL << dwTlsIndex);
+	}
 	LeaveCriticalSection(&g_wceTlsCs);
 	if (!wasSet)
 	{
 		SetLastError(ERROR_INVALID_PARAMETER);
 		return FALSE;
 	}
-	DWORD* arr = WceGetThreadTlsArray();
-	arr[dwTlsIndex] = 0;
 	return TRUE;
 }
 
@@ -160,11 +196,22 @@ void WceA32VehThreadDetach()
 {
 	if (g_hostTlsSlot == TLS_OUT_OF_INDEXES)
 		return;
-	DWORD* arr = static_cast<DWORD*>(TlsGetValue(g_hostTlsSlot));
-	if (arr && arr != g_fallbackTlsArray)
+	WceThreadTlsNode* node = static_cast<WceThreadTlsNode*>(TlsGetValue(g_hostTlsSlot));
+	if (node && reinterpret_cast<DWORD*>(node) != g_fallbackTlsArray)
 	{
+		EnterCriticalSection(&g_wceTlsCs);
+		if (node->prev)
+			node->prev->next = node->next;
+		else if (g_wceTlsHead == node)
+			g_wceTlsHead = node->next;
+		if (node->next)
+			node->next->prev = node->prev;
+		node->prev = NULL;
+		node->next = NULL;
+		LeaveCriticalSection(&g_wceTlsCs);
+
 		TlsSetValue(g_hostTlsSlot, NULL);
-		free(arr);
+		::HeapFree(::GetProcessHeap(), 0, node);
 	}
 }
 

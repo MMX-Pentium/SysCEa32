@@ -197,6 +197,16 @@ extern "C" HDSA WINAPI DSA_Clone_WCECL(HDSA hdsa)
 	return dstH;
 }
 
+#ifndef DPAS_SORTED
+#define DPAS_SORTED       0x0001
+#endif
+#ifndef DPAS_INSERTBEFORE
+#define DPAS_INSERTBEFORE 0x0002
+#endif
+#ifndef DPAS_INSERTAFTER
+#define DPAS_INSERTAFTER  0x0004
+#endif
+
 extern "C" int WINAPI DSA_Search_WCECL(
 	HDSA hdsa,
 	const void* pFind,
@@ -205,14 +215,70 @@ extern "C" int WINAPI DSA_Search_WCECL(
 	LPARAM lParam,
 	UINT options)
 {
-	(void)options;
 	WceCoreDsa* d = reinterpret_cast<WceCoreDsa*>(hdsa);
 	if (!d || !pfnCompare)
 		return -1;
+
+	if ((options & DPAS_SORTED) != 0)
+	{
+		int lo = 0;
+		int hi = d->count;
+		while (lo < hi)
+		{
+			int mid = lo + (hi - lo) / 2;
+			int cmp = pfnCompare(
+				const_cast<void*>(pFind),
+				d->data + static_cast<size_t>(mid) * static_cast<size_t>(d->itemSize),
+				lParam);
+			if (cmp < 0)
+			{
+				hi = mid;
+			}
+			else if (cmp > 0)
+			{
+				lo = mid + 1;
+			}
+			else
+			{
+				if ((options & DPAS_INSERTBEFORE) != 0)
+				{
+					while (mid > 0 && pfnCompare(
+						const_cast<void*>(pFind),
+						d->data + static_cast<size_t>(mid - 1) * static_cast<size_t>(d->itemSize),
+						lParam) == 0)
+					{
+						--mid;
+					}
+					return mid;
+				}
+				if ((options & DPAS_INSERTAFTER) != 0)
+				{
+					while (mid + 1 < d->count && pfnCompare(
+						const_cast<void*>(pFind),
+						d->data + static_cast<size_t>(mid + 1) * static_cast<size_t>(d->itemSize),
+						lParam) == 0)
+					{
+						++mid;
+					}
+					return mid + 1;
+				}
+				return mid;
+			}
+		}
+		if ((options & (DPAS_INSERTBEFORE | DPAS_INSERTAFTER)) != 0)
+			return lo;
+		return -1;
+	}
+
 	for (int i = iStart < 0 ? 0 : iStart; i < d->count; ++i)
 	{
-		if (pfnCompare(const_cast<void*>(pFind), d->data + i * d->itemSize, lParam) == 0)
+		if (pfnCompare(
+			const_cast<void*>(pFind),
+			d->data + static_cast<size_t>(i) * static_cast<size_t>(d->itemSize),
+			lParam) == 0)
+		{
 			return i;
+		}
 	}
 	return -1;
 }
@@ -407,10 +473,48 @@ extern "C" int WINAPI DPA_Search_WCECL(
 	LPARAM lParam,
 	UINT options)
 {
-	(void)options;
 	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
 	if (!d || !pfnCompare)
 		return -1;
+
+	if ((options & DPAS_SORTED) != 0)
+	{
+		int lo = 0;
+		int hi = d->count;
+		while (lo < hi)
+		{
+			int mid = lo + (hi - lo) / 2;
+			int cmp = pfnCompare(pFind, d->items[mid], lParam);
+			if (cmp < 0)
+			{
+				hi = mid;
+			}
+			else if (cmp > 0)
+			{
+				lo = mid + 1;
+			}
+			else
+			{
+				if ((options & DPAS_INSERTBEFORE) != 0)
+				{
+					while (mid > 0 && pfnCompare(pFind, d->items[mid - 1], lParam) == 0)
+						--mid;
+					return mid;
+				}
+				if ((options & DPAS_INSERTAFTER) != 0)
+				{
+					while (mid + 1 < d->count && pfnCompare(pFind, d->items[mid + 1], lParam) == 0)
+						++mid;
+					return mid + 1;
+				}
+				return mid;
+			}
+		}
+		if ((options & (DPAS_INSERTBEFORE | DPAS_INSERTAFTER)) != 0)
+			return lo;
+		return -1;
+	}
+
 	for (int i = iStart < 0 ? 0 : iStart; i < d->count; ++i)
 	{
 		if (pfnCompare(pFind, d->items[i], lParam) == 0)

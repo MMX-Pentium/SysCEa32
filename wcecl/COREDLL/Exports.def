@@ -1142,3 +1142,6 @@ EXPORTS
     CredRead = CredRead_WCECL @1879
     CredDelete = CredDelete_WCECL @1881
     CredFree = CredFree_WCECL @1882
+
+    ; Internal WCECL cross-shim helpers
+    WceclResolveReadPathW = WceclResolveReadPathW

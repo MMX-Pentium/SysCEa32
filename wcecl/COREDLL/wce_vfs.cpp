@@ -2066,3 +2066,17 @@ VfsOpenOptions WceModeToOpenOptions(const wchar_t* mode)
 
 	return opts;
 }
+
+extern "C" DWORD WINAPI WceclResolveReadPathW(LPCWSTR wcePath, LPWSTR outBuf, DWORD outChars)
+{
+	if (!wcePath || !wcePath[0])
+		return 0;
+	VfsResult r = WceVfsResolve(wcePath, VfsIntent::Lookup);
+	if (r.win32Error != ERROR_SUCCESS || r.isSynthetic || r.hostPath.empty())
+		return 0;
+	const size_t len = r.hostPath.size();
+	if (!outBuf || outChars <= len)
+		return 0;
+	memcpy(outBuf, r.hostPath.c_str(), (len + 1) * sizeof(WCHAR));
+	return static_cast<DWORD>(len);
+}

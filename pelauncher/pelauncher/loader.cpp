@@ -1589,6 +1589,35 @@ static BOOL PatchWcePe32Image(HWND hDlg, IMAGE_NT_HEADERS32* nt,
         Logf(hDlg, L"WinCE PE patch: ExceptionDirectory already empty");
     }
 
+    IMAGE_DATA_DIRECTORY* const boundDir =
+        &oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT];
+    if (boundDir->VirtualAddress || boundDir->Size)
+    {
+        Logf(hDlg, L"WinCE PE patch: BoundImport RVA=0x%X Size=0x%X -> cleared",
+            boundDir->VirtualAddress, boundDir->Size);
+        boundDir->VirtualAddress = 0;
+        boundDir->Size = 0;
+    }
+
+    const IMAGE_DATA_DIRECTORY& impDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (impDir.VirtualAddress && impDir.Size)
+    {
+        for (SIZE_T off = impDir.VirtualAddress;
+             off + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= localImageSize;
+             off += sizeof(IMAGE_IMPORT_DESCRIPTOR))
+        {
+            IMAGE_IMPORT_DESCRIPTOR* desc = (IMAGE_IMPORT_DESCRIPTOR*)(localImage + off);
+            if (!desc->OriginalFirstThunk && !desc->TimeDateStamp &&
+                !desc->ForwarderChain && !desc->Name && !desc->FirstThunk)
+                break;
+            if (desc->OriginalFirstThunk != 0)
+            {
+                desc->TimeDateStamp = 0;
+                desc->ForwarderChain = 0;
+            }
+        }
+    }
+
     FixWceEmptyIat(hDlg, localImage, localImageSize, oh);
 
     const IMAGE_DATA_DIRECTORY& tlsDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS];
@@ -1994,12 +2023,58 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
     nt->OptionalHeader.CheckSum = 0;
     nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].VirtualAddress = 0;
     nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].Size = 0;
+    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT].VirtualAddress = 0;
+    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT].Size = 0;
+    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY].VirtualAddress = 0;
+    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY].Size = 0;
 
-    // Wrap A32 DllMain (bit0 == 0) with a 32-byte PIC Thumb-2 -> A32 trampoline in section slack space.
+    // Clear stale bound-import timestamps on descriptors that have an ILT.
+    if (impDir.VirtualAddress && impDir.Size)
+    {
+        size_t impOff = 0;
+        if (WceFileRvaToOffset(secs, numSecs, impDir.VirtualAddress, buf.size(), impOff))
+        {
+            for (SIZE_T off = impOff;
+                 off + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= buf.size();
+                 off += sizeof(IMAGE_IMPORT_DESCRIPTOR))
+            {
+                IMAGE_IMPORT_DESCRIPTOR* desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(buf.data() + off);
+                if (!desc->OriginalFirstThunk && !desc->TimeDateStamp &&
+                    !desc->ForwarderChain && !desc->Name && !desc->FirstThunk)
+                    break;
+                if (desc->OriginalFirstThunk != 0)
+                {
+                    desc->TimeDateStamp = 0;
+                    desc->ForwarderChain = 0;
+                }
+            }
+        }
+    }
+
+    // Wrap A32 DllMain (bit0 == 0) with a 32-byte PIC Thumb-2 -> A32 trampoline:
+    //   1) Slack at end of entry section
+    //   2) Slack at end of any other executable section
+    //   3) Append new ".wce_tr" executable section (shifting raw data if header slack < 40)
     const DWORD origEntryRva = nt->OptionalHeader.AddressOfEntryPoint;
-    BOOL trampInstalled = FALSE;
+    int trampMode = 0;
     if (origEntryRva != 0 && (origEntryRva & 1u) == 0)
     {
+        auto writeTramp = [&](BYTE* dst, DWORD trampRva) {
+            const DWORD relDelta = origEntryRva - (trampRva + 0x14u);
+            const DWORD trampWords[8] = {
+                0x46C04778u, // Thumb: bx pc; nop
+                0xE92D4010u, // A32:   push {r4, lr}
+                0xE59F400Cu, // A32:   ldr  r4, [pc, #12] -> +0x1C
+                0xE08F4004u, // A32:   add  r4, pc, r4    -> base + origEntryRva
+                0xE12FFF34u, // A32:   blx  r4
+                0xE8BD4010u, // A32:   pop  {r4, lr}
+                0xE12FFF1Eu, // A32:   bx   lr
+                relDelta
+            };
+            memcpy(dst, trampWords, sizeof(trampWords));
+        };
+
+        // 1) Try slack at end of entry section.
         for (WORD i = 0; i < numSecs; ++i)
         {
             const DWORD va = secs[i].VirtualAddress;
@@ -2012,24 +2087,132 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
                     static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd + 32u <= buf.size())
                 {
                     const DWORD trampRva = va + alignedEnd;
-                    const size_t trampOff = static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd;
-                    const DWORD relDelta = origEntryRva - (trampRva + 0x14u);
-                    const DWORD trampWords[8] = {
-                        0x46C04778u, // Thumb: bx pc; nop
-                        0xE92D4010u, // A32:   push {r4, lr}
-                        0xE59F400Cu, // A32:   ldr  r4, [pc, #12] -> +0x1C
-                        0xE08F4004u, // A32:   add  r4, pc, r4    -> base + origEntryRva
-                        0xE12FFF34u, // A32:   blx  r4
-                        0xE8BD4010u, // A32:   pop  {r4, lr}
-                        0xE12FFF1Eu, // A32:   bx   lr
-                        relDelta
-                    };
-                    memcpy(buf.data() + trampOff, trampWords, sizeof(trampWords));
+                    writeTramp(buf.data() + static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd, trampRva);
                     secs[i].Misc.VirtualSize = alignedEnd + 32u;
                     nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
-                    trampInstalled = TRUE;
+                    trampMode = 1;
                 }
                 break;
+            }
+        }
+
+        // 2) Try slack in any other executable section.
+        if (trampMode == 0)
+        {
+            for (WORD i = 0; i < numSecs; ++i)
+            {
+                if ((secs[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) == 0)
+                    continue;
+                const DWORD va = secs[i].VirtualAddress;
+                const DWORD vsz = secs[i].Misc.VirtualSize;
+                const DWORD rsz = secs[i].SizeOfRawData;
+                const DWORD alignedEnd = (vsz + 3u) & ~3u;
+                if (alignedEnd + 32u <= rsz &&
+                    static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd + 32u <= buf.size())
+                {
+                    const DWORD trampRva = va + alignedEnd;
+                    writeTramp(buf.data() + static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd, trampRva);
+                    secs[i].Misc.VirtualSize = alignedEnd + 32u;
+                    nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
+                    trampMode = 2;
+                    break;
+                }
+            }
+        }
+
+        // 3) Append new ".wce_tr" executable section.
+        if (trampMode == 0)
+        {
+            auto alignUp = [](DWORD v, DWORD a) -> DWORD {
+                return a ? ((v + a - 1u) & ~(a - 1u)) : v;
+            };
+            const DWORD fileAlign = nt->OptionalHeader.FileAlignment ? nt->OptionalHeader.FileAlignment : 0x200u;
+            const DWORD secAlign = nt->OptionalHeader.SectionAlignment ? nt->OptionalHeader.SectionAlignment : 0x1000u;
+            const size_t secTableOff = static_cast<size_t>(dos->e_lfanew) + sizeof(DWORD) +
+                sizeof(IMAGE_FILE_HEADER) + nt->FileHeader.SizeOfOptionalHeader;
+            const size_t newSecEnd = secTableOff + static_cast<size_t>(numSecs + 1) * sizeof(IMAGE_SECTION_HEADER);
+
+            DWORD minRawPtr = 0xFFFFFFFFu;
+            DWORD maxVaEnd = nt->OptionalHeader.SizeOfImage;
+            for (WORD i = 0; i < numSecs; ++i)
+            {
+                if (secs[i].PointerToRawData != 0 && secs[i].SizeOfRawData != 0 &&
+                    secs[i].PointerToRawData < minRawPtr)
+                {
+                    minRawPtr = secs[i].PointerToRawData;
+                }
+                const DWORD span = secs[i].Misc.VirtualSize > secs[i].SizeOfRawData
+                    ? secs[i].Misc.VirtualSize : secs[i].SizeOfRawData;
+                const DWORD endVa = alignUp(secs[i].VirtualAddress + span, secAlign);
+                if (endVa > maxVaEnd)
+                    maxVaEnd = endVa;
+            }
+
+            bool headerReady = (newSecEnd <= nt->OptionalHeader.SizeOfHeaders) &&
+                (minRawPtr == 0xFFFFFFFFu || newSecEnd <= minRawPtr);
+            if (!headerReady && minRawPtr != 0xFFFFFFFFu && minRawPtr <= buf.size())
+            {
+                const DWORD newHdrSize = alignUp(static_cast<DWORD>(newSecEnd), fileAlign);
+                if (newHdrSize <= secAlign && newHdrSize > minRawPtr)
+                {
+                    const DWORD shift = newHdrSize - minRawPtr;
+                    // Shift DebugDirectory PointerToRawData before inserting bytes.
+                    const IMAGE_DATA_DIRECTORY dbgDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+                    if (dbgDir.VirtualAddress && dbgDir.Size)
+                    {
+                        size_t dbgRaw = 0;
+                        if (WceFileRvaToOffset(secs, numSecs, dbgDir.VirtualAddress, buf.size(), dbgRaw))
+                        {
+                            for (DWORD off = 0; off + sizeof(IMAGE_DEBUG_DIRECTORY) <= dbgDir.Size &&
+                                 dbgRaw + off + sizeof(IMAGE_DEBUG_DIRECTORY) <= buf.size();
+                                 off += sizeof(IMAGE_DEBUG_DIRECTORY))
+                            {
+                                IMAGE_DEBUG_DIRECTORY* dd = reinterpret_cast<IMAGE_DEBUG_DIRECTORY*>(buf.data() + dbgRaw + off);
+                                if (dd->PointerToRawData >= minRawPtr)
+                                    dd->PointerToRawData += shift;
+                            }
+                        }
+                    }
+                    for (WORD i = 0; i < numSecs; ++i)
+                    {
+                        if (secs[i].PointerToRawData >= minRawPtr)
+                            secs[i].PointerToRawData += shift;
+                    }
+                    nt->OptionalHeader.SizeOfHeaders = newHdrSize;
+                    buf.insert(buf.begin() + minRawPtr, shift, 0);
+                    // Re-fetch pointers after vector reallocation.
+                    dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
+                    nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+                    secs = IMAGE_FIRST_SECTION(nt);
+                    headerReady = true;
+                }
+            }
+
+            if (headerReady)
+            {
+                const DWORD trampRva = alignUp(maxVaEnd, secAlign);
+                const DWORD trampRawOff = alignUp(static_cast<DWORD>(buf.size()), fileAlign);
+                const DWORD trampRawSz = fileAlign;
+                buf.resize(static_cast<size_t>(trampRawOff) + trampRawSz, 0);
+                // Re-fetch pointers after vector resize.
+                dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
+                nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+                secs = IMAGE_FIRST_SECTION(nt);
+
+                IMAGE_SECTION_HEADER& ns = secs[numSecs];
+                memset(&ns, 0, sizeof(ns));
+                memcpy(ns.Name, ".wce_tr", 7);
+                ns.Misc.VirtualSize = 32u;
+                ns.VirtualAddress = trampRva;
+                ns.SizeOfRawData = trampRawSz;
+                ns.PointerToRawData = trampRawOff;
+                ns.Characteristics = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
+
+                nt->FileHeader.NumberOfSections = static_cast<WORD>(numSecs + 1);
+                nt->OptionalHeader.SizeOfImage = trampRva + secAlign;
+                writeTramp(buf.data() + trampRawOff, trampRva);
+                nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
+                trampMode = 3;
             }
         }
     }
@@ -2051,7 +2234,7 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
     patchedList.emplace_back(base, origFullPath);
     Logf(hDlg, L"WinCE DLL pre-patch: '%s' ('%s') -> '%s' (Machine 0x%04X->0x01C4, Subsys %u->%u, DllMainTramp=%d)",
         base.c_str(), origFullPath.c_str(), outPath.c_str(), origMachine, (unsigned)origSubsys,
-        (unsigned)nt->OptionalHeader.Subsystem, trampInstalled ? 1 : 0);
+        (unsigned)nt->OptionalHeader.Subsystem, trampMode);
     return true;
 }
 

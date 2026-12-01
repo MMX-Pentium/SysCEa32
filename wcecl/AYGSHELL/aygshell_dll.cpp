@@ -6,6 +6,8 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <objbase.h>
+#include <wincodec.h>
 #include <commctrl.h>
 #include <shlwapi.h>
 #include <stdlib.h>
@@ -111,6 +113,175 @@ static const WCHAR kClassMenuBar[]     = L"WCE_SHMENUBAR";
 
 static HMODULE g_hModule = NULL;
 static HWND g_appKeyHwnds[256] = {};
+
+static const GUID kClsidWicImagingFactory =
+    { 0xcacaf262, 0x9370, 0x4615, { 0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a } };
+static const GUID kIidWicImagingFactory =
+    { 0xec5ec8a9, 0xc395, 0x4314, { 0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70 } };
+static const GUID kWicPixelFormat32bppBGRA =
+    { 0x6fddc324, 0x4e03, 0x4bfe, { 0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f } };
+
+static LPCWSTR ResolveWcePathViaCoredll(LPCWSTR wcePath, WCHAR* outBuf, DWORD outChars)
+{
+    if (!wcePath || !wcePath[0] || !outBuf || outChars == 0)
+        return wcePath;
+
+    typedef DWORD (WINAPI *PFN_WceclResolveReadPathW)(LPCWSTR, LPWSTR, DWORD);
+    static PFN_WceclResolveReadPathW s_pfnResolve = NULL;
+    static BOOL s_resolved = FALSE;
+    if (!s_resolved)
+    {
+        HMODULE hCore = GetModuleHandleW(L"COREDLL.dll");
+        if (hCore)
+        {
+            s_pfnResolve = reinterpret_cast<PFN_WceclResolveReadPathW>(
+                GetProcAddress(hCore, "WceclResolveReadPathW"));
+            s_resolved = TRUE;
+        }
+    }
+
+    if (s_pfnResolve)
+    {
+        DWORD n = s_pfnResolve(wcePath, outBuf, outChars);
+        if (n > 0 && n < outChars)
+            return outBuf;
+    }
+    return wcePath;
+}
+
+static HBITMAP LoadBitmapViaWic(LPCWSTR hostPath)
+{
+    if (!hostPath || !hostPath[0])
+        return NULL;
+
+    typedef HRESULT (WINAPI *PFN_CoInitializeEx)(LPVOID, DWORD);
+    typedef void    (WINAPI *PFN_CoUninitialize)(void);
+    typedef HRESULT (WINAPI *PFN_CoCreateInstance)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
+
+    static HMODULE s_hOle32 = NULL;
+    static PFN_CoInitializeEx s_pCoInitializeEx = NULL;
+    static PFN_CoUninitialize s_pCoUninitialize = NULL;
+    static PFN_CoCreateInstance s_pCoCreateInstance = NULL;
+    static BOOL s_oleLoaded = FALSE;
+
+    if (!s_oleLoaded)
+    {
+        s_hOle32 = LoadLibraryExW(L"ole32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!s_hOle32)
+            s_hOle32 = LoadLibraryW(L"ole32.dll");
+        if (s_hOle32)
+        {
+            s_pCoInitializeEx = reinterpret_cast<PFN_CoInitializeEx>(
+                GetProcAddress(s_hOle32, "CoInitializeEx"));
+            s_pCoUninitialize = reinterpret_cast<PFN_CoUninitialize>(
+                GetProcAddress(s_hOle32, "CoUninitialize"));
+            s_pCoCreateInstance = reinterpret_cast<PFN_CoCreateInstance>(
+                GetProcAddress(s_hOle32, "CoCreateInstance"));
+        }
+        s_oleLoaded = TRUE;
+    }
+
+    if (!s_pCoInitializeEx || !s_pCoUninitialize || !s_pCoCreateInstance)
+        return NULL;
+
+    HRESULT hrCo = s_pCoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    BOOL needUninit = (hrCo == S_OK || hrCo == S_FALSE);
+    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE)
+        return NULL;
+
+    IWICImagingFactory* pFactory = NULL;
+    IWICBitmapDecoder* pDecoder = NULL;
+    IWICBitmapFrameDecode* pFrame = NULL;
+    IWICFormatConverter* pConverter = NULL;
+    HBITMAP hbm = NULL;
+
+    HRESULT hr = s_pCoCreateInstance(
+        kClsidWicImagingFactory,
+        NULL,
+        CLSCTX_INPROC_SERVER,
+        kIidWicImagingFactory,
+        reinterpret_cast<void**>(&pFactory));
+    if (SUCCEEDED(hr) && pFactory)
+    {
+        hr = pFactory->CreateDecoderFromFilename(
+            hostPath,
+            NULL,
+            GENERIC_READ,
+            WICDecodeMetadataCacheOnLoad,
+            &pDecoder);
+    }
+    if (SUCCEEDED(hr) && pDecoder)
+    {
+        hr = pDecoder->GetFrame(0, &pFrame);
+    }
+    if (SUCCEEDED(hr) && pFrame)
+    {
+        hr = pFactory->CreateFormatConverter(&pConverter);
+    }
+    if (SUCCEEDED(hr) && pConverter)
+    {
+        hr = pConverter->Initialize(
+            pFrame,
+            kWicPixelFormat32bppBGRA,
+            WICBitmapDitherTypeNone,
+            NULL,
+            0.0,
+            WICBitmapPaletteTypeCustom);
+    }
+    if (SUCCEEDED(hr) && pConverter)
+    {
+        UINT width = 0;
+        UINT height = 0;
+        hr = pConverter->GetSize(&width, &height);
+        if (SUCCEEDED(hr) && width > 0 && height > 0 && width <= 16384 && height <= 16384)
+        {
+            BITMAPINFO bmi = {};
+            bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            bmi.bmiHeader.biWidth = static_cast<LONG>(width);
+            bmi.bmiHeader.biHeight = -static_cast<LONG>(height);
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
+
+            void* pvBits = NULL;
+            HDC hdc = GetDC(NULL);
+            hbm = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pvBits, NULL, 0);
+            if (hdc)
+                ReleaseDC(NULL, hdc);
+
+            if (hbm && pvBits)
+            {
+                const UINT stride = width * 4;
+                const UINT bufSize = stride * height;
+                hr = pConverter->CopyPixels(NULL, stride, bufSize, static_cast<BYTE*>(pvBits));
+                if (FAILED(hr))
+                {
+                    DeleteObject(hbm);
+                    hbm = NULL;
+                }
+            }
+            else if (hbm)
+            {
+                DeleteObject(hbm);
+                hbm = NULL;
+            }
+        }
+    }
+
+    if (pConverter)
+        pConverter->Release();
+    if (pFrame)
+        pFrame->Release();
+    if (pDecoder)
+        pDecoder->Release();
+    if (pFactory)
+        pFactory->Release();
+
+    if (needUninit)
+        s_pCoUninitialize();
+
+    return hbm;
+}
 
 static WceMenuBarState* GetMbState(HWND hwndMB)
 {
@@ -500,9 +671,15 @@ int WINAPI SHMessageBox_WCE(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, UINT u
 
 HBITMAP WINAPI SHLoadImageFile_WCE(LPCWSTR pszFileName)
 {
-    if (!pszFileName)
+    if (!pszFileName || !pszFileName[0])
         return NULL;
-    return reinterpret_cast<HBITMAP>(LoadImageW(NULL, pszFileName, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE));
+    WCHAR hostBuf[MAX_PATH * 4] = {};
+    LPCWSTR hostPath = ResolveWcePathViaCoredll(pszFileName, hostBuf, MAX_PATH * 4);
+    HBITMAP hbm = reinterpret_cast<HBITMAP>(
+        ::LoadImageW(NULL, hostPath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+    if (!hbm)
+        hbm = LoadBitmapViaWic(hostPath);
+    return hbm;
 }
 
 HBITMAP WINAPI SHLoadImageResource_WCE(HINSTANCE hinst, UINT uIdImageFile)

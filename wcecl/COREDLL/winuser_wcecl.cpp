@@ -773,13 +773,6 @@ LRESULT WINAPI SendMessageW_WCECL(
 	WPARAM wParam,
 	LPARAM lParam)
 {
-	if (Msg == WM_USER + 81)
-	{
-		/* TODO */
-		//Msg = TB_SETTOOLTIPS;
-		return 0;
-	}
-
 	auto result = SendMessageW(hWnd, Msg, wParam, lParam);
 	return result;
 }
@@ -1142,7 +1135,50 @@ DWORD WINAPI MsgWaitForMultipleObjectsEx_WCECL(
 	DWORD dwWakeMask,
 	DWORD dwFlags)
 {
-	return MsgWaitForMultipleObjectsEx(
+	if (nCount > 0 && pHandles != NULL && nCount <= MAXIMUM_WAIT_OBJECTS)
+	{
+		HANDLE normalized[MAXIMUM_WAIT_OBJECTS];
+		HANDLE toClose[MAXIMUM_WAIT_OBJECTS];
+		DWORD closeCount = 0;
+		for (DWORD i = 0; i < nCount; ++i)
+		{
+			HANDLE h = pHandles[i];
+			if (h == (HANDLE)0x41 || h == (HANDLE)0x42)
+			{
+				HANDLE pseudo = (h == (HANDLE)0x41) ? ::GetCurrentThread() : ::GetCurrentProcess();
+				HANDLE realH = NULL;
+				if (::DuplicateHandle(::GetCurrentProcess(), pseudo, ::GetCurrentProcess(),
+						&realH, SYNCHRONIZE, FALSE, 0) && realH)
+				{
+					normalized[i] = realH;
+					toClose[closeCount++] = realH;
+				}
+				else
+				{
+					normalized[i] = pseudo;
+				}
+			}
+			else
+			{
+				normalized[i] = h;
+			}
+		}
+		DWORD res = ::MsgWaitForMultipleObjectsEx(
+			nCount,
+			normalized,
+			dwMilliseconds,
+			dwWakeMask,
+			dwFlags);
+		if (closeCount > 0)
+		{
+			DWORD savedErr = ::GetLastError();
+			for (DWORD i = 0; i < closeCount; ++i)
+				::CloseHandle(toClose[i]);
+			::SetLastError(savedErr);
+		}
+		return res;
+	}
+	return ::MsgWaitForMultipleObjectsEx(
 		nCount,
 		pHandles,
 		dwMilliseconds,

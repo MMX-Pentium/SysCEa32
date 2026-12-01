@@ -440,6 +440,51 @@ BOOL WINAPI GetUserNameExW_WCECL(int NameFormat, LPWSTR lpNameBuffer, LPDWORD nS
 
 BOOL WINAPI IsProcessorFeaturePresent_WCECL(DWORD dwProcessorFeature)
 {
+    if ((dwProcessorFeature & 0x80000000u) != 0)
+    {
+        switch (dwProcessorFeature)
+        {
+        case 0x80000001u: // PF_ARM_V4
+        case 0x80000002u: // PF_ARM_V5
+        case 0x80000003u: // PF_ARM_V6
+        case 0x80000004u: // PF_ARM_V7
+        case 0x80000005u: // PF_ARM_THUMB
+        case 0x80000007u: // PF_ARM_DSP
+        case 0x80000009u: // PF_ARM_VFP10 / PF_ARM_VFP_SINGLE_PRECISION
+        case 0x8000000Bu: // PF_ARM_WRITE_BUFFER
+        case 0x8000000Du: // PF_ARM_L2CACHE
+        case 0x8000000Eu: // PF_ARM_PHYSICALLY_TAGGED_CACHE
+        case 0x8000000Fu: // PF_ARM_VFP_SINGLE_PRECISION (CE6)
+        case 0x80000010u: // PF_ARM_VFP_DOUBLE_PRECISION
+        case 0x80000014u: // PF_ARM_WRITE_BACK_CACHE
+        case 0x80000018u: // PF_ARM_THUMB2
+        case 0x8000001Au: // PF_ARM_VFP3
+        case 0x8000001Cu: // PF_ARM_UNALIGNED_ACCESS
+        case 0x8000001Du: // PF_ARM_VFP_SUPPORT / VFP_32_REGISTERS
+            return TRUE;
+        case 0x8000001Bu: // PF_ARM_NEON
+#ifdef PF_ARM_NEON_INSTRUCTIONS_AVAILABLE
+            return ::IsProcessorFeaturePresent(PF_ARM_NEON_INSTRUCTIONS_AVAILABLE);
+#else
+            return ::IsProcessorFeaturePresent(19);
+#endif
+        case 0x80000006u: // PF_ARM_JAZELLE
+        case 0x80000008u: // PF_ARM_MOVE_CP
+        case 0x8000000Au: // PF_ARM_MPU
+        case 0x8000000Cu: // PF_ARM_MBX
+        case 0x80000011u: // PF_ARM_ITCM
+        case 0x80000012u: // PF_ARM_DTCM
+        case 0x80000013u: // PF_ARM_UNIFIED_CACHE
+        case 0x80000015u: // PF_ARM_CACHE_CAN_BE_LOCKED_DOWN
+        case 0x80000016u: // PF_ARM_L2CACHE_MEMORY_MAPPED
+        case 0x80000017u: // PF_ARM_L2CACHE_COPROC
+        case 0x80000019u: // PF_ARM_T2EE
+        case 0x8000001Eu: // PF_ARM_VFP_HALF_PRECISION
+        case 0x8000001Fu: // PF_ARM_NEON_HALF_PRECISION
+        default:
+            return FALSE;
+        }
+    }
     return ::IsProcessorFeaturePresent(dwProcessorFeature);
 }
 
@@ -448,7 +493,10 @@ BOOL WINAPI QueryInstructionSet_WCECL(DWORD dwInstructionSet, LPDWORD lpdwCurren
     const DWORD kCurSet = 0x00020004u; // PROCESSOR_ARM_V4I_INSTRUCTION
     if (lpdwCurrentInstructionSet)
         *lpdwCurrentInstructionSet = kCurSet;
-    if (dwInstructionSet == 0 || dwInstructionSet == 0x00020001u || dwInstructionSet == kCurSet)
+    if (dwInstructionSet == 0 ||
+        dwInstructionSet == 0x00020001u || // PROCESSOR_ARM_V4_INSTRUCTION
+        dwInstructionSet == 0x00020003u || // PROCESSOR_ARM_V4T_INSTRUCTION
+        dwInstructionSet == kCurSet)
         return TRUE;
     return FALSE;
 }

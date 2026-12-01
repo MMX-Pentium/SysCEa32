@@ -9,6 +9,7 @@
 #include "stdafx.h"
 #include "wce_vfs.h"
 #include <deque>
+#include <map>
 #include <set>
 #include <vector>
 #include <mmdeviceapi.h>
@@ -22,6 +23,58 @@ static const GUID kIidIAudioClient =
 	{ 0x1cb9ad4c, 0xdbfa, 0x4c32, { 0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2 } };
 static const GUID kIidIAudioRenderClient =
 	{ 0xf294acfc, 0x3146, 0x4483, { 0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2 } };
+static const GUID kSubTypePcm =
+	{ 0x00000001, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
+
+static bool ValidateSoftWaveFormat(LPCWAVEFORMATEX pwfx, WAVEFORMATEX* outPcm)
+{
+	if (!pwfx)
+		return false;
+
+	bool isPcm = false;
+	if (pwfx->wFormatTag == WAVE_FORMAT_PCM)
+	{
+		isPcm = true;
+	}
+	else if (pwfx->wFormatTag == 0xFFFE /* WAVE_FORMAT_EXTENSIBLE */ && pwfx->cbSize >= 22)
+	{
+		// WAVEFORMATEXTENSIBLE layout after WAVEFORMATEX (18 bytes):
+		//   offset 0: WORD  wValidBitsPerSample
+		//   offset 2: DWORD dwChannelMask
+		//   offset 6: GUID  SubFormat
+		const BYTE* extra = reinterpret_cast<const BYTE*>(pwfx) + sizeof(WAVEFORMATEX);
+		GUID subFormat = {};
+		memcpy(&subFormat, extra + 6, sizeof(GUID));
+		if (memcmp(&subFormat, &kSubTypePcm, sizeof(GUID)) == 0)
+			isPcm = true;
+	}
+
+	if (!isPcm)
+		return false;
+	if (pwfx->nChannels < 1 || pwfx->nChannels > 2)
+		return false;
+	if (pwfx->nSamplesPerSec < 4000 || pwfx->nSamplesPerSec > 192000)
+		return false;
+	if (pwfx->wBitsPerSample != 8 && pwfx->wBitsPerSample != 16)
+		return false;
+
+	const WORD expectedAlign = static_cast<WORD>((pwfx->nChannels * pwfx->wBitsPerSample) / 8);
+	if (pwfx->nBlockAlign != expectedAlign)
+		return false;
+
+	if (outPcm)
+	{
+		outPcm->wFormatTag = WAVE_FORMAT_PCM;
+		outPcm->nChannels = pwfx->nChannels;
+		outPcm->nSamplesPerSec = pwfx->nSamplesPerSec;
+		outPcm->wBitsPerSample = pwfx->wBitsPerSample;
+		outPcm->nBlockAlign = expectedAlign;
+		outPcm->nAvgBytesPerSec = pwfx->nAvgBytesPerSec ? pwfx->nAvgBytesPerSec
+			: (pwfx->nSamplesPerSec * expectedAlign);
+		outPcm->cbSize = 0;
+	}
+	return true;
+}
 
 struct WceSoftWaveOut
 {
@@ -46,6 +99,7 @@ static CRITICAL_SECTION g_waveCs;
 static BOOL g_waveCsInit = FALSE;
 static std::set<WceSoftWaveOut*> g_softWaveDevs;
 static std::set<HWAVEOUT> g_closedSoftWaveHandles;
+static std::map<HWAVEOUT, WAVEFORMATEX> g_desktopWaveWfx;
 
 static void EnsureWaveCs()
 {
@@ -498,14 +552,36 @@ MMRESULT WINAPI waveOutOpen_WCECL(
 	DWORD_PTR dwInstance,
 	DWORD fdwOpen)
 {
-	MMRESULT mr = ::waveOutOpen(phwo, uDeviceID, pwfx, dwCallback, dwInstance, fdwOpen);
-	if (mr == MMSYSERR_NOERROR)
-		return mr;
+	if (!pwfx)
+		return MMSYSERR_INVALPARAM;
 
 	if (fdwOpen & WAVE_FORMAT_QUERY)
-		return MMSYSERR_NOERROR;
-	if (!phwo || !pwfx)
+	{
+		MMRESULT mr = ::waveOutOpen(NULL, uDeviceID, pwfx, 0, 0, fdwOpen);
+		if (mr == MMSYSERR_NOERROR)
+			return MMSYSERR_NOERROR;
+		return ValidateSoftWaveFormat(pwfx, NULL) ? MMSYSERR_NOERROR : WAVERR_BADFORMAT;
+	}
+
+	MMRESULT mr = ::waveOutOpen(phwo, uDeviceID, pwfx, dwCallback, dwInstance, fdwOpen);
+	if (mr == MMSYSERR_NOERROR)
+	{
+		if (phwo && *phwo)
+		{
+			EnsureWaveCs();
+			EnterCriticalSection(&g_waveCs);
+			g_desktopWaveWfx[*phwo] = *pwfx;
+			LeaveCriticalSection(&g_waveCs);
+		}
 		return mr;
+	}
+
+	if (!phwo)
+		return mr;
+
+	WAVEFORMATEX softWfx = {};
+	if (!ValidateSoftWaveFormat(pwfx, &softWfx))
+		return WAVERR_BADFORMAT;
 
 	EnsureWaveCs();
 	WceSoftWaveOut* dev = new WceSoftWaveOut();
@@ -514,12 +590,7 @@ MMRESULT WINAPI waveOutOpen_WCECL(
 	dev->dwCallback = dwCallback;
 	dev->dwInstance = dwInstance;
 	dev->fdwOpen = fdwOpen;
-	memcpy(&dev->wfx, pwfx, sizeof(WAVEFORMATEX));
-	dev->wfx.cbSize = 0;
-	if (!dev->wfx.nBlockAlign && dev->wfx.nChannels && dev->wfx.wBitsPerSample)
-		dev->wfx.nBlockAlign = (dev->wfx.nChannels * dev->wfx.wBitsPerSample) / 8;
-	if (!dev->wfx.nAvgBytesPerSec && dev->wfx.nSamplesPerSec && dev->wfx.nBlockAlign)
-		dev->wfx.nAvgBytesPerSec = dev->wfx.nSamplesPerSec * dev->wfx.nBlockAlign;
+	dev->wfx = softWfx;
 	dev->nAvgBytesPerSec = dev->wfx.nAvgBytesPerSec ? dev->wfx.nAvgBytesPerSec : 88200;
 	dev->volume = 0xFFFFFFFFu;
 	dev->bytesPlayed = 0;
@@ -553,7 +624,22 @@ MMRESULT WINAPI waveOutPrepareHeader_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbw
 
 MMRESULT WINAPI waveOutUnprepareHeader_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbwh)
 {
-	if (FindSoftWaveOut(hwo) || IsClosedSoftWaveOut(hwo))
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		if (!pwh || cbwh < sizeof(WAVEHDR))
+			return MMSYSERR_INVALPARAM;
+		EnterCriticalSection(&dev->cs);
+		if ((pwh->dwFlags & WHDR_INQUEUE) != 0)
+		{
+			LeaveCriticalSection(&dev->cs);
+			return WAVERR_STILLPLAYING;
+		}
+		pwh->dwFlags &= ~WHDR_PREPARED;
+		LeaveCriticalSection(&dev->cs);
+		return MMSYSERR_NOERROR;
+	}
+	if (IsClosedSoftWaveOut(hwo))
 	{
 		if (!pwh || cbwh < sizeof(WAVEHDR))
 			return MMSYSERR_INVALPARAM;
@@ -591,6 +677,7 @@ MMRESULT WINAPI waveOutReset_WCECL(HWAVEOUT hwo)
 		EnterCriticalSection(&dev->cs);
 		drained.swap(dev->queue);
 		dev->frontOffset = 0;
+		dev->bytesPlayed = 0;
 		dev->resetPending = TRUE;
 		dev->paused = FALSE;
 		LeaveCriticalSection(&dev->cs);
@@ -644,7 +731,14 @@ MMRESULT WINAPI waveOutClose_WCECL(HWAVEOUT hwo)
 	}
 	if (IsClosedSoftWaveOut(hwo))
 		return MMSYSERR_INVALHANDLE;
-	return ::waveOutClose(hwo);
+	MMRESULT mr = ::waveOutClose(hwo);
+	if (mr == MMSYSERR_NOERROR && g_waveCsInit)
+	{
+		EnterCriticalSection(&g_waveCs);
+		g_desktopWaveWfx.erase(hwo);
+		LeaveCriticalSection(&g_waveCs);
+	}
+	return mr;
 }
 
 MMRESULT WINAPI waveOutPause_WCECL(HWAVEOUT hwo)
@@ -708,10 +802,72 @@ MMRESULT WINAPI waveOutGetPosition_WCECL(HWAVEOUT hwo, LPMMTIME pmmt, UINT cbmmt
 			return MMSYSERR_INVALPARAM;
 		EnterCriticalSection(&dev->cs);
 		ULONGLONG bytes = dev->bytesPlayed;
+		WAVEFORMATEX wfx = dev->wfx;
 		LeaveCriticalSection(&dev->cs);
-		pmmt->wType = TIME_BYTES;
-		pmmt->u.cb = static_cast<DWORD>(bytes);
+
+		DWORD blockAlign = wfx.nBlockAlign;
+		if (blockAlign == 0)
+			blockAlign = (static_cast<DWORD>(wfx.nChannels) * static_cast<DWORD>(wfx.wBitsPerSample)) / 8;
+		if (blockAlign == 0)
+			blockAlign = 1;
+
+		DWORD avgBytesPerSec = wfx.nAvgBytesPerSec;
+		if (avgBytesPerSec == 0)
+			avgBytesPerSec = wfx.nSamplesPerSec * blockAlign;
+		if (avgBytesPerSec == 0)
+			avgBytesPerSec = 1;
+
+		switch (pmmt->wType)
+		{
+		case TIME_SAMPLES:
+			pmmt->wType = TIME_SAMPLES;
+			pmmt->u.sample = static_cast<DWORD>(bytes / blockAlign);
+			break;
+		case TIME_MS:
+			pmmt->wType = TIME_MS;
+			pmmt->u.ms = static_cast<DWORD>((bytes * 1000ULL) / avgBytesPerSec);
+			break;
+		case TIME_BYTES:
+		default:
+			pmmt->wType = TIME_BYTES;
+			pmmt->u.cb = static_cast<DWORD>(bytes);
+			break;
+		}
 		return MMSYSERR_NOERROR;
 	}
-	return ::waveOutGetPosition(hwo, pmmt, cbmmt);
+	UINT reqType = pmmt ? pmmt->wType : 0;
+	MMRESULT mr = ::waveOutGetPosition(hwo, pmmt, cbmmt);
+	if (mr == MMSYSERR_NOERROR && pmmt && reqType == TIME_MS && pmmt->wType != TIME_MS && g_waveCsInit)
+	{
+		WAVEFORMATEX wfx = {};
+		bool haveWfx = false;
+		EnterCriticalSection(&g_waveCs);
+		auto it = g_desktopWaveWfx.find(hwo);
+		if (it != g_desktopWaveWfx.end())
+		{
+			wfx = it->second;
+			haveWfx = true;
+		}
+		LeaveCriticalSection(&g_waveCs);
+		if (haveWfx)
+		{
+			if (pmmt->wType == TIME_BYTES)
+			{
+				DWORD avg = wfx.nAvgBytesPerSec;
+				if (avg == 0)
+					avg = wfx.nSamplesPerSec * (wfx.nBlockAlign ? wfx.nBlockAlign : 1);
+				if (avg > 0)
+				{
+					pmmt->wType = TIME_MS;
+					pmmt->u.ms = static_cast<DWORD>((static_cast<ULONGLONG>(pmmt->u.cb) * 1000ULL) / avg);
+				}
+			}
+			else if (pmmt->wType == TIME_SAMPLES && wfx.nSamplesPerSec > 0)
+			{
+				pmmt->wType = TIME_MS;
+				pmmt->u.ms = static_cast<DWORD>((static_cast<ULONGLONG>(pmmt->u.sample) * 1000ULL) / wfx.nSamplesPerSec);
+			}
+		}
+	}
+	return mr;
 }
