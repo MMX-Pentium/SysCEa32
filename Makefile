@@ -73,9 +73,52 @@ COMMCTRL_VENEERS_O := $(BUILD_DIR)/commctrl_a32_veneers.o
 COMMCTRL_CXXFLAGS  := -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
 COMMCTRL_LIBS      := -lkernel32 -luser32 -lgdi32 -lcomctl32
 
+# --- WCECL Phase D native OS shims (aygshell / gx / ws2 / winsock / toolhelp) ---
+SHIM_CXXFLAGS      := -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
+
+AYGSHELL_DIR       := wcecl/AYGSHELL
+AYGSHELL_BUILD     := $(BUILD_DIR)/aygshell_obj
+AYGSHELL_OBJ       := $(AYGSHELL_BUILD)/aygshell_dll.o
+AYGSHELL_DEF       := $(BUILD_DIR)/aygshell_armnt.def
+AYGSHELL_VENEERS_S := $(BUILD_DIR)/aygshell_a32_veneers.S
+AYGSHELL_VENEERS_O := $(BUILD_DIR)/aygshell_a32_veneers.o
+AYGSHELL_LIBS      := -lkernel32 -luser32 -lgdi32 -lcomctl32 -lshlwapi
+
+GX_DIR             := wcecl/GX
+GX_BUILD           := $(BUILD_DIR)/gx_obj
+GX_OBJ             := $(GX_BUILD)/gx_dll.o
+GX_DEF             := $(BUILD_DIR)/gx_armnt.def
+GX_VENEERS_S       := $(BUILD_DIR)/gx_a32_veneers.S
+GX_VENEERS_O       := $(BUILD_DIR)/gx_a32_veneers.o
+GX_LIBS            := -lkernel32 -luser32 -lgdi32
+
+WS2_DIR            := wcecl/WS2
+WS2_BUILD          := $(BUILD_DIR)/ws2_obj
+WS2_OBJ            := $(WS2_BUILD)/ws2_dll.o
+WS2_DEF            := $(BUILD_DIR)/ws2_armnt.def
+WS2_VENEERS_S      := $(BUILD_DIR)/ws2_a32_veneers.S
+WS2_VENEERS_O      := $(BUILD_DIR)/ws2_a32_veneers.o
+WINSOCK_DEF        := $(BUILD_DIR)/winsock_armnt.def
+WINSOCK_VENEERS_S  := $(BUILD_DIR)/winsock_a32_veneers.S
+WINSOCK_VENEERS_O  := $(BUILD_DIR)/winsock_a32_veneers.o
+WS2_LIBS           := -lkernel32 -lws2_32
+
+TOOLHELP_DIR       := wcecl/TOOLHELP
+TOOLHELP_BUILD     := $(BUILD_DIR)/toolhelp_obj
+TOOLHELP_OBJ       := $(TOOLHELP_BUILD)/toolhelp_dll.o
+TOOLHELP_DEF       := $(BUILD_DIR)/toolhelp_armnt.def
+TOOLHELP_VENEERS_S := $(BUILD_DIR)/toolhelp_a32_veneers.S
+TOOLHELP_VENEERS_O := $(BUILD_DIR)/toolhelp_a32_veneers.o
+TOOLHELP_LIBS      := -lkernel32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
+	$(OUT_DIR)/aygshell.dll \
+	$(OUT_DIR)/gx.dll \
+	$(OUT_DIR)/ws2.dll \
+	$(OUT_DIR)/winsock.dll \
+	$(OUT_DIR)/toolhelp.dll \
 	$(OUT_DIR)/pelauncher_stub.exe \
 	$(OUT_DIR)/pelauncher.exe \
 	$(OUT_DIR)/pelauncher_cli.exe
@@ -142,6 +185,86 @@ $(COMMCTRL_VENEERS_O): $(COMMCTRL_DEF)
 $(OUT_DIR)/commctrl.dll: $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF) -o $@ $(COMMCTRL_LIBS)
+
+# --- aygshell.dll ---
+$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp
+	@mkdir -p $(AYGSHELL_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(AYGSHELL_DEF): $(AYGSHELL_DIR)/Exports.def $(AYGSHELL_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(AYGSHELL_VENEERS_S) \
+		$(NM) $(CXXFILT) $(AYGSHELL_DIR)/Exports.def $(AYGSHELL_DEF) $(AYGSHELL_OBJ)
+
+$(AYGSHELL_VENEERS_O): $(AYGSHELL_DEF)
+	$(CXX) -c $(AYGSHELL_VENEERS_S) -o $@
+
+$(OUT_DIR)/aygshell.dll: $(AYGSHELL_OBJ) $(AYGSHELL_VENEERS_O) $(AYGSHELL_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(AYGSHELL_OBJ) $(AYGSHELL_VENEERS_O) $(AYGSHELL_DEF) -o $@ $(AYGSHELL_LIBS)
+
+# --- gx.dll ---
+$(GX_OBJ): $(GX_DIR)/gx_dll.cpp
+	@mkdir -p $(GX_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(GX_DEF): $(GX_DIR)/Exports.def $(GX_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(GX_VENEERS_S) \
+		$(NM) $(CXXFILT) $(GX_DIR)/Exports.def $(GX_DEF) $(GX_OBJ)
+
+$(GX_VENEERS_O): $(GX_DEF)
+	$(CXX) -c $(GX_VENEERS_S) -o $@
+
+$(OUT_DIR)/gx.dll: $(GX_OBJ) $(GX_VENEERS_O) $(GX_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(GX_OBJ) $(GX_VENEERS_O) $(GX_DEF) -o $@ $(GX_LIBS)
+
+# --- ws2.dll & winsock.dll ---
+$(WS2_OBJ): $(WS2_DIR)/ws2_dll.cpp
+	@mkdir -p $(WS2_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(WS2_DEF): $(WS2_DIR)/ws2_Exports.def $(WS2_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(WS2_VENEERS_S) \
+		$(NM) $(CXXFILT) $(WS2_DIR)/ws2_Exports.def $(WS2_DEF) $(WS2_OBJ)
+
+$(WS2_VENEERS_O): $(WS2_DEF)
+	$(CXX) -c $(WS2_VENEERS_S) -o $@
+
+$(OUT_DIR)/ws2.dll: $(WS2_OBJ) $(WS2_VENEERS_O) $(WS2_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(WS2_OBJ) $(WS2_VENEERS_O) $(WS2_DEF) -o $@ $(WS2_LIBS)
+
+$(WINSOCK_DEF): $(WS2_DIR)/winsock_Exports.def $(WS2_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(WINSOCK_VENEERS_S) \
+		$(NM) $(CXXFILT) $(WS2_DIR)/winsock_Exports.def $(WINSOCK_DEF) $(WS2_OBJ)
+
+$(WINSOCK_VENEERS_O): $(WINSOCK_DEF)
+	$(CXX) -c $(WINSOCK_VENEERS_S) -o $@
+
+$(OUT_DIR)/winsock.dll: $(WS2_OBJ) $(WINSOCK_VENEERS_O) $(WINSOCK_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(WS2_OBJ) $(WINSOCK_VENEERS_O) $(WINSOCK_DEF) -o $@ $(WS2_LIBS)
+
+# --- toolhelp.dll ---
+$(TOOLHELP_OBJ): $(TOOLHELP_DIR)/toolhelp_dll.cpp
+	@mkdir -p $(TOOLHELP_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(TOOLHELP_DEF): $(TOOLHELP_DIR)/Exports.def $(TOOLHELP_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(TOOLHELP_VENEERS_S) \
+		$(NM) $(CXXFILT) $(TOOLHELP_DIR)/Exports.def $(TOOLHELP_DEF) $(TOOLHELP_OBJ)
+
+$(TOOLHELP_VENEERS_O): $(TOOLHELP_DEF)
+	$(CXX) -c $(TOOLHELP_VENEERS_S) -o $@
+
+$(OUT_DIR)/toolhelp.dll: $(TOOLHELP_OBJ) $(TOOLHELP_VENEERS_O) $(TOOLHELP_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(TOOLHELP_OBJ) $(TOOLHELP_VENEERS_O) $(TOOLHELP_DEF) -o $@ $(TOOLHELP_LIBS)
 
 clean:
 	rm -rf $(BUILD_DIR) $(OUT_DIR)

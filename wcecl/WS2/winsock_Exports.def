@@ -1,0 +1,38 @@
+LIBRARY winsock
+
+EXPORTS
+    accept = accept_WCE @1
+    bind = bind_WCE @2
+    closesocket = closesocket_WCE @3
+    connect = connect_WCE @4
+    getpeername = getpeername_WCE @5
+    getsockname = getsockname_WCE @6
+    getsockopt = getsockopt_WCE @7
+    htonl = htonl_WCE @8
+    htons = htons_WCE @9
+    inet_addr = inet_addr_WCE @10
+    inet_ntoa = inet_ntoa_WCE @11
+    ioctlsocket = ioctlsocket_WCE @12
+    listen = listen_WCE @13
+    ntohl = ntohl_WCE @14
+    ntohs = ntohs_WCE @15
+    recv = recv_WCE @16
+    recvfrom = recvfrom_WCE @17
+    select = select_WCE @18
+    send = send_WCE @19
+    sendto = sendto_WCE @20
+    setsockopt = setsockopt_WCE @21
+    shutdown = shutdown_WCE @22
+    socket = socket_WCE @23
+    gethostbyaddr = gethostbyaddr_WCE @51
+    gethostbyname = gethostbyname_WCE @52
+    gethostname = gethostname_WCE @57
+    WSAGetLastError = WSAGetLastError_WCE @111
+    WSASetLastError = WSASetLastError_WCE @112
+    WSAStartup = WSAStartup_WCE @115
+    WSACleanup = WSACleanup_WCE @116
+    __WSAFDIsSet = __WSAFDIsSet_WCE @151
+    EnumProtocolsW = EnumProtocolsW_WCE
+    WSAIoctl = WSAIoctl_WCE
+    WsControl = WsControl_WCE
+    sethostname = sethostname_WCE

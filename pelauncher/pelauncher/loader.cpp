@@ -1300,7 +1300,10 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
         c = static_cast<WCHAR>(towlower(c));
 
     // Never shadow core runtime shims provided natively as ARMNT DLLs.
-    if (lowerBase == L"coredll.dll" || lowerBase == L"commctrl.dll")
+    if (lowerBase == L"coredll.dll" || lowerBase == L"commctrl.dll" ||
+        lowerBase == L"aygshell.dll" || lowerBase == L"gx.dll" ||
+        lowerBase == L"ws2.dll" || lowerBase == L"winsock.dll" ||
+        lowerBase == L"toolhelp.dll")
         return false;
 
     if (visited.count(lowerBase))

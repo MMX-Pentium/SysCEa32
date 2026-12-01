@@ -90,7 +90,7 @@ def main() -> int:
         else:
             resolved = lookup
 
-        if args.a32_veneers:
+        if args.a32_veneers and "DATA" not in rest_str.split():
             v_sym = f"__a32v_{v_idx}"
             v_idx += 1
             veneer_lines.append(f".globl {v_sym}\n")
@@ -98,8 +98,7 @@ def main() -> int:
             veneer_lines.append("    .long 0xE59FC000\n")  # ldr r12, [pc, #0]
             veneer_lines.append("    .long 0xE12FFF1C\n")  # bx  r12
             veneer_lines.append(f"    .long {resolved}\n")
-            data_str = "" if "DATA" in rest_str.split() else " DATA"
-            out_lines.append(f"    {exp_name} = {v_sym}{ord_str}{rest_str}{data_str}\n")
+            out_lines.append(f"    {exp_name} = {v_sym}{ord_str}{rest_str} DATA\n")
         else:
             if resolved != lookup or target:
                 out_lines.append(f"    {exp_name} = {resolved}{ord_str}{rest_str}\n")

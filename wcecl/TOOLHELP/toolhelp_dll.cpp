@@ -1,0 +1,261 @@
+// Native ARMNT WinCE toolhelp.dll compatibility shim.
+// Real WinCE toolhelp.dll relies on NK kernel traps (THCreateSnapshot) and
+// uses WinCE-specific PROCESSENTRY32 / THREADENTRY32 / MODULEENTRY32 layouts
+// (always Unicode + extra fields). This shim translates cleanly to Desktop
+// Windows kernel32 Toolhelp32 APIs and is exported via A32 veneers.
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <tlhelp32.h>
+#include <string.h>
+#include <wchar.h>
+
+#ifndef TH32CS_GETALLMODS
+#define TH32CS_GETALLMODS 0x80000000u
+#endif
+
+// WinCE tlhelp32.h struct layouts (always Unicode, extra trailing fields).
+typedef struct tagWCE_PROCESSENTRY32 {
+    DWORD dwSize;
+    DWORD cntUsage;
+    DWORD th32ProcessID;
+    DWORD th32DefaultHeapID;
+    DWORD th32ModuleID;
+    DWORD cntThreads;
+    DWORD th32ParentProcessID;
+    LONG  pcPriClassBase;
+    DWORD dwFlags;
+    WCHAR szExeFile[MAX_PATH];
+    DWORD th32MemoryBase;
+    DWORD th32AccessKey;
+} WCE_PROCESSENTRY32;
+
+typedef struct tagWCE_THREADENTRY32 {
+    DWORD dwSize;
+    DWORD cntUsage;
+    DWORD th32ThreadID;
+    DWORD th32OwnerProcessID;
+    LONG  tpBasePri;
+    LONG  tpDeltaPri;
+    DWORD dwFlags;
+    DWORD th32AccessKey;
+    DWORD th32CurrentProcessID;
+} WCE_THREADENTRY32;
+
+typedef struct tagWCE_MODULEENTRY32 {
+    DWORD   dwSize;
+    DWORD   th32ModuleID;
+    DWORD   th32ProcessID;
+    DWORD   GlblcntUsage;
+    DWORD   ProccntUsage;
+    BYTE*   modBaseAddr;
+    DWORD   modBaseSize;
+    HMODULE hModule;
+    WCHAR   szModule[MAX_PATH];
+    WCHAR   szExePath[MAX_PATH];
+    DWORD   dwFlags;
+} WCE_MODULEENTRY32;
+
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
+{
+    (void)hModule;
+    (void)reason;
+    (void)reserved;
+    return TRUE;
+}
+
+static void CopyProcessEntryToWce(WCE_PROCESSENTRY32* dst, const PROCESSENTRY32W* src)
+{
+    const DWORD origSize = dst->dwSize;
+    dst->cntUsage = src->cntUsage;
+    dst->th32ProcessID = src->th32ProcessID;
+    dst->th32DefaultHeapID = static_cast<DWORD>(src->th32DefaultHeapID);
+    dst->th32ModuleID = src->th32ModuleID;
+    dst->cntThreads = src->cntThreads;
+    dst->th32ParentProcessID = src->th32ParentProcessID;
+    dst->pcPriClassBase = src->pcPriClassBase;
+    dst->dwFlags = src->dwFlags;
+    wcsncpy(dst->szExeFile, src->szExeFile, MAX_PATH - 1);
+    dst->szExeFile[MAX_PATH - 1] = L'\0';
+    if (origSize >= sizeof(WCE_PROCESSENTRY32))
+    {
+        dst->th32MemoryBase = 0;
+        dst->th32AccessKey = 0;
+    }
+}
+
+static void CopyThreadEntryToWce(WCE_THREADENTRY32* dst, const THREADENTRY32* src)
+{
+    const DWORD origSize = dst->dwSize;
+    dst->cntUsage = src->cntUsage;
+    dst->th32ThreadID = src->th32ThreadID;
+    dst->th32OwnerProcessID = src->th32OwnerProcessID;
+    dst->tpBasePri = src->tpBasePri;
+    dst->tpDeltaPri = src->tpDeltaPri;
+    dst->dwFlags = src->dwFlags;
+    if (origSize >= sizeof(WCE_THREADENTRY32))
+    {
+        dst->th32AccessKey = 0;
+        dst->th32CurrentProcessID = src->th32OwnerProcessID;
+    }
+}
+
+static void CopyModuleEntryToWce(WCE_MODULEENTRY32* dst, const MODULEENTRY32W* src)
+{
+    const DWORD origSize = dst->dwSize;
+    dst->th32ModuleID = src->th32ModuleID;
+    dst->th32ProcessID = src->th32ProcessID;
+    dst->GlblcntUsage = src->GlblcntUsage;
+    dst->ProccntUsage = src->ProccntUsage;
+    dst->modBaseAddr = src->modBaseAddr;
+    dst->modBaseSize = src->modBaseSize;
+    dst->hModule = src->hModule;
+    wcsncpy(dst->szModule, src->szModule, MAX_PATH - 1);
+    dst->szModule[MAX_PATH - 1] = L'\0';
+    wcsncpy(dst->szExePath, src->szExePath, MAX_PATH - 1);
+    dst->szExePath[MAX_PATH - 1] = L'\0';
+    if (origSize >= sizeof(WCE_MODULEENTRY32))
+    {
+        dst->dwFlags = 0;
+    }
+}
+
+extern "C" {
+
+HANDLE WINAPI CreateToolhelp32Snapshot_WCE(DWORD dwFlags, DWORD th32ProcessID)
+{
+    // Strip WinCE-only TH32CS_GETALLMODS (0x80000000) and other non-desktop bits.
+    DWORD hostFlags = dwFlags & (TH32CS_SNAPHEAPLIST | TH32CS_SNAPPROCESS | TH32CS_SNAPTHREAD | TH32CS_SNAPMODULE);
+    if (hostFlags == 0)
+        hostFlags = TH32CS_SNAPPROCESS;
+    return ::CreateToolhelp32Snapshot(hostFlags, th32ProcessID);
+}
+
+BOOL WINAPI CloseToolhelp32Snapshot_WCE(HANDLE hSnapshot)
+{
+    if (!hSnapshot || hSnapshot == INVALID_HANDLE_VALUE)
+        return FALSE;
+    return ::CloseHandle(hSnapshot);
+}
+
+BOOL WINAPI Process32First_WCE(HANDLE hSnapshot, WCE_PROCESSENTRY32* lppe)
+{
+    if (!lppe || lppe->dwSize < sizeof(PROCESSENTRY32W))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    PROCESSENTRY32W pe = { };
+    pe.dwSize = sizeof(pe);
+    if (!::Process32FirstW(hSnapshot, &pe))
+        return FALSE;
+    CopyProcessEntryToWce(lppe, &pe);
+    return TRUE;
+}
+
+BOOL WINAPI Process32Next_WCE(HANDLE hSnapshot, WCE_PROCESSENTRY32* lppe)
+{
+    if (!lppe || lppe->dwSize < sizeof(PROCESSENTRY32W))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    PROCESSENTRY32W pe = { };
+    pe.dwSize = sizeof(pe);
+    if (!::Process32NextW(hSnapshot, &pe))
+        return FALSE;
+    CopyProcessEntryToWce(lppe, &pe);
+    return TRUE;
+}
+
+BOOL WINAPI Thread32First_WCE(HANDLE hSnapshot, WCE_THREADENTRY32* lpte)
+{
+    if (!lpte || lpte->dwSize < sizeof(THREADENTRY32))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    THREADENTRY32 te = { };
+    te.dwSize = sizeof(te);
+    if (!::Thread32First(hSnapshot, &te))
+        return FALSE;
+    CopyThreadEntryToWce(lpte, &te);
+    return TRUE;
+}
+
+BOOL WINAPI Thread32Next_WCE(HANDLE hSnapshot, WCE_THREADENTRY32* lpte)
+{
+    if (!lpte || lpte->dwSize < sizeof(THREADENTRY32))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    THREADENTRY32 te = { };
+    te.dwSize = sizeof(te);
+    if (!::Thread32Next(hSnapshot, &te))
+        return FALSE;
+    CopyThreadEntryToWce(lpte, &te);
+    return TRUE;
+}
+
+BOOL WINAPI Module32First_WCE(HANDLE hSnapshot, WCE_MODULEENTRY32* lpme)
+{
+    if (!lpme || lpme->dwSize < sizeof(MODULEENTRY32W))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    MODULEENTRY32W me = { };
+    me.dwSize = sizeof(me);
+    if (!::Module32FirstW(hSnapshot, &me))
+        return FALSE;
+    CopyModuleEntryToWce(lpme, &me);
+    return TRUE;
+}
+
+BOOL WINAPI Module32Next_WCE(HANDLE hSnapshot, WCE_MODULEENTRY32* lpme)
+{
+    if (!lpme || lpme->dwSize < sizeof(MODULEENTRY32W))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    MODULEENTRY32W me = { };
+    me.dwSize = sizeof(me);
+    if (!::Module32NextW(hSnapshot, &me))
+        return FALSE;
+    CopyModuleEntryToWce(lpme, &me);
+    return TRUE;
+}
+
+BOOL WINAPI Heap32ListFirst_WCE(HANDLE hSnapshot, LPHEAPLIST32 lphl)
+{
+    return ::Heap32ListFirst(hSnapshot, lphl);
+}
+
+BOOL WINAPI Heap32ListNext_WCE(HANDLE hSnapshot, LPHEAPLIST32 lphl)
+{
+    return ::Heap32ListNext(hSnapshot, lphl);
+}
+
+BOOL WINAPI Heap32First_WCE(LPHEAPENTRY32 lphe, DWORD th32ProcessID, ULONG_PTR th32HeapID)
+{
+    return ::Heap32First(lphe, th32ProcessID, th32HeapID);
+}
+
+BOOL WINAPI Heap32Next_WCE(LPHEAPENTRY32 lphe)
+{
+    return ::Heap32Next(lphe);
+}
+
+BOOL WINAPI Toolhelp32ReadProcessMemory_WCE(
+    DWORD th32ProcessID,
+    LPCVOID lpBaseAddress,
+    LPVOID lpBuffer,
+    SIZE_T cbRead,
+    SIZE_T* lpNumberOfBytesRead)
+{
+    return ::Toolhelp32ReadProcessMemory(th32ProcessID, lpBaseAddress, lpBuffer, cbRead, lpNumberOfBytesRead);
+}
+
+} // extern "C"

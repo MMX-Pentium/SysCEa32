@@ -72,3 +72,11 @@ EXPORTS
     InitUpDownClass = InitClassStub_WCE @77
     ListView_SetItemSpacing = ListView_SetItemSpacing_WCE @78
     Tab_Init = InitClassStub_WCE @79
+    DPA_DeletePtr = DPA_DeletePtr_WCE
+    DPA_DeleteAllPtrs = DPA_DeleteAllPtrs_WCE
+    DPA_GetPtrIndex = DPA_GetPtrIndex_WCE
+    DPA_Search = DPA_Search_WCE
+    DSA_Sort = DSA_Sort_WCE
+    StrToIntW = StrToIntW_WCE
+    SHGetSysColor = SHGetSysColor_WCE
+    SHGetSystemMetrics = SHGetSystemMetrics_WCE

@@ -363,6 +363,13 @@ static bool PatchWinCeDllRecursive(
 	std::wstring base = BaseNameOf(srcPath);
 	std::wstring key = base;
 	for (WCHAR& c : key) c = towlower(c);
+	if (key == L"coredll.dll" || key == L"commctrl.dll" ||
+		key == L"aygshell.dll" || key == L"gx.dll" ||
+		key == L"ws2.dll" || key == L"winsock.dll" ||
+		key == L"toolhelp.dll")
+	{
+		return false;
+	}
 	if (visited.count(key))
 	{
 		outShadowPath = cacheDir + L"\\" + base;

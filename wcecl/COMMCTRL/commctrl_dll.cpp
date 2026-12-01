@@ -775,3 +775,91 @@ extern "C" BOOL WINAPI DPA_Sort_WCE(HDPA hdpa, PFNDACOMPARE pfnCompare, LPARAM l
     }
     return TRUE;
 }
+
+extern "C" void* WINAPI DPA_DeletePtr_WCE(HDPA hdpa, int i)
+{
+    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
+    if (!d || i < 0 || i >= d->count)
+        return NULL;
+    void* removed = d->items[i];
+    if (i + 1 < d->count)
+        memmove(d->items + i, d->items + i + 1, static_cast<size_t>(d->count - i - 1) * sizeof(void*));
+    d->count--;
+    return removed;
+}
+
+extern "C" BOOL WINAPI DPA_DeleteAllPtrs_WCE(HDPA hdpa)
+{
+    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
+    if (!d)
+        return FALSE;
+    d->count = 0;
+    return TRUE;
+}
+
+extern "C" int WINAPI DPA_GetPtrIndex_WCE(HDPA hdpa, const void* p)
+{
+    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
+    if (!d)
+        return -1;
+    for (int i = 0; i < d->count; ++i)
+    {
+        if (d->items[i] == p)
+            return i;
+    }
+    return -1;
+}
+
+extern "C" int WINAPI DPA_Search_WCE(HDPA hdpa, void* pFind, int iStart, PFNDACOMPARE pfnCompare, LPARAM lParam, UINT options)
+{
+    (void)options;
+    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
+    if (!d || !pfnCompare)
+        return -1;
+    for (int i = iStart < 0 ? 0 : iStart; i < d->count; ++i)
+    {
+        if (pfnCompare(pFind, d->items[i], lParam) == 0)
+            return i;
+    }
+    return -1;
+}
+
+extern "C" BOOL WINAPI DSA_Sort_WCE(HDSA hdsa, PFNDACOMPARE pfnCompare, LPARAM lParam)
+{
+    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
+    if (!d || !pfnCompare)
+        return FALSE;
+    if (d->count <= 1)
+        return TRUE;
+    unsigned char* tmp = static_cast<unsigned char*>(malloc(static_cast<size_t>(d->itemSize)));
+    if (!tmp)
+        return FALSE;
+    for (int i = 1; i < d->count; ++i)
+    {
+        memcpy(tmp, d->data + i * d->itemSize, static_cast<size_t>(d->itemSize));
+        int j = i - 1;
+        while (j >= 0 && pfnCompare(d->data + j * d->itemSize, tmp, lParam) > 0)
+        {
+            memcpy(d->data + (j + 1) * d->itemSize, d->data + j * d->itemSize, static_cast<size_t>(d->itemSize));
+            --j;
+        }
+        memcpy(d->data + (j + 1) * d->itemSize, tmp, static_cast<size_t>(d->itemSize));
+    }
+    free(tmp);
+    return TRUE;
+}
+
+extern "C" int WINAPI StrToIntW_WCE(LPCWSTR lpSrc)
+{
+    return lpSrc ? static_cast<int>(wcstol(lpSrc, NULL, 10)) : 0;
+}
+
+extern "C" DWORD WINAPI SHGetSysColor_WCE(int nIndex)
+{
+    return GetSysColor(nIndex & ~0x40000000);
+}
+
+extern "C" int WINAPI SHGetSystemMetrics_WCE(int nIndex)
+{
+    return GetSystemMetrics(nIndex);
+}

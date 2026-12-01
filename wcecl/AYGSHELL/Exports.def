@@ -1,0 +1,63 @@
+LIBRARY aygshell
+
+EXPORTS
+    ; Confirmed MSDN / CeGCC ordinals (exported by both name and ordinal)
+    SHCreateMenuBar = SHCreateMenuBar_WCE @34
+    SHInitDialog = SHInitDialog_WCE @56
+    SHHandleWMSettingChange = SHHandleWMSettingChange_WCE @83
+    SHHandleWMActivate = SHHandleWMActivate_WCE @84
+    SHSendBackToFocusWindow = SHSendBackToFocusWindow_WCE @97
+
+    ; Standard named Pocket PC / Windows Mobile shell exports
+    CancelSIPUp = CancelSIPUp_WCE
+    ExitWindowsEx = ExitWindowsEx_WCE
+    PathAddBackslash = PathAddBackslash_WCE
+    PathCombine = PathCombine_WCE
+    PathFindExtension = PathFindExtension_WCE
+    PathFindFileName = PathFindFileName_WCE
+    PathIsRelative = PathIsRelative_WCE
+    PathRemoveBackslash = PathRemoveBackslash_WCE
+    PathRemoveBlanks = PathRemoveBlanks_WCE
+    SHAppNotifyDone = SHAppNotifyDone_WCE
+    SHChangeNotifyDeregister = SHChangeNotifyDeregister_WCE
+    SHChangeNotifyFree = SHChangeNotifyFree_WCE
+    SHChangeNotifyRegister = SHChangeNotifyRegister_WCE
+    SHCloseApps = SHCloseApps_WCE
+    SHCommandBar_EnableCommand = SHCommandBar_EnableCommand_WCE
+    SHCommandBar_GetClientRect = SHCommandBar_GetClientRect_WCE
+    SHCommandBar_GetCommandBarByID = SHCommandBar_GetCommandBarByID_WCE
+    SHCreateNewItem = SHCreateNewItem_WCE
+    SHCreateSystemFont = SHCreateSystemFont_WCE
+    SHCreateWorkerWindow = SHCreateWorkerWindow_WCE
+    SHDoneButton = SHDoneButton_WCE
+    SHFindMenuBar = SHFindMenuBar_WCE
+    SHForceBaseState = SHForceBaseState_WCE
+    SHFullScreen = SHFullScreen_WCE
+    SHGetAppKeyAssoc = SHGetAppKeyAssoc_WCE
+    SHGetAutoRunPath = SHGetAutoRunPath_WCE
+    SHGetInputContext = SHGetInputContext_WCE
+    SHHandleActivate = SHHandleActivate_WCE
+    SHHandleSipChange = SHHandleSipChange_WCE
+    SHInitExtraControls = SHInitExtraControls_WCE
+    SHInputDialog = SHInputDialog_WCE
+    SHLoadImageFile = SHLoadImageFile_WCE
+    SHLoadImageResource = SHLoadImageResource_WCE
+    SHMessageBox = SHMessageBox_WCE
+    SHNavigateBack = SHNavigateBack_WCE
+    SHNotificationAdd = SHNotificationAdd_WCE
+    SHNotificationGetData = SHNotificationGetData_WCE
+    SHNotificationRemove = SHNotificationRemove_WCE
+    SHNotificationUpdate = SHNotificationUpdate_WCE
+    SHRecognizeGesture = SHRecognizeGesture_WCE
+    SHSetAppKeyWndAssoc = SHSetAppKeyWndAssoc_WCE
+    SHSetInputContext = SHSetInputContext_WCE
+    SHSetNavBarText = SHSetNavBarText_WCE
+    SHSipInfo = SHSipInfo_WCE
+    SHSipPreference = SHSipPreference_WCE
+    SHTrackPopupMenu = SHTrackPopupMenu_WCE
+    Shell_Alloc = Shell_Alloc_WCE
+    Shell_AllocString = Shell_AllocString_WCE
+    Shell_CatStrAlloc = Shell_CatStrAlloc_WCE
+    Shell_Free = Shell_Free_WCE
+    Shell_LoadStringAlloc = Shell_LoadStringAlloc_WCE
+    StrStrI = StrStrI_WCE
