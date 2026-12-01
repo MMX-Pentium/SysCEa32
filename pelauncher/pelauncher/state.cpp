@@ -9,4 +9,6 @@ TCHAR StubPath[MAX_PATH] = { };
 BOOL DebugTraceChild = FALSE;
 BOOL ForceUnmapStub = FALSE;
 BOOL SkipPeb64Update = FALSE;
+BOOL QuietMode = FALSE;
+DWORD LastChildExitCode = 0;
 

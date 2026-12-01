@@ -4,6 +4,7 @@
 // ANSI/wide string, conversion, stdio, and C++ array allocation routines.
 
 #include "stdafx.h"
+#include "wce_path.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -52,7 +53,30 @@ div_t div_wcecl(int numer, int denom) { return div(numer, denom); }
 ldiv_t ldiv_wcecl(long numer, long denom) { return ldiv(numer, denom); }
 
 // --- File & formatted stdio ---
-FILE* fopen_wcecl(const char* path, const char* mode) { return fopen(path, mode); }
+FILE* fopen_wcecl(const char* path, const char* mode)
+{
+    if (path && (path[0] == '\\' || path[0] == '/') && path[1] != '\\' && path[1] != '/')
+    {
+        int wplen = MultiByteToWideChar(CP_ACP, 0, path, -1, NULL, 0);
+        int wmlen = mode ? MultiByteToWideChar(CP_ACP, 0, mode, -1, NULL, 0) : 0;
+        if (wplen > 0 && wmlen > 0)
+        {
+            std::wstring wp(wplen - 1, L'\0');
+            std::wstring wm(wmlen - 1, L'\0');
+            MultiByteToWideChar(CP_ACP, 0, path, -1, &wp[0], wplen);
+            MultiByteToWideChar(CP_ACP, 0, mode, -1, &wm[0], wmlen);
+            std::wstring translated = WceTranslatePath(wp.c_str());
+            return _wfopen(translated.empty() ? wp.c_str() : translated.c_str(), wm.c_str());
+        }
+    }
+    return fopen(path, mode);
+}
+
+FILE* _wfopen_wcecl(const wchar_t* path, const wchar_t* mode)
+{
+    std::wstring translated = WceTranslatePath(path);
+    return _wfopen(translated.empty() ? path : translated.c_str(), mode);
+}
 size_t fwrite_wcecl(const void* ptr, size_t size, size_t count, FILE* stream) { return fwrite(ptr, size, count, stream); }
 char* fgets_wcecl(char* buf, int maxCount, FILE* stream) { return fgets(buf, maxCount, stream); }
 int fputs_wcecl(const char* s, FILE* stream) { return fputs(s, stream); }

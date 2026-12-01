@@ -743,7 +743,7 @@ EXPORTS
     fputwc @1141
     fgetws @1143
     fputws @1144
-    _wfopen @1145
+    _wfopen = _wfopen_wcecl @1145
     GetThreadContext = GetThreadContext_WCECL @1148
     GetKeyboardLayoutNameW @1160
     GetDCEx @1185
@@ -758,10 +758,10 @@ EXPORTS
     ImmGetVirtualKey @1210
     ImmGetImeMenuItemsW @1211
     GetKeyboardLayout @1229
-    GetCommandLineW @1231
+    GetCommandLineW = GetCommandLineW_WCECL @1231
     DisableThreadLibraryCalls @1232
-    GetTempFileNameW @1234
-    GetFileAttributesExW @1237
+    GetTempFileNameW = GetTempFileNameW_WCECL @1234
+    GetFileAttributesExW = GetFileAttributesExW_WCECL @1237
     ImmRequestMessageW @1242
     GetSystemDefaultUILanguage @1317
     GetUserDefaultUILanguage @1318

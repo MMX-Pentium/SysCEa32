@@ -20,6 +20,7 @@ static VOID PrintUsage()
     fputws(L"Usage: pelauncher_cli.exe [options] <target.exe> [target args...]\n", stdout);
     fputws(L"  --stub <stub.exe>  Host process template (default: pelauncher_stub.exe next to this exe)\n", stdout);
     fputws(L"  --debug            Attach as debugger and trace child debug events\n", stdout);
+    fputws(L"  --quiet            Suppress loader stdout banner/logs and propagate child exit code\n", stdout);
     fputws(L"  --force-unmap      Unmap the stub image even when the preferred base is free\n", stdout);
     fputws(L"  --skip-peb64       Do not update the WOW64 PEB64 ImageBaseAddress\n", stdout);
     fflush(stdout);
@@ -70,6 +71,12 @@ int main()
 
     for (int i = 1; i < argc; ++i)
     {
+        if (Target)
+        {
+            TargetArgs.push_back(argv[i]);
+            continue;
+        }
+
         if (wcscmp(argv[i], L"--stub") == 0)
         {
             if (i + 1 >= argc)
@@ -96,6 +103,12 @@ int main()
             continue;
         }
 
+        if (wcscmp(argv[i], L"--quiet") == 0)
+        {
+            QuietMode = TRUE;
+            continue;
+        }
+
         if (wcscmp(argv[i], L"--force-unmap") == 0)
         {
             ForceUnmapStub = TRUE;
@@ -108,10 +121,7 @@ int main()
             continue;
         }
 
-        if (!Target)
-            Target = argv[i];
-        else
-            TargetArgs.push_back(argv[i]);
+        Target = argv[i];
     }
 
     if (!Target)
@@ -170,21 +180,29 @@ int main()
         return 2;
     }
 
-    fputws(L"=== pelauncher_cli (ARMNT) ===\n", stdout);
-    fwprintf(stdout, L"Target : %s\n", FilePathSafe);
-    fwprintf(stdout, L"Stub   : %s\n", StubPath);
-    fwprintf(stdout, L"Args   : %s\n", FilePathArgs);
-    fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d\n",
-        (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update);
-    fputws(L"------------------------------\n", stdout);
-    fflush(stdout);
+    if (!QuietMode)
+    {
+        fputws(L"=== pelauncher_cli (ARMNT) ===\n", stdout);
+        fwprintf(stdout, L"Target : %s\n", FilePathSafe);
+        fwprintf(stdout, L"Stub   : %s\n", StubPath);
+        fwprintf(stdout, L"Args   : %s\n", FilePathArgs);
+        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d\n",
+            (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update);
+        fputws(L"------------------------------\n", stdout);
+        fflush(stdout);
+    }
 
     int result = RunPortableExecutable(NULL);
 
-    fputws(L"------------------------------\n", stdout);
-    fwprintf(stdout, L"pelauncher_cli: result=%d (0x%08X)\n", result, (unsigned)result);
-    fflush(stdout);
+    if (!QuietMode)
+    {
+        fputws(L"------------------------------\n", stdout);
+        fwprintf(stdout, L"pelauncher_cli: result=%d (0x%08X)\n", result, (unsigned)result);
+        fflush(stdout);
+    }
 
     LocalFree(argv);
-    return result == 0 ? 0 : 1;
+    if (result != 0)
+        return 1;
+    return QuietMode ? (int)LastChildExitCode : 0;
 }

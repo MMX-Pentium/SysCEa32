@@ -1,6 +1,7 @@
 // other.cpp : WinCE-specific kernel/CRT/UI helpers and silent compatibility stubs
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
+#include "wce_path.h"
 #include <io.h>
 
 // Functions
@@ -18,7 +19,10 @@ BOOL WINAPI DeleteAndRenameFile_WCECL(LPCWSTR lpszDestFile, LPCWSTR lpszSourceFi
 		SetLastError(ERROR_INVALID_PARAMETER);
 		return FALSE;
 	}
-	return ::MoveFileExW(lpszSourceFile, lpszDestFile, MOVEFILE_REPLACE_EXISTING);
+	std::wstring dst = WceTranslatePath(lpszDestFile);
+	std::wstring src = WceTranslatePath(lpszSourceFile);
+	return ::MoveFileExW(src.empty() ? lpszSourceFile : src.c_str(),
+		dst.empty() ? lpszDestFile : dst.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
 void* new_WCECL(size_t size)

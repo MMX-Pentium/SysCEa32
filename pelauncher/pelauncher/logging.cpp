@@ -2,6 +2,7 @@
 #include "resource.h"
 #include "logging.h"
 #include "platform.h"
+#include "state.h"
 #include <stdio.h>
 
 VOID AppendLog(HWND hDlg, LPCWSTR Text)
@@ -10,6 +11,8 @@ VOID AppendLog(HWND hDlg, LPCWSTR Text)
 
     if (!hDlg)
     {
+        if (QuietMode)
+            return;
         fputws(Text, stdout);
         fflush(stdout);
         return;

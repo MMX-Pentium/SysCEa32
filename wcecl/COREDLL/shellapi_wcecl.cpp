@@ -1,5 +1,6 @@
 // shellapi_wcecl.cpp : wince/shellapi.h
 #include "stdafx.h"
+#include "wce_path.h"
 
 // Functions
 BOOL WINAPI SHGetSpecialFolderPath_WCECL(HWND hwndOwner, LPWSTR lpszPath, int nFolder, BOOL fCreate)
@@ -21,7 +22,8 @@ BOOL WINAPI Shell_NotifyIcon_WCECL(DWORD dwMessage, PNOTIFYICONDATA lpData)
 
 HBITMAP WINAPI SHLoadDIBitmap_WCECL(LPCTSTR szFileName)
 {
-	auto result = (HBITMAP)LoadImage(NULL, szFileName, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
+	std::wstring path = WceTranslatePath(szFileName);
+	auto result = (HBITMAP)LoadImage(NULL, path.empty() ? szFileName : path.c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
 	return result;
 }
 
@@ -29,7 +31,8 @@ DWORD WINAPI SHGetFileInfo_WCECL(LPCTSTR pszPath, DWORD dwFileAttributes, SHFILE
 {
 	// Win doc: https://learn.microsoft.com/ru-ru/windows/win32/api/shellapi/nf-shellapi-shgetfileinfow
 	// WinCE doc: https://learn.microsoft.com/en-us/previous-versions/windows/embedded/aa453700(v=msdn.10)
-	auto result = SHGetFileInfo(pszPath, dwFileAttributes, psfi, cbFileInfo, uFlags);
+	std::wstring path = (uFlags & SHGFI_PIDL) ? std::wstring() : WceTranslatePath(pszPath);
+	auto result = SHGetFileInfo(path.empty() ? pszPath : path.c_str(), dwFileAttributes, psfi, cbFileInfo, uFlags);
 	return result;
 }
 

@@ -13,4 +13,6 @@ extern TCHAR StubPath[MAX_PATH];
 extern BOOL DebugTraceChild;
 extern BOOL ForceUnmapStub;
 extern BOOL SkipPeb64Update;
+extern BOOL QuietMode;
+extern DWORD LastChildExitCode;
 

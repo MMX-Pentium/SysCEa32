@@ -1,0 +1,34 @@
+#pragma once
+
+#include <windows.h>
+#include <string>
+
+// Target WinCE executable path propagated by pelauncher (WCECL_TARGET_EXE).
+const std::wstring& WceGetTargetExePath();
+const std::wstring& WceGetTargetExeDir();
+const std::wstring& WceGetLauncherExePath();
+const std::wstring& WceGetDllCacheDir();
+
+// Translate WinCE root-relative paths (\Temp\..., \My Documents\..., \Windows\...,
+// \Program Files\..., \Storage Card\..., \<other>) into safe host desktop paths.
+// Desktop absolute paths (C:\...), UNC/device paths (\\...), and relative paths
+// are returned unchanged.
+std::wstring WceTranslatePath(LPCWSTR path);
+
+// Inspect a PE file on disk and return TRUE if it is a Windows CE ARM executable
+// or DLL (Machine == 0x01C0 or 0x01C2, or Subsystem == 9).
+BOOL WceIsWinCePeFile(LPCWSTR path, BOOL* outIsDll = NULL);
+
+// Resolve a bare filename or WinCE path to an existing file (checking translated
+// path first, then target exe directory).
+std::wstring WceResolveExistingFile(LPCWSTR path, LPCWSTR defaultExt = NULL);
+
+// Patch a WinCE ARMv4/ARMv4I DLL (and any bundled WinCE DLLs it imports) into the
+// per-process DLL shadow cache directory with the original basename.
+BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath);
+
+// Track loaded WinCE shadow DLL handles so GetModuleFileNameW(hMod) returns the
+// original WinCE DLL path instead of the shadow cache path.
+void WceRegisterLoadedWinCeDll(HMODULE hMod, const std::wstring& origPath);
+BOOL WceLookupLoadedWinCeDllPath(HMODULE hMod, std::wstring& outOrigPath);
+BOOL WceMapShadowPathToOriginal(const std::wstring& loadedPath, std::wstring& outOrigPath);

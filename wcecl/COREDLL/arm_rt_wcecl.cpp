@@ -9,6 +9,7 @@
 // parameter and return value here is passed as uint32_t/uint64_t bit patterns.
 
 #include "stdafx.h"
+#include "wce_path.h"
 #include <errno.h>
 #include <float.h>
 #include <math.h>
@@ -664,8 +665,9 @@ extern "C" HANDLE WINAPI CreateFileForMappingW_WCECL(
     DWORD dwFlagsAndAttributes,
     HANDLE hTemplateFile)
 {
+    std::wstring path = WceTranslatePath(lpFileName);
     return ::CreateFileW(
-        lpFileName,
+        path.empty() ? lpFileName : path.c_str(),
         dwDesiredAccess,
         dwShareMode,
         lpSecurityAttributes,

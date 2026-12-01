@@ -1,6 +1,7 @@
 // winbase_wcecl.cpp : wce/winbase.h functions
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
+#include "wce_path.h"
 #include <vector>
 
 static inline HANDLE NormalizeWceThreadHandle(HANDLE hThread)
@@ -195,18 +196,75 @@ BOOL WINAPI CreateProcessW_WCECL(
 	LPSTARTUPINFO psiStartInfo,
 	LPPROCESS_INFORMATION pProcInfo)
 {
-	std::wstring cmd;
+	std::wstring resolvedImage;
 	if (pszImageName && pszImageName[0])
+		resolvedImage = WceResolveExistingFile(pszImageName, L".exe");
+
+	std::wstring resolvedCurDir;
+	LPWSTR curDirArg = pszCurDir;
+	if (pszCurDir && pszCurDir[0])
 	{
-		if (wcschr(pszImageName, L' ') != NULL)
+		resolvedCurDir = WceTranslatePath(pszCurDir);
+		curDirArg = const_cast<LPWSTR>(resolvedCurDir.c_str());
+	}
+
+	STARTUPINFOW defaultSi = { };
+	defaultSi.cb = sizeof(defaultSi);
+	LPSTARTUPINFOW si = psiStartInfo ? psiStartInfo : &defaultSi;
+
+	PROCESS_INFORMATION localPi = { };
+	LPPROCESS_INFORMATION pi = pProcInfo ? pProcInfo : &localPi;
+
+	// Route child WinCE ARM executables automatically through pelauncher_cli.exe --quiet
+	// so WaitForSingleObject / GetExitCodeProcess work seamlessly with no console flash.
+	if (!resolvedImage.empty() && WceIsWinCePeFile(resolvedImage.c_str()))
+	{
+		const std::wstring& launcher = WceGetLauncherExePath();
+		if (!launcher.empty())
+		{
+			std::wstring cmd = L"\"" + launcher + L"\" --quiet \"" + resolvedImage + L"\"";
+			if (pszCmdLine && pszCmdLine[0])
+			{
+				cmd.push_back(L' ');
+				cmd.append(pszCmdLine);
+			}
+			std::vector<WCHAR> mutableCmd(cmd.begin(), cmd.end());
+			mutableCmd.push_back(L'\0');
+
+			DWORD flags = fdwCreate | CREATE_NO_WINDOW;
+			BOOL ok = ::CreateProcessW(
+				launcher.c_str(),
+				mutableCmd.data(),
+				psaProcess,
+				psaThread,
+				fInheritHandles,
+				flags,
+				pvEnvironment,
+				curDirArg,
+				si,
+				pi);
+			if (ok && !pProcInfo)
+			{
+				if (localPi.hThread) CloseHandle(localPi.hThread);
+				if (localPi.hProcess) CloseHandle(localPi.hProcess);
+			}
+			return ok;
+		}
+	}
+
+	std::wstring cmd;
+	LPCWSTR appNameArg = resolvedImage.empty() ? NULL : resolvedImage.c_str();
+	if (appNameArg)
+	{
+		if (wcschr(appNameArg, L' ') != NULL)
 		{
 			cmd.push_back(L'"');
-			cmd.append(pszImageName);
+			cmd.append(appNameArg);
 			cmd.push_back(L'"');
 		}
 		else
 		{
-			cmd.append(pszImageName);
+			cmd.append(appNameArg);
 		}
 		if (pszCmdLine && pszCmdLine[0])
 		{
@@ -228,22 +286,15 @@ BOOL WINAPI CreateProcessW_WCECL(
 		lpCmdArg = mutableCmd.data();
 	}
 
-	STARTUPINFOW defaultSi = { };
-	defaultSi.cb = sizeof(defaultSi);
-	LPSTARTUPINFOW si = psiStartInfo ? psiStartInfo : &defaultSi;
-
-	PROCESS_INFORMATION localPi = { };
-	LPPROCESS_INFORMATION pi = pProcInfo ? pProcInfo : &localPi;
-
 	BOOL result = ::CreateProcessW(
-		pszImageName,
+		appNameArg,
 		lpCmdArg,
 		psaProcess,
 		psaThread,
 		fInheritHandles,
 		fdwCreate,
 		pvEnvironment,
-		pszCurDir,
+		curDirArg,
 		si,
 		pi);
 
@@ -284,15 +335,15 @@ HANDLE WINAPI CreateFileW_WCECL(
 	DWORD dwFlagsAndAttributes,
 	HANDLE hTemplateFile)
 {
-	auto result = ::CreateFileW(
-		lpFileName,
+	std::wstring path = WceTranslatePath(lpFileName);
+	return ::CreateFileW(
+		path.empty() ? lpFileName : path.c_str(),
 		dwDesiredAccess,
 		dwShareMode,
 		lpSecurityAttributes,
 		dwCreationDisposition,
 		dwFlagsAndAttributes,
 		hTemplateFile);
-	return result;
 }
 
 
@@ -428,8 +479,8 @@ BOOL WINAPI CreateDirectoryW_WCECL(
 	LPCWSTR lpPathName,
 	LPSECURITY_ATTRIBUTES lpSecurityAttributes)
 {
-	auto result = CreateDirectoryW(lpPathName, lpSecurityAttributes);
-	return result;
+	std::wstring path = WceTranslatePath(lpPathName);
+	return ::CreateDirectoryW(path.empty() ? lpPathName : path.c_str(), lpSecurityAttributes);
 }
 
 BOOL WINAPI GetExitCodeProcess_WCECL(
@@ -448,8 +499,9 @@ LONG WINAPI CompareFileTime_WCECL(const FILETIME* lpft1, const FILETIME* lpft2)
 BOOL GetDiskFreeSpaceExW_WCECL(LPCWSTR lpDirectoryName, PULARGE_INTEGER lpFreeBytesAvailableToCaller,
 	PULARGE_INTEGER lpTotalNumberOfBytes, PULARGE_INTEGER lpTotalNumberOfFreeBytes)
 {
-	auto result = GetDiskFreeSpaceExW(lpDirectoryName, lpFreeBytesAvailableToCaller, lpTotalNumberOfBytes, lpTotalNumberOfFreeBytes);
-	return result;
+	std::wstring path = WceTranslatePath(lpDirectoryName);
+	return ::GetDiskFreeSpaceExW(path.empty() ? lpDirectoryName : path.c_str(),
+		lpFreeBytesAvailableToCaller, lpTotalNumberOfBytes, lpTotalNumberOfFreeBytes);
 }
 
 BOOL WINAPI FileTimeToSystemTime_WCECL(const FILETIME* lpft, LPSYSTEMTIME lpst)
@@ -462,8 +514,8 @@ BOOL WINAPI SetFileAttributesW_WCECL(
 	LPCWSTR lpFileName,
 	DWORD dwFileAttributes)
 {
-	auto result = SetFileAttributesW(lpFileName, dwFileAttributes);
-	return result;
+	std::wstring path = WceTranslatePath(lpFileName);
+	return ::SetFileAttributesW(path.empty() ? lpFileName : path.c_str(), dwFileAttributes);
 }
 
 BOOL WINAPI SetLocalTime_WCECL(CONST SYSTEMTIME* lpSystemTime)
@@ -476,8 +528,10 @@ BOOL WINAPI MoveFileW_WCECL(
 	LPCWSTR lpExistingFileName,
 	LPCWSTR lpNewFileName)
 {
-	auto result = MoveFileW(lpExistingFileName, lpNewFileName);
-	return result;
+	std::wstring src = WceTranslatePath(lpExistingFileName);
+	std::wstring dst = WceTranslatePath(lpNewFileName);
+	return ::MoveFileW(src.empty() ? lpExistingFileName : src.c_str(),
+		dst.empty() ? lpNewFileName : dst.c_str());
 }
 
 BOOL WINAPI CopyFileW_WCECL(
@@ -485,8 +539,10 @@ BOOL WINAPI CopyFileW_WCECL(
 	LPCWSTR lpNewFileName,
 	BOOL bFailIfExists)
 {
-	auto result = CopyFileW(lpExistingFileName, lpNewFileName, bFailIfExists);
-	return result;
+	std::wstring src = WceTranslatePath(lpExistingFileName);
+	std::wstring dst = WceTranslatePath(lpNewFileName);
+	return ::CopyFileW(src.empty() ? lpExistingFileName : src.c_str(),
+		dst.empty() ? lpNewFileName : dst.c_str(), bFailIfExists);
 }
 
 BOOL WINAPI GetFileTime_WCECL(HANDLE hFile, LPFILETIME lpCreation, LPFILETIME lpLastAccess, LPFILETIME lpLastWrite)
@@ -508,14 +564,14 @@ VOID WINAPI GetLocalTime_WCECL(LPSYSTEMTIME lpSystemTime)
 
 BOOL WINAPI RemoveDirectoryW_WCECL(LPCWSTR lpPathName)
 {
-	auto result = RemoveDirectoryW(lpPathName);
-	return result;
+	std::wstring path = WceTranslatePath(lpPathName);
+	return ::RemoveDirectoryW(path.empty() ? lpPathName : path.c_str());
 }
 
 BOOL WINAPI DeleteFileW_WCECL(LPCWSTR lpFileName)
 {
-	auto result = DeleteFileW(lpFileName);
-	return result;
+	std::wstring path = WceTranslatePath(lpFileName);
+	return ::DeleteFileW(path.empty() ? lpFileName : path.c_str());
 }
 static void ConvertFindDataToWcecl(
 	LPWIN32_FIND_DATA_WCECL lpWceclData,
@@ -553,11 +609,12 @@ HANDLE WINAPI FindFirstFileW_WCECL(
 	LPCWSTR lpFileName,
 	LPWIN32_FIND_DATA_WCECL lpFindFileData)
 {
-	WIN32_FIND_DATAW findData;
+	WIN32_FIND_DATAW findData = { };
+	std::wstring path = WceTranslatePath(lpFileName);
 
-	ConvertFindDataFromWcecl(&findData, lpFindFileData);
-	auto result = FindFirstFileW(lpFileName, &findData);
-	ConvertFindDataToWcecl(lpFindFileData, &findData);
+	HANDLE result = ::FindFirstFileW(path.empty() ? lpFileName : path.c_str(), &findData);
+	if (result != INVALID_HANDLE_VALUE && lpFindFileData)
+		ConvertFindDataToWcecl(lpFindFileData, &findData);
 	return result;
 }
 
@@ -565,11 +622,11 @@ BOOL WINAPI FindNextFileW_WCECL(
 	HANDLE hFindFile,
 	LPWIN32_FIND_DATA_WCECL lpFindFileData)
 {
-	WIN32_FIND_DATAW findData;
+	WIN32_FIND_DATAW findData = { };
 
-	ConvertFindDataFromWcecl(&findData, lpFindFileData);
-	auto result = FindNextFileW(hFindFile, &findData);
-	ConvertFindDataToWcecl(lpFindFileData, &findData);
+	BOOL result = ::FindNextFileW(hFindFile, &findData);
+	if (result && lpFindFileData)
+		ConvertFindDataToWcecl(lpFindFileData, &findData);
 	return result;
 }
 
@@ -590,8 +647,34 @@ HLOCAL WINAPI LocalReAlloc_WCECL(
 
 DWORD WINAPI GetFileAttributesW_WCECL(LPCWSTR lpFileName)
 {
-	auto result = GetFileAttributesW(lpFileName);
-	return result;
+	std::wstring path = WceTranslatePath(lpFileName);
+	return ::GetFileAttributesW(path.empty() ? lpFileName : path.c_str());
+}
+
+BOOL WINAPI GetFileAttributesExW_WCECL(
+	LPCWSTR lpFileName,
+	GET_FILEEX_INFO_LEVELS fInfoLevelId,
+	LPVOID lpFileInformation)
+{
+	std::wstring path = WceTranslatePath(lpFileName);
+	return ::GetFileAttributesExW(path.empty() ? lpFileName : path.c_str(), fInfoLevelId, lpFileInformation);
+}
+
+static DWORD CopyModulePathOut(const std::wstring& src, LPWSTR lpFilename, DWORD nSize)
+{
+	if (!lpFilename || nSize == 0)
+		return 0;
+	DWORD len = static_cast<DWORD>(src.size());
+	if (len >= nSize)
+	{
+		wcsncpy(lpFilename, src.c_str(), nSize - 1);
+		lpFilename[nSize - 1] = L'\0';
+		SetLastError(ERROR_INSUFFICIENT_BUFFER);
+		return nSize;
+	}
+	memcpy(lpFilename, src.c_str(), (len + 1) * sizeof(WCHAR));
+	SetLastError(ERROR_SUCCESS);
+	return len;
 }
 
 DWORD WINAPI GetModuleFileNameW_WCECL(
@@ -599,8 +682,74 @@ DWORD WINAPI GetModuleFileNameW_WCECL(
 	LPWSTR lpFilename,
 	DWORD nSize)
 {
-	auto result = GetModuleFileNameW(hModule, lpFilename, nSize);
-	return result;
+	if (hModule == NULL || hModule == ::GetModuleHandleW(NULL))
+	{
+		const std::wstring& targetPath = WceGetTargetExePath();
+		if (!targetPath.empty())
+			return CopyModulePathOut(targetPath, lpFilename, nSize);
+	}
+	else
+	{
+		std::wstring origDll;
+		if (WceLookupLoadedWinCeDllPath(hModule, origDll))
+			return CopyModulePathOut(origDll, lpFilename, nSize);
+
+		WCHAR hostPath[MAX_PATH] = { };
+		DWORD got = ::GetModuleFileNameW(hModule, hostPath, MAX_PATH);
+		if (got > 0 && got < MAX_PATH)
+		{
+			if (WceMapShadowPathToOriginal(std::wstring(hostPath, got), origDll))
+				return CopyModulePathOut(origDll, lpFilename, nSize);
+		}
+	}
+	return ::GetModuleFileNameW(hModule, lpFilename, nSize);
+}
+
+UINT WINAPI GetTempFileNameW_WCECL(
+	LPCWSTR lpPathName,
+	LPCWSTR lpPrefixString,
+	UINT uUnique,
+	LPWSTR lpTempFileName)
+{
+	std::wstring path = WceTranslatePath(lpPathName);
+	return ::GetTempFileNameW(path.empty() ? lpPathName : path.c_str(),
+		lpPrefixString, uUnique, lpTempFileName);
+}
+
+static std::wstring g_wceCmdLineCache;
+static BOOL g_wceCmdLineInit = FALSE;
+
+LPWSTR WINAPI GetCommandLineW_WCECL()
+{
+	if (!g_wceCmdLineInit)
+	{
+		const std::wstring& targetPath = WceGetTargetExePath();
+		LPCWSTR raw = ::GetCommandLineW();
+		if (!targetPath.empty() && raw)
+		{
+			// Skip argv[0] (pelauncher_stub.exe) and substitute the real WinCE exe path.
+			LPCWSTR p = raw;
+			if (*p == L'"')
+			{
+				++p;
+				while (*p && *p != L'"') ++p;
+				if (*p == L'"') ++p;
+			}
+			else
+			{
+				while (*p && *p != L' ' && *p != L'\t') ++p;
+			}
+			g_wceCmdLineCache = L"\"" + targetPath + L"\"";
+			if (*p)
+				g_wceCmdLineCache.append(p);
+		}
+		else if (raw)
+		{
+			g_wceCmdLineCache = raw;
+		}
+		g_wceCmdLineInit = TRUE;
+	}
+	return g_wceCmdLineCache.empty() ? ::GetCommandLineW() : const_cast<LPWSTR>(g_wceCmdLineCache.c_str());
 }
 
 HMODULE WINAPI GetModuleHandleW_WCECL(LPCWSTR lpModuleName)
@@ -728,7 +877,33 @@ HLOCAL WINAPI LocalAlloc_WCECL(
 
 HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 {
-	return ::LoadLibraryW(lpLibFileName);
+	if (!lpLibFileName || !lpLibFileName[0])
+		return NULL;
+
+	// If a bundled WinCE ARMv4/ARMv4I DLL exists at the resolved path, patch it into
+	// the per-process shadow cache so ARMNT ntdll can load it natively.
+	std::wstring resolved = WceResolveExistingFile(lpLibFileName, L".dll");
+	if (!resolved.empty() && WceIsWinCePeFile(resolved.c_str()))
+	{
+		std::wstring shadowPath;
+		if (WcePatchWinCeDllToCache(resolved.c_str(), shadowPath))
+		{
+			HMODULE hMod = ::LoadLibraryExW(shadowPath.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+			if (!hMod)
+				hMod = ::LoadLibraryW(shadowPath.c_str());
+			if (hMod)
+			{
+				WceRegisterLoadedWinCeDll(hMod, resolved);
+				return hMod;
+			}
+		}
+	}
+
+	std::wstring translated = WceTranslatePath(lpLibFileName);
+	HMODULE hMod = ::LoadLibraryW(translated.empty() ? lpLibFileName : translated.c_str());
+	if (!hMod && !resolved.empty() && resolved != translated)
+		hMod = ::LoadLibraryW(resolved.c_str());
+	return hMod;
 }
 
 BOOL WINAPI TerminateProcess_WCECL(
