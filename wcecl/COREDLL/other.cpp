@@ -2,6 +2,7 @@
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
 #include "wce_path.h"
+#include "wce_vfs.h"
 #include <io.h>
 
 // Functions
@@ -19,10 +20,24 @@ BOOL WINAPI DeleteAndRenameFile_WCECL(LPCWSTR lpszDestFile, LPCWSTR lpszSourceFi
 		SetLastError(ERROR_INVALID_PARAMETER);
 		return FALSE;
 	}
-	std::wstring dst = WceTranslatePath(lpszDestFile);
-	std::wstring src = WceTranslatePath(lpszSourceFile);
-	return ::MoveFileExW(src.empty() ? lpszSourceFile : src.c_str(),
-		dst.empty() ? lpszDestFile : dst.c_str(), MOVEFILE_REPLACE_EXISTING);
+	VfsResult src = WceVfsResolve(lpszSourceFile, VfsIntent::Delete);
+	if (src.win32Error != ERROR_SUCCESS)
+	{
+		SetLastError(src.win32Error);
+		return FALSE;
+	}
+	VfsResult dst = WceVfsResolve(lpszDestFile, VfsIntent::Create);
+	if (dst.win32Error != ERROR_SUCCESS)
+	{
+		SetLastError(dst.win32Error);
+		return FALSE;
+	}
+	if (dst.needMaterializeParents && !WceVfsMaterializeParents(dst.hostPath))
+		return FALSE;
+	return ::MoveFileExW(
+		src.hostPath.empty() ? lpszSourceFile : src.hostPath.c_str(),
+		dst.hostPath.empty() ? lpszDestFile : dst.hostPath.c_str(),
+		MOVEFILE_REPLACE_EXISTING);
 }
 
 void* new_WCECL(size_t size)

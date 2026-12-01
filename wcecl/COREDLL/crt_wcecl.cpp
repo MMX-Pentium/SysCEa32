@@ -5,7 +5,9 @@
 
 #include "stdafx.h"
 #include "wce_path.h"
+#include "wce_vfs.h"
 #include <ctype.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,30 +54,48 @@ long labs_wcecl(long n) { return labs(n); }
 div_t div_wcecl(int numer, int denom) { return div(numer, denom); }
 ldiv_t ldiv_wcecl(long numer, long denom) { return ldiv(numer, denom); }
 
-// --- File & formatted stdio ---
-FILE* fopen_wcecl(const char* path, const char* mode)
-{
-    if (path && (path[0] == '\\' || path[0] == '/') && path[1] != '\\' && path[1] != '/')
-    {
-        int wplen = MultiByteToWideChar(CP_ACP, 0, path, -1, NULL, 0);
-        int wmlen = mode ? MultiByteToWideChar(CP_ACP, 0, mode, -1, NULL, 0) : 0;
-        if (wplen > 0 && wmlen > 0)
-        {
-            std::wstring wp(wplen - 1, L'\0');
-            std::wstring wm(wmlen - 1, L'\0');
-            MultiByteToWideChar(CP_ACP, 0, path, -1, &wp[0], wplen);
-            MultiByteToWideChar(CP_ACP, 0, mode, -1, &wm[0], wmlen);
-            std::wstring translated = WceTranslatePath(wp.c_str());
-            return _wfopen(translated.empty() ? wp.c_str() : translated.c_str(), wm.c_str());
-        }
-    }
-    return fopen(path, mode);
-}
-
+// --- File & formatted stdio (all paths including relative paths routed through VFS) ---
 FILE* _wfopen_wcecl(const wchar_t* path, const wchar_t* mode)
 {
-    std::wstring translated = WceTranslatePath(path);
-    return _wfopen(translated.empty() ? path : translated.c_str(), mode);
+    if (!path || !mode)
+    {
+        errno = EINVAL;
+        return NULL;
+    }
+    VfsOpenOptions opts = WceModeToOpenOptions(mode);
+    VfsResult r = WceVfsResolveOpen(path, opts);
+    if (r.win32Error != ERROR_SUCCESS)
+    {
+        SetLastError(r.win32Error);
+        errno = (r.win32Error == ERROR_ACCESS_DENIED) ? EACCES
+              : (r.win32Error == ERROR_FILE_EXISTS)   ? EEXIST
+              : ENOENT;
+        return NULL;
+    }
+    if (r.needMaterializeParents && !WceVfsMaterializeParents(r.hostPath))
+    {
+        errno = EACCES;
+        return NULL;
+    }
+    return _wfopen(r.hostPath.empty() ? path : r.hostPath.c_str(), mode);
+}
+
+FILE* fopen_wcecl(const char* path, const char* mode)
+{
+    if (!path || !mode)
+    {
+        errno = EINVAL;
+        return NULL;
+    }
+    int wplen = MultiByteToWideChar(CP_ACP, 0, path, -1, NULL, 0);
+    int wmlen = MultiByteToWideChar(CP_ACP, 0, mode, -1, NULL, 0);
+    if (wplen <= 0 || wmlen <= 0)
+        return fopen(path, mode);
+    std::wstring wp(static_cast<size_t>(wplen - 1), L'\0');
+    std::wstring wm(static_cast<size_t>(wmlen - 1), L'\0');
+    MultiByteToWideChar(CP_ACP, 0, path, -1, &wp[0], wplen);
+    MultiByteToWideChar(CP_ACP, 0, mode, -1, &wm[0], wmlen);
+    return _wfopen_wcecl(wp.c_str(), wm.c_str());
 }
 size_t fwrite_wcecl(const void* ptr, size_t size, size_t count, FILE* stream) { return fwrite(ptr, size, count, stream); }
 char* fgets_wcecl(char* buf, int maxCount, FILE* stream) { return fgets(buf, maxCount, stream); }

@@ -5,6 +5,7 @@
 
 #include "stdafx.h"
 #include "wce_path.h"
+#include "wce_vfs.h"
 #include <map>
 #include <set>
 #include <vector>
@@ -15,11 +16,15 @@ static std::wstring g_targetExeDir;
 static std::wstring g_launcherExePath;
 static std::wstring g_dllCacheDir;
 static std::wstring g_virtualRootDir;
+static std::wstring g_windowsDir;
+static std::wstring g_storageCardDir;
 static std::wstring g_documentsDir;
 static std::wstring g_tempDir;
+static BOOL g_useHostPaths = FALSE;
 
 static CRITICAL_SECTION g_wceDllMapCs;
 static std::map<HMODULE, std::wstring> g_loadedWceDlls;
+static std::map<std::wstring, std::wstring> g_prePatchedDllMap; // lower basename -> orig host path
 
 static std::wstring DirNameOf(const std::wstring& path)
 {
@@ -50,6 +55,58 @@ static bool PathExistsW(const std::wstring& path)
 	if (path.empty())
 		return false;
 	return ::GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+static bool DirExistsW(const std::wstring& path)
+{
+	if (path.empty())
+		return false;
+	DWORD attr = ::GetFileAttributesW(path.c_str());
+	return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+static void LoadPrePatchedDllMap(const std::wstring& cacheDir)
+{
+	if (cacheDir.empty())
+		return;
+	std::wstring mapPath = cacheDir + L"\\_wce_dllmap.txt";
+	HANDLE hf = ::CreateFileW(mapPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+		NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (hf == INVALID_HANDLE_VALUE)
+		return;
+	LARGE_INTEGER sz = {};
+	if (::GetFileSizeEx(hf, &sz) && sz.QuadPart > 0 && sz.QuadPart <= 1024 * 1024)
+	{
+		std::string raw(static_cast<size_t>(sz.QuadPart), '\0');
+		DWORD br = 0;
+		if (::ReadFile(hf, &raw[0], static_cast<DWORD>(raw.size()), &br, NULL) && br > 0)
+		{
+			raw.resize(br);
+			int wlen = ::MultiByteToWideChar(CP_UTF8, 0, raw.c_str(), static_cast<int>(raw.size()), NULL, 0);
+			if (wlen > 0)
+			{
+				std::wstring text(static_cast<size_t>(wlen), L'\0');
+				::MultiByteToWideChar(CP_UTF8, 0, raw.c_str(), static_cast<int>(raw.size()), &text[0], wlen);
+				size_t pos = 0;
+				while (pos < text.size())
+				{
+					size_t nl = text.find(L'\n', pos);
+					std::wstring line = (nl == std::wstring::npos) ? text.substr(pos) : text.substr(pos, nl - pos);
+					pos = (nl == std::wstring::npos) ? text.size() : (nl + 1);
+					while (!line.empty() && (line.back() == L'\r' || line.back() == L'\n'))
+						line.pop_back();
+					size_t tab = line.find(L'\t');
+					if (tab != std::wstring::npos && tab > 0 && tab + 1 < line.size())
+					{
+						std::wstring key = line.substr(0, tab);
+						for (WCHAR& c : key) c = towlower(c);
+						g_prePatchedDllMap[key] = line.substr(tab + 1);
+					}
+				}
+			}
+		}
+	}
+	::CloseHandle(hf);
 }
 
 static void EnsureDirRecursive(const std::wstring& dir)
@@ -138,6 +195,33 @@ static BOOL CALLBACK InitWcePathsOnce(PINIT_ONCE, PVOID, PVOID*)
 	while (!g_virtualRootDir.empty() && (g_virtualRootDir.back() == L'\\' || g_virtualRootDir.back() == L'/'))
 		g_virtualRootDir.pop_back();
 
+	g_windowsDir = g_virtualRootDir + L"\\Windows";
+
+	// P1-5: Storage Card backing directory priority:
+	//   1) WCECL_STORAGE_CARD env var
+	//   2) <launcherDir>\StorageCard (if exists)
+	//   3) <WCECL_ROOT>\Storage Card (matches mount name to avoid duplicate root entries)
+	std::wstring scEnv = GetEnvW(L"WCECL_STORAGE_CARD");
+	if (!scEnv.empty())
+	{
+		g_storageCardDir = scEnv;
+	}
+	else if (!g_launcherExePath.empty())
+	{
+		std::wstring cand = DirNameOf(g_launcherExePath) + L"\\StorageCard";
+		if (DirExistsW(cand))
+			g_storageCardDir = cand;
+	}
+	if (g_storageCardDir.empty())
+	{
+		g_storageCardDir = g_virtualRootDir + L"\\Storage Card";
+	}
+	while (!g_storageCardDir.empty() && (g_storageCardDir.back() == L'\\' || g_storageCardDir.back() == L'/'))
+		g_storageCardDir.pop_back();
+
+	std::wstring hpEnv = GetEnvW(L"WCECL_HOST_PATHS");
+	g_useHostPaths = (!hpEnv.empty() && hpEnv != L"0") ? TRUE : FALSE;
+
 	g_dllCacheDir = GetEnvW(L"WCECL_DLL_CACHE_DIR");
 	if (g_dllCacheDir.empty())
 	{
@@ -147,6 +231,8 @@ static BOOL CALLBACK InitWcePathsOnce(PINIT_ONCE, PVOID, PVOID*)
 			static_cast<unsigned long>(::GetCurrentProcessId()));
 		g_dllCacheDir = pidDir;
 	}
+
+	LoadPrePatchedDllMap(g_dllCacheDir);
 
 	return TRUE;
 }
@@ -180,73 +266,48 @@ const std::wstring& WceGetDllCacheDir()
 	return g_dllCacheDir;
 }
 
+BOOL WceUseHostPathOutput()
+{
+	EnsureWcePathsInit();
+	return g_useHostPaths;
+}
+
+const std::wstring& WceGetVirtualRootDir()
+{
+	EnsureWcePathsInit();
+	return g_virtualRootDir;
+}
+
+const std::wstring& WceGetStorageCardDir()
+{
+	EnsureWcePathsInit();
+	return g_storageCardDir;
+}
+
+const std::wstring& WceGetWindowsDir()
+{
+	EnsureWcePathsInit();
+	return g_windowsDir;
+}
+
+const std::wstring& WceGetDocumentsDir()
+{
+	EnsureWcePathsInit();
+	return g_documentsDir;
+}
+
+const std::wstring& WceGetTempDir()
+{
+	EnsureWcePathsInit();
+	return g_tempDir;
+}
+
 std::wstring WceTranslatePath(LPCWSTR path)
 {
 	if (!path || !path[0])
 		return L"";
-
-	EnsureWcePathsInit();
-
-	std::wstring s(path);
-
-	// Preserve desktop drive-letter paths (C:\...), UNC/device paths (\\...),
-	// and relative paths (foo.txt, .\foo.txt).
-	if (s.size() >= 2 && s[1] == L':')
-		return s;
-	if (s.size() >= 2 && (s[0] == L'\\' || s[0] == L'/') && (s[1] == L'\\' || s[1] == L'/'))
-		return s;
-	if (s[0] != L'\\' && s[0] != L'/')
-		return s;
-
-	// Normalize forward slashes to backslashes for WinCE virtual root paths.
-	for (WCHAR& ch : s)
-	{
-		if (ch == L'/')
-			ch = L'\\';
-	}
-
-	// \Temp or \Temp\... -> host %TEMP%
-	if (_wcsicmp(s.c_str(), L"\\Temp") == 0)
-	{
-		return g_tempDir.empty() ? s : g_tempDir;
-	}
-	if (StartsWithInsensitive(s, L"\\Temp\\") && !g_tempDir.empty())
-	{
-		return g_tempDir + s.substr(5);
-	}
-
-	// \My Documents or \My Documents\... -> host user Documents folder
-	if (_wcsicmp(s.c_str(), L"\\My Documents") == 0)
-	{
-		return g_documentsDir.empty() ? s : g_documentsDir;
-	}
-	if (StartsWithInsensitive(s, L"\\My Documents\\") && !g_documentsDir.empty())
-	{
-		return g_documentsDir + s.substr(13);
-	}
-
-	// If the path exists relative to the WinCE app's directory, prefer that.
-	if (!g_targetExeDir.empty())
-	{
-		std::wstring besideApp = g_targetExeDir + s;
-		if (PathExistsW(besideApp))
-			return besideApp;
-	}
-
-	// Otherwise map to the WCECL virtual root directory.
-	// Ensure the virtual root and standard WinCE top-level folders exist,
-	// without polluting the filesystem on read-only probes of arbitrary paths.
-	std::wstring mapped = g_virtualRootDir + s;
-	EnsureDirRecursive(g_virtualRootDir);
-	if (StartsWithInsensitive(s, L"\\Program Files\\") || _wcsicmp(s.c_str(), L"\\Program Files") == 0)
-		EnsureDirRecursive(g_virtualRootDir + L"\\Program Files");
-	else if (StartsWithInsensitive(s, L"\\Windows\\") || _wcsicmp(s.c_str(), L"\\Windows") == 0)
-		EnsureDirRecursive(g_virtualRootDir + L"\\Windows");
-	else if (StartsWithInsensitive(s, L"\\Application Data\\") || _wcsicmp(s.c_str(), L"\\Application Data") == 0)
-		EnsureDirRecursive(g_virtualRootDir + L"\\Application Data");
-	else if (StartsWithInsensitive(s, L"\\Storage Card\\") || _wcsicmp(s.c_str(), L"\\Storage Card") == 0)
-		EnsureDirRecursive(g_virtualRootDir + L"\\Storage Card");
-	return mapped;
+	VfsResult r = WceVfsResolve(path, VfsIntent::Lookup);
+	return r.hostPath;
 }
 
 BOOL WceIsWinCePeFile(LPCWSTR path, BOOL* outIsDll)
@@ -298,33 +359,50 @@ std::wstring WceResolveExistingFile(LPCWSTR path, LPCWSTR defaultExt)
 	if (!path || !path[0])
 		return L"";
 
-	std::wstring translated = WceTranslatePath(path);
-	if (FileExistsW(translated))
-		return translated;
+	EnsureWcePathsInit();
 
-	if (defaultExt && translated.find(L'.') == std::wstring::npos)
-	{
-		std::wstring withExt = translated + defaultExt;
-		if (FileExistsW(withExt))
-			return withExt;
-	}
+	std::wstring raw(path);
+	bool isBareName = (raw.find_first_of(L"\\/:") == std::wstring::npos);
 
-	// If bare filename (no slash/colon), also search target exe directory.
-	if (translated.find_first_of(L"\\/:") == std::wstring::npos)
+	// P0-5: Dedicated DLL / executable search order for bare names:
+	//   1) <targetDir>\<name>[.ext]
+	//   2) <WCECL_ROOT>\Windows\<name>[.ext]
+	if (isBareName)
 	{
-		const std::wstring& exeDir = WceGetTargetExeDir();
-		if (!exeDir.empty())
+		auto tryInDir = [&](const std::wstring& dir) -> std::wstring
 		{
-			std::wstring cand = exeDir + L"\\" + translated;
+			if (dir.empty())
+				return L"";
+			std::wstring cand = dir + L"\\" + raw;
 			if (FileExistsW(cand))
 				return cand;
-			if (defaultExt && translated.find(L'.') == std::wstring::npos)
+			if (defaultExt && raw.find(L'.') == std::wstring::npos)
 			{
 				cand += defaultExt;
 				if (FileExistsW(cand))
 					return cand;
 			}
-		}
+			return L"";
+		};
+
+		std::wstring hit = tryInDir(g_targetExeDir);
+		if (!hit.empty())
+			return hit;
+		hit = tryInDir(g_windowsDir);
+		if (!hit.empty())
+			return hit;
+	}
+
+	VfsResult r = WceVfsResolve(path, VfsIntent::Read);
+	std::wstring translated = r.hostPath;
+	if (!translated.empty() && FileExistsW(translated))
+		return translated;
+
+	if (defaultExt && !translated.empty() && BaseNameOf(translated).find(L'.') == std::wstring::npos)
+	{
+		std::wstring withExt = translated + defaultExt;
+		if (FileExistsW(withExt))
+			return withExt;
 	}
 
 	return translated;
@@ -467,6 +545,8 @@ static bool PatchWinCeDllRecursive(
 						std::wstring cand = srcDir.empty() ? depW : (srcDir + L"\\" + depW);
 						if (!FileExistsW(cand) && !exeDir.empty())
 							cand = exeDir + L"\\" + depW;
+						if (!FileExistsW(cand) && !g_windowsDir.empty())
+							cand = g_windowsDir + L"\\" + depW;
 						if (FileExistsW(cand) && WceIsWinCePeFile(cand.c_str()))
 						{
 							std::wstring dummy;
@@ -594,7 +674,7 @@ BOOL WceLookupLoadedWinCeDllPath(HMODULE hMod, std::wstring& outOrigPath)
 BOOL WceMapShadowPathToOriginal(const std::wstring& loadedPath, std::wstring& outOrigPath)
 {
 	EnsureWcePathsInit();
-	if (loadedPath.empty() || g_dllCacheDir.empty() || g_targetExeDir.empty())
+	if (loadedPath.empty() || g_dllCacheDir.empty())
 		return FALSE;
 	std::wstring prefix = g_dllCacheDir + L"\\";
 	if (!StartsWithInsensitive(loadedPath, prefix.c_str()))
@@ -602,9 +682,34 @@ BOOL WceMapShadowPathToOriginal(const std::wstring& loadedPath, std::wstring& ou
 	std::wstring base = BaseNameOf(loadedPath);
 	if (base.empty())
 		return FALSE;
-	std::wstring cand = g_targetExeDir + L"\\" + base;
-	if (!FileExistsW(cand))
-		return FALSE;
-	outOrigPath = cand;
-	return TRUE;
+
+	// P0-5: First consult exact pre-patch mapping recorded by pelauncher (_wce_dllmap.txt).
+	std::wstring lowerBase = base;
+	for (WCHAR& c : lowerBase) c = towlower(c);
+	auto it = g_prePatchedDllMap.find(lowerBase);
+	if (it != g_prePatchedDllMap.end() && !it->second.empty())
+	{
+		outOrigPath = it->second;
+		return TRUE;
+	}
+
+	if (!g_targetExeDir.empty())
+	{
+		std::wstring cand = g_targetExeDir + L"\\" + base;
+		if (FileExistsW(cand))
+		{
+			outOrigPath = cand;
+			return TRUE;
+		}
+	}
+	if (!g_windowsDir.empty())
+	{
+		std::wstring cand = g_windowsDir + L"\\" + base;
+		if (FileExistsW(cand))
+		{
+			outOrigPath = cand;
+			return TRUE;
+		}
+	}
+	return FALSE;
 }

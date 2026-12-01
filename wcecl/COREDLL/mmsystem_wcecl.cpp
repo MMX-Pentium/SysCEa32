@@ -7,6 +7,7 @@
 //      so games driven by MM_WOM_DONE (such as OUCC/tetris) still run smoothly.
 
 #include "stdafx.h"
+#include "wce_vfs.h"
 #include <deque>
 #include <set>
 #include <vector>
@@ -436,12 +437,23 @@ static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
 // Functions
 BOOL APIENTRY sndPlaySoundW_WCECL(LPCWSTR lpszSoundName, UINT fuSound)
 {
-	auto result = sndPlaySoundW(lpszSoundName, fuSound);
-	return result;
+	if (lpszSoundName && !(fuSound & SND_MEMORY))
+	{
+		VfsResult r = WceVfsResolve(lpszSoundName, VfsIntent::Read);
+		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
+			return ::sndPlaySoundW(r.hostPath.c_str(), fuSound);
+	}
+	return ::sndPlaySoundW(lpszSoundName, fuSound);
 }
 
 BOOL APIENTRY PlaySoundW_WCECL(LPCWSTR pszSound, HMODULE hmod, DWORD fdwSound)
 {
+	if (pszSound && !(fdwSound & (SND_MEMORY | SND_RESOURCE | SND_ALIAS_ID)))
+	{
+		VfsResult r = WceVfsResolve(pszSound, VfsIntent::Read);
+		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
+			return ::PlaySoundW(r.hostPath.c_str(), hmod, fdwSound);
+	}
 	return ::PlaySoundW(pszSound, hmod, fdwSound);
 }
 

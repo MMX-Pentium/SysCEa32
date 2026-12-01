@@ -479,7 +479,7 @@ EXPORTS
     GetCommProperties @112
     GetCommState @113
     GetCommTimeouts @114
-    GetTempPathW @162
+    GetTempPathW = GetTempPathW_WCECL @162
     GetFileInformationByHandle @174
     GetACP @186
     GetOEMCP @187
@@ -556,8 +556,8 @@ EXPORTS
     RegDeleteKeyW @457
     RegDeleteValueW @458
     RegEnumKeyExW @460
-    GetOpenFileNameW @488
-    GetSaveFileNameW @489
+    GetOpenFileNameW = GetOpenFileNameW_WCECL @488
+    GetSaveFileNameW = GetSaveFileNameW_WCECL @489
     SuspendThread = SuspendThread_WCECL @499
     ResumeThread = ResumeThread_WCECL @500
     SetThreadContext = SetThreadContext_WCECL @502
@@ -761,7 +761,9 @@ EXPORTS
     GetCommandLineW = GetCommandLineW_WCECL @1231
     DisableThreadLibraryCalls @1232
     GetTempFileNameW = GetTempFileNameW_WCECL @1234
+    FindFirstFileExW = FindFirstFileExW_WCECL @1235
     GetFileAttributesExW = GetFileAttributesExW_WCECL @1237
+    GetStoreInformation = GetStoreInformation_WCECL @323
     ImmRequestMessageW @1242
     GetSystemDefaultUILanguage @1317
     GetUserDefaultUILanguage @1318

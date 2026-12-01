@@ -1290,9 +1290,58 @@ static std::wstring WceAsciiToWide(const std::string& s)
     return w;
 }
 
+static std::wstring WceGetEnvW(const WCHAR* name)
+{
+    DWORD n = GetEnvironmentVariableW(name, NULL, 0);
+    if (n <= 1)
+        return L"";
+    std::wstring val(n, L'\0');
+    DWORD got = GetEnvironmentVariableW(name, &val[0], n);
+    if (got == 0 || got >= n)
+        return L"";
+    val.resize(got);
+    return val;
+}
+
+static std::wstring WceFullPathW(const std::wstring& path)
+{
+    if (path.empty())
+        return path;
+    DWORD need = GetFullPathNameW(path.c_str(), 0, NULL, NULL);
+    if (need == 0)
+        return path;
+    std::wstring out(need, L'\0');
+    DWORD got = GetFullPathNameW(path.c_str(), need, &out[0], NULL);
+    if (got == 0 || got >= need)
+        return path;
+    out.resize(got);
+    return out;
+}
+
+static std::wstring ResolveWceclRootDir(const std::wstring& tmpRoot)
+{
+    std::wstring root = WceGetEnvW(L"WCECL_ROOT");
+    if (root.empty())
+    {
+        std::wstring localApp = WceGetEnvW(L"LOCALAPPDATA");
+        while (!localApp.empty() && (localApp.back() == L'\\' || localApp.back() == L'/'))
+            localApp.pop_back();
+        if (!localApp.empty())
+            root = localApp + L"\\WCECL\\root";
+        else if (!tmpRoot.empty())
+            root = tmpRoot + L"\\WCECL_root";
+        else
+            root = L".\\WCECL_root";
+    }
+    while (!root.empty() && (root.back() == L'\\' || root.back() == L'/'))
+        root.pop_back();
+    return root;
+}
+
 static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
-    const std::wstring& targetDir, const std::wstring& cacheDir,
-    std::set<std::wstring>& visited, unsigned& patchedCount)
+    const std::wstring& targetDir, const std::wstring& wceWindowsDir,
+    const std::wstring& cacheDir, std::set<std::wstring>& visited,
+    std::vector<std::pair<std::wstring, std::wstring>>& patchedList)
 {
     std::wstring base = WceBaseNameOf(srcPath);
     std::wstring lowerBase = base;
@@ -1393,11 +1442,27 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
                 WceReadSmallStringA(buf.data(), buf.size(), nameOff, depNameA))
             {
                 std::wstring depW = WceAsciiToWide(depNameA);
-                std::wstring cand = srcDir + L"\\" + depW;
-                if (!WceFileExistsW(cand) && !targetDir.empty())
-                    cand = targetDir + L"\\" + depW;
-                if (WceFileExistsW(cand))
-                    PatchWinCeDllFileRecursive(hDlg, cand, targetDir, cacheDir, visited, patchedCount);
+                std::wstring cand;
+                if (!srcDir.empty())
+                {
+                    std::wstring tryPath = srcDir + L"\\" + depW;
+                    if (WceFileExistsW(tryPath))
+                        cand = tryPath;
+                }
+                if (cand.empty() && !targetDir.empty())
+                {
+                    std::wstring tryPath = targetDir + L"\\" + depW;
+                    if (WceFileExistsW(tryPath))
+                        cand = tryPath;
+                }
+                if (cand.empty() && !wceWindowsDir.empty())
+                {
+                    std::wstring tryPath = wceWindowsDir + L"\\" + depW;
+                    if (WceFileExistsW(tryPath))
+                        cand = tryPath;
+                }
+                if (!cand.empty())
+                    PatchWinCeDllFileRecursive(hDlg, cand, targetDir, wceWindowsDir, cacheDir, visited, patchedList);
             }
         }
     }
@@ -1479,17 +1544,19 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
     if (!wrOk)
         return false;
 
-    ++patchedCount;
-    Logf(hDlg, L"WinCE DLL pre-patch: '%s' -> '%s' (Machine 0x%04X->0x01C4, Subsys %u->%u, DllMainTramp=%d)",
-        base.c_str(), outPath.c_str(), origMachine, (unsigned)origSubsys,
+    std::wstring origFullPath = WceFullPathW(srcPath);
+    patchedList.emplace_back(base, origFullPath);
+    Logf(hDlg, L"WinCE DLL pre-patch: '%s' ('%s') -> '%s' (Machine 0x%04X->0x01C4, Subsys %u->%u, DllMainTramp=%d)",
+        base.c_str(), origFullPath.c_str(), outPath.c_str(), origMachine, (unsigned)origSubsys,
         (unsigned)nt->OptionalHeader.Subsystem, trampInstalled ? 1 : 0);
     return true;
 }
 
 static unsigned PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_T localImageSize,
-    const IMAGE_OPTIONAL_HEADER32* oh, const std::wstring& targetDir, const std::wstring& cacheDir)
+    const IMAGE_OPTIONAL_HEADER32* oh, const std::wstring& targetDir,
+    const std::wstring& wceWindowsDir, const std::wstring& cacheDir)
 {
-    if (!localImage || !oh || targetDir.empty() || cacheDir.empty())
+    if (!localImage || !oh || cacheDir.empty() || (targetDir.empty() && wceWindowsDir.empty()))
         return 0;
 
     const IMAGE_DATA_DIRECTORY& impDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
@@ -1500,7 +1567,7 @@ static unsigned PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE
     }
 
     std::set<std::wstring> visited;
-    unsigned patchedCount = 0;
+    std::vector<std::pair<std::wstring, std::wstring>> patchedList;
 
     for (SIZE_T off = impDir.VirtualAddress;
          off + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= localImageSize;
@@ -1519,12 +1586,57 @@ static unsigned PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE
             continue;
 
         std::wstring dllNameW = WceAsciiToWide(dllNameA);
-        std::wstring cand = targetDir + L"\\" + dllNameW;
-        if (WceFileExistsW(cand))
-            PatchWinCeDllFileRecursive(hDlg, cand, targetDir, cacheDir, visited, patchedCount);
+        std::wstring cand;
+        if (!targetDir.empty())
+        {
+            std::wstring tryPath = targetDir + L"\\" + dllNameW;
+            if (WceFileExistsW(tryPath))
+                cand = tryPath;
+        }
+        if (cand.empty() && !wceWindowsDir.empty())
+        {
+            std::wstring tryPath = wceWindowsDir + L"\\" + dllNameW;
+            if (WceFileExistsW(tryPath))
+                cand = tryPath;
+        }
+        if (!cand.empty())
+            PatchWinCeDllFileRecursive(hDlg, cand, targetDir, wceWindowsDir, cacheDir, visited, patchedList);
     }
 
-    return patchedCount;
+    if (!patchedList.empty())
+    {
+        std::wstring mapText;
+        for (const auto& entry : patchedList)
+        {
+            mapText += entry.first;
+            mapText.push_back(L'\t');
+            mapText += entry.second;
+            mapText.push_back(L'\n');
+        }
+        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, mapText.c_str(),
+            static_cast<int>(mapText.size()), NULL, 0, NULL, NULL);
+        if (utf8Len > 0)
+        {
+            std::string utf8(static_cast<size_t>(utf8Len), '\0');
+            int written = WideCharToMultiByte(CP_UTF8, 0, mapText.c_str(),
+                static_cast<int>(mapText.size()), &utf8[0], utf8Len, NULL, NULL);
+            if (written > 0)
+            {
+                WceEnsureDirRecursive(cacheDir);
+                std::wstring mapPath = cacheDir + L"\\_wce_dllmap.txt";
+                HANDLE hMap = CreateFileW(mapPath.c_str(), GENERIC_WRITE, 0, NULL,
+                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (hMap != INVALID_HANDLE_VALUE)
+                {
+                    DWORD bw = 0;
+                    WriteFile(hMap, utf8.data(), static_cast<DWORD>(written), &bw, NULL);
+                    CloseHandle(hMap);
+                }
+            }
+        }
+    }
+
+    return static_cast<unsigned>(patchedList.size());
 }
 
 static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
@@ -1532,7 +1644,8 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& stubDir,
     const std::wstring& targetDir,
     const std::wstring& launcherCliPath,
-    const std::wstring& dllCacheDir)
+    const std::wstring& dllCacheDir,
+    const std::wstring& wceclRootDir)
 {
     std::vector<std::pair<std::wstring, std::wstring>> vars;
     LPWCH envRaw = GetEnvironmentStringsW();
@@ -1567,6 +1680,8 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
         setVar(L"WCECL_LAUNCHER_EXE", launcherCliPath);
     if (!dllCacheDir.empty())
         setVar(L"WCECL_DLL_CACHE_DIR", dllCacheDir);
+    if (!wceclRootDir.empty())
+        setVar(L"WCECL_ROOT", wceclRootDir);
 
     // Prepend stubDir (ARMNT COREDLL/commctrl), dllCacheDir (patched WinCE DLLs),
     // and targetDir to PATH so both static and dynamic DLL loads resolve cleanly.
@@ -1900,6 +2015,9 @@ int RunPortableExecutable(HWND hDlg)
             while (!tmpRoot.empty() && (tmpRoot.back() == L'\\' || tmpRoot.back() == L'/'))
                 tmpRoot.pop_back();
 
+            std::wstring wceclRootDir = ResolveWceclRootDir(tmpRoot);
+            std::wstring wceWindowsDir = wceclRootDir + L"\\Windows";
+
             WCHAR cacheBuf[MAX_PATH] = { };
             swprintf_s(cacheBuf, MAX_PATH, L"%s\\WCECL_dllcache\\%lu_%lu",
                 tmpRoot.c_str(),
@@ -1908,7 +2026,8 @@ int RunPortableExecutable(HWND hDlg)
             wceDllCacheDir = cacheBuf;
 
             unsigned prePatched = PrePatchTargetWceImports(
-                hDlg, image.data(), sizeOfImage, &localNt->OptionalHeader, targetDir, wceDllCacheDir);
+                hDlg, image.data(), sizeOfImage, &localNt->OptionalHeader,
+                targetDir, wceWindowsDir, wceDllCacheDir);
             if (prePatched > 0)
             {
                 // Place a temporary copy of pelauncher_stub.exe inside wceDllCacheDir so
@@ -1924,9 +2043,9 @@ int RunPortableExecutable(HWND hDlg)
             }
 
             childEnvBlock = BuildWceChildEnvironmentBlock(
-                targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir);
-            Logf(hDlg, L"WinCE env: WCECL_TARGET_EXE='%s' cache='%s'",
-                targetFull.c_str(), wceDllCacheDir.c_str());
+                targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir, wceclRootDir);
+            Logf(hDlg, L"WinCE env: WCECL_TARGET_EXE='%s' root='%s' cache='%s'",
+                targetFull.c_str(), wceclRootDir.c_str(), wceDllCacheDir.c_str());
         }
     }
 

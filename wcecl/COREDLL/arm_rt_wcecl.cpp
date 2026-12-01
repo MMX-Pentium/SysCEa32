@@ -10,6 +10,7 @@
 
 #include "stdafx.h"
 #include "wce_path.h"
+#include "wce_vfs.h"
 #include <errno.h>
 #include <float.h>
 #include <math.h>
@@ -665,15 +666,26 @@ extern "C" HANDLE WINAPI CreateFileForMappingW_WCECL(
     DWORD dwFlagsAndAttributes,
     HANDLE hTemplateFile)
 {
-    std::wstring path = WceTranslatePath(lpFileName);
-    return ::CreateFileW(
-        path.empty() ? lpFileName : path.c_str(),
+    VfsOpenOptions opts = { dwDesiredAccess, dwCreationDisposition, dwFlagsAndAttributes };
+    VfsResult r = WceVfsResolveOpen(lpFileName, opts);
+    if (r.win32Error != ERROR_SUCCESS)
+    {
+        SetLastError(r.win32Error);
+        return INVALID_HANDLE_VALUE;
+    }
+    if (r.needMaterializeParents && !WceVfsMaterializeParents(r.hostPath))
+        return INVALID_HANDLE_VALUE;
+    HANDLE h = ::CreateFileW(
+        r.hostPath.empty() ? lpFileName : r.hostPath.c_str(),
         dwDesiredAccess,
         dwShareMode,
         lpSecurityAttributes,
         dwCreationDisposition,
         dwFlagsAndAttributes,
         hTemplateFile);
+    if (h != INVALID_HANDLE_VALUE && r.setAlreadyExistsOnSuccess)
+        SetLastError(ERROR_ALREADY_EXISTS);
+    return h;
 }
 
 extern "C" int WINAPI SetStretchBltMode_WCECL(HDC hdc, int mode)
