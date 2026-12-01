@@ -8,7 +8,7 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 
 | Output (`dist/`) | Description |
 |---|---|
-| `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`, 798 exports): A32 VEH emulation (`KDataStruct` / `SWP` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
+| `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`, 801 exports): A32 VEH emulation (`KDataStruct` / `SWP` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
 | `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (71 exports, A32 entry veneers): implements `CommandBar_*` on Desktop `ToolbarWindow32` + `SetMenu` (including WinCE `TB_ADDTOOLTIPS`), self-contained `DSA_*` / `DPA_*` (compatible with `comctl32.dll` v5.82), and standard Common Controls forwarding. |
 | `pelauncher.exe` | GUI PE loader (ARMNT port of [PELauncher](https://github.com/dz333n/pelauncher)). |
 | `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer. |
@@ -86,6 +86,7 @@ Confirmed running natively on Windows 11 on ARM (SysArm32):
 - `QRCodeMaker.exe` (ARMv4I `0x01C2`, modal dialogs, 16bpp `BI_BITFIELDS` DIB / `StretchBlt`, `__rt_sdiv`)
 - `calc.exe` (ARMv4 `0x01C0`, `CommandBar_*`, soft-float arithmetic & math)
 - `notepad.exe` (UPX-packed ARMv4 `0x01C0`, empty-IAT recovery, `CacheSync`, `CommandBar_*` menu bar, text editing)
+- `tetris-wce-armv4-jp.exe` ([OUCC/tetris](https://github.com/OUCC/tetris) v1.3, ARMv4 `0x01C0`, `CommandBar_InsertMenubarEx`, `QueryPerformanceCounter`/`Frequency`, `__rt_sdiv64by64`, `MM_WOM_DONE`-driven 15 FPS game loop & PCM audio playback via WASAPI)
 
 ## License & Credits
 

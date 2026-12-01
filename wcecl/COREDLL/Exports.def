@@ -93,6 +93,8 @@ EXPORTS
     ; arm_rt_wcecl.cpp (WinCE ARM compiler/soft-float helpers & missing Win32 APIs)
     SetEndOfFile = SetEndOfFile_WCECL @178
     SHAddToRecentDocs = SHAddToRecentDocs_WCECL @483
+    QueryPerformanceCounter = QueryPerformanceCounter_WCECL @538
+    QueryPerformanceFrequency = QueryPerformanceFrequency_WCECL @539
     UnregisterHotKey = UnregisterHotKey_WCECL @836
     CacheSync = CacheSync_WCECL @1178
     GetProcAddressA = GetProcAddressA_WCECL @1230
@@ -517,25 +519,25 @@ EXPORTS
     SetAssociatedMenu @299
     GetAssociatedMenu @300
     lineAddProvider @375
-    waveOutGetNumDevs @379
-    waveOutGetVolume @381
-    waveOutSetVolume @382
-    waveOutClose @384
-    waveOutPrepareHeader @385
-    waveOutUnprepareHeader @386
-    waveOutWrite @387
-    waveOutPause @388
-    waveOutRestart @389
-    waveOutReset @390
+    waveOutGetNumDevs = waveOutGetNumDevs_WCECL @379
+    waveOutGetVolume = waveOutGetVolume_WCECL @381
+    waveOutSetVolume = waveOutSetVolume_WCECL @382
+    waveOutClose = waveOutClose_WCECL @384
+    waveOutPrepareHeader = waveOutPrepareHeader_WCECL @385
+    waveOutUnprepareHeader = waveOutUnprepareHeader_WCECL @386
+    waveOutWrite = waveOutWrite_WCECL @387
+    waveOutPause = waveOutPause_WCECL @388
+    waveOutRestart = waveOutRestart_WCECL @389
+    waveOutReset = waveOutReset_WCECL @390
     waveOutBreakLoop @391
-    waveOutGetPosition @392
+    waveOutGetPosition = waveOutGetPosition_WCECL @392
     waveOutGetPitch @393
     waveOutSetPitch @394
     waveOutGetPlaybackRate @395
     waveOutSetPlaybackRate @396
     waveOutGetID @397
     waveOutMessage @398
-    waveOutOpen @399
+    waveOutOpen = waveOutOpen_WCECL @399
     waveInGetNumDevs @400
     waveInClose @403
     waveInPrepareHeader @404
@@ -717,6 +719,7 @@ EXPORTS
     rand @1053
     realloc @1054
     sqrt = sqrt_wcecl @1060
+    srand @1061
     strchr @1064
     strlen @1068
     strncmp @1070

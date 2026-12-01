@@ -1,6 +1,437 @@
 // mmsystem_wcecl.cpp : wce/mmsystem.h functions
-#include "stdafx.h"
+// Wraps waveOut* APIs with automatic fallback when host winmm waveOutOpen fails
+// (e.g. SysArm32 wdmaud.drv returning 0 devices):
+//   1) WASAPI shared-mode PCM playback (IMMDeviceEnumerator + IAudioClient +
+//      IAudioRenderClient with AUTOCONVERTPCM) for real hardware audio output.
+//   2) Timer-paced Null waveOut fallback if no audio endpoint is available at all,
+//      so games driven by MM_WOM_DONE (such as OUCC/tetris) still run smoothly.
 
+#include "stdafx.h"
+#include <deque>
+#include <set>
+#include <vector>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+
+static const GUID kClsidMMDeviceEnumerator =
+	{ 0xbcde0395, 0xe52f, 0x467c, { 0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e } };
+static const GUID kIidIMMDeviceEnumerator =
+	{ 0xa95664d2, 0x9614, 0x4f35, { 0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6 } };
+static const GUID kIidIAudioClient =
+	{ 0x1cb9ad4c, 0xdbfa, 0x4c32, { 0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2 } };
+static const GUID kIidIAudioRenderClient =
+	{ 0xf294acfc, 0x3146, 0x4483, { 0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2 } };
+
+struct WceSoftWaveOut
+{
+	CRITICAL_SECTION cs;
+	HANDLE hWakeEvent;
+	HANDLE hThread;
+	DWORD_PTR dwCallback;
+	DWORD_PTR dwInstance;
+	DWORD fdwOpen;
+	WAVEFORMATEX wfx;
+	DWORD nAvgBytesPerSec;
+	DWORD volume;
+	ULONGLONG bytesPlayed;
+	BOOL paused;
+	BOOL stopping;
+	BOOL resetPending;
+	DWORD frontOffset;
+	std::deque<LPWAVEHDR> queue;
+};
+
+static CRITICAL_SECTION g_waveCs;
+static BOOL g_waveCsInit = FALSE;
+static std::set<WceSoftWaveOut*> g_softWaveDevs;
+static std::set<HWAVEOUT> g_closedSoftWaveHandles;
+
+static void EnsureWaveCs()
+{
+	if (!g_waveCsInit)
+	{
+		InitializeCriticalSection(&g_waveCs);
+		g_waveCsInit = TRUE;
+	}
+}
+
+static BOOL IsClosedSoftWaveOut(HWAVEOUT hwo)
+{
+	if (!g_waveCsInit || !hwo)
+		return FALSE;
+	EnterCriticalSection(&g_waveCs);
+	BOOL found = (g_closedSoftWaveHandles.find(hwo) != g_closedSoftWaveHandles.end());
+	LeaveCriticalSection(&g_waveCs);
+	return found;
+}
+
+static WceSoftWaveOut* FindSoftWaveOut(HWAVEOUT hwo)
+{
+	if (!g_waveCsInit || !hwo)
+		return NULL;
+	WceSoftWaveOut* cand = reinterpret_cast<WceSoftWaveOut*>(hwo);
+	EnterCriticalSection(&g_waveCs);
+	WceSoftWaveOut* found = (g_softWaveDevs.find(cand) != g_softWaveDevs.end()) ? cand : NULL;
+	LeaveCriticalSection(&g_waveCs);
+	return found;
+}
+
+static void NotifySoftWaveOut(WceSoftWaveOut* dev, UINT msg, DWORD_PTR param1)
+{
+	HWAVEOUT hwo = reinterpret_cast<HWAVEOUT>(dev);
+	DWORD cbType = dev->fdwOpen & CALLBACK_TYPEMASK;
+	if (cbType == CALLBACK_WINDOW && dev->dwCallback)
+	{
+		PostMessageW(reinterpret_cast<HWND>(dev->dwCallback), msg, reinterpret_cast<WPARAM>(hwo), static_cast<LPARAM>(param1));
+	}
+	else if (cbType == CALLBACK_THREAD && dev->dwCallback)
+	{
+		PostThreadMessageW(static_cast<DWORD>(dev->dwCallback), msg, reinterpret_cast<WPARAM>(hwo), static_cast<LPARAM>(param1));
+	}
+	else if (cbType == CALLBACK_EVENT && dev->dwCallback)
+	{
+		SetEvent(reinterpret_cast<HANDLE>(dev->dwCallback));
+	}
+	else if (cbType == CALLBACK_FUNCTION && dev->dwCallback)
+	{
+		typedef void (CALLBACK *WaveOutProc)(HWAVEOUT, UINT, DWORD_PTR, DWORD_PTR, DWORD_PTR);
+		WaveOutProc proc = reinterpret_cast<WaveOutProc>(dev->dwCallback);
+		proc(hwo, msg, dev->dwInstance, param1, 0);
+	}
+}
+
+static void ApplyVolumeToPcm(BYTE* dst, const BYTE* src, DWORD bytes, const WAVEFORMATEX& wfx, DWORD volume)
+{
+	if (volume == 0xFFFFFFFFu || wfx.wFormatTag != WAVE_FORMAT_PCM)
+	{
+		memcpy(dst, src, bytes);
+		return;
+	}
+
+	const DWORD volL = volume & 0xFFFFu;
+	const DWORD volR = (wfx.nChannels >= 2) ? ((volume >> 16) & 0xFFFFu) : volL;
+
+	if (wfx.wBitsPerSample == 16 && (wfx.nChannels == 1 || wfx.nChannels == 2))
+	{
+		const SHORT* in = reinterpret_cast<const SHORT*>(src);
+		SHORT* out = reinterpret_cast<SHORT*>(dst);
+		const DWORD samples = bytes / 2;
+		if (wfx.nChannels == 1)
+		{
+			for (DWORD i = 0; i < samples; ++i)
+				out[i] = static_cast<SHORT>((static_cast<int>(in[i]) * static_cast<int>(volL)) / 65535);
+		}
+		else
+		{
+			for (DWORD i = 0; i + 1 < samples; i += 2)
+			{
+				out[i] = static_cast<SHORT>((static_cast<int>(in[i]) * static_cast<int>(volL)) / 65535);
+				out[i + 1] = static_cast<SHORT>((static_cast<int>(in[i + 1]) * static_cast<int>(volR)) / 65535);
+			}
+		}
+		return;
+	}
+
+	if (wfx.wBitsPerSample == 8 && (wfx.nChannels == 1 || wfx.nChannels == 2))
+	{
+		if (wfx.nChannels == 1)
+		{
+			for (DWORD i = 0; i < bytes; ++i)
+			{
+				int s = static_cast<int>(src[i]) - 128;
+				dst[i] = static_cast<BYTE>(((s * static_cast<int>(volL)) / 65535) + 128);
+			}
+		}
+		else
+		{
+			for (DWORD i = 0; i + 1 < bytes; i += 2)
+			{
+				int sL = static_cast<int>(src[i]) - 128;
+				int sR = static_cast<int>(src[i + 1]) - 128;
+				dst[i] = static_cast<BYTE>(((sL * static_cast<int>(volL)) / 65535) + 128);
+				dst[i + 1] = static_cast<BYTE>(((sR * static_cast<int>(volR)) / 65535) + 128);
+			}
+		}
+		return;
+	}
+
+	memcpy(dst, src, bytes);
+}
+
+static void RunNullWaveOutLoop(WceSoftWaveOut* dev)
+{
+	for (;;)
+	{
+		LPWAVEHDR pwh = NULL;
+		DWORD waitMs = INFINITE;
+
+		EnterCriticalSection(&dev->cs);
+		if (dev->stopping)
+		{
+			LeaveCriticalSection(&dev->cs);
+			break;
+		}
+		if (!dev->paused && !dev->queue.empty())
+		{
+			pwh = dev->queue.front();
+			DWORD bps = dev->nAvgBytesPerSec ? dev->nAvgBytesPerSec : 88200;
+			ULONGLONG ms = (static_cast<ULONGLONG>(pwh->dwBufferLength) * 1000ULL) / bps;
+			if (ms < 1) ms = 1;
+			if (ms > 2000) ms = 2000;
+			waitMs = static_cast<DWORD>(ms);
+		}
+		LeaveCriticalSection(&dev->cs);
+
+		if (!pwh)
+		{
+			WaitForSingleObject(dev->hWakeEvent, INFINITE);
+			continue;
+		}
+
+		DWORD wr = WaitForSingleObject(dev->hWakeEvent, waitMs);
+		if (wr == WAIT_OBJECT_0)
+		{
+			EnterCriticalSection(&dev->cs);
+			BOOL stop = dev->stopping;
+			BOOL paused = dev->paused;
+			BOOL stillFront = (!dev->queue.empty() && dev->queue.front() == pwh);
+			LeaveCriticalSection(&dev->cs);
+			if (stop)
+				break;
+			if (paused || !stillFront)
+				continue;
+			Sleep(waitMs);
+		}
+
+		LPWAVEHDR doneHdr = NULL;
+		EnterCriticalSection(&dev->cs);
+		if (!dev->stopping && !dev->paused && !dev->queue.empty() && dev->queue.front() == pwh)
+		{
+			doneHdr = dev->queue.front();
+			dev->queue.pop_front();
+			dev->frontOffset = 0;
+			doneHdr->dwFlags = (doneHdr->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
+			dev->bytesPlayed += doneHdr->dwBufferLength;
+		}
+		LeaveCriticalSection(&dev->cs);
+
+		if (doneHdr)
+		{
+			NotifySoftWaveOut(dev, MM_WOM_DONE, reinterpret_cast<DWORD_PTR>(doneHdr));
+		}
+	}
+}
+
+static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
+{
+	WceSoftWaveOut* dev = static_cast<WceSoftWaveOut*>(lpParam);
+
+	HRESULT hrCo = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+
+	IMMDeviceEnumerator* pEnum = NULL;
+	IMMDevice* pDevice = NULL;
+	IAudioClient* pAudioClient = NULL;
+	IAudioRenderClient* pRenderClient = NULL;
+	UINT32 bufferFrames = 0;
+
+	HRESULT hrStart = E_FAIL;
+
+	if (SUCCEEDED(hrCo))
+	{
+		if (SUCCEEDED(CoCreateInstance(kClsidMMDeviceEnumerator, NULL, CLSCTX_ALL,
+				kIidIMMDeviceEnumerator, reinterpret_cast<void**>(&pEnum))) && pEnum)
+		{
+			if (SUCCEEDED(pEnum->GetDefaultAudioEndpoint(eRender, eConsole, &pDevice)) && pDevice)
+			{
+				if (SUCCEEDED(pDevice->Activate(kIidIAudioClient, CLSCTX_ALL, NULL,
+						reinterpret_cast<void**>(&pAudioClient))) && pAudioClient)
+				{
+					WAVEFORMATEX req = dev->wfx;
+					req.cbSize = 0;
+					if (SUCCEEDED(pAudioClient->Initialize(
+							AUDCLNT_SHAREMODE_SHARED,
+							AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+							1000000, // 100ms shared buffer
+							0,
+							&req,
+							NULL)))
+					{
+						pAudioClient->GetBufferSize(&bufferFrames);
+						if (SUCCEEDED(pAudioClient->GetService(kIidIAudioRenderClient,
+								reinterpret_cast<void**>(&pRenderClient))) &&
+							pRenderClient && bufferFrames > 0)
+						{
+							hrStart = pAudioClient->Start();
+						}
+					}
+				}
+			}
+		}
+	}
+
+	BOOL wasapiActive = (SUCCEEDED(hrStart) && pRenderClient && pAudioClient && bufferFrames > 0);
+	BOOL wasapiPaused = FALSE;
+	const DWORD blockAlign = dev->wfx.nBlockAlign ? dev->wfx.nBlockAlign
+		: (dev->wfx.nChannels * (dev->wfx.wBitsPerSample / 8 ? dev->wfx.wBitsPerSample / 8 : 2));
+	std::vector<BYTE> scratch;
+
+	while (wasapiActive)
+	{
+		BOOL stop = FALSE;
+		BOOL paused = FALSE;
+		BOOL doReset = FALSE;
+		BOOL empty = FALSE;
+
+		EnterCriticalSection(&dev->cs);
+		stop = dev->stopping;
+		paused = dev->paused;
+		doReset = dev->resetPending;
+		dev->resetPending = FALSE;
+		empty = dev->queue.empty();
+		LeaveCriticalSection(&dev->cs);
+
+		if (stop)
+			break;
+
+		if (doReset)
+		{
+			pAudioClient->Stop();
+			pAudioClient->Reset();
+			if (!paused)
+			{
+				pAudioClient->Start();
+				wasapiPaused = FALSE;
+			}
+			else
+			{
+				wasapiPaused = TRUE;
+			}
+			continue;
+		}
+
+		if (paused)
+		{
+			if (!wasapiPaused)
+			{
+				pAudioClient->Stop();
+				wasapiPaused = TRUE;
+			}
+			WaitForSingleObject(dev->hWakeEvent, INFINITE);
+			continue;
+		}
+		else if (wasapiPaused)
+		{
+			pAudioClient->Start();
+			wasapiPaused = FALSE;
+		}
+
+		if (empty)
+		{
+			WaitForSingleObject(dev->hWakeEvent, INFINITE);
+			continue;
+		}
+
+		UINT32 padding = 0;
+		HRESULT hr = pAudioClient->GetCurrentPadding(&padding);
+		if (FAILED(hr))
+		{
+			wasapiActive = FALSE;
+			break;
+		}
+
+		UINT32 availFrames = (padding < bufferFrames) ? (bufferFrames - padding) : 0;
+		if (availFrames == 0)
+		{
+			WaitForSingleObject(dev->hWakeEvent, 5);
+			continue;
+		}
+
+		DWORD copyBytes = 0;
+		DWORD copyFrames = 0;
+		DWORD curVolume = 0xFFFFFFFFu;
+		LPWAVEHDR doneHdr = NULL;
+
+		EnterCriticalSection(&dev->cs);
+		if (!dev->stopping && !dev->paused && !dev->resetPending && !dev->queue.empty())
+		{
+			LPWAVEHDR pwh = dev->queue.front();
+			const DWORD totalLen = pwh->dwBufferLength;
+			const DWORD remBytes = (dev->frontOffset < totalLen) ? (totalLen - dev->frontOffset) : 0;
+			const DWORD remFrames = remBytes / blockAlign;
+
+			if (remFrames == 0)
+			{
+				doneHdr = pwh;
+				dev->queue.pop_front();
+				dev->frontOffset = 0;
+				doneHdr->dwFlags = (doneHdr->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
+			}
+			else
+			{
+				copyFrames = (remFrames < availFrames) ? remFrames : availFrames;
+				copyBytes = copyFrames * blockAlign;
+				curVolume = dev->volume;
+				scratch.resize(copyBytes);
+				memcpy(scratch.data(), pwh->lpData + dev->frontOffset, copyBytes);
+				dev->frontOffset += copyBytes;
+				dev->bytesPlayed += copyBytes;
+				if (dev->frontOffset + blockAlign > totalLen)
+				{
+					doneHdr = pwh;
+					dev->queue.pop_front();
+					dev->frontOffset = 0;
+					doneHdr->dwFlags = (doneHdr->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
+				}
+			}
+		}
+		LeaveCriticalSection(&dev->cs);
+
+		if (copyFrames > 0)
+		{
+			BYTE* pData = NULL;
+			hr = pRenderClient->GetBuffer(copyFrames, &pData);
+			if (SUCCEEDED(hr) && pData)
+			{
+				ApplyVolumeToPcm(pData, scratch.data(), copyBytes, dev->wfx, curVolume);
+				hr = pRenderClient->ReleaseBuffer(copyFrames, 0);
+			}
+			if (FAILED(hr))
+			{
+				wasapiActive = FALSE;
+			}
+		}
+
+		if (doneHdr)
+		{
+			NotifySoftWaveOut(dev, MM_WOM_DONE, reinterpret_cast<DWORD_PTR>(doneHdr));
+		}
+	}
+
+	if (pAudioClient)
+		pAudioClient->Stop();
+	if (pRenderClient)
+		pRenderClient->Release();
+	if (pAudioClient)
+		pAudioClient->Release();
+	if (pDevice)
+		pDevice->Release();
+	if (pEnum)
+		pEnum->Release();
+	if (SUCCEEDED(hrCo))
+		CoUninitialize();
+
+	// If WASAPI was unavailable or invalidated before stopping, continue with
+	// timer-paced Null fallback so the app stays responsive.
+	EnterCriticalSection(&dev->cs);
+	BOOL stopping = dev->stopping;
+	LeaveCriticalSection(&dev->cs);
+	if (!stopping)
+	{
+		RunNullWaveOutLoop(dev);
+	}
+
+	return 0;
+}
 
 // Functions
 BOOL APIENTRY sndPlaySoundW_WCECL(LPCWSTR lpszSoundName, UINT fuSound)
@@ -9,4 +440,234 @@ BOOL APIENTRY sndPlaySoundW_WCECL(LPCWSTR lpszSoundName, UINT fuSound)
 	return result;
 }
 
-// Stubs
+UINT WINAPI waveOutGetNumDevs_WCECL(void)
+{
+	UINT n = ::waveOutGetNumDevs();
+	return n > 0 ? n : 1;
+}
+
+MMRESULT WINAPI waveOutOpen_WCECL(
+	LPHWAVEOUT phwo,
+	UINT uDeviceID,
+	LPCWAVEFORMATEX pwfx,
+	DWORD_PTR dwCallback,
+	DWORD_PTR dwInstance,
+	DWORD fdwOpen)
+{
+	MMRESULT mr = ::waveOutOpen(phwo, uDeviceID, pwfx, dwCallback, dwInstance, fdwOpen);
+	if (mr == MMSYSERR_NOERROR)
+		return mr;
+
+	if (fdwOpen & WAVE_FORMAT_QUERY)
+		return MMSYSERR_NOERROR;
+	if (!phwo || !pwfx)
+		return mr;
+
+	EnsureWaveCs();
+	WceSoftWaveOut* dev = new WceSoftWaveOut();
+	InitializeCriticalSection(&dev->cs);
+	dev->hWakeEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+	dev->dwCallback = dwCallback;
+	dev->dwInstance = dwInstance;
+	dev->fdwOpen = fdwOpen;
+	memcpy(&dev->wfx, pwfx, sizeof(WAVEFORMATEX));
+	dev->wfx.cbSize = 0;
+	if (!dev->wfx.nBlockAlign && dev->wfx.nChannels && dev->wfx.wBitsPerSample)
+		dev->wfx.nBlockAlign = (dev->wfx.nChannels * dev->wfx.wBitsPerSample) / 8;
+	if (!dev->wfx.nAvgBytesPerSec && dev->wfx.nSamplesPerSec && dev->wfx.nBlockAlign)
+		dev->wfx.nAvgBytesPerSec = dev->wfx.nSamplesPerSec * dev->wfx.nBlockAlign;
+	dev->nAvgBytesPerSec = dev->wfx.nAvgBytesPerSec ? dev->wfx.nAvgBytesPerSec : 88200;
+	dev->volume = 0xFFFFFFFFu;
+	dev->bytesPlayed = 0;
+	dev->paused = FALSE;
+	dev->stopping = FALSE;
+	dev->resetPending = FALSE;
+	dev->frontOffset = 0;
+	dev->hThread = CreateThread(NULL, 0, SoftWaveOutThreadProc, dev, 0, NULL);
+
+	EnterCriticalSection(&g_waveCs);
+	g_closedSoftWaveHandles.erase(reinterpret_cast<HWAVEOUT>(dev));
+	g_softWaveDevs.insert(dev);
+	LeaveCriticalSection(&g_waveCs);
+
+	*phwo = reinterpret_cast<HWAVEOUT>(dev);
+	NotifySoftWaveOut(dev, MM_WOM_OPEN, 0);
+	return MMSYSERR_NOERROR;
+}
+
+MMRESULT WINAPI waveOutPrepareHeader_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbwh)
+{
+	if (FindSoftWaveOut(hwo))
+	{
+		if (!pwh || cbwh < sizeof(WAVEHDR))
+			return MMSYSERR_INVALPARAM;
+		pwh->dwFlags = (pwh->dwFlags & ~(WHDR_DONE | WHDR_INQUEUE)) | WHDR_PREPARED;
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutPrepareHeader(hwo, pwh, cbwh);
+}
+
+MMRESULT WINAPI waveOutUnprepareHeader_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbwh)
+{
+	if (FindSoftWaveOut(hwo) || IsClosedSoftWaveOut(hwo))
+	{
+		if (!pwh || cbwh < sizeof(WAVEHDR))
+			return MMSYSERR_INVALPARAM;
+		pwh->dwFlags &= ~WHDR_PREPARED;
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutUnprepareHeader(hwo, pwh, cbwh);
+}
+
+MMRESULT WINAPI waveOutWrite_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbwh)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		if (!pwh || cbwh < sizeof(WAVEHDR))
+			return MMSYSERR_INVALPARAM;
+		EnterCriticalSection(&dev->cs);
+		BOOL wasEmpty = dev->queue.empty();
+		pwh->dwFlags = (pwh->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
+		dev->queue.push_back(pwh);
+		LeaveCriticalSection(&dev->cs);
+		if (wasEmpty)
+			SetEvent(dev->hWakeEvent);
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutWrite(hwo, pwh, cbwh);
+}
+
+MMRESULT WINAPI waveOutReset_WCECL(HWAVEOUT hwo)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		std::deque<LPWAVEHDR> drained;
+		EnterCriticalSection(&dev->cs);
+		drained.swap(dev->queue);
+		dev->frontOffset = 0;
+		dev->resetPending = TRUE;
+		dev->paused = FALSE;
+		LeaveCriticalSection(&dev->cs);
+		SetEvent(dev->hWakeEvent);
+		for (LPWAVEHDR hdr : drained)
+		{
+			hdr->dwFlags = (hdr->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
+			NotifySoftWaveOut(dev, MM_WOM_DONE, reinterpret_cast<DWORD_PTR>(hdr));
+		}
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutReset(hwo);
+}
+
+MMRESULT WINAPI waveOutClose_WCECL(HWAVEOUT hwo)
+{
+	if (!g_waveCsInit || !hwo)
+		return ::waveOutClose(hwo);
+
+	WceSoftWaveOut* cand = reinterpret_cast<WceSoftWaveOut*>(hwo);
+	WceSoftWaveOut* dev = NULL;
+	EnterCriticalSection(&g_waveCs);
+	auto it = g_softWaveDevs.find(cand);
+	if (it != g_softWaveDevs.end())
+	{
+		dev = *it;
+		g_softWaveDevs.erase(it);
+		g_closedSoftWaveHandles.insert(hwo);
+	}
+	LeaveCriticalSection(&g_waveCs);
+
+	if (dev)
+	{
+		EnterCriticalSection(&dev->cs);
+		dev->stopping = TRUE;
+		dev->queue.clear();
+		dev->frontOffset = 0;
+		LeaveCriticalSection(&dev->cs);
+		SetEvent(dev->hWakeEvent);
+		if (dev->hThread)
+		{
+			WaitForSingleObject(dev->hThread, 2000);
+			CloseHandle(dev->hThread);
+		}
+		NotifySoftWaveOut(dev, MM_WOM_CLOSE, 0);
+		if (dev->hWakeEvent)
+			CloseHandle(dev->hWakeEvent);
+		DeleteCriticalSection(&dev->cs);
+		delete dev;
+		return MMSYSERR_NOERROR;
+	}
+	if (IsClosedSoftWaveOut(hwo))
+		return MMSYSERR_INVALHANDLE;
+	return ::waveOutClose(hwo);
+}
+
+MMRESULT WINAPI waveOutPause_WCECL(HWAVEOUT hwo)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		EnterCriticalSection(&dev->cs);
+		dev->paused = TRUE;
+		LeaveCriticalSection(&dev->cs);
+		SetEvent(dev->hWakeEvent);
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutPause(hwo);
+}
+
+MMRESULT WINAPI waveOutRestart_WCECL(HWAVEOUT hwo)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		EnterCriticalSection(&dev->cs);
+		dev->paused = FALSE;
+		LeaveCriticalSection(&dev->cs);
+		SetEvent(dev->hWakeEvent);
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutRestart(hwo);
+}
+
+MMRESULT WINAPI waveOutGetVolume_WCECL(HWAVEOUT hwo, LPDWORD pdwVolume)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		if (pdwVolume) *pdwVolume = dev->volume;
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutGetVolume(hwo, pdwVolume);
+}
+
+MMRESULT WINAPI waveOutSetVolume_WCECL(HWAVEOUT hwo, DWORD dwVolume)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		EnterCriticalSection(&dev->cs);
+		dev->volume = dwVolume;
+		LeaveCriticalSection(&dev->cs);
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutSetVolume(hwo, dwVolume);
+}
+
+MMRESULT WINAPI waveOutGetPosition_WCECL(HWAVEOUT hwo, LPMMTIME pmmt, UINT cbmmt)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		if (!pmmt || cbmmt < sizeof(MMTIME))
+			return MMSYSERR_INVALPARAM;
+		EnterCriticalSection(&dev->cs);
+		ULONGLONG bytes = dev->bytesPlayed;
+		LeaveCriticalSection(&dev->cs);
+		pmmt->wType = TIME_BYTES;
+		pmmt->u.cb = static_cast<DWORD>(bytes);
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutGetPosition(hwo, pmmt, cbmmt);
+}

@@ -484,6 +484,16 @@ extern "C" BOOL WINAPI UnregisterHotKey_WCECL(HWND hWnd, int id)
     return ::UnregisterHotKey(hWnd, id);
 }
 
+extern "C" BOOL WINAPI QueryPerformanceCounter_WCECL(LARGE_INTEGER* lpPerformanceCount)
+{
+    return ::QueryPerformanceCounter(lpPerformanceCount);
+}
+
+extern "C" BOOL WINAPI QueryPerformanceFrequency_WCECL(LARGE_INTEGER* lpFrequency)
+{
+    return ::QueryPerformanceFrequency(lpFrequency);
+}
+
 // WinCE GetProcAddressA takes an ANSI procedure name.
 extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcName)
 {
