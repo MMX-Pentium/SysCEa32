@@ -537,7 +537,21 @@ extern "C" BOOL WINAPI QueryPerformanceFrequency_WCECL(LARGE_INTEGER* lpFrequenc
 // WinCE GetProcAddressA takes an ANSI procedure name.
 extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcName)
 {
-    return GetProcAddress(hModule, lpProcName);
+    FARPROC fp = GetProcAddress(hModule, lpProcName);
+    if (!fp && lpProcName)
+    {
+        WCHAR modName[MAX_PATH] = {};
+        if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
+        WCHAR msg[384] = {};
+        if (IS_INTRESOURCE(lpProcName))
+            swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' @%u\n",
+                modName, static_cast<unsigned>(reinterpret_cast<ULONG_PTR>(lpProcName) & 0xFFFFu));
+        else
+            swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' proc='%hs'\n",
+                modName, lpProcName);
+        ::OutputDebugStringW(msg);
+    }
+    return fp;
 }
 
 // WinCE CacheSync flushes the instruction cache after self-modifying code.
@@ -583,10 +597,8 @@ extern "C" HANDLE WINAPI OpenEventW_WCECL(DWORD dwDesiredAccess, BOOL bInheritHa
     return ::OpenEventW(dwDesiredAccess ? dwDesiredAccess : EVENT_ALL_ACCESS, bInheritHandle, lpName);
 }
 
-extern "C" BOOL WINAPI TryEnterCriticalSection_WCECL(LPCRITICAL_SECTION lpCriticalSection)
-{
-    return ::TryEnterCriticalSection(lpCriticalSection);
-}
+// TryEnterCriticalSection_WCECL is implemented alongside the 20-byte WinCE
+// CRITICAL_SECTION wrappers in winbase_wcecl.cpp.
 
 extern "C" BOOL WINAPI VirtualProtect_WCECL(LPVOID lpAddress, SIZE_T dwSize, DWORD flNewProtect, PDWORD lpflOldProtect)
 {
@@ -748,4 +760,296 @@ extern "C" void WINAPI mouse_event_WCECL(DWORD dwFlags, DWORD dx, DWORD dy, DWOR
 extern "C" BOOL WINAPI GetMonitorInfoW_WCECL(HMONITOR hMonitor, LPMONITORINFO lpmi)
 {
     return ::GetMonitorInfoW(hMonitor, lpmi);
+}
+
+// ---------------------------------------------------------------------------
+// WinCE ARM setjmp (@2054) / longjmp (@1036)
+// WinCE ARM jmp_buf is 11 DWORDs (44 bytes), smaller than desktop ARMNT UCRT
+// jmp_buf (which saves VFP registers and would overflow WinCE stack frames).
+// Store {r4-r11, sp, lr} (10 DWORDs = 40 bytes) with interworking bx lr so
+// both A32 (bit0=0) and Thumb-2 (bit0=1) callers work safely (used by mfcce400).
+// ---------------------------------------------------------------------------
+extern "C" __attribute__((naked)) int setjmp_wcecl(int* env)
+{
+    __asm__ volatile(
+        "stmia r0!, {r4-r11}\n"
+        "mov   r1, sp\n"
+        "mov   r2, lr\n"
+        "stmia r0, {r1, r2}\n"
+        "movs  r0, #0\n"
+        "bx    lr\n"
+    );
+}
+
+extern "C" __attribute__((naked)) void longjmp_wcecl(int* env, int val)
+{
+    __asm__ volatile(
+        "ldmia r0!, {r4-r11}\n"
+        "ldmia r0, {r2, r3}\n"
+        "mov   sp, r2\n"
+        "mov   lr, r3\n"
+        "movs  r0, r1\n"
+        "it    eq\n"
+        "moveq r0, #1\n"
+        "bx    lr\n"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Pointer validation APIs (imported by mfcce400.dll)
+// ---------------------------------------------------------------------------
+extern "C" BOOL WINAPI IsBadCodePtr_WCECL(FARPROC lpfn)
+{
+    return ::IsBadCodePtr(lpfn);
+}
+
+extern "C" BOOL WINAPI IsBadReadPtr_WCECL(const VOID* lp, UINT_PTR ucb)
+{
+    return ::IsBadReadPtr(lp, ucb);
+}
+
+extern "C" BOOL WINAPI IsBadWritePtr_WCECL(LPVOID lp, UINT_PTR ucb)
+{
+    return ::IsBadWritePtr(lp, ucb);
+}
+
+extern "C" BOOL WINAPI IsBadPtr_WCECL(DWORD flags, LPBYTE ptr, UINT length)
+{
+    // WinCE: flags bit 1 (0x2 = VERIFY_WRITE_FLAG) checks write access; otherwise read access.
+    return (flags & 2u) ? ::IsBadWritePtr(ptr, length) : ::IsBadReadPtr(ptr, length);
+}
+
+// ---------------------------------------------------------------------------
+// WinCE CEDB (Object Store Database) silent stubs
+// Statically imported by mfcce400.dll (CCeDBDatabase / CCeDBRecord) even when
+// the application never opens a WinCE database.
+// ---------------------------------------------------------------------------
+typedef DWORD WCE_CEOID;
+
+extern "C" BOOL WINAPI CeOidGetInfo_WCECL(WCE_CEOID oid, LPVOID poidInfo)
+{
+    (void)oid; (void)poidInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" BOOL WINAPI CeOidGetInfoEx_WCECL(LPVOID pguid, WCE_CEOID oid, LPVOID poidInfo)
+{
+    (void)pguid; (void)oid; (void)poidInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" BOOL WINAPI CeOidGetInfoEx2_WCECL(LPVOID pguid, WCE_CEOID oid, LPVOID poidInfo)
+{
+    (void)pguid; (void)oid; (void)poidInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" HANDLE WINAPI CeFindFirstDatabase_WCECL(DWORD dwDbaseType)
+{
+    (void)dwDbaseType;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return INVALID_HANDLE_VALUE;
+}
+
+extern "C" HANDLE WINAPI CeFindFirstDatabaseEx_WCECL(LPVOID pguid, DWORD dwDbaseType)
+{
+    (void)pguid; (void)dwDbaseType;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return INVALID_HANDLE_VALUE;
+}
+
+extern "C" WCE_CEOID WINAPI CeFindNextDatabase_WCECL(HANDLE hEnum)
+{
+    (void)hEnum;
+    SetLastError(ERROR_NO_MORE_ITEMS);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeFindNextDatabaseEx_WCECL(HANDLE hEnum, LPVOID pguid)
+{
+    (void)hEnum; (void)pguid;
+    SetLastError(ERROR_NO_MORE_ITEMS);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeCreateDatabase_WCECL(LPWSTR lpszName, DWORD dwDbaseType, WORD cNumSortOrder, LPVOID rgSortSpecs)
+{
+    (void)lpszName; (void)dwDbaseType; (void)cNumSortOrder; (void)rgSortSpecs;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeCreateDatabaseEx_WCECL(LPVOID pguid, LPVOID lpInfo)
+{
+    (void)pguid; (void)lpInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeCreateDatabaseEx2_WCECL(LPVOID pguid, LPVOID lpInfo)
+{
+    (void)pguid; (void)lpInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" BOOL WINAPI CeSetDatabaseInfo_WCECL(WCE_CEOID oidDbase, LPVOID pNewInfo)
+{
+    (void)oidDbase; (void)pNewInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" BOOL WINAPI CeSetDatabaseInfoEx_WCECL(LPVOID pguid, WCE_CEOID oidDbase, LPVOID pNewInfo)
+{
+    (void)pguid; (void)oidDbase; (void)pNewInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" BOOL WINAPI CeSetDatabaseInfoEx2_WCECL(LPVOID pguid, WCE_CEOID oidDbase, LPVOID pNewInfo)
+{
+    (void)pguid; (void)oidDbase; (void)pNewInfo;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" HANDLE WINAPI CeOpenDatabase_WCECL(WCE_CEOID* poid, LPWSTR lpszName, DWORD propid, DWORD dwFlags, HWND hwndNotify)
+{
+    (void)poid; (void)lpszName; (void)propid; (void)dwFlags; (void)hwndNotify;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return INVALID_HANDLE_VALUE;
+}
+
+extern "C" HANDLE WINAPI CeOpenDatabaseEx_WCECL(LPVOID pguid, WCE_CEOID* poid, LPWSTR lpszName, DWORD propid, DWORD dwFlags, LPVOID pReq)
+{
+    (void)pguid; (void)poid; (void)lpszName; (void)propid; (void)dwFlags; (void)pReq;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return INVALID_HANDLE_VALUE;
+}
+
+extern "C" HANDLE WINAPI CeOpenDatabaseEx2_WCECL(LPVOID pguid, WCE_CEOID* poid, LPWSTR lpszName, LPVOID pSort, DWORD dwFlags, LPVOID pReq)
+{
+    (void)pguid; (void)poid; (void)lpszName; (void)pSort; (void)dwFlags; (void)pReq;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return INVALID_HANDLE_VALUE;
+}
+
+extern "C" BOOL WINAPI CeDeleteDatabase_WCECL(WCE_CEOID oidDbase)
+{
+    (void)oidDbase;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" BOOL WINAPI CeDeleteDatabaseEx_WCECL(LPVOID pguid, WCE_CEOID oidDbase)
+{
+    (void)pguid; (void)oidDbase;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" WCE_CEOID WINAPI CeSeekDatabase_WCECL(HANDLE hDatabase, DWORD dwSeekType, DWORD dwValue, LPDWORD lpdwIndex)
+{
+    (void)hDatabase; (void)dwSeekType; (void)dwValue; (void)lpdwIndex;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeSeekDatabaseEx_WCECL(HANDLE hDatabase, DWORD dwSeekType, DWORD dwValue, WORD wNumVals, LPDWORD lpdwIndex)
+{
+    (void)hDatabase; (void)dwSeekType; (void)dwValue; (void)wNumVals; (void)lpdwIndex;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" BOOL WINAPI CeDeleteRecord_WCECL(HANDLE hDatabase, WCE_CEOID oidRecord)
+{
+    (void)hDatabase; (void)oidRecord;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return FALSE;
+}
+
+extern "C" WCE_CEOID WINAPI CeReadRecordProps_WCECL(HANDLE hDbase, DWORD dwFlags, LPWORD lpcPropID, LPDWORD rgPropID, LPBYTE* lplpBuffer, LPDWORD lpcbBuffer)
+{
+    (void)hDbase; (void)dwFlags; (void)lpcPropID; (void)rgPropID; (void)lplpBuffer; (void)lpcbBuffer;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeReadRecordPropsEx_WCECL(HANDLE hDbase, DWORD dwFlags, LPWORD lpcPropID, LPDWORD rgPropID, LPBYTE* lplpBuffer, LPDWORD lpcbBuffer, HANDLE hHeap)
+{
+    (void)hDbase; (void)dwFlags; (void)lpcPropID; (void)rgPropID; (void)lplpBuffer; (void)lpcbBuffer; (void)hHeap;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+extern "C" WCE_CEOID WINAPI CeWriteRecordProps_WCECL(HANDLE hDbase, WCE_CEOID oidRecord, WORD cPropID, LPVOID rgPropVal)
+{
+    (void)hDbase; (void)oidRecord; (void)cPropID; (void)rgPropVal;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// WinCE kernel/resource helpers imported by WinCE ole32.dll & OLEAUT32.dll
+// ---------------------------------------------------------------------------
+extern "C" BOOL WINAPI IsAPIReady_WCECL(DWORD hAPI)
+{
+    (void)hAPI;
+    return TRUE;
+}
+
+static volatile LONG g_wceKMode = 0;
+
+extern "C" BOOL WINAPI SetKMode_WCECL(BOOL fMode)
+{
+    LONG prev = ::InterlockedExchange(&g_wceKMode, fMode ? 1 : 0);
+    return prev ? TRUE : FALSE;
+}
+
+extern "C" BOOL WINAPI IsProcessDying_WCECL(void)
+{
+    return FALSE;
+}
+
+extern "C" DWORD WINAPI CeGetCurrentTrust_WCECL(void)
+{
+    return 2; // OEM_CERTIFY_TRUST
+}
+
+extern "C" HGLOBAL WINAPI ExtractResource_WCECL(LPCWSTR lpszFile, LPCWSTR lpszName, LPCWSTR lpszType)
+{
+    if (!lpszFile || !lpszFile[0])
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+    std::wstring resolved = WceResolveExistingFile(lpszFile, NULL);
+    LPCWSTR path = resolved.empty() ? lpszFile : resolved.c_str();
+    HMODULE hMod = ::LoadLibraryExW(path, NULL, LOAD_LIBRARY_AS_DATAFILE);
+    if (!hMod)
+        return NULL;
+    HGLOBAL hOut = NULL;
+    HRSRC hRes = ::FindResourceW(hMod, lpszName, lpszType);
+    if (hRes)
+    {
+        DWORD sz = ::SizeofResource(hMod, hRes);
+        HGLOBAL hLoaded = ::LoadResource(hMod, hRes);
+        if (hLoaded && sz > 0)
+        {
+            const void* pData = ::LockResource(hLoaded);
+            if (pData)
+            {
+                hOut = ::LocalAlloc(LMEM_FIXED, sz);
+                if (hOut)
+                    memcpy(hOut, pData, sz);
+            }
+        }
+    }
+    ::FreeLibrary(hMod);
+    return hOut;
 }

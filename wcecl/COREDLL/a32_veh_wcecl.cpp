@@ -400,10 +400,24 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 	if (isLoad)
 	{
 		DWORD value = 0;
-		if (accessOffset == 0 && accessSize == 4)
+		bool quietHotPath = false;
+		if (accessOffset == 0x00 && accessSize == 4)
 		{
-			// KDataStruct offset 0x00 (lpvTls) is per-thread.
+			// KDataStruct + 0x00 (lpvTls) is per-thread TLS array pointer.
 			value = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(WceGetThreadTlsArray()));
+			quietHotPath = true;
+		}
+		else if (accessOffset == 0x08 && accessSize == 4)
+		{
+			// KDataStruct + 0x08 (ahSys[SH_CURTHREAD]): inlined WinCE GetCurrentThreadId().
+			value = ::GetCurrentThreadId();
+			quietHotPath = true;
+		}
+		else if (accessOffset == 0x0C && accessSize == 4)
+		{
+			// KDataStruct + 0x0C (ahSys[SH_CURPROC]): inlined WinCE GetCurrentProcessId().
+			value = ::GetCurrentProcessId();
+			quietHotPath = true;
 		}
 		else
 		{
@@ -411,10 +425,14 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		}
 		WceA32SetReg(context, rd, value);
 
-		WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",
-			isByte ? L"LDRB" : (isHalf ? L"LDRH" : L"LDR"),
-			(unsigned)instructionAddress, (unsigned)faultAddress,
-			(unsigned)rd, (unsigned)value);
+		static LONG g_kdataLogCount = 0;
+		if (!quietHotPath || ::InterlockedIncrement(&g_kdataLogCount) <= 8)
+		{
+			WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",
+				isByte ? L"LDRB" : (isHalf ? L"LDRH" : L"LDR"),
+				(unsigned)instructionAddress, (unsigned)faultAddress,
+				(unsigned)rd, (unsigned)value);
+		}
 	}
 	else
 	{

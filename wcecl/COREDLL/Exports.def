@@ -705,7 +705,7 @@ EXPORTS
     _itoa @1025
     _itow @1026
     log10 = log10_wcecl @1034
-    longjmp @1036
+    longjmp = longjmp_wcecl @1036
     _ltow @1040
     malloc @1041
     _memccpy @1042
@@ -971,3 +971,174 @@ EXPORTS
     SetDIBitsToDevice = SetDIBitsToDevice_WCECL @1726
     SetStretchBltMode = SetStretchBltMode_WCECL @1825
     AlphaBlend = AlphaBlend_WCECL @1883
+
+    ; mfcce400.dll support: WinCE setjmp, IsBad*Ptr, CEDB stubs
+    setjmp = setjmp_wcecl @2054
+    IsBadCodePtr = IsBadCodePtr_WCECL @521
+    IsBadReadPtr = IsBadReadPtr_WCECL @522
+    IsBadWritePtr = IsBadWritePtr_WCECL @523
+    IsBadPtr = IsBadPtr_WCECL @601
+    CeOidGetInfo = CeOidGetInfo_WCECL @312
+    CeFindFirstDatabase = CeFindFirstDatabase_WCECL @313
+    CeFindNextDatabase = CeFindNextDatabase_WCECL @314
+    CeCreateDatabase = CeCreateDatabase_WCECL @315
+    CeSetDatabaseInfo = CeSetDatabaseInfo_WCECL @316
+    CeOpenDatabase = CeOpenDatabase_WCECL @317
+    CeDeleteDatabase = CeDeleteDatabase_WCECL @318
+    CeSeekDatabase = CeSeekDatabase_WCECL @319
+    CeDeleteRecord = CeDeleteRecord_WCECL @320
+    CeReadRecordProps = CeReadRecordProps_WCECL @321
+    CeWriteRecordProps = CeWriteRecordProps_WCECL @322
+    CeFindNextDatabaseEx = CeFindNextDatabaseEx_WCECL @1189
+    CeCreateDatabaseEx = CeCreateDatabaseEx_WCECL @1190
+    CeSetDatabaseInfoEx = CeSetDatabaseInfoEx_WCECL @1191
+    CeOpenDatabaseEx = CeOpenDatabaseEx_WCECL @1192
+    CeDeleteDatabaseEx = CeDeleteDatabaseEx_WCECL @1193
+    CeReadRecordPropsEx = CeReadRecordPropsEx_WCECL @1194
+    CeOidGetInfoEx = CeOidGetInfoEx_WCECL @1195
+    CeFindFirstDatabaseEx = CeFindFirstDatabaseEx_WCECL @1196
+    CeCreateDatabaseEx2 = CeCreateDatabaseEx2_WCECL @1468
+    CeOpenDatabaseEx2 = CeOpenDatabaseEx2_WCECL @1469
+    CeSeekDatabaseEx = CeSeekDatabaseEx_WCECL @1470
+    CeSetDatabaseInfoEx2 = CeSetDatabaseInfoEx2_WCECL @1471
+    CeOidGetInfoEx2 = CeOidGetInfoEx2_WCECL @1472
+
+    ; WinCE ole32.dll / OLEAUT32.dll support
+    IsAPIReady = IsAPIReady_WCECL @30
+    ExtractResource = ExtractResource_WCECL @573
+    SetKMode = SetKMode_WCECL @630
+    IsProcessDying = IsProcessDying_WCECL @1213
+    CeGetCurrentTrust = CeGetCurrentTrust_WCECL @1357
+
+    ; Phase F Tier 1: docviewer & Core Win32 / VFS / GDI / User / HAL
+    TranslateCharsetInfo = TranslateCharsetInfo_WCECL @1166
+    IsDBCSLeadByteEx = IsDBCSLeadByteEx_WCECL @192
+    KernelIoControl = KernelIoControl_WCECL @557
+    ExtEscape = ExtEscape_WCECL @1182
+    LoadLibraryExW = LoadLibraryExW_WCECL @1241
+    CopyFileExW = CopyFileExW_WCECL @1958
+    FindFirstChangeNotificationW = FindFirstChangeNotificationW_WCECL @1682
+    FindNextChangeNotification = FindNextChangeNotification_WCECL @1683
+    FindCloseChangeNotification = FindCloseChangeNotification_WCECL @1684
+    FlushViewOfFile = FlushViewOfFile_WCECL @551
+    RegFlushKey = RegFlushKey_WCECL @1152
+    RemoveFontResourceW = RemoveFontResourceW_WCECL @900
+    FreeLibraryAndExitThread = FreeLibraryAndExitThread_WCECL @1216
+    CeSafeCopyMemory = CeSafeCopyMemory_WCECL @2508
+    CeSetThreadPriority = CeSetThreadPriority_WCECL @621
+    CeGetThreadPriority = CeGetThreadPriority_WCECL @622
+    InSendMessage = InSendMessage_WCECL @1419
+    SendMessageTimeout = SendMessageTimeout_WCECL @1495
+    GetClipboardDataAlloc = GetClipboardDataAlloc_WCECL @681
+    waveOutGetErrorText = waveOutGetErrorText_WCECL @383
+    SHLoadIndirectString = SHLoadIndirectString_WCECL @1977
+    GetUserNameExW = GetUserNameExW_WCECL @1503
+    IsProcessorFeaturePresent = IsProcessorFeaturePresent_WCECL @1758
+    QueryInstructionSet = QueryInstructionSet_WCECL @1677
+    CeEventHasOccurred = CeEventHasOccurred_WCECL @479
+    CeLogData = CeLogData_WCECL @1451
+
+    ; Phase F Tier 1: Complete StrSafe (remaining 40 ordinals)
+    StringCbCopyW = StringCbCopyW_WCECL @1690
+    StringCbCatW = StringCbCatW_WCECL @1694
+    StringCchCatExW = StringCchCatExW_WCECL @1695
+    StringCbCatExW = StringCbCatExW_WCECL @1696
+    StringCbVPrintfW = StringCbVPrintfW_WCECL @1698
+    StringCbPrintfExW = StringCbPrintfExW_WCECL @1702
+    StringCchVPrintfExW = StringCchVPrintfExW_WCECL @1703
+    StringCbVPrintfExW = StringCbVPrintfExW_WCECL @1704
+    StringCchCopyA = StringCchCopyA_WCECL @1705
+    StringCbCopyA = StringCbCopyA_WCECL @1706
+    StringCchCopyExA = StringCchCopyExA_WCECL @1707
+    StringCbCopyExA = StringCbCopyExA_WCECL @1708
+    StringCchCatA = StringCchCatA_WCECL @1709
+    StringCbCatA = StringCbCatA_WCECL @1710
+    StringCchCatExA = StringCchCatExA_WCECL @1711
+    StringCbCatExA = StringCbCatExA_WCECL @1712
+    StringCchVPrintfA = StringCchVPrintfA_WCECL @1713
+    StringCbVPrintfA = StringCbVPrintfA_WCECL @1714
+    StringCchPrintfA = StringCchPrintfA_WCECL @1715
+    StringCbPrintfA = StringCbPrintfA_WCECL @1716
+    StringCchPrintfExA = StringCchPrintfExA_WCECL @1717
+    StringCbPrintfExA = StringCbPrintfExA_WCECL @1718
+    StringCchVPrintfExA = StringCchVPrintfExA_WCECL @1719
+    StringCbVPrintfExA = StringCbVPrintfExA_WCECL @1720
+    StringCbCopyNW = StringCbCopyNW_WCECL @1743
+    StringCchCatNW = StringCchCatNW_WCECL @1744
+    StringCbCatNW = StringCbCatNW_WCECL @1745
+    StringCchCatNExW = StringCchCatNExW_WCECL @1746
+    StringCbCatNExW = StringCbCatNExW_WCECL @1747
+    StringCbLengthW = StringCbLengthW_WCECL @1749
+    StringCchCopyNA = StringCchCopyNA_WCECL @1750
+    StringCbCopyNA = StringCbCopyNA_WCECL @1751
+    StringCchCatNA = StringCchCatNA_WCECL @1752
+    StringCbCatNA = StringCbCatNA_WCECL @1753
+    StringCchCatNExA = StringCchCatNExA_WCECL @1754
+    StringCbCatNExA = StringCbCatNExA_WCECL @1755
+    StringCchLengthA = StringCchLengthA_WCECL @1756
+    StringCbLengthA = StringCbLengthA_WCECL @1757
+    StringCchCopyNExW = StringCchCopyNExW_WCECL @1868
+    StringCbCopyNExW = StringCbCopyNExW_WCECL @1869
+
+    ; Phase F Tier 2: NLS / Locale / CRT / FP
+    SetTimeZoneInformation = SetTimeZoneInformation_WCECL @28
+    memchr = memchr_wcecl @31
+    IsValidCodePage = IsValidCodePage_WCECL @185
+    IsDBCSLeadByte = IsDBCSLeadByte_WCECL @191
+    EnumTimeFormatsW = EnumTimeFormatsW_WCECL @207
+    IsValidLocale = IsValidLocale_WCECL @209
+    EnumSystemLocalesW = EnumSystemLocalesW_WCECL @219
+    _clearfp = _clearfp_wcecl @1001
+    _controlfp = _controlfp_wcecl @1002
+    _HUGE = _HUGE_wcecl @1181 DATA
+    _isctype = _isctype_wcecl @1417
+    _atoi64 = _atoi64_wcecl @1418
+    SetUserDefaultLCID = SetUserDefaultLCID_WCECL @1795
+
+    ; Phase F Tier 3: CryptoAPI, Cred, MsgQueue, MD5, CEDB Vol (crypto_mq_wcecl.cpp)
+    CryptAcquireContextW = CryptAcquireContextW_WCECL @126
+    CryptReleaseContext = CryptReleaseContext_WCECL @127
+    CryptGenKey = CryptGenKey_WCECL @128
+    CryptDeriveKey = CryptDeriveKey_WCECL @129
+    CryptDestroyKey = CryptDestroyKey_WCECL @130
+    CryptSetKeyParam = CryptSetKeyParam_WCECL @131
+    CryptGetKeyParam = CryptGetKeyParam_WCECL @132
+    CryptExportKey = CryptExportKey_WCECL @133
+    CryptImportKey = CryptImportKey_WCECL @134
+    CryptEncrypt = CryptEncrypt_WCECL @135
+    CryptDecrypt = CryptDecrypt_WCECL @136
+    CryptCreateHash = CryptCreateHash_WCECL @137
+    CryptHashSessionKey = CryptHashSessionKey_WCECL @138
+    CryptHashData = CryptHashData_WCECL @139
+    CryptDestroyHash = CryptDestroyHash_WCECL @140
+    CryptSignHashW = CryptSignHashW_WCECL @141
+    CryptVerifySignatureW = CryptVerifySignatureW_WCECL @142
+    CryptGenRandom = CryptGenRandom_WCECL @143
+    CryptGetUserKey = CryptGetUserKey_WCECL @144
+    CryptSetProviderW = CryptSetProviderW_WCECL @145
+    CryptGetHashParam = CryptGetHashParam_WCECL @146
+    CryptSetHashParam = CryptSetHashParam_WCECL @147
+    CryptGetProvParam = CryptGetProvParam_WCECL @148
+    CryptSetProvParam = CryptSetProvParam_WCECL @149
+    CryptSetProviderExW = CryptSetProviderExW_WCECL @150
+    CryptGetDefaultProviderW = CryptGetDefaultProviderW_WCECL @151
+    CryptEnumProviderTypesW = CryptEnumProviderTypesW_WCECL @152
+    CryptEnumProvidersW = CryptEnumProvidersW_WCECL @153
+    CryptContextAddRef = CryptContextAddRef_WCECL @154
+    CeMountDBVol = CeMountDBVol_WCECL @1164
+    CeUnmountDBVol = CeUnmountDBVol_WCECL @1197
+    CeFlushDBVol = CeFlushDBVol_WCECL @1217
+    CreateMsgQueue = CreateMsgQueue_WCECL @1529
+    ReadMsgQueue = ReadMsgQueue_WCECL @1530
+    WriteMsgQueue = WriteMsgQueue_WCECL @1531
+    GetMsgQueueInfo = GetMsgQueueInfo_WCECL @1532
+    CloseMsgQueue = CloseMsgQueue_WCECL @1533
+    SleepTillTick = SleepTillTick_WCECL @1534
+    OpenMsgQueue = OpenMsgQueue_WCECL @1536
+    MD5Init = MD5Init_WCECL @1792
+    MD5Update = MD5Update_WCECL @1793
+    MD5Final = MD5Final_WCECL @1794
+    CredWrite = CredWrite_WCECL @1878
+    CredRead = CredRead_WCECL @1879
+    CredDelete = CredDelete_WCECL @1881
+    CredFree = CredFree_WCECL @1882

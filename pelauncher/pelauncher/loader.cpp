@@ -2,6 +2,7 @@
 #include <vector>
 #include <string>
 #include <set>
+#include <map>
 #include <utility>
 #include <limits>
 #include <stdio.h>
@@ -590,14 +591,56 @@ static VOID LogDebugThreadContext(HWND hDlg, HANDLE hProcess, DWORD ThreadId)
         {
             Logf(hDlg, L"  code @0x%08X: ReadProcessMemory failed: %u",
                 (unsigned)pc, GetLastError());
+#if defined(EnvARM)
+            const ULONG_PTR lrAddr = (ULONG_PTR)(dbgCtx.Lr & ~1u);
+            if (hProcess && lrAddr >= 16)
+            {
+                BYTE lrCode[24] = { 0 };
+                SIZE_T lrRead = 0;
+                if (ReadProcessMemory(hProcess, (LPCVOID)(lrAddr - 16), lrCode, sizeof(lrCode), &lrRead) && lrRead)
+                {
+                    WCHAR hex[24 * 3 + 1] = { 0 };
+                    for (SIZE_T i = 0; i < lrRead; ++i)
+                        swprintf_s(hex + i * 3, _countof(hex) - i * 3, L"%02X ", lrCode[i]);
+                    Logf(hDlg, L"  caller code @LR-16 (0x%08X, %u bytes): %s",
+                        (unsigned)(lrAddr - 16), (unsigned)lrRead, hex);
+
+                    // If instruction at LR-4 is A32 BL (cond 1011 imm24), also inspect its target!
+                    if (lrRead >= 16)
+                    {
+                        DWORD callInsn = 0;
+                        memcpy(&callInsn, lrCode + 12, sizeof(DWORD));
+                        if ((callInsn & 0x0F000000u) == 0x0B000000u)
+                        {
+                            INT32 imm24 = static_cast<INT32>(callInsn & 0x00FFFFFFu);
+                            if (imm24 & 0x00800000)
+                                imm24 |= static_cast<INT32>(0xFF000000u);
+                            ULONG_PTR targetAddr = (lrAddr - 4) + 8 + static_cast<ULONG_PTR>(static_cast<LONG_PTR>(imm24) << 2);
+                            BYTE tgtCode[24] = { 0 };
+                            SIZE_T tgtRead = 0;
+                            if (ReadProcessMemory(hProcess, (LPCVOID)targetAddr, tgtCode, sizeof(tgtCode), &tgtRead) && tgtRead)
+                            {
+                                WCHAR thex[24 * 3 + 1] = { 0 };
+                                for (SIZE_T i = 0; i < tgtRead; ++i)
+                                    swprintf_s(thex + i * 3, _countof(thex) - i * 3, L"%02X ", tgtCode[i]);
+                                Logf(hDlg, L"  BL target @0x%08X (%u bytes): %s",
+                                    (unsigned)targetAddr, (unsigned)tgtRead, thex);
+                            }
+                        }
+                    }
+                }
+            }
+#endif
         }
     }
 
     CloseHandle(hThread);
 }
 
-static VOID LogDebugImagePath(HWND hDlg, HANDLE hFile)
+static VOID LogDebugImagePath(HWND hDlg, HANDLE hFile, std::wstring* outPath = NULL)
 {
+    if (outPath)
+        outPath->clear();
     if (!hFile)
     {
         Logf(hDlg, L"  path: <unavailable>");
@@ -607,10 +650,443 @@ static VOID LogDebugImagePath(HWND hDlg, HANDLE hFile)
     WCHAR path[MAX_PATH] = { };
     DWORD len = GetFinalPathNameByHandleW(hFile, path, _countof(path), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
     if (len > 0 && len < _countof(path))
+    {
+        if (outPath)
+            outPath->assign(path, len);
         Logf(hDlg, L"  path: %s", path);
+    }
     else
+    {
         Logf(hDlg, L"  path: <GetFinalPathNameByHandleW failed: %u>", GetLastError());
+    }
 }
+
+namespace {
+
+struct DiagExportSet
+{
+    std::wstring path;
+    std::set<DWORD> ordinals;
+    std::set<std::string> names;
+};
+
+static std::wstring DiagToLowerW(const std::wstring& s)
+{
+    std::wstring out = s;
+    for (WCHAR& c : out)
+        c = static_cast<WCHAR>(towlower(c));
+    return out;
+}
+
+static std::wstring DiagBaseNameW(const std::wstring& s)
+{
+    size_t pos = s.find_last_of(L"\\/");
+    return (pos == std::wstring::npos) ? s : s.substr(pos + 1);
+}
+
+static bool DiagReadFileBytes(const std::wstring& path, std::vector<BYTE>& outBuf)
+{
+    outBuf.clear();
+    if (path.empty())
+        return false;
+    HANDLE hf = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hf == INVALID_HANDLE_VALUE)
+        return false;
+    LARGE_INTEGER sz = {};
+    if (!GetFileSizeEx(hf, &sz) || sz.QuadPart < 0x100 || sz.QuadPart > 64 * 1024 * 1024)
+    {
+        CloseHandle(hf);
+        return false;
+    }
+    outBuf.resize(static_cast<size_t>(sz.QuadPart));
+    DWORD br = 0;
+    BOOL ok = ReadFile(hf, outBuf.data(), static_cast<DWORD>(outBuf.size()), &br, NULL) && br == outBuf.size();
+    CloseHandle(hf);
+    return ok != FALSE;
+}
+
+static bool DiagRvaToOff(const IMAGE_SECTION_HEADER* secs, WORD numSecs, DWORD rva, size_t fileLen, size_t* outOff)
+{
+    for (WORD i = 0; i < numSecs; ++i)
+    {
+        DWORD va = secs[i].VirtualAddress;
+        DWORD span = secs[i].Misc.VirtualSize > secs[i].SizeOfRawData
+            ? secs[i].Misc.VirtualSize : secs[i].SizeOfRawData;
+        if (rva >= va && rva < va + span)
+        {
+            size_t off = static_cast<size_t>(secs[i].PointerToRawData) + (rva - va);
+            if (off < fileLen)
+            {
+                *outOff = off;
+                return true;
+            }
+            return false;
+        }
+    }
+    return false;
+}
+
+static bool DiagReadCString(const std::vector<BYTE>& buf, size_t off, std::string& out)
+{
+    out.clear();
+    if (off >= buf.size())
+        return false;
+    size_t maxLen = buf.size() - off;
+    if (maxLen > 256)
+        maxLen = 256;
+    for (size_t i = 0; i < maxLen; ++i)
+    {
+        char c = static_cast<char>(buf[off + i]);
+        if (c == '\0')
+            return !out.empty();
+        out.push_back(c);
+    }
+    return false;
+}
+
+static bool DiagParsePe32Exports(const std::wstring& path, DiagExportSet& out)
+{
+    std::vector<BYTE> buf;
+    if (!DiagReadFileBytes(path, buf))
+        return false;
+    if (buf.size() < sizeof(IMAGE_DOS_HEADER))
+        return false;
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(buf.data());
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+        static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS32) > buf.size())
+        return false;
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+        return false;
+    const WORD numSecs = nt->FileHeader.NumberOfSections;
+    const size_t secOff = static_cast<size_t>(dos->e_lfanew) + FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+    if (secOff + static_cast<size_t>(numSecs) * sizeof(IMAGE_SECTION_HEADER) > buf.size())
+        return false;
+    const auto* secs = reinterpret_cast<const IMAGE_SECTION_HEADER*>(buf.data() + secOff);
+
+    out.path = path;
+    const DWORD expRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+    const DWORD expSz = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
+    if (!expRva || !expSz)
+        return true;
+
+    size_t expOff = 0;
+    if (!DiagRvaToOff(secs, numSecs, expRva, buf.size(), &expOff) || expOff + sizeof(IMAGE_EXPORT_DIRECTORY) > buf.size())
+        return true;
+
+    const auto* exp = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(buf.data() + expOff);
+    size_t funcsOff = 0;
+    if (exp->AddressOfFunctions && DiagRvaToOff(secs, numSecs, exp->AddressOfFunctions, buf.size(), &funcsOff))
+    {
+        for (DWORD i = 0; i < exp->NumberOfFunctions && i < 65536; ++i)
+        {
+            if (funcsOff + (i + 1) * sizeof(DWORD) > buf.size())
+                break;
+            DWORD fnRva = 0;
+            memcpy(&fnRva, buf.data() + funcsOff + i * sizeof(DWORD), sizeof(DWORD));
+            if (fnRva != 0)
+                out.ordinals.insert(exp->Base + i);
+        }
+    }
+    size_t namesOff = 0;
+    if (exp->AddressOfNames && DiagRvaToOff(secs, numSecs, exp->AddressOfNames, buf.size(), &namesOff))
+    {
+        for (DWORD i = 0; i < exp->NumberOfNames && i < 65536; ++i)
+        {
+            if (namesOff + (i + 1) * sizeof(DWORD) > buf.size())
+                break;
+            DWORD nameRva = 0;
+            memcpy(&nameRva, buf.data() + namesOff + i * sizeof(DWORD), sizeof(DWORD));
+            size_t nOff = 0;
+            std::string name;
+            if (nameRva && DiagRvaToOff(secs, numSecs, nameRva, buf.size(), &nOff) && DiagReadCString(buf, nOff, name))
+                out.names.insert(name);
+        }
+    }
+    return true;
+}
+
+static bool DiagIsWindowsSystemPath(const std::wstring& path)
+{
+    std::wstring low = DiagToLowerW(path);
+    return (low.find(L"\\windows\\sysarm32\\") != std::wstring::npos ||
+            low.find(L"\\windows\\system32\\") != std::wstring::npos ||
+            low.find(L"\\windows\\winsxs\\") != std::wstring::npos);
+}
+
+static void DiagnoseMissingImports(
+    HWND hDlg,
+    LPCWSTR targetFilePath,
+    const std::map<LPVOID, std::wstring>& loadedDlls,
+    std::set<std::wstring>& reportedKeys)
+{
+    std::map<std::wstring, DiagExportSet> exportsByDll;
+    for (const auto& kv : loadedDlls)
+    {
+        if (kv.second.empty())
+            continue;
+        std::wstring key = DiagToLowerW(DiagBaseNameW(kv.second));
+        if (exportsByDll.find(key) == exportsByDll.end())
+        {
+            DiagExportSet es;
+            if (DiagParsePe32Exports(kv.second, es))
+                exportsByDll.emplace(key, std::move(es));
+        }
+    }
+
+    std::vector<std::wstring> modulesToCheck;
+    if (targetFilePath && targetFilePath[0])
+        modulesToCheck.push_back(targetFilePath);
+    for (const auto& kv : loadedDlls)
+    {
+        if (!kv.second.empty() && !DiagIsWindowsSystemPath(kv.second))
+            modulesToCheck.push_back(kv.second);
+    }
+
+    int reportedNow = 0;
+    for (const auto& modPath : modulesToCheck)
+    {
+        std::vector<BYTE> buf;
+        if (!DiagReadFileBytes(modPath, buf))
+            continue;
+        if (buf.size() < sizeof(IMAGE_DOS_HEADER))
+            continue;
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(buf.data());
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+            static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS32) > buf.size())
+            continue;
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+        if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+            continue;
+        const WORD numSecs = nt->FileHeader.NumberOfSections;
+        const size_t secOff = static_cast<size_t>(dos->e_lfanew) + FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+        if (secOff + static_cast<size_t>(numSecs) * sizeof(IMAGE_SECTION_HEADER) > buf.size())
+            continue;
+        const auto* secs = reinterpret_cast<const IMAGE_SECTION_HEADER*>(buf.data() + secOff);
+
+        const DWORD impRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+        if (!impRva)
+            continue;
+        size_t impOff = 0;
+        if (!DiagRvaToOff(secs, numSecs, impRva, buf.size(), &impOff))
+            continue;
+
+        std::wstring modBase = DiagBaseNameW(modPath);
+        for (size_t d = 0; d < 128; ++d)
+        {
+            if (impOff + (d + 1) * sizeof(IMAGE_IMPORT_DESCRIPTOR) > buf.size())
+                break;
+            IMAGE_IMPORT_DESCRIPTOR desc = {};
+            memcpy(&desc, buf.data() + impOff + d * sizeof(desc), sizeof(desc));
+            if (desc.OriginalFirstThunk == 0 && desc.Name == 0 && desc.FirstThunk == 0)
+                break;
+            size_t nameOff = 0;
+            std::string dllA;
+            if (!desc.Name || !DiagRvaToOff(secs, numSecs, desc.Name, buf.size(), &nameOff) ||
+                !DiagReadCString(buf, nameOff, dllA))
+                continue;
+            std::wstring dllW;
+            for (char c : dllA)
+                dllW.push_back(static_cast<WCHAR>(static_cast<unsigned char>(c)));
+            std::wstring dllKey = DiagToLowerW(dllW);
+            auto expIt = exportsByDll.find(dllKey);
+            if (expIt == exportsByDll.end())
+                continue;
+
+            DWORD thunkRva = desc.OriginalFirstThunk ? desc.OriginalFirstThunk : desc.FirstThunk;
+            size_t thunkOff = 0;
+            if (!thunkRva || !DiagRvaToOff(secs, numSecs, thunkRva, buf.size(), &thunkOff))
+                continue;
+
+            for (size_t t = 0; t < 4096; ++t)
+            {
+                if (thunkOff + (t + 1) * sizeof(DWORD) > buf.size())
+                    break;
+                DWORD tv = 0;
+                memcpy(&tv, buf.data() + thunkOff + t * sizeof(DWORD), sizeof(DWORD));
+                if (tv == 0)
+                    break;
+                if (tv & IMAGE_ORDINAL_FLAG32)
+                {
+                    DWORD ord = tv & 0xFFFFu;
+                    if (expIt->second.ordinals.find(ord) == expIt->second.ordinals.end())
+                    {
+                        WCHAR keyBuf[512] = {};
+                        swprintf_s(keyBuf, _countof(keyBuf), L"%s->%s@%u", modBase.c_str(), dllW.c_str(), (unsigned)ord);
+                        if (reportedKeys.insert(keyBuf).second)
+                        {
+                            Logf(hDlg, L"  [MISSING IMPORT] %s -> %s @%u (loaded: %s)",
+                                modBase.c_str(), dllW.c_str(), (unsigned)ord, expIt->second.path.c_str());
+                            reportedNow++;
+                        }
+                    }
+                }
+                else
+                {
+                    size_t ibnOff = 0;
+                    std::string fnA;
+                    if (DiagRvaToOff(secs, numSecs, tv + 2u, buf.size(), &ibnOff) &&
+                        DiagReadCString(buf, ibnOff, fnA))
+                    {
+                        if (expIt->second.names.find(fnA) == expIt->second.names.end())
+                        {
+                            std::wstring fnW;
+                            for (char c : fnA)
+                                fnW.push_back(static_cast<WCHAR>(static_cast<unsigned char>(c)));
+                            WCHAR keyBuf[512] = {};
+                            swprintf_s(keyBuf, _countof(keyBuf), L"%s->%s!%s", modBase.c_str(), dllW.c_str(), fnW.c_str());
+                            if (reportedKeys.insert(keyBuf).second)
+                            {
+                                Logf(hDlg, L"  [MISSING IMPORT] %s -> %s!%s (loaded: %s)",
+                                    modBase.c_str(), dllW.c_str(), fnW.c_str(), expIt->second.path.c_str());
+                                reportedNow++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (reportedNow == 0)
+        Logf(hDlg, L"  [MISSING IMPORT] (no additional unresolved static imports found in currently loaded modules)");
+}
+
+static void DiagnoseNullCallTarget(
+    HWND hDlg,
+    HANDLE hProcess,
+    ULONG_PTR lrAddr,
+    const std::map<LPVOID, std::wstring>& loadedDlls)
+{
+    // Find which loaded DLL contains lrAddr (highest base <= lrAddr within 64MB).
+    ULONG_PTR modBase = 0;
+    std::wstring modPath;
+    for (const auto& kv : loadedDlls)
+    {
+        ULONG_PTR b = reinterpret_cast<ULONG_PTR>(kv.first);
+        if (b <= lrAddr && (lrAddr - b) < 0x04000000u && b >= modBase)
+        {
+            modBase = b;
+            modPath = kv.second;
+        }
+    }
+    if (!modPath.empty())
+    {
+        Logf(hDlg, L"  [NULL CALL] LR=0x%08X is in %s + 0x%X",
+            (unsigned)lrAddr, DiagBaseNameW(modPath).c_str(), (unsigned)(lrAddr - modBase));
+    }
+
+    if (lrAddr < 4)
+        return;
+    DWORD callInsn = 0;
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(hProcess, (LPCVOID)(lrAddr - 4), &callInsn, sizeof(callInsn), &got) || got != 4)
+        return;
+    if ((callInsn & 0x0F000000u) != 0x0B000000u)
+        return;
+
+    INT32 imm24 = static_cast<INT32>(callInsn & 0x00FFFFFFu);
+    if (imm24 & 0x00800000)
+        imm24 |= static_cast<INT32>(0xFF000000u);
+    ULONG_PTR targetAddr = (lrAddr - 4) + 8 + static_cast<ULONG_PTR>(static_cast<LONG_PTR>(imm24) << 2);
+
+    DWORD words[6] = {};
+    SIZE_T wGot = 0;
+    if (!ReadProcessMemory(hProcess, (LPCVOID)targetAddr, words, sizeof(words), &wGot) || wGot < 12)
+        return;
+
+    // Detect WinCE/MSVC ARM IAT thunk:
+    //   ldr r12, [pc, #0]  (0xE59FC000)
+    //   ldr pc, [r12]      (0xE59CF000)
+    //   .long iatSlotVA
+    // or ldr r12, [pc, #imm] followed by ldr pc, [r12]
+    ULONG_PTR slotVa = 0;
+    if ((words[0] & 0xFFFFF000u) == 0xE59FC000u && words[1] == 0xE59CF000u)
+    {
+        DWORD imm12 = words[0] & 0xFFFu;
+        ULONG_PTR litAddr = targetAddr + 8 + imm12;
+        DWORD v = 0;
+        SIZE_T vg = 0;
+        if (ReadProcessMemory(hProcess, (LPCVOID)litAddr, &v, sizeof(v), &vg) && vg == 4)
+            slotVa = v;
+    }
+    if (!slotVa)
+        return;
+
+    DWORD slotVal = 0;
+    SIZE_T svGot = 0;
+    ReadProcessMemory(hProcess, (LPCVOID)slotVa, &slotVal, sizeof(slotVal), &svGot);
+    Logf(hDlg, L"  [NULL CALL] Thunk @0x%08X -> slot VA=0x%08X (RVA=0x%X, value=0x%08X)",
+        (unsigned)targetAddr, (unsigned)slotVa,
+        modBase ? (unsigned)(slotVa - modBase) : 0u, (unsigned)slotVal);
+
+    if (!modBase || modPath.empty() || slotVa < modBase)
+        return;
+    const DWORD slotRva = static_cast<DWORD>(slotVa - modBase);
+
+    std::vector<BYTE> buf;
+    if (!DiagReadFileBytes(modPath, buf) || buf.size() < sizeof(IMAGE_DOS_HEADER))
+        return;
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(buf.data());
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+        static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS32) > buf.size())
+        return;
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+    const WORD numSecs = nt->FileHeader.NumberOfSections;
+    const size_t secOff = static_cast<size_t>(dos->e_lfanew) + FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+    if (secOff + static_cast<size_t>(numSecs) * sizeof(IMAGE_SECTION_HEADER) > buf.size())
+        return;
+    const auto* secs = reinterpret_cast<const IMAGE_SECTION_HEADER*>(buf.data() + secOff);
+
+    const DWORD impRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+    size_t impOff = 0;
+    if (impRva && DiagRvaToOff(secs, numSecs, impRva, buf.size(), &impOff))
+    {
+        for (size_t d = 0; d < 128; ++d)
+        {
+            if (impOff + (d + 1) * sizeof(IMAGE_IMPORT_DESCRIPTOR) > buf.size())
+                break;
+            IMAGE_IMPORT_DESCRIPTOR desc = {};
+            memcpy(&desc, buf.data() + impOff + d * sizeof(desc), sizeof(desc));
+            if (desc.OriginalFirstThunk == 0 && desc.Name == 0 && desc.FirstThunk == 0)
+                break;
+            if (desc.FirstThunk && slotRva >= desc.FirstThunk && ((slotRva - desc.FirstThunk) & 3u) == 0)
+            {
+                DWORD idx = (slotRva - desc.FirstThunk) / 4u;
+                DWORD iltRva = desc.OriginalFirstThunk ? desc.OriginalFirstThunk : desc.FirstThunk;
+                size_t iltOff = 0, nameOff = 0;
+                std::string dllA;
+                if (DiagRvaToOff(secs, numSecs, iltRva, buf.size(), &iltOff) &&
+                    iltOff + (idx + 1) * 4 <= buf.size() &&
+                    desc.Name && DiagRvaToOff(secs, numSecs, desc.Name, buf.size(), &nameOff) &&
+                    DiagReadCString(buf, nameOff, dllA))
+                {
+                    DWORD tv = 0;
+                    memcpy(&tv, buf.data() + iltOff + idx * 4, sizeof(DWORD));
+                    if (tv & IMAGE_ORDINAL_FLAG32)
+                    {
+                        Logf(hDlg, L"  [NULL CALL] IAT slot maps to IMPORT: %hs @%u", dllA.c_str(), (unsigned)(tv & 0xFFFFu));
+                        return;
+                    }
+                    else if (tv)
+                    {
+                        size_t ibnOff = 0;
+                        std::string fnA;
+                        if (DiagRvaToOff(secs, numSecs, tv + 2u, buf.size(), &ibnOff) &&
+                            DiagReadCString(buf, ibnOff, fnA))
+                        {
+                            Logf(hDlg, L"  [NULL CALL] IAT slot maps to IMPORT: %hs!%hs", dllA.c_str(), fnA.c_str());
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Logf(hDlg, L"  [NULL CALL] slot RVA=0x%X is NOT a static IAT entry (likely runtime/delay-load/vtable pointer)", (unsigned)slotRva);
+}
+
+} // anonymous namespace
 
 static VOID LogDebugStringEvent(HWND hDlg, HANDLE hProcess, DWORD threadId,
     const OUTPUT_DEBUG_STRING_INFO* info)
@@ -679,9 +1155,11 @@ static VOID LogDebugStringEvent(HWND hDlg, HANDLE hProcess, DWORD threadId,
 
 // Child debug-event trace used by --debug. This must only be called after
 // ResumeThread so the initial breakpoint and loader activity are observed.
-static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess)
+static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, LPCWSTR targetFilePath)
 {
     Logf(hDlg, L"Debug trace: waiting for events (initial breakpoint is continued with DBG_CONTINUE)");
+    std::map<LPVOID, std::wstring> loadedDlls;
+    std::set<std::wstring> reportedMissing;
 
     for (;;)
     {
@@ -715,17 +1193,23 @@ static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess)
             break;
 
         case LOAD_DLL_DEBUG_EVENT:
+        {
             Logf(hDlg, L"DEBUG LOAD_DLL: tid=%u base=0x%p",
                 (unsigned)de.dwThreadId, de.u.LoadDll.lpBaseOfDll);
-            LogDebugImagePath(hDlg, de.u.LoadDll.hFile);
+            std::wstring dllPath;
+            LogDebugImagePath(hDlg, de.u.LoadDll.hFile, &dllPath);
+            if (!dllPath.empty())
+                loadedDlls[de.u.LoadDll.lpBaseOfDll] = std::move(dllPath);
             if (de.u.LoadDll.hFile)
                 CloseHandle(de.u.LoadDll.hFile);
             continueStatus = DBG_CONTINUE;
             break;
+        }
 
         case UNLOAD_DLL_DEBUG_EVENT:
             Logf(hDlg, L"DEBUG UNLOAD_DLL: tid=%u base=0x%p",
                 (unsigned)de.dwThreadId, de.u.UnloadDll.lpBaseOfDll);
+            loadedDlls.erase(de.u.UnloadDll.lpBaseOfDll);
             continueStatus = DBG_CONTINUE;
             break;
 
@@ -744,6 +1228,25 @@ static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess)
                 Logf(hDlg, L"  AccessViolation: %s address=0x%p",
                     AccessOperationName(er->ExceptionInformation[0]),
                     (void*)(ULONG_PTR)er->ExceptionInformation[1]);
+#if defined(EnvARM)
+                if (er->ExceptionInformation[0] == 8 && er->ExceptionInformation[1] == 0 && info->dwFirstChance)
+                {
+                    HANDLE hTh = OpenThread(THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, de.dwThreadId);
+                    if (hTh)
+                    {
+                        CONTEXT c = {};
+                        c.ContextFlags = CONTEXT_CONTROL;
+                        if (GetThreadContext(hTh, &c))
+                            DiagnoseNullCallTarget(hDlg, hProcess, (ULONG_PTR)(c.Lr & ~1u), loadedDlls);
+                        CloseHandle(hTh);
+                    }
+                }
+#endif
+            }
+
+            if (er->ExceptionCode == 0xC0000138 || er->ExceptionCode == 0xC0000139)
+            {
+                DiagnoseMissingImports(hDlg, targetFilePath, loadedDlls, reportedMissing);
             }
 
             LogDebugThreadContext(hDlg, hProcess, de.dwThreadId);
@@ -2510,7 +3013,7 @@ int RunPortableExecutable(HWND hDlg)
     Logf(hDlg, L"ResumeThread: previous suspend count=%u", (unsigned)suspendCount);
 
     if (DebugTraceChild)
-        TraceChildDebugEvents(hDlg, process_info.hProcess);
+        TraceChildDebugEvents(hDlg, process_info.hProcess, FilePath);
 
     // In console mode there is no checkbox, so always wait for the child.
     BOOL waitForExit = hDlg

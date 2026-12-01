@@ -103,6 +103,8 @@ BOOL WINAPI WriteFile_WCECL(
 	return result;
 }
 
+extern "C" BOOL WceMsgQueueCloseIfOwned(HANDLE h);
+
 BOOL WINAPI CloseHandle_WCECL(
 	HANDLE hObject)
 {
@@ -111,6 +113,8 @@ BOOL WINAPI CloseHandle_WCECL(
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
 	}
+	if (WceMsgQueueCloseIfOwned(hObject))
+		return TRUE;
 	auto result = ::CloseHandle(hObject);
 	return result;
 }
@@ -1017,7 +1021,17 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 	// WinCE frequently resolves DLL exports by ordinal via MAKEINTRESOURCEW(ord).
 	if (IS_INTRESOURCE(lpProcName))
 	{
-		return ::GetProcAddress(hModule, reinterpret_cast<LPCSTR>(lpProcName));
+		FARPROC fp = ::GetProcAddress(hModule, reinterpret_cast<LPCSTR>(lpProcName));
+		if (!fp)
+		{
+			WCHAR modName[MAX_PATH] = {};
+			if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
+			WCHAR msg[384] = {};
+			swprintf_s(msg, _countof(msg), L"[WCE-GPA] NULL mod='%s' @%u\n",
+				modName, static_cast<unsigned>(reinterpret_cast<ULONG_PTR>(lpProcName) & 0xFFFFu));
+			::OutputDebugStringW(msg);
+		}
+		return fp;
 	}
 
 	int needed = ::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, NULL, 0, NULL, NULL);
@@ -1025,7 +1039,16 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 		return NULL;
 	std::string narrow(static_cast<size_t>(needed), '\0');
 	::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, &narrow[0], needed, NULL, NULL);
-	return ::GetProcAddress(hModule, narrow.c_str());
+	FARPROC fp = ::GetProcAddress(hModule, narrow.c_str());
+	if (!fp)
+	{
+		WCHAR modName[MAX_PATH] = {};
+		if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
+		WCHAR msg[384] = {};
+		swprintf_s(msg, _countof(msg), L"[WCE-GPA] NULL mod='%s' proc='%s'\n", modName, lpProcName);
+		::OutputDebugStringW(msg);
+	}
+	return fp;
 }
 
 BOOL WINAPI DeviceIoControl_WCECL(
@@ -1188,6 +1211,93 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 			hMod = ::LoadLibraryW(lpLibFileName + 9);
 		}
 	}
+	if (!hMod)
+	{
+		WCHAR msg[384] = {};
+		swprintf_s(msg, _countof(msg), L"[WCE-LL] NULL lib='%s' err=%u\n",
+			lpLibFileName, static_cast<unsigned>(::GetLastError()));
+		::OutputDebugStringW(msg);
+	}
+	return hMod;
+}
+
+extern "C" HMODULE WINAPI LoadLibraryExW_WCECL(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags)
+{
+	if (!lpLibFileName || !lpLibFileName[0])
+		return NULL;
+
+	const DWORD kDataFlags = LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE;
+	const bool isDataLoad = (dwFlags & kDataFlags) != 0;
+	const bool isBareName = (wcspbrk(lpLibFileName, L"\\/:") == NULL);
+
+	if (isDataLoad)
+	{
+		std::wstring resolved = WceResolveExistingFile(lpLibFileName, L".dll");
+		HMODULE hMod = NULL;
+		if (!resolved.empty())
+			hMod = ::LoadLibraryExW(resolved.c_str(), hFile, dwFlags);
+		if (!hMod && !isBareName)
+		{
+			std::wstring translated = WceTranslatePath(lpLibFileName);
+			if (!translated.empty() && translated != resolved)
+				hMod = ::LoadLibraryExW(translated.c_str(), hFile, dwFlags);
+		}
+		if (!hMod && isBareName)
+			hMod = ::LoadLibraryExW(lpLibFileName, hFile, dwFlags);
+		// If LOAD_LIBRARY_AS_IMAGE_RESOURCE failed on a raw WinCE PE, retry as pure datafile.
+		if (!hMod && (dwFlags & LOAD_LIBRARY_AS_IMAGE_RESOURCE) != 0 && !resolved.empty())
+			hMod = ::LoadLibraryExW(resolved.c_str(), hFile, (dwFlags & ~LOAD_LIBRARY_AS_IMAGE_RESOURCE) | LOAD_LIBRARY_AS_DATAFILE);
+		return hMod;
+	}
+
+	// Executable DLL load: apply the same built-in shim guard and WinCE PE shadow patcher as LoadLibraryW.
+	if (WceIsBuiltInShimDll(lpLibFileName))
+	{
+		LPCWSTR slash1 = wcsrchr(lpLibFileName, L'\\');
+		LPCWSTR slash2 = wcsrchr(lpLibFileName, L'/');
+		LPCWSTR base = lpLibFileName;
+		if (slash1 && slash1 + 1 > base) base = slash1 + 1;
+		if (slash2 && slash2 + 1 > base) base = slash2 + 1;
+		return ::LoadLibraryExW(base, hFile, dwFlags);
+	}
+
+	std::wstring resolved = WceResolveExistingFile(lpLibFileName, L".dll");
+	if (!resolved.empty() && WceIsWinCePeFile(resolved.c_str()))
+	{
+		std::wstring shadowPath;
+		if (WcePatchWinCeDllToCache(resolved.c_str(), shadowPath))
+		{
+			HMODULE hMod = ::LoadLibraryExW(shadowPath.c_str(), hFile, dwFlags | LOAD_WITH_ALTERED_SEARCH_PATH);
+			if (!hMod)
+				hMod = ::LoadLibraryExW(shadowPath.c_str(), hFile, dwFlags);
+			if (hMod)
+			{
+				WceRegisterLoadedWinCeDll(hMod, resolved);
+				return hMod;
+			}
+		}
+	}
+
+	if (isBareName)
+	{
+		HMODULE hMod = ::LoadLibraryExW(lpLibFileName, hFile, dwFlags);
+		if (!hMod && !resolved.empty())
+			hMod = ::LoadLibraryExW(resolved.c_str(), hFile, dwFlags);
+		return hMod;
+	}
+
+	std::wstring translated = WceTranslatePath(lpLibFileName);
+	HMODULE hMod = ::LoadLibraryExW(translated.empty() ? lpLibFileName : translated.c_str(), hFile, dwFlags);
+	if (!hMod && !resolved.empty() && resolved != translated)
+		hMod = ::LoadLibraryExW(resolved.c_str(), hFile, dwFlags);
+	if (!hMod)
+	{
+		if ((_wcsnicmp(lpLibFileName, L"\\Windows\\", 9) == 0 || _wcsnicmp(lpLibFileName, L"/Windows/", 9) == 0) &&
+			wcspbrk(lpLibFileName + 9, L"\\/:") == NULL && lpLibFileName[9] != L'\0')
+		{
+			hMod = ::LoadLibraryExW(lpLibFileName + 9, hFile, dwFlags);
+		}
+	}
 	return hMod;
 }
 
@@ -1208,24 +1318,92 @@ ATOM WINAPI GlobalAddAtomW_WCECL(LPCWSTR lpString)
 	return GlobalAddAtomW(lpString);
 }
 
+// WinCE ARM sizeof(CRITICAL_SECTION) is 20 bytes (5 DWORDs), whereas desktop ARMNT
+// RTL_CRITICAL_SECTION is 24 bytes (6 DWORDs). Forwarding directly to desktop
+// InitializeCriticalSection overflows 4 bytes past the end of every WinCE CRITICAL_SECTION,
+// corrupting adjacent elements in arrays like mfcce400.dll's _afxCriticalSection[] and
+// adjacent heap/struct fields. Implement a self-contained 20-byte recursive critical section
+// backed by a 4-byte SRWLOCK (zero heap allocation, full A32/ARMNT thread safety).
+struct WceCriticalSection
+{
+	SRWLOCK       lock;           // +0x00 (4 bytes)
+	volatile LONG ownerTid;       // +0x04 (4 bytes)
+	LONG          recursionCount; // +0x08 (4 bytes)
+	DWORD         magic;          // +0x0C (4 bytes)
+	DWORD         reserved;       // +0x10 (4 bytes)
+};
+static_assert(sizeof(WceCriticalSection) == 20, "WinCE CRITICAL_SECTION must be 20 bytes");
+
+void WINAPI InitializeCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
+{
+	if (!pCriticalSection)
+		return;
+	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	::InitializeSRWLock(&wcs->lock);
+	wcs->ownerTid = 0;
+	wcs->recursionCount = 0;
+	wcs->magic = 0x57434543u;
+	wcs->reserved = 0;
+}
+
 void WINAPI DeleteCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
-	DeleteCriticalSection(pCriticalSection);
+	if (!pCriticalSection)
+		return;
+	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	wcs->ownerTid = 0;
+	wcs->recursionCount = 0;
+	wcs->magic = 0;
+	wcs->reserved = 0;
 }
 
 void WINAPI EnterCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
-	EnterCriticalSection(pCriticalSection);
+	if (!pCriticalSection)
+		return;
+	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	const LONG tid = static_cast<LONG>(::GetCurrentThreadId());
+	if (::InterlockedCompareExchange(&wcs->ownerTid, tid, tid) == tid)
+	{
+		wcs->recursionCount++;
+		return;
+	}
+	::AcquireSRWLockExclusive(&wcs->lock);
+	::InterlockedExchange(&wcs->ownerTid, tid);
+	wcs->recursionCount = 1;
+}
+
+extern "C" BOOL WINAPI TryEnterCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
+{
+	if (!pCriticalSection)
+		return FALSE;
+	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	const LONG tid = static_cast<LONG>(::GetCurrentThreadId());
+	if (::InterlockedCompareExchange(&wcs->ownerTid, tid, tid) == tid)
+	{
+		wcs->recursionCount++;
+		return TRUE;
+	}
+	if (!::TryAcquireSRWLockExclusive(&wcs->lock))
+		return FALSE;
+	::InterlockedExchange(&wcs->ownerTid, tid);
+	wcs->recursionCount = 1;
+	return TRUE;
 }
 
 void WINAPI LeaveCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
-	LeaveCriticalSection(pCriticalSection);
-}
-
-void WINAPI InitializeCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
-{
-	InitializeCriticalSection(pCriticalSection);
+	if (!pCriticalSection)
+		return;
+	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	const LONG tid = static_cast<LONG>(::GetCurrentThreadId());
+	if (::InterlockedCompareExchange(&wcs->ownerTid, tid, tid) != tid)
+		return;
+	if (--wcs->recursionCount == 0)
+	{
+		::InterlockedExchange(&wcs->ownerTid, 0);
+		::ReleaseSRWLockExclusive(&wcs->lock);
+	}
 }
 
 BOOL WINAPI UnmapViewOfFile_WCECL(LPCVOID pAddress)
