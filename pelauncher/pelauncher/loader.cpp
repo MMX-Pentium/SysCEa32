@@ -2046,7 +2046,7 @@ static bool WceCollectImportsFromImage(const BYTE* image, SIZE_T imageSize,
 }
 
 enum class WceVisitState { Visiting, Done, Failed };
-static bool WceStageDllTree(const std::wstring& srcPath,
+static bool WceStageDllTree(HWND hDlg, const std::wstring& srcPath,
     const std::wstring& targetDir, const std::vector<std::wstring>& extraDirs,
     const std::wstring& wceWindowsDir, const std::wstring& storeRoot, bool useStore,
     std::map<std::wstring, WceVisitState>& states, std::map<std::wstring, WceStoreEntry>& entries,
@@ -2063,7 +2063,7 @@ static bool WceStageDllTree(const std::wstring& srcPath,
         {
             auto prior = entries.find(low);
             if (prior != entries.end() && _wcsicmp(prior->second.origFullPath.c_str(), norm.c_str()) != 0)
-                Logf(NULL, L"WinCE DLL basename collision '%s': keeping '%s' ahead of '%s'", base.c_str(), prior->second.origFullPath.c_str(), norm.c_str());
+                Logf(hDlg, L"WinCE DLL basename collision '%s': keeping '%s' ahead of '%s'", base.c_str(), prior->second.origFullPath.c_str(), norm.c_str());
             return true;
         }
         if (known->second == WceVisitState::Failed) return false;
@@ -2121,11 +2121,11 @@ static bool WceStageDllTree(const std::wstring& srcPath,
         auto old = entries.find(depBaseLow);
         if (old != entries.end() && _wcsicmp(old->second.origFullPath.c_str(), WceCacheFullPathW(found).c_str()) != 0)
         {
-            Logf(NULL, L"WinCE DLL basename collision '%s': keeping '%s' ahead of '%s'",
+            Logf(hDlg, L"WinCE DLL basename collision '%s': keeping '%s' ahead of '%s'",
                 WceCacheBaseNameOf(found).c_str(), old->second.origFullPath.c_str(), found.c_str());
             continue;
         }
-        if (!WceStageDllTree(found, targetDir, extraDirs,
+        if (!WceStageDllTree(hDlg, found, targetDir, extraDirs,
             wceWindowsDir, storeRoot, useStore, states, entries, directBytes, result, cacheFailed, treeFailed) && treeFailed)
         {
             states[low] = WceVisitState::Failed;
@@ -2164,7 +2164,7 @@ static PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage
     {
         std::wstring found = FindBundledWinCeDll(dep, targetDir, targetDir, extraDirs, wceWindowsDir);
         if (found.empty()) continue;
-        WceStageDllTree(found, targetDir, extraDirs, wceWindowsDir,
+        WceStageDllTree(hDlg, found, targetDir, extraDirs, wceWindowsDir,
             storeRoot, !noCache, states, entries, directBytes, result, cacheFailed, treeFailed);
     }
 
@@ -2175,6 +2175,7 @@ static PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage
 
     if (!noCache && cacheFailed)
     {
+        Logf(hDlg, L"WinCE DLL cache fallback: persistent store error; using temporary directory");
         entries.clear();
         states.clear();
         directBytes.clear();
@@ -2184,7 +2185,7 @@ static PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage
         for (const auto& dep : imports)
         {
             std::wstring found = FindBundledWinCeDll(dep, targetDir, targetDir, extraDirs, wceWindowsDir);
-            if (!found.empty()) WceStageDllTree(found, targetDir, extraDirs, wceWindowsDir,
+            if (!found.empty()) WceStageDllTree(hDlg, found, targetDir, extraDirs, wceWindowsDir,
                 storeRoot, false, states, entries, directBytes, result, cacheFailed, treeFailed);
         }
         stubStoreFile.clear();
@@ -2815,8 +2816,9 @@ int RunPortableExecutable(HWND hDlg)
             childEnvBlock = BuildWceChildEnvironmentBlock(
                 targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir,
                 wceDllCacheRoot, dllStoreDir, noDllCache, wceclRootDir, extraDirs);
-            Logf(hDlg, L"WinCE DLL staging: %u DLL(s) (store hit=%u miss=%u, gen=%s) in %lu ms -> '%s'",
-                staging.stagedCount, staging.storeHits, staging.storeMisses,
+            const wchar_t* cacheMode = staging.noDllCache ? (staging.isTempFallback ? L"disabled/temp" : L"disabled") : (staging.isTempFallback ? L"fallback/temp" : L"persistent");
+            Logf(hDlg, L"WinCE DLL staging: %u DLL(s) (cache=%s, store hit=%u miss=%u, gen=%s) in %lu ms -> '%s'",
+                staging.stagedCount, cacheMode, staging.storeHits, staging.storeMisses,
                 staging.genHit ? L"hit" : L"miss", (unsigned long)staging.elapsedMs, staging.cacheDir.c_str());
             Logf(hDlg, L"WinCE env: WCECL_TARGET_EXE='%s' root='%s' cache='%s'",
                 targetFull.c_str(), wceclRootDir.c_str(), wceDllCacheDir.c_str());

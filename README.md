@@ -15,8 +15,8 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 | `wceshc.dll` | Native ARMNT replacement shim for WinCE `shcore.dll` (`@1..@31` WinCE `Path*` APIs with VFS support), rewriting `shcore.dll` imports in-place to avoid collisions with Desktop `SysArm32\SHCore.dll`. |
 | `ws2.dll` / `winsock.dll` | Native ARMNT Winsock / Winsock2 shims forwarding to `ws2_32.dll` with A32 entry veneers. |
 | `toolhelp.dll` | Native ARMNT WinCE ToolHelp process/thread/heap snapshot shim. |
-| `pelauncher.exe` | GUI PE loader (ARMNT port of [PELauncher](https://github.com/dz333n/pelauncher)). |
-| `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer and `--dll-dir` search-path support. |
+| `pelauncher.exe` | GUI PE loader (ARMNT port of [PELauncher](https://github.com/dz333n/pelauncher)) with `Use DLL cache` / `Clear DLL Cache` controls and CLI flag support. |
+| `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer, `--dll-dir` search-path support, and `--no-dll-cache` / `--clear-dll-cache` controls for the persistent WinCE DLL cache. |
 | `pelauncher_stub.exe` | Host stub executable (`ImageBase=0x10000000`, `DYNAMIC_BASE` preserved) keeping WinCE's fixed `0x00010000` range free (with retry on fixed-base collisions). |
 
 ## Prerequisites (Build)
@@ -82,6 +82,13 @@ pelauncher_cli.exe --debug --dll-dir "C:\path\to\SharedCE" "C:\path\to\WinCEApp.
 
 Or use the GUI launcher `pelauncher.exe`.
 
+### Persistent WinCE DLL Cache
+
+Bundled WinCE DLLs are patched once and reused across launches via a two-layer immutable cache (`%LOCALAPPDATA%\WCECL\dllcache` by default, or `WCECL_DLL_CACHE_ROOT`):
+- `store\` caches each patched WinCE DLL and `pelauncher_stub.exe`, validated by source path, size, mtime, volume serial, and file index.
+- `apps\<appKey>\gen\<genKey>\` stages hardlinked per-application DLL sets when static WinCE DLL dependencies exist; runtime `LoadLibraryW` calls stage into a process-private `%TEMP%\WCECL_dyn_*` overlay.
+- Disable persistent caching with `--no-dll-cache` (or `WCECL_NO_DLL_CACHE=1`, or unchecking `Use DLL cache` in `pelauncher.exe`), or wipe cached entries via `Clear DLL Cache` / `--clear-dll-cache`.
+
 ### Checking WinCE PE Imports
 
 Use `scripts/check_wce_imports.py` on the build host to inspect a WinCE PE's headers, `.pdata`, UPX empty IAT, and missing `COREDLL.dll` exports:
@@ -113,7 +120,6 @@ Confirmed running natively on Windows 11 on ARM (SysArm32):
 - **Deferred Roadmap & Planned Enhancements**:
   - WinCE kernel driver & physical memory emulation (`VirtualCopy` physical mappings, hardware driver DLLs): tracked in [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51).
   - Unported WinCE proprietary subsystems & deep CE COM stacks (CEDB, WinCE DirectShow filter graphs, PIM/HTMLView COM servers): tracked in [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52).
-  - Persistent two-layer patched WinCE DLL cache for faster cold/warm launches: tracked in [Issue #53](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/53).
 
 ## License & Credits
 

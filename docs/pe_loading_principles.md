@@ -10,10 +10,11 @@ Windows on ARM64 の **SysArm32** サブシステムは 32-bit ARM コードを�
 
 | 項目 | Windows CE ARM (対象アプリ) | Windows ARMNT / SysArm32 (ホスト) | プロジェクトでの解決策 |
 |---|---|---|---|
-| PE `Machine` | `0x01C0` (ARM) / `0x01C2` (ARMv4I/Thumb) | `0x01C4` (ARMNT) 以外は `ntdll` / カーネルが拒否 | `PatchWcePe32Image` / `PatchWinCeDllFileRecursive` で `0x01C4` へ変換 |
+| PE `Machine` | `0x01C0` (ARM) / `0x01C2` (ARMv4I/Thumb) | `0x01C4` (ARMNT) 以外は `ntdll` / カーネルが拒否 | `PatchWcePe32Image` / `WceTransformWinCeDllPe` で `0x01C4` へ変換 |
 | PE `Subsystem` / Ver | `9` (`WINDOWS_CE_GUI`), `OSVer`/`SubsysVer` < 6.0 | `2` (`WINDOWS_GUI`), DLL の `SEC_IMAGE` 検証は `>= 6.0` + `DYNAMIC_BASE` + `NX_COMPAT` 必須 | ヘッダ・特性フラグを ARMNT 適合値へパッチ |
-| 例外テーブル (`.pdata`) | WinCE 固有 8-byte `{begin, end}` 配列 | ARMNT 形式 `.pdata`/`.xdata`（未変換だと例外ディスパッチで破損） | インメモリ／シャドウコピーから `ExceptionDirectory` をクリア |
+| 例外テーブル (`.pdata`) | WinCE 固有 8-byte `{begin, end}` 配列 | ARMNT 形式 `.pdata`/`.xdata`（未変換だと例外ディスパッチで破損） | インメモリ／永続ストアから `ExceptionDirectory` をクリア |
 | 実行命令セット (ISA) | EXE エントリや関数は **A32 (ARM)**（`bit0 == 0`）が多い | ユーザーモード ABI・コンパイラ生成コード・`DllMain` 呼び出しが **Thumb-2**（`bit0 == 1`） | エントリ／`DllMain` トランポリン ＋ 全 DLL エクスポートに **12 バイト A32 veneer** を付与 |
+| スタックアライメント (`SP`) | ARMv4 (`0x01C0`) は 4 バイト境界保証のみ | ARMNT 側 NEON 64-bit メモリ命令は **8 バイト境界 `SP`** を要求（`0x80000002`） | 全 8 シム DLL を `-mstackrealign` でビルドし、キャッシュ共通部から `libc++` `to_wstring`/`<sstream>` を排除 |
 | 廃止命令・カーネル領域 | `SWP`/`SWPB`（ARMv8 で廃止）、`MRC p15`、KData (`0xFFFFC800`)、終了トラップ `0xF000F7F8` | ハードウェア例外 `0xC000001D` / `0xC0000005` が発生 | `COREDLL.dll` の **VEH**（`WceA32VehHandler`）で命令エミュレーション |
 | 固定ロードアドレス | 多くの EXE が `RELOCS_STRIPPED=1` で `ImageBase=0x00010000` 固定 | ASLR により低位アドレスが埋まっていると配置失敗 (`487`) | `pelauncher_stub.exe` を `0x10000000` に置き、衝突時は最大 12 回リトライ |
 | PE フォーマット互換 | UPX 圧縮 EXE の空 IAT（ILT のみ有効）、拡張子なし `COREDLL`、Desktop `SHCore.dll` との名前衝突 | ntdll / 解決診断で不整合 | 空 IAT 補完（`FixWceEmptyIat`）、`shcore[.dll] -> wceshc[.dll]` インプレース書換 |
@@ -22,19 +23,19 @@ Windows on ARM64 の **SysArm32** サブシステムは 32-bit ARM コードを�
 
 ## 2. 起動・PE ロード全体シーケンス（RunPE Process Hollowing）
 
-Windows カーネルに直接 `CreateProcessW` で WinCE EXE を渡してもイメージ検証で拒否されるため、`pelauncher`（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）は **RunPE（プロセスホロウイング）** と **DLL シャドウキャッシュ** を組み合わせてプロセスを起動します。
+Windows カーネルに直接 `CreateProcessW` で WinCE EXE を渡してもイメージ検証で拒否されるため、`pelauncher`（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）は **RunPE（プロセスホロウイング）** と **2 層永続 DLL キャッシュ** を組み合わせてプロセスを起動します。
 
 ```mermaid
 sequenceDiagram
     participant L as "pelauncher / pelauncher_cli"
-    participant C as "DLL Shadow Cache (%TEMP%)"
+    participant C as "Persistent DLL Cache (store + apps/gen)"
     participant S as "Suspended pelauncher_stub.exe"
     participant N as "Windows ARMNT ntdll"
     participant W as "WCECL (COREDLL/wceshc/...) + App"
 
     L->>L: "PE読み込み・CLR(.NET CF)/非ARM早期拒否 (R5)"
     L->>L: "メモリ上でEXEパッチ (0x01C4, Subsys=2, .pdata消去, 空IAT補完, shcore書換)"
-    L->>C: "同梱WinCE DLLを再帰パッチ + .wce_tr DllMainトランポリン + stub複製"
+    L->>C: "store参照/変換 + hardlinkでapps/gen生成 + stub複製 (0 DLL時は省略)"
     L->>S: "CreateProcessW(CREATE_SUSPENDED, WCECL_*環境変数)"
     S-->>L: "0x10000空き確認 (RELOCS_STRIPPED=1時 最大12回リトライ R6)"
     L->>S: "WriteProcessMemory(EXE) + PEB32/PEB64 ImageBase更新"
@@ -62,7 +63,7 @@ sequenceDiagram
 6. `FixWceEmptyIat`: UPX 等で圧縮解除前に `FirstThunk` (IAT) が全ゼロになっている PE に対し、ILT の値を IAT へコピーして事前シードする。
 
 ### 2.3 同梱 WinCE DLL の再帰的事前パッチと `.wce_tr` トランポリン
-WinCE アプリは `zlib.dll`, `mfcce300.dll`, `imgdecmp.dll`, `CEShell.dll` などの WinCE ARM DLL を同梱していることがあります。EXE の `FirstThunk` 経由で `ntdll` が静的ロードする段階ではアプリ側のフックが効かないため、`PrePatchTargetWceImports` / `PatchWinCeDllFileRecursive`（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）および実行時 `LoadLibraryW` 側の `PatchWinCeDllRecursive`（[wce_path.cpp](../wcecl/COREDLL/wce_path.cpp)）が事前・動的に同じ変換を行います。
+WinCE アプリは `zlib.dll`, `mfcce300.dll`, `imgdecmp.dll`, `CEShell.dll` などの WinCE ARM DLL を同梱していることがあります。EXE の `FirstThunk` 経由で `ntdll` が静的ロードする段階ではアプリ側のフックが効かないため、共通ヘッダ [common/wce_pe_patcher.h](../common/wce_pe_patcher.h)（`WceTransformWinCeDllPe`）および [common/wce_dll_cache.h](../common/wce_dll_cache.h)（`WceEnsureDllInStore`）を通じて、`PrePatchTargetWceImports`（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）と実行時 `LoadLibraryW` 側の `WcePatchWinCeDllToCache`（[wce_path.cpp](../wcecl/COREDLL/wce_path.cpp)）がバイト単位で同一の事前・動的変換を行います。
 
 - **組み込みシムの保護**: `COREDLL`, `commctrl`, `aygshell`, `gx`, `ws2`, `winsock`, `toolhelp`, `wceshc`（および `shcore`）はシャドウ変換対象から除外し、常に WCECL のネイティブ ARMNT 版を使用します。
 - **ARMNT カーネル `SEC_IMAGE` 要件**: DLL は OS がディスクから `SEC_IMAGE` として直接マップするため、EXE よりも厳格な条件を満たす必要があります。
@@ -84,7 +85,7 @@ WinCE アプリは `zlib.dll`, `mfcce300.dll`, `imgdecmp.dll`, `CEShell.dll` な
   .long relDelta         ; origEntryRva - (trampRva + 0x14)
   ```
 - **3 段階配置戦略**: トランポリンの配置先は (1) エントリセクション末尾の未使用スラック → (2) 他実行セクション末尾のスラック → (3) スラックが 32B 未満のタイトな DLL に対しては新セクション `.wce_tr` を末尾に追加（ヘッダの空きが 40B 未満なら全セクションと `DebugDirectory.PointerToRawData` をファイルアライン単位でシフト）します。
-- **Shadow Stub 配置**: 変換済み DLL 群がある場合、`pelauncher_stub.exe` のコピーをキャッシュディレクトリに一時配置して起動することで、`ntdll` の DLL 検索最優先順（アプリケーションディレクトリ）を変換済み DLL フォルダへ向けます。
+- **Shadow Stub 配置と 2 層永続キャッシュ**: 変換済み静的 DLL 群がある場合、`store\` に保持された変換済み DLL と `pelauncher_stub.exe` をアプリ別世代ディレクトリ `apps\<appKey>\gen\<genKey>\` へハードリンク（必要時コピー）で不変ステージングして起動することで、`ntdll` の DLL 検索最優先順（アプリケーションディレクトリ）を変換済み DLL 群へ向けつつ、再変換と再配置を省略します（実行時の動的 `LoadLibraryW` はプロセス専用 `%TEMP%\WCECL_dyn_*` に隔離配置）。キャッシュ構造の詳細は [全体設計アーキテクチャ](architecture.md) 4.3 節を参照してください。
 
 ### 2.4 ホストプロセス生成・WOW64 デュアル PEB・固定アドレス再試行（R6）
 1. `pelauncher_stub.exe`（[Makefile](../Makefile) で `--image-base 0x10000000` にリンク済み）を `CREATE_SUSPENDED` で起動します。

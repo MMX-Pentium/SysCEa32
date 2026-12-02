@@ -12,7 +12,7 @@ PE ローディングと A32/Thumb-2 実行機構の基礎については [Windo
 flowchart TD
     User["User / CLI / GUI"] --> Launcher["pelauncher.exe / pelauncher_cli.exe"]
     Launcher --> PECheck["PE Validation + R5 CLR Guard + PE32 Patcher"]
-    Launcher --> PrePatch["PrePatchTargetWceImports -> Shadow DLL Cache"]
+    Launcher --> PrePatch["PrePatchTargetWceImports -> Persistent DLL Cache (store + apps/gen)"]
     PrePatch --> Stub["pelauncher_stub.exe (Suspended -> Target Image)"]
     Stub --> ARMNT["Windows 11 SysArm32 (ntdll + OS DLLs)"]
     ARMNT --> Shims["WCECL Native ARMNT Shims (A32 Veneers)"]
@@ -28,8 +28,9 @@ flowchart TD
 
 | パス | 役割 |
 |---|---|
-| [pelauncher/pelauncher/](../pelauncher/pelauncher/) | RunPE コア（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）、GUI フロントエンド（[ui.cpp](../pelauncher/pelauncher/ui.cpp), [pelauncher.cpp](../pelauncher/pelauncher/pelauncher.cpp)）、共通状態・ログ・PE 診断 |
-| [pelauncher/pelauncher_cli/](../pelauncher/pelauncher_cli/) | CLI フロントエンド（[main.cpp](../pelauncher/pelauncher_cli/main.cpp): `--debug`, `--quiet`, `--stub`, `--dll-dir`, `--force-unmap`, `--skip-peb64`） |
+| [common/](../common/) | `pelauncher` / `COREDLL` 共通の WinCE PE 変換（[wce_pe_patcher.h](../common/wce_pe_patcher.h)）および 2 層永続 DLL キャッシュ基盤（[wce_dll_cache.h](../common/wce_dll_cache.h)） |
+| [pelauncher/pelauncher/](../pelauncher/pelauncher/) | RunPE コア（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）、GUI フロントエンド（[ui.cpp](../pelauncher/pelauncher/ui.cpp), [pelauncher.cpp](../pelauncher/pelauncher/pelauncher.cpp): `Use DLL cache` / `Clear DLL Cache` UI および `--no-dll-cache` / `--clear-dll-cache` 等オプション対応）、共通状態・ログ・PE 診断 |
+| [pelauncher/pelauncher_cli/](../pelauncher/pelauncher_cli/) | CLI フロントエンド（[main.cpp](../pelauncher/pelauncher_cli/main.cpp): `--debug`, `--quiet`, `--stub`, `--dll-dir`, `--force-unmap`, `--skip-peb64`, `--no-dll-cache`, `--clear-dll-cache`） |
 | [pelauncher/pelauncher_stub/](../pelauncher/pelauncher_stub/) | `ImageBase=0x10000000` に配置される軽量ホストスタブ EXE |
 | [wcecl/COREDLL/](../wcecl/COREDLL/) | WinCE 中核シム `COREDLL.dll`（VEH、ARM ソフトフロート、VFS、Win32/UCRT/GDI/音声ラッパー） |
 | [wcecl/COMMCTRL/](../wcecl/COMMCTRL/) | `commctrl.dll`（`CommandBar_*`, `DSA_*`/`DPA_*`, Common Controls） |
@@ -106,12 +107,50 @@ WinCE にはドライブ文字（`C:\` 等）がなく、すべてのパスが `
 Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COREDLL.dll` 自身も `comdlg32` / `shell32` 経由で Desktop `SHCore.dll` をロードします。そのため `CEShell.DLL` などが WinCE の `shcore.dll`（`PathIsLink`, `PathIsGUID`, `PathGetArgsW` 等 `@1..@31`）を要求すると、**Windows ローダーが同名既ロード済みの Desktop `SHCore.dll` に結合してしまい起動不能**になります。
 
 これを解決するため、本プロジェクトは **10 文字完全一致の別名シム `wceshc.dll`（拡張子なし `wceshc`）** を採用しています：
-1. **静的リンク側（R4）**: EXE パッチ（`PatchWcePe32Image`）および再帰 DLL パッチ（`PatchWinCeDllFileRecursive` / `PatchWinCeDllRecursive`）が、インポート記述子の `"shcore.dll"` → `"wceshc.dll"`、`"shcore"` → `"wceshc"` をバイナリの長さそのままインプレースで書き換えます。
+1. **静的リンク側（R4）**: 共通トランスフォーマー `WceTransformWinCeDllPe`（[common/wce_pe_patcher.h](../common/wce_pe_patcher.h)）および EXE パッチ（`PatchWcePe32Image`）が、インポート記述子の `"shcore.dll"` → `"wceshc.dll"`、`"shcore"` → `"wceshc"` をバイナリの長さそのままインプレースで書き換えます。
 2. **動的ロード側**: `LoadLibraryW_WCECL`, `LoadLibraryExW_WCECL`, `GetModuleHandleW_WCECL`（[winbase_wcecl.cpp](../wcecl/COREDLL/winbase_wcecl.cpp)）が `shcore` / `shcore.dll` への要求を `wceshc.dll` へ自動リダイレクトします。
 3. **WinCE DLL 探索順序と拡張子なし補完**:
    - 事前パッチ・実行時ロードとも **`発行元DLLディレクトリ → ターゲットEXEディレクトリ → --dll-dir / WCECL_DLL_PATHS → <WCECL_ROOT>\Windows`** の順で探索します。
    - `"ZLIB"` や `"COREDLL"` のように拡張子なしで記述されたインポート／ロード要求には `.dll` を自動補完します。
-   - キャッシュへ退避・リネームロードされた DLL であっても、`GetModuleFileNameW` は `_wce_dllmap.txt` とロード記録から **元の WinCE パス** を復元して返します（自己リソース／設定 INI 参照が壊れないようにするため）。
+   - キャッシュへ退避・リネームロードされた DLL であっても、`GetModuleFileNameW` は世代ディレクトリの `_wce_dllmap.txt` と動的ロード時の逆引きマップ（`g_dynOrigPathByShadow`）から **元の WinCE パス** を復元して返します（自己リソース／設定 INI 参照が壊れないようにするため）。
+
+### 4.3 2 層永続 DLL キャッシュと動的オーバーレイ（Issue #53）
+従来の起動毎 `%TEMP%` 再生成では、同梱 WinCE DLL の解析・PE 変換・ディスク書出し・Windows Defender 等による初回スキャンが毎起動走っていました。これを解消するため、[common/wce_dll_cache.h](../common/wce_dll_cache.h)・[loader.cpp](../pelauncher/pelauncher/loader.cpp)・[wce_path.cpp](../wcecl/COREDLL/wce_path.cpp) により **不変 2 層永続キャッシュ＋プロセス専用動的オーバーレイ** を構成しています。
+
+```text
+%LOCALAPPDATA%\WCECL\dllcache\          (既定: <WCECL_ROOT の親>\dllcache, WCECL_DLL_CACHE_ROOT で上書可)
+├── store\                              [Layer 1: 不変パッチ済みバイナリストア]
+│   ├── v1_<hash(src)>_<size>_<mtime>_<vol^fid>\
+│   │   ├── <origBase>.dll              (WceTransformWinCeDllPe 適用済みバイナリ)
+│   │   └── _meta.txt                   (スキーマ版数・元パス・ファイルID・出力サイズ・直接依存一覧)
+│   └── stub_<hash(stub)>_<size>_<mtime>_<vol^fid>\
+│       ├── pelauncher_stub.exe         (ホストスタブの不変コピー)
+│       └── _meta.txt
+└── apps\                               [Layer 2: アプリ別不変世代ステージング]
+    └── <appKey>\gen\<genKey>\
+        ├── <origBase>.dll              (store\ からのハードリンク、失敗時は CopyFileW)
+        ├── pelauncher_stub.exe         (stub store からのハードリンク)
+        ├── _wce_dllmap.txt             (キャッシュ側ファイル名 -> 元ホストパスの対応表)
+        └── _ready                      (世代公開完了マーカー)
+
+%TEMP%\WCECL_dyn_<pid>_<tid>_<tick>_<seq>\   [実行時 LoadLibraryW/ExW 専用オーバーレイ]
+└── <origBase>.dll (衝突時は sub_<N>\)       (store\ からハードリンク、プロセス終了時に削除)
+```
+
+主な設計不変条件：
+- **単一ハンドル同定とウォームヒット最適化**: `CreateFileW` で開いた単一ハンドルの `GetFileInformationByHandle`（`size`・`mtime`・`volSerial`・`fileIndex`）と `_meta.txt` を照合し、一致時は **元の WinCE DLL 本体を読み込まず** 即キャッシュヒットします（`WCE_DLL_CACHE_SCHEMA_VERSION = 1`）。
+- **完全原子的公開（ロック耐性・クラッシュ安全性）**: `store\` と `apps\<appKey>\gen\<genKey>\` はともに `.tmp_<pid>_<tid>_<tick>_<seq>` に全ファイルを書き出してから `MoveFileExW` でリネーム公開します。既存世代ディレクトリや実行中 DLL を上書きしないため、同一アプリの同時多重起動や強制終了後も破損しません。
+- **静的パス変換の一致と 0 DLL 時のスキップ**: 静的プレパッチ（`loader.cpp`）と動的 `LoadLibraryW`（`wce_path.cpp`）は同一の `WceTransformWinCeDllPe` を共有し、バイト単位で同一の出力を生成します。また静的 WinCE DLL が 0 個のアプリ（例：`FileManCE.exe`）では世代ディレクトリ作成と `pelauncher_stub.exe` 複製自体をスキップします（3 状態 `Visiting`/`Done`/`Failed` による循環依存ガード付き）。
+- **動的ロード分離とフォールバック**: 実行時の `LoadLibraryW`/`LoadLibraryExW` で追加解決される DLL は永続世代ディレクトリ `gen\<genKey>\` を変更せず、プロセス専用の `%TEMP%\WCECL_dyn_*` に `store\` からハードリンク（同名別パス衝突時は `sub_<N>\` に退避）し、`DLL_PROCESS_DETACH` で回収します。`--no-dll-cache` 指定時やストア書込エラー時は、メモリ上の `WceReadAndTransformDll` に自動フォールバックします。
+
+| 制御手段 | 効果 |
+|---|---|
+| GUI `Use DLL cache` チェックボックス | 永続キャッシュ使用の有効／無効を切替（既定 ON、`WCECL_NO_DLL_CACHE=1` / `--no-dll-cache` 指定時は初期 OFF） |
+| GUI `Clear DLL Cache` ボタン | 永続キャッシュの `store\` と `apps\` を即時削除 |
+| `--no-dll-cache` / `WCECL_NO_DLL_CACHE=1` | 永続 `store\` / `apps\` キャッシュを使わず起動（一時ディレクトリ／メモリ変換へフォールバック） |
+| `--clear-dll-cache` | 永続キャッシュの `store\` と `apps\` を削除（`pelauncher_cli.exe` / `pelauncher.exe` 単体実行可） |
+| `WCECL_DLL_CACHE_ROOT` | 永続キャッシュのルートディレクトリを上書き |
+| `WCECL_DLL_CACHE_DIR` / `WCECL_DLL_STORE_DIR` | ランチャーから子プロセスへステージング済みディレクトリ／ストアパスを伝播 |
 
 ---
 
@@ -120,6 +159,7 @@ Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COR
 ### ビルド ([Makefile](../Makefile))
 `/opt/llvm-mingw`（または `LLVM_MINGW=...`）の `armv7-w64-mingw32-g++` + `python3` を用いてクロスビルドします。
 - 全 8 シム DLL のリンク前に `scripts/gen_coredll_def.py --a32-veneers` が `nm` / `llvm-cxxfilt` でオブジェクトシンボルを解決し、`DATA` 以外の全エクスポートに対して 12 バイト A32 veneer を生成します。
+- 全 8 シム DLL（`COREDLL_CXXFLAGS` / `COMMCTRL_CXXFLAGS` / `SHIM_CXXFLAGS`）には **`-mstackrealign`** を付与し、WinCE ARMv4 呼出元の 4 バイト境界 `SP` から入った場合でも ARMNT 側 NEON 64-bit 命令が要求する 8 バイト境界を維持します（`common/wce_dll_cache.h` も `libc++` の `std::to_wstring` / `<sstream>` に依存しない実装へ統一）。
 - 出力はすべて `dist/` にまとまり、`-static` リンクによりホスト側の追加ランタイム DLL は不要です。
 
 ### 検証体制
@@ -138,4 +178,3 @@ Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COR
 | **明示的対象外** | `.NET Compact Framework`（`IMAGE_COR20_HEADER` / `ILONLY`）マネージドアプリ（CLR ランタイム非搭載のため起動前に拒否）、および他アプリに波及しない単一アプリ固有の問題・欠損データ | [README.md#scope--non-goals](../README.md) |
 | **長期課題（基盤完成後）** | WinCE カーネルドライバ／物理メモリ直叩きエミュレーション（`VirtualCopy`, `wavedev.dll`, `ATADisk.dll` 等） | [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51) |
 | **長期課題（基盤完成後）** | 未移植 WinCE 固有サブシステム／深い CE COM スタック（CEDB, DirectShow, PIM/HTMLView 等） | [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52) |
-| **性能改善計画** | 変換済み WinCE DLL の 2 層永続キャッシュ（毎起動の変換 I/O と AV スキャン負荷の削減） | [Issue #53](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/53) |

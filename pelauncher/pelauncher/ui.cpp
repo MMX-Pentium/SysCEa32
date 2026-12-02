@@ -60,10 +60,15 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     WaitForExitPreviousState = IsWindowEnabled(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT));
     EnableWindow(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), FALSE);
 
     SetStatus(hDlg, L"Initializing...");
 
+    DisableDllCache = (SendMessage(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), BM_GETCHECK, 0, 0) != BST_CHECKED);
+    SetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", DisableDllCache ? L"1" : NULL);
     int result = RunPortableExecutable(hDlg);
+    ClearDllCache = FALSE;
 
     if (result == 0)
     {
@@ -81,6 +86,8 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_EXE_ARGS), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), WaitForExitPreviousState);
+    EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), TRUE);
 
     SetStatusInitial(hDlg);
 
@@ -121,8 +128,11 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
             SendMessage(GetDlgItem(hDlg, IDC_LOGBOX), WM_SETFONT, (WPARAM)g_hLogFont, TRUE);
         }
 
-        GetModuleFileNameW(NULL, StubPath, MAX_PATH);
+        SendMessage(GetDlgItem(hDlg, IDC_LOGBOX), EM_SETLIMITTEXT, 0, 0);
+
+        if (StubPath[0] == L'\0')
         {
+            GetModuleFileNameW(NULL, StubPath, MAX_PATH);
             WCHAR candidate[MAX_PATH] = { };
             wcscpy_s(candidate, MAX_PATH, StubPath);
             WCHAR* slash = wcsrchr(candidate, L'\\');
@@ -143,6 +153,9 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         SendMessage(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), BM_SETCHECK, BST_CHECKED, 0);
         EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), TRUE);
         SendMessage(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), BM_SETCHECK, BST_CHECKED, 0);
+        WCHAR noCacheEnv[8] = {};
+        if (GetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", noCacheEnv, 8) && wcscmp(noCacheEnv, L"1") == 0) DisableDllCache = TRUE;
+        SendMessage(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), BM_SETCHECK, DisableDllCache ? BST_UNCHECKED : BST_CHECKED, 0);
 
         if (RunArgument)
         {
@@ -183,7 +196,7 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
                 ofn.lpstrFileTitle = NULL;
                 ofn.nMaxFileTitle = 0;
                 ofn.lpstrInitialDir = NULL;
-                ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+                ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 
                 if (GetOpenFileName(&ofn))
                     UpdateStub(hDlg);
@@ -223,6 +236,15 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
             EndDialog(hDlg, 0);
             return TRUE;
 
+        case IDCLEAR_CACHE:
+        {
+            EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), FALSE);
+            BOOL ok = WceClearPersistentDllCache();
+            EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), TRUE);
+            Logf(hDlg, ok ? L"Persistent WinCE DLL cache cleared." : L"Failed to clear persistent WinCE DLL cache.");
+            return TRUE;
+        }
+
         case IDSELECT:
         {
             OPENFILENAME ofn;
@@ -237,7 +259,7 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
             ofn.lpstrFileTitle = NULL;
             ofn.nMaxFileTitle = 0;
             ofn.lpstrInitialDir = NULL;
-            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 
             if (GetOpenFileName(&ofn))
                 UpdatePath(hDlg);

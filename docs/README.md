@@ -7,7 +7,7 @@ Windows 11 on ARM (**SysArm32 / ARMNT**) 上で、未改変の **Windows CE ARM 
 | ドキュメント | 内容 |
 |---|---|
 | [Windows CE PE 読み込み・ネイティブ実行の基本原理](pe_loading_principles.md) | ARMv4 (`0x01C0`) / ARMv4I (`0x01C2`) / ARMNT (`0x01C4`) の違い、RunPE プロセスホロウイング、インメモリ・再帰 DLL PE パッチ、`.wce_tr` `DllMain` トランポリン、12 バイト A32 インターワーキング veneer、VEH 命令エミュレーションの原理を詳解します。 |
-| [全体設計アーキテクチャ](architecture.md) | 全体構成、`dist/` 配下の 8 つのネイティブ ARMNT シム DLL + 3 つのローダー実行ファイル、ABI／セマンティクス変換ブリッジ、仮想ファイルシステム（VFS）、DLL 探索と `shcore.dll` → `wceshc.dll` 衝突回避、ビルド・静的検証パイプラインを解説します。 |
+| [全体設計アーキテクチャ](architecture.md) | 全体構成、`dist/` 配下の 8 つのネイティブ ARMNT シム DLL + 3 つのローダー実行ファイル、ABI／セマンティクス変換ブリッジ、仮想ファイルシステム（VFS）、DLL 探索・`shcore.dll` 衝突回避・2 層永続 DLL キャッシュ、ビルド・静的検証パイプラインを解説します。 |
 
 ## 対象範囲と開発方針
 
@@ -18,4 +18,3 @@ Windows 11 on ARM (**SysArm32 / ARMNT**) 上で、未改変の **Windows CE ARM 
 - **長期ロードマップ（基盤確立後に検討）**:
   - WinCE カーネルドライバ／物理メモリ直叩きエミュレーション → [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51)
   - 未移植 WinCE 固有サブシステム／深い CE COM スタック（CEDB, DirectShow, PIM/HTMLView 等） → [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52)
-  - 変換済み DLL の 2 層永続キャッシュ（起動高速化） → [Issue #53](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/53)
