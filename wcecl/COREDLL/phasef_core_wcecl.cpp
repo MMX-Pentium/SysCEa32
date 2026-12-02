@@ -569,6 +569,10 @@ BOOL WINAPI IsValidLocale_WCECL(LCID Locale, DWORD dwFlags)
 
 // Guest time zone set via SetTimeZoneInformation is kept per-process here.
 // The host OS time zone must never be rewritten by a guest app (#30).
+// TIME_ZONE_INFORMATION is 172 bytes, so the struct copy must be lock
+// protected: an unguarded concurrent read/write could observe a torn mix
+// of two time zone settings.
+static SRWLOCK g_wceTimeZoneLock = SRWLOCK_INIT;
 static TIME_ZONE_INFORMATION g_wceTimeZoneInfo = {};
 static volatile LONG g_wceTimeZoneSet = 0;
 
@@ -579,14 +583,13 @@ BOOL WINAPI SetTimeZoneInformation_WCECL(const TIME_ZONE_INFORMATION* lpTimeZone
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    ::AcquireSRWLockExclusive(&g_wceTimeZoneLock);
     g_wceTimeZoneInfo = *lpTimeZoneInformation;
     ::InterlockedExchange(&g_wceTimeZoneSet, 1);
+    ::ReleaseSRWLockExclusive(&g_wceTimeZoneLock);
     return TRUE;
 }
 
-// NOTE: Exports.def still forwards GetTimeZoneInformation directly to the
-// host; wiring this implementation in requires changing that line to
-// "GetTimeZoneInformation = GetTimeZoneInformation_WCECL @27".
 DWORD WINAPI GetTimeZoneInformation_WCECL(LPTIME_ZONE_INFORMATION lpTimeZoneInformation)
 {
     if (!lpTimeZoneInformation)
@@ -596,8 +599,10 @@ DWORD WINAPI GetTimeZoneInformation_WCECL(LPTIME_ZONE_INFORMATION lpTimeZoneInfo
     }
     if (g_wceTimeZoneSet)
     {
+        ::AcquireSRWLockShared(&g_wceTimeZoneLock);
         *lpTimeZoneInformation = g_wceTimeZoneInfo;
-        if (g_wceTimeZoneInfo.StandardDate.wMonth == 0 && g_wceTimeZoneInfo.DaylightDate.wMonth == 0)
+        ::ReleaseSRWLockShared(&g_wceTimeZoneLock);
+        if (lpTimeZoneInformation->StandardDate.wMonth == 0 && lpTimeZoneInformation->DaylightDate.wMonth == 0)
             return TIME_ZONE_ID_UNKNOWN;
         return TIME_ZONE_ID_STANDARD;
     }

@@ -98,6 +98,7 @@ struct WceSoftWaveOut
 	ULONGLONG bytesPlayed;
 	BOOL paused;
 	BOOL stopping;
+	BOOL closing;
 	BOOL resetPending;
 	DWORD frontOffset;
 	std::deque<LPWAVEHDR> queue;
@@ -272,9 +273,16 @@ static void RunNullWaveOutLoop(WceSoftWaveOut* dev)
 		const ULONGLONG startTick = GetTickCount64();
 		BOOL stop = FALSE;
 		BOOL restart = FALSE;
-		while (GetTickCount64() - startTick < waitMsTotal)
+		for (;;)
 		{
-			ULONGLONG remain = waitMsTotal - (GetTickCount64() - startTick);
+			// Sample the elapsed time once: reading GetTickCount64()
+			// separately for the comparison and the subtraction let
+			// the deadline pass between the two reads, underflowing
+			// the ULONGLONG remain and adding a spurious 100ms wait.
+			ULONGLONG elapsed = GetTickCount64() - startTick;
+			if (elapsed >= waitMsTotal)
+				break;
+			ULONGLONG remain = waitMsTotal - elapsed;
 			DWORD slice = static_cast<DWORD>(remain < 100 ? remain : 100);
 			DWORD wr = WaitForSingleObject(dev->hWakeEvent, slice);
 			if (wr != WAIT_OBJECT_0)
@@ -694,6 +702,7 @@ MMRESULT WINAPI waveOutOpen_WCECL(
 	dev->bytesPlayed = 0;
 	dev->paused = FALSE;
 	dev->stopping = FALSE;
+	dev->closing = FALSE;
 	dev->resetPending = FALSE;
 	dev->frontOffset = 0;
 	dev->threadId = 0;
@@ -757,6 +766,13 @@ MMRESULT WINAPI waveOutWrite_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbwh)
 		if (!pwh || cbwh < sizeof(WAVEHDR))
 			return MMSYSERR_INVALPARAM;
 		EnterCriticalSection(&dev->cs);
+		if (dev->closing)
+		{
+			// waveOutClose has claimed this device; do not queue new
+			// buffers into a device that is being torn down.
+			LeaveCriticalSection(&dev->cs);
+			return MMSYSERR_INVALHANDLE;
+		}
 		BOOL wasEmpty = dev->queue.empty();
 		pwh->dwFlags = (pwh->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
 		dev->queue.push_back(pwh);
@@ -797,49 +813,76 @@ MMRESULT WINAPI waveOutClose_WCECL(HWAVEOUT hwo)
 	if (!g_waveCsInit || !hwo)
 		return ::waveOutClose(hwo);
 
-	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
-	if (dev)
+	// Claim the device atomically: the lookup, the #19 still-playing
+	// check, setting stopping/closing and unregistering all happen
+	// while holding g_waveCs (lock order g_waveCs -> dev->cs is used
+	// consistently; no path takes g_waveCs while holding dev->cs).
+	// Previously g_waveCs was dropped between FindSoftWaveOut and the
+	// erase, so two concurrent waveOutClose calls could both proceed
+	// to teardown (double free), and a concurrent waveOutWrite could
+	// queue into a device whose teardown had already been decided.
+	WceSoftWaveOut* dev = NULL;
+	BOOL fromWorker = FALSE;
 	{
-		// #19: a device that still has queued (WHDR_INQUEUE) buffers
-		// cannot be closed. Report WAVERR_STILLPLAYING instead of
-		// silently discarding the queue and returning success.
-		EnterCriticalSection(&dev->cs);
-		BOOL stillPlaying = FALSE;
-		for (LPWAVEHDR hdr : dev->queue)
+		WceSoftWaveOut* cand = reinterpret_cast<WceSoftWaveOut*>(hwo);
+		EnterCriticalSection(&g_waveCs);
+		if (g_softWaveDevs.find(cand) != g_softWaveDevs.end())
 		{
-			if (hdr && (hdr->dwFlags & WHDR_INQUEUE))
+			EnterCriticalSection(&cand->cs);
+			if (!cand->closing)
 			{
-				stillPlaying = TRUE;
-				break;
+				// #19: a device that still has queued (WHDR_INQUEUE)
+				// buffers cannot be closed. Report WAVERR_STILLPLAYING
+				// instead of silently discarding the queue and
+				// returning success; nothing is claimed in that case.
+				BOOL stillPlaying = FALSE;
+				for (LPWAVEHDR hdr : cand->queue)
+				{
+					if (hdr && (hdr->dwFlags & WHDR_INQUEUE))
+					{
+						stillPlaying = TRUE;
+						break;
+					}
+				}
+				if (stillPlaying)
+				{
+					LeaveCriticalSection(&cand->cs);
+					LeaveCriticalSection(&g_waveCs);
+					return WAVERR_STILLPLAYING;
+				}
+				cand->closing = TRUE;
+				cand->stopping = TRUE;
+				fromWorker = (cand->threadId && GetCurrentThreadId() == cand->threadId);
+				dev = cand;
+			}
+			LeaveCriticalSection(&cand->cs);
+			if (dev)
+			{
+				// Unregister while still holding g_waveCs so no new
+				// API call can find this device during teardown, and
+				// a second waveOutClose observes the closed handle.
+				g_softWaveDevs.erase(dev);
+				g_closedSoftWaveHandles.insert(hwo);
 			}
 		}
-		if (!stillPlaying)
-			dev->stopping = TRUE;
-		LeaveCriticalSection(&dev->cs);
-		if (stillPlaying)
-			return WAVERR_STILLPLAYING;
-
+		LeaveCriticalSection(&g_waveCs);
+	}
+	if (dev)
+	{
 		SetEvent(dev->hWakeEvent);
 
-		// Unregister first so no new API call can find this device
-		// while teardown is in progress.
-		EnterCriticalSection(&g_waveCs);
-		g_softWaveDevs.erase(dev);
-		g_closedSoftWaveHandles.insert(hwo);
-		LeaveCriticalSection(&g_waveCs);
-
-		NotifySoftWaveOut(dev, MM_WOM_CLOSE, 0);
-
-		if (dev->threadId && GetCurrentThreadId() == dev->threadId)
+		if (fromWorker)
 		{
 			// Called from the worker thread itself (e.g. inside a
 			// WOM_DONE function callback): we cannot wait for our own
 			// exit. Hand ownership to the worker, which releases dev
 			// at the end of SoftWaveOutThreadProc instead of freeing
-			// it here while it is still in use.
+			// it here while it is still in use. Notifying here is
+			// safe: the callback already runs on the worker thread.
 			EnterCriticalSection(&dev->cs);
 			dev->workerDeletes = TRUE;
 			LeaveCriticalSection(&dev->cs);
+			NotifySoftWaveOut(dev, MM_WOM_CLOSE, 0);
 			return MMSYSERR_NOERROR;
 		}
 
@@ -851,6 +894,11 @@ MMRESULT WINAPI waveOutClose_WCECL(HWAVEOUT hwo)
 			CloseHandle(dev->hThread);
 			dev->hThread = NULL;
 		}
+		// Deliver MM_WOM_CLOSE only after the worker has exited: an
+		// application may release its playback state or buffers from
+		// the WOM_CLOSE callback, and a still-running worker would
+		// race with that teardown.
+		NotifySoftWaveOut(dev, MM_WOM_CLOSE, 0);
 		if (dev->hWakeEvent)
 			CloseHandle(dev->hWakeEvent);
 		DeleteCriticalSection(&dev->cs);

@@ -387,7 +387,11 @@ static BOOL ApplyBaseRelocations(HWND hDlg, BYTE* image, SIZE_T imageSize,
                 }
                 const unsigned int combined = ((unsigned int)ReadU16LE(image + target) << 16) +
                     (unsigned int)(int)(short)entries[i + 1];
-                WriteU16LE(image + target, (unsigned short)((combined + delta32) >> 16));
+                // Per the PE/COFF spec (LdrProcessRelocationBlock), add a
+                // 0x8000 rounding term before taking the high half so the
+                // carry direction matches when the signed low part makes the
+                // adjusted value's bit 15 set.
+                WriteU16LE(image + target, (unsigned short)((combined + delta32 + 0x8000u) >> 16));
                 counts->highAdj++;
                 ++i; // consume the low-part entry
                 break;
@@ -2093,9 +2097,16 @@ static bool WceCollectImportsFromImage(const BYTE* image, SIZE_T imageSize,
             IMAGE_DELAYLOAD_DESCRIPTOR dd = {};
             memcpy(&dd, image + off, sizeof(dd));
             if (!dd.DllNameRVA && !dd.ImportAddressTableRVA && !dd.ImportNameTableRVA) break;
-            if (!dd.DllNameRVA || dd.DllNameRVA >= imageSize) continue;
+            // v1 delay-load descriptors (VC6/eVC4) store absolute VAs
+            // (ImageBase + RVA) instead of RVAs when the dlattrRva
+            // attribute bit is clear; normalize the name pointer back to
+            // an RVA before resolving it.
+            DWORD nameRva = dd.DllNameRVA;
+            if (!(dd.Attributes.AllAttributes & 1) && nameRva >= oh->ImageBase)
+                nameRva -= oh->ImageBase;
+            if (!nameRva || nameRva >= imageSize) continue;
             std::string name;
-            if (!WceReadSmallStringA(image, imageSize, dd.DllNameRVA, name)) continue;
+            if (!WceReadSmallStringA(image, imageSize, nameRva, name)) continue;
             std::wstring wide = WceAsciiToWide(name);
             if (!IsBuiltInWceShimName(DiagToLowerW(wide))) imports.push_back(wide);
         }

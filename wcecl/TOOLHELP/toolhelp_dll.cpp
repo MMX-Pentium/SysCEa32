@@ -69,17 +69,27 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 // real target via the WCECL_TARGET_EXE environment variable (the same
 // channel COREDLL's wce_path uses); use it to present the target WinCE
 // exe name for the guest's own process / main module (#20).
+static WCHAR g_wceTargetExePath[MAX_PATH] = {};
+static INIT_ONCE g_wceTargetExeOnce = INIT_ONCE_STATIC_INIT;
+
+static BOOL CALLBACK WceInitTargetExeOnce(PINIT_ONCE initOnce, PVOID parameter, PVOID* context)
+{
+    (void)initOnce;
+    (void)parameter;
+    (void)context;
+    DWORD n = ::GetEnvironmentVariableW(L"WCECL_TARGET_EXE", g_wceTargetExePath, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH)
+        g_wceTargetExePath[0] = L'\0';
+    return TRUE;
+}
+
 static const WCHAR* WceTargetExePath()
 {
-    static WCHAR path[MAX_PATH] = {};
-    static LONG tried = 0;
-    if (::InterlockedCompareExchange(&tried, 1, 0) == 0)
-    {
-        DWORD n = ::GetEnvironmentVariableW(L"WCECL_TARGET_EXE", path, MAX_PATH);
-        if (n == 0 || n >= MAX_PATH)
-            path[0] = L'\0';
-    }
-    return path[0] ? path : NULL;
+    // InitOnceExecuteOnce blocks concurrent callers until the callback has
+    // fully populated the buffer, so no thread can observe a half-written
+    // path (the previous InterlockedCompareExchange flag did not wait).
+    ::InitOnceExecuteOnce(&g_wceTargetExeOnce, WceInitTargetExeOnce, NULL, NULL);
+    return g_wceTargetExePath[0] ? g_wceTargetExePath : NULL;
 }
 
 static const WCHAR* WceTargetExeBaseName()

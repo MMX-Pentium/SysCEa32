@@ -696,11 +696,32 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 		auto used = usedDest.find(LowerPath(dest));
 		if (used != usedDest.end() && used->second != origKey)
 		{
-			wchar_t suffix[32] = { };
-			swprintf_s(suffix, 32, L"\\alt_%u", ++altSeq);
-			std::wstring altDir = destDir + suffix;
-			WceCacheEnsureDirRecursive(altDir);
-			dest = altDir + L"\\" + item.base;
+			// Pick an alt_<n> slot that is unused both within this call and
+			// in the persistent shadow->orig map: destDir may be reused by a
+			// later call with altSeq restarting at 1, and overwriting an
+			// earlier call's alt_1\<dll> (mapped to a different original)
+			// would hand out the wrong binary (#10 review).
+			// NOTE: the Windows loader does not search alt_<n> subdirectories
+			// for implicit dependencies, so a DLL staged here is only found
+			// via an explicit full-path load (known limitation).
+			for (;;)
+			{
+				wchar_t suffix[32] = { };
+				swprintf_s(suffix, 32, L"\\alt_%u", ++altSeq);
+				std::wstring altDir = destDir + suffix;
+				std::wstring candidate = altDir + L"\\" + item.base;
+				const std::wstring candidateKey = LowerPath(candidate);
+				auto usedAlt = usedDest.find(candidateKey);
+				if (usedAlt != usedDest.end() && usedAlt->second != origKey)
+					continue;
+				auto mapped = g_dynOrigPathByShadow.find(candidateKey);
+				if (mapped != g_dynOrigPathByShadow.end() &&
+					_wcsicmp(mapped->second.c_str(), item.origPath.c_str()) != 0)
+					continue;
+				WceCacheEnsureDirRecursive(altDir);
+				dest = candidate;
+				break;
+			}
 		}
 		usedDest[LowerPath(dest)] = origKey;
 		const std::wstring destKey = LowerPath(dest);

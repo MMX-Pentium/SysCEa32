@@ -142,8 +142,15 @@ inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& o
             IMAGE_DELAYLOAD_DESCRIPTOR descriptor;
             memcpy(&descriptor, buf.data() + pos, sizeof(descriptor));
             if (!descriptor.DllNameRVA && !descriptor.ImportAddressTableRVA && !descriptor.ImportNameTableRVA) break;
+            // v1 delay-load descriptors (VC6/eVC4) store absolute VAs
+            // (ImageBase + RVA) instead of RVAs when the dlattrRva
+            // attribute bit is clear; normalize the name pointer back to
+            // an RVA before resolving it.
+            DWORD nameRva = descriptor.DllNameRVA;
+            if (!(descriptor.Attributes.AllAttributes & 1) && nameRva >= nt->OptionalHeader.ImageBase)
+                nameRva -= nt->OptionalHeader.ImageBase;
             size_t nameOff = 0;
-            if (descriptor.DllNameRVA && WcePeRvaToOffset(secs, numSecs, descriptor.DllNameRVA, buf.size(), nameOff))
+            if (nameRva && WcePeRvaToOffset(secs, numSecs, nameRva, buf.size(), nameOff))
             {
                 size_t len = 0;
                 while (nameOff + len < buf.size() && len < 255 && buf[nameOff + len]) ++len;
