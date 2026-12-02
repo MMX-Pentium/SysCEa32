@@ -1435,6 +1435,26 @@ HLOCAL WINAPI LocalAlloc_WCECL(
 	return ::LocalAlloc(desktopFlags, cbBytes);
 }
 
+static HMODULE LoadPatchedShadowDll(const std::wstring& shadowPath, HANDLE hFile, DWORD dwFlags, bool useEx)
+{
+	DWORD oldMode = 0;
+	// Suppress loader error dialogs while probing patched WinCE DLLs.
+	BOOL modeSet = ::SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &oldMode);
+	HMODULE hMod = ::LoadLibraryExW(shadowPath.c_str(), hFile, dwFlags | LOAD_WITH_ALTERED_SEARCH_PATH);
+	DWORD lastErr = hMod ? ERROR_SUCCESS : ::GetLastError();
+	if (!hMod && lastErr != ERROR_PROC_NOT_FOUND && lastErr != ERROR_INVALID_ORDINAL)
+	{
+		hMod = useEx ? ::LoadLibraryExW(shadowPath.c_str(), hFile, dwFlags)
+			: ::LoadLibraryW(shadowPath.c_str());
+		lastErr = ::GetLastError();
+	}
+	if (modeSet)
+		::SetThreadErrorMode(oldMode, NULL);
+	if (!hMod)
+		::SetLastError(lastErr);
+	return hMod;
+}
+
 HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 {
 	if (!lpLibFileName || !lpLibFileName[0])
@@ -1454,9 +1474,7 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 		std::wstring shadowPath;
 		if (WcePatchWinCeDllToCache(resolved.c_str(), shadowPath))
 		{
-			HMODULE hMod = ::LoadLibraryExW(shadowPath.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-			if (!hMod)
-				hMod = ::LoadLibraryW(shadowPath.c_str());
+			HMODULE hMod = LoadPatchedShadowDll(shadowPath, NULL, 0, false);
 			if (hMod)
 			{
 				WceRegisterLoadedWinCeDll(hMod, resolved);
@@ -1540,9 +1558,7 @@ extern "C" HMODULE WINAPI LoadLibraryExW_WCECL(LPCWSTR lpLibFileName, HANDLE hFi
 		std::wstring shadowPath;
 		if (WcePatchWinCeDllToCache(resolved.c_str(), shadowPath))
 		{
-			HMODULE hMod = ::LoadLibraryExW(shadowPath.c_str(), hFile, dwFlags | LOAD_WITH_ALTERED_SEARCH_PATH);
-			if (!hMod)
-				hMod = ::LoadLibraryExW(shadowPath.c_str(), hFile, dwFlags);
+			HMODULE hMod = LoadPatchedShadowDll(shadowPath, hFile, dwFlags, true);
 			if (hMod)
 			{
 				WceRegisterLoadedWinCeDll(hMod, resolved);

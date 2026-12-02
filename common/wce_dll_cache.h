@@ -2,7 +2,7 @@
 #include "wce_pe_patcher.h"
 #include <map>
 
-static constexpr unsigned WCE_DLL_CACHE_SCHEMA_VERSION = 1;
+static constexpr unsigned WCE_DLL_CACHE_SCHEMA_VERSION = 2;
 
 inline ULONGLONG WceFnv1a64Update(ULONGLONG hash, const void* bytes, size_t size)
 {
