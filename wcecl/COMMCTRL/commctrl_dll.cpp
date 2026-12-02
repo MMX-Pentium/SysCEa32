@@ -285,9 +285,22 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
     (void)iButton;
     if (!hwndCB)
         return FALSE;
-    HMENU hMenu = LoadMenuW(hInst, pszMenu);
-    if (!hMenu && hInst != GetModuleHandleW(NULL))
-        hMenu = LoadMenuW(GetModuleHandleW(NULL), pszMenu);
+    HMENU hMenu = NULL;
+    if (hInst == NULL)
+    {
+        // Per WinCE spec: when hInst is NULL, pszMenu is an HMENU handle.
+        HMENU candidate = reinterpret_cast<HMENU>(pszMenu);
+        if (candidate && IsMenu(candidate))
+            hMenu = candidate;
+        else
+            hMenu = LoadMenuW(GetModuleHandleW(NULL), pszMenu);
+    }
+    else
+    {
+        hMenu = LoadMenuW(hInst, pszMenu);
+        if (!hMenu && hInst != GetModuleHandleW(NULL))
+            hMenu = LoadMenuW(GetModuleHandleW(NULL), pszMenu);
+    }
     return AttachMenuToParent(hwndCB, hMenu);
 }
 
