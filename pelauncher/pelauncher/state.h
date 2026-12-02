@@ -17,6 +17,9 @@ extern BOOL DebugTraceChild;
 extern BOOL ForceUnmapStub;
 extern BOOL SkipPeb64Update;
 extern BOOL QuietMode;
+extern BOOL DisableDllCache;
+extern BOOL ClearDllCache;
+BOOL WceClearPersistentDllCache();
 extern DWORD LastChildExitCode;
 extern std::vector<std::wstring> ExtraDllDirs;
 

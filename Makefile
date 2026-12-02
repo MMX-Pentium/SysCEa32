@@ -32,7 +32,7 @@ PELAUNCHER_DIR      := pelauncher/pelauncher
 PELAUNCHER_CLI_DIR  := pelauncher/pelauncher_cli
 PELAUNCHER_STUB_DIR := pelauncher/pelauncher_stub
 PELAUNCHER_BUILD    := $(BUILD_DIR)/pelauncher_obj
-PELAUNCHER_CXXFLAGS := -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -I$(PELAUNCHER_DIR)
+PELAUNCHER_CXXFLAGS := -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -I$(PELAUNCHER_DIR) -Icommon
 PELAUNCHER_LIBS     := -lcomctl32 -lcomdlg32 -lshell32 -lntdll
 
 PELAUNCHER_CORE_SRCS := \
@@ -57,8 +57,8 @@ COREDLL_OBJS      := $(patsubst $(COREDLL_DIR)/%.cpp,$(COREDLL_BUILD)/%.o,$(CORE
 COREDLL_DEF       := $(BUILD_DIR)/COREDLL_armnt.def
 COREDLL_VENEERS_S := $(BUILD_DIR)/coredll_a32_veneers.S
 COREDLL_VENEERS_O := $(BUILD_DIR)/coredll_a32_veneers.o
-COREDLL_CXXFLAGS  := -O2 -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -DCOREDLL_EXPORTS \
-	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0A00 -fms-extensions -Wno-everything -I$(COREDLL_DIR)
+COREDLL_CXXFLAGS  := -O2 -mstackrealign -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -DCOREDLL_EXPORTS \
+	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0A00 -fms-extensions -Wno-everything -I$(COREDLL_DIR) -Icommon
 COREDLL_LIBS      := -lkernel32 -luser32 -lgdi32 -lwinspool -lcomdlg32 -ladvapi32 \
 	-lshell32 -lole32 -loleaut32 -luuid -lodbc32 -lodbccp32 -lcomctl32 \
 	-limm32 -lrasapi32 -lcrypt32 -lpsapi -lmsimg32 -lwinmm -lversion
@@ -70,11 +70,11 @@ COMMCTRL_OBJ       := $(COMMCTRL_BUILD)/commctrl_dll.o
 COMMCTRL_DEF       := $(BUILD_DIR)/commctrl_armnt.def
 COMMCTRL_VENEERS_S := $(BUILD_DIR)/commctrl_a32_veneers.S
 COMMCTRL_VENEERS_O := $(BUILD_DIR)/commctrl_a32_veneers.o
-COMMCTRL_CXXFLAGS  := -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
+COMMCTRL_CXXFLAGS  := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
 COMMCTRL_LIBS      := -lkernel32 -luser32 -lgdi32 -lcomctl32
 
 # --- WCECL Phase D native OS shims (aygshell / gx / ws2 / winsock / toolhelp) ---
-SHIM_CXXFLAGS      := -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
+SHIM_CXXFLAGS      := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
 
 AYGSHELL_DIR       := wcecl/AYGSHELL
 AYGSHELL_BUILD     := $(BUILD_DIR)/aygshell_obj
@@ -148,6 +148,8 @@ $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 	@mkdir -p $(PELAUNCHER_BUILD)
 	$(CXX) -c $(PELAUNCHER_CXXFLAGS) $< -o $@
 
+$(PELAUNCHER_BUILD)/loader.o: common/wce_pe_patcher.h common/wce_dll_cache.h
+
 $(PELAUNCHER_RES): $(PELAUNCHER_DIR)/pelauncher.rc $(PELAUNCHER_DIR)/resource.h \
 		$(PELAUNCHER_DIR)/pelauncher.ico $(PELAUNCHER_DIR)/small.ico
 	@mkdir -p $(BUILD_DIR)
@@ -165,6 +167,8 @@ $(OUT_DIR)/pelauncher_cli.exe: $(PELAUNCHER_CLI_DIR)/main.cpp $(PELAUNCHER_CORE_
 $(COREDLL_BUILD)/%.o: $(COREDLL_DIR)/%.cpp
 	@mkdir -p $(COREDLL_BUILD)
 	$(CXX) -c $(COREDLL_CXXFLAGS) $< -o $@
+
+$(COREDLL_BUILD)/wce_path.o: common/wce_pe_patcher.h common/wce_dll_cache.h
 
 $(COREDLL_DEF): $(COREDLL_DIR)/Exports.def $(COREDLL_OBJS) scripts/gen_coredll_def.py
 	@mkdir -p $(BUILD_DIR)

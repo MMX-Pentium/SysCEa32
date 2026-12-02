@@ -2,6 +2,7 @@
 #include "stdafx.h"
 #include "winuser_wcecl.h"
 #include "a32_veh_wcecl.h"
+#include "wce_path.h"
 
 static PVOID g_wceA32VehHandle = NULL;
 
@@ -194,6 +195,7 @@ BOOL __stdcall DllMain(HMODULE hModule,
 		WceA32VehThreadDetach();
 		break;
 	case DLL_PROCESS_DETACH:
+		WceCleanupDynOverlayDir();
 		WceA32VehThreadDetach();
 		if (g_wceA32VehHandle)
 		{

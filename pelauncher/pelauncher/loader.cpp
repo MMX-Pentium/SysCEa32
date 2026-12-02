@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include <vector>
+#include <algorithm>
 #include <string>
 #include <set>
 #include <map>
@@ -13,6 +14,8 @@
 #include "logging.h"
 #include "pe_logging.h"
 #include "util.h"
+#include "wce_dll_cache.h"
+#include "wce_pe_patcher.h"
 
 // Not declared by the MinGW headers, exported by ntdll.
 extern "C" NTSTATUS NTAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress);
@@ -1804,19 +1807,6 @@ static std::wstring WceBaseNameOf(const std::wstring& path)
     return path.substr(pos + 1);
 }
 
-static void WceEnsureDirRecursive(const std::wstring& dir)
-{
-    if (dir.empty())
-        return;
-    DWORD attr = GetFileAttributesW(dir.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0)
-        return;
-    size_t pos = dir.find_last_of(L"\\/");
-    if (pos != std::wstring::npos && pos > 2)
-        WceEnsureDirRecursive(dir.substr(0, pos));
-    CreateDirectoryW(dir.c_str(), NULL);
-}
-
 static bool WceFileExistsW(const std::wstring& path)
 {
     if (path.empty())
@@ -1885,21 +1875,6 @@ static std::wstring WceGetEnvW(const WCHAR* name)
         return L"";
     val.resize(got);
     return val;
-}
-
-static std::wstring WceFullPathW(const std::wstring& path)
-{
-    if (path.empty())
-        return path;
-    DWORD need = GetFullPathNameW(path.c_str(), 0, NULL, NULL);
-    if (need == 0)
-        return path;
-    std::wstring out(need, L'\0');
-    DWORD got = GetFullPathNameW(path.c_str(), need, &out[0], NULL);
-    if (got == 0 || got >= need)
-        return path;
-    out.resize(got);
-    return out;
 }
 
 static std::wstring ResolveWceclRootDir(const std::wstring& tmpRoot)
@@ -2010,442 +1985,323 @@ static bool IsBuiltInWceShimName(const std::wstring& lowerName)
             lowerName == L"shcore.dll"   || lowerName == L"shcore");
 }
 
-static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
-    const std::wstring& targetDir, const std::vector<std::wstring>& extraDirs,
-    const std::wstring& wceWindowsDir, const std::wstring& cacheDir,
-    std::set<std::wstring>& visited,
-    std::vector<std::pair<std::wstring, std::wstring>>& patchedList)
+
+struct PrePatchResult
 {
-    std::wstring base = WceBaseNameOf(srcPath);
-    std::wstring lowerBase = DiagToLowerW(base);
+    unsigned stagedCount = 0;
+    std::wstring cacheDir;
+    std::wstring shadowStubPath;
+    bool isTempFallback = false;
+    unsigned storeHits = 0;
+    unsigned storeMisses = 0;
+    bool genHit = false;
+    bool noDllCache = false;
+    bool failed = false;
+    DWORD elapsedMs = 0;
+};
 
-    // Never shadow core runtime shims provided natively as ARMNT DLLs.
-    if (IsBuiltInWceShimName(lowerBase))
+static bool WceWriteNewFile(const std::wstring& path, const BYTE* data, DWORD size)
+{
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    bool ok = WriteFile(h, data, size, &written, NULL) && written == size;
+    CloseHandle(h);
+    if (!ok) DeleteFileW(path.c_str());
+    return ok;
+}
+
+static bool WceWriteUtf8New(const std::wstring& path, const std::wstring& text)
+{
+    int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), NULL, 0, NULL, NULL);
+    if (n < 0) return false;
+    std::string utf8(static_cast<size_t>(n), '\0');
+    if (n && WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), &utf8[0], n, NULL, NULL) != n)
         return false;
+    return WceWriteNewFile(path, reinterpret_cast<const BYTE*>(utf8.data()), static_cast<DWORD>(utf8.size()));
+}
 
-    if (visited.count(lowerBase))
-        return true;
-
-    HANDLE hIn = CreateFileW(srcPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (hIn == INVALID_HANDLE_VALUE)
-        return false;
-
-    LARGE_INTEGER szLi = {};
-    if (!GetFileSizeEx(hIn, &szLi) || szLi.QuadPart < 0x100 || szLi.QuadPart > 64 * 1024 * 1024)
+static bool WceCollectImportsFromImage(const BYTE* image, SIZE_T imageSize,
+    const IMAGE_OPTIONAL_HEADER32* oh, std::vector<std::wstring>& imports)
+{
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(
+        reinterpret_cast<const BYTE*>(oh) - offsetof(IMAGE_NT_HEADERS32, OptionalHeader));
+    if (reinterpret_cast<const BYTE*>(IMAGE_FIRST_SECTION(nt) + nt->FileHeader.NumberOfSections) > image + imageSize) return false;
+    const IMAGE_DATA_DIRECTORY& dir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress || !dir.Size) return true;
+    if (dir.VirtualAddress >= imageSize || dir.Size > imageSize - dir.VirtualAddress) return false;
+    for (SIZE_T off = dir.VirtualAddress; off + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= dir.VirtualAddress + dir.Size; off += sizeof(IMAGE_IMPORT_DESCRIPTOR))
     {
-        CloseHandle(hIn);
-        return false;
+        IMAGE_IMPORT_DESCRIPTOR d = {};
+        memcpy(&d, image + off, sizeof(d));
+        if (!d.OriginalFirstThunk && !d.FirstThunk && !d.Name) break;
+        if (!d.Name || d.Name >= imageSize) continue;
+        std::string name;
+        if (!WceReadSmallStringA(image, imageSize, d.Name, name)) continue;
+        std::wstring wide = WceAsciiToWide(name);
+        if (!IsBuiltInWceShimName(DiagToLowerW(wide))) imports.push_back(wide);
     }
-
-    std::vector<BYTE> buf(static_cast<size_t>(szLi.QuadPart));
-    DWORD br = 0;
-    BOOL rdOk = ReadFile(hIn, buf.data(), static_cast<DWORD>(buf.size()), &br, NULL) && br == buf.size();
-    CloseHandle(hIn);
-    if (!rdOk)
-        return false;
-
-    if (buf.size() < sizeof(IMAGE_DOS_HEADER))
-        return false;
-    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0)
-        return false;
-    const size_t ntOff = static_cast<size_t>(dos->e_lfanew);
-    if (ntOff + sizeof(IMAGE_NT_HEADERS32) > buf.size())
-        return false;
-    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + ntOff);
-    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
-        return false;
-
-    const WORD origMachine = nt->FileHeader.Machine;
-    const WORD origSubsys = nt->OptionalHeader.Subsystem;
-    const bool isWce = (origMachine == 0x01C0 || origMachine == 0x01C2 ||
-        origSubsys == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI);
-    if (!isWce)
-        return false;
-
-    visited.insert(lowerBase);
-
-    const WORD numSecs = nt->FileHeader.NumberOfSections;
-    auto* secs = IMAGE_FIRST_SECTION(nt);
-    const size_t secEnd = static_cast<size_t>(reinterpret_cast<BYTE*>(secs + numSecs) - buf.data());
-    if (secEnd > buf.size())
-        return false;
-
-    const std::wstring srcDir = WceDirNameOf(srcPath);
-
-    // Fix empty IAT slots and recursively pre-patch any bundled WinCE dependencies.
-    const IMAGE_DATA_DIRECTORY& impDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    size_t impOff = 0;
-    if (impDir.VirtualAddress && impDir.Size &&
-        WceFileRvaToOffset(secs, numSecs, impDir.VirtualAddress, buf.size(), impOff))
-    {
-        for (size_t pos = impOff; pos + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= buf.size(); pos += sizeof(IMAGE_IMPORT_DESCRIPTOR))
-        {
-            IMAGE_IMPORT_DESCRIPTOR desc;
-            memcpy(&desc, buf.data() + pos, sizeof(desc));
-            if (desc.OriginalFirstThunk == 0 && desc.FirstThunk == 0 && desc.Name == 0)
-                break;
-
-            if (desc.OriginalFirstThunk && desc.FirstThunk && desc.OriginalFirstThunk != desc.FirstThunk)
-            {
-                size_t iltOff = 0, iatOff = 0;
-                if (WceFileRvaToOffset(secs, numSecs, desc.OriginalFirstThunk, buf.size(), iltOff) &&
-                    WceFileRvaToOffset(secs, numSecs, desc.FirstThunk, buf.size(), iatOff) &&
-                    iatOff + 4 <= buf.size() && ReadU32LE(buf.data() + iatOff) == 0)
-                {
-                    for (size_t idx = 0; iltOff + idx * 4 + 4 <= buf.size() && iatOff + idx * 4 + 4 <= buf.size(); ++idx)
-                    {
-                        DWORD thunk = ReadU32LE(buf.data() + iltOff + idx * 4);
-                        if (thunk == 0)
-                            break;
-                        WriteU32LE(buf.data() + iatOff + idx * 4, thunk);
-                    }
-                }
-            }
-
-            size_t nameOff = 0;
-            std::string depNameA;
-            if (desc.Name && WceFileRvaToOffset(secs, numSecs, desc.Name, buf.size(), nameOff) &&
-                WceReadSmallStringA(buf.data(), buf.size(), nameOff, depNameA))
-            {
-                if (_stricmp(depNameA.c_str(), "shcore.dll") == 0 && nameOff + 10 < buf.size())
-                {
-                    memcpy(buf.data() + nameOff, "wceshc.dll", 10);
-                    depNameA = "wceshc.dll";
-                }
-                else if (_stricmp(depNameA.c_str(), "shcore") == 0 && nameOff + 6 < buf.size())
-                {
-                    memcpy(buf.data() + nameOff, "wceshc", 6);
-                    depNameA = "wceshc";
-                }
-                std::wstring depW = WceAsciiToWide(depNameA);
-                if (!IsBuiltInWceShimName(DiagToLowerW(depW)))
-                {
-                    std::wstring cand = FindBundledWinCeDll(depW, srcDir, targetDir, extraDirs, wceWindowsDir);
-                    if (!cand.empty())
-                        PatchWinCeDllFileRecursive(hDlg, cand, targetDir, extraDirs, wceWindowsDir, cacheDir, visited, patchedList);
-                }
-            }
-        }
-    }
-
-    // Patch PE headers for native ARMNT (SysArm32) ntdll loading.
-    // Windows ARMNT kernel (MiValidateImageHeader) mandates Machine=0x01C4,
-    // SubsystemVersion >= 6.0, and DllCharacteristics containing both
-    // DYNAMIC_BASE (0x0040) and NX_COMPAT (0x0100) for SEC_IMAGE mappings.
-    nt->FileHeader.Machine = IMAGE_FILE_MACHINE_ARMNT;
-    if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI)
-        nt->OptionalHeader.Subsystem = IMAGE_SUBSYSTEM_WINDOWS_GUI;
-    if (nt->OptionalHeader.MajorOperatingSystemVersion < 6)
-    {
-        nt->OptionalHeader.MajorOperatingSystemVersion = 6;
-        nt->OptionalHeader.MinorOperatingSystemVersion = 0;
-    }
-    if (nt->OptionalHeader.MajorSubsystemVersion < 6)
-    {
-        nt->OptionalHeader.MajorSubsystemVersion = 6;
-        nt->OptionalHeader.MinorSubsystemVersion = 0;
-    }
-
-    nt->OptionalHeader.DllCharacteristics &= static_cast<WORD>(~IMAGE_DLLCHARACTERISTICS_GUARD_CF);
-    nt->OptionalHeader.DllCharacteristics |= static_cast<WORD>(
-        IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE | IMAGE_DLLCHARACTERISTICS_NX_COMPAT);
-    nt->OptionalHeader.CheckSum = 0;
-    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].VirtualAddress = 0;
-    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].Size = 0;
-    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT].VirtualAddress = 0;
-    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT].Size = 0;
-    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY].VirtualAddress = 0;
-    nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY].Size = 0;
-
-    // Clear stale bound-import timestamps on descriptors that have an ILT.
-    if (impDir.VirtualAddress && impDir.Size)
-    {
-        size_t impOff = 0;
-        if (WceFileRvaToOffset(secs, numSecs, impDir.VirtualAddress, buf.size(), impOff))
-        {
-            for (SIZE_T off = impOff;
-                 off + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= buf.size();
-                 off += sizeof(IMAGE_IMPORT_DESCRIPTOR))
-            {
-                IMAGE_IMPORT_DESCRIPTOR* desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(buf.data() + off);
-                if (!desc->OriginalFirstThunk && !desc->TimeDateStamp &&
-                    !desc->ForwarderChain && !desc->Name && !desc->FirstThunk)
-                    break;
-                if (desc->OriginalFirstThunk != 0)
-                {
-                    desc->TimeDateStamp = 0;
-                    desc->ForwarderChain = 0;
-                }
-            }
-        }
-    }
-
-    // Wrap A32 DllMain (bit0 == 0) with a 32-byte PIC Thumb-2 -> A32 trampoline:
-    //   1) Slack at end of entry section
-    //   2) Slack at end of any other executable section
-    //   3) Append new ".wce_tr" executable section (shifting raw data if header slack < 40)
-    const DWORD origEntryRva = nt->OptionalHeader.AddressOfEntryPoint;
-    int trampMode = 0;
-    if (origEntryRva != 0 && (origEntryRva & 1u) == 0)
-    {
-        auto writeTramp = [&](BYTE* dst, DWORD trampRva) {
-            const DWORD relDelta = origEntryRva - (trampRva + 0x14u);
-            const DWORD trampWords[8] = {
-                0x46C04778u, // Thumb: bx pc; nop
-                0xE92D4010u, // A32:   push {r4, lr}
-                0xE59F400Cu, // A32:   ldr  r4, [pc, #12] -> +0x1C
-                0xE08F4004u, // A32:   add  r4, pc, r4    -> base + origEntryRva
-                0xE12FFF34u, // A32:   blx  r4
-                0xE8BD4010u, // A32:   pop  {r4, lr}
-                0xE12FFF1Eu, // A32:   bx   lr
-                relDelta
-            };
-            memcpy(dst, trampWords, sizeof(trampWords));
-        };
-
-        // 1) Try slack at end of entry section.
-        for (WORD i = 0; i < numSecs; ++i)
-        {
-            const DWORD va = secs[i].VirtualAddress;
-            const DWORD vsz = secs[i].Misc.VirtualSize;
-            const DWORD rsz = secs[i].SizeOfRawData;
-            if (origEntryRva >= va && origEntryRva < va + (vsz > rsz ? vsz : rsz))
-            {
-                const DWORD alignedEnd = (vsz + 3u) & ~3u;
-                if (alignedEnd + 32u <= rsz &&
-                    static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd + 32u <= buf.size())
-                {
-                    const DWORD trampRva = va + alignedEnd;
-                    writeTramp(buf.data() + static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd, trampRva);
-                    secs[i].Misc.VirtualSize = alignedEnd + 32u;
-                    nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
-                    trampMode = 1;
-                }
-                break;
-            }
-        }
-
-        // 2) Try slack in any other executable section.
-        if (trampMode == 0)
-        {
-            for (WORD i = 0; i < numSecs; ++i)
-            {
-                if ((secs[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) == 0)
-                    continue;
-                const DWORD va = secs[i].VirtualAddress;
-                const DWORD vsz = secs[i].Misc.VirtualSize;
-                const DWORD rsz = secs[i].SizeOfRawData;
-                const DWORD alignedEnd = (vsz + 3u) & ~3u;
-                if (alignedEnd + 32u <= rsz &&
-                    static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd + 32u <= buf.size())
-                {
-                    const DWORD trampRva = va + alignedEnd;
-                    writeTramp(buf.data() + static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd, trampRva);
-                    secs[i].Misc.VirtualSize = alignedEnd + 32u;
-                    nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
-                    trampMode = 2;
-                    break;
-                }
-            }
-        }
-
-        // 3) Append new ".wce_tr" executable section.
-        if (trampMode == 0)
-        {
-            auto alignUp = [](DWORD v, DWORD a) -> DWORD {
-                return a ? ((v + a - 1u) & ~(a - 1u)) : v;
-            };
-            const DWORD fileAlign = nt->OptionalHeader.FileAlignment ? nt->OptionalHeader.FileAlignment : 0x200u;
-            const DWORD secAlign = nt->OptionalHeader.SectionAlignment ? nt->OptionalHeader.SectionAlignment : 0x1000u;
-            const size_t secTableOff = static_cast<size_t>(dos->e_lfanew) + sizeof(DWORD) +
-                sizeof(IMAGE_FILE_HEADER) + nt->FileHeader.SizeOfOptionalHeader;
-            const size_t newSecEnd = secTableOff + static_cast<size_t>(numSecs + 1) * sizeof(IMAGE_SECTION_HEADER);
-
-            DWORD minRawPtr = 0xFFFFFFFFu;
-            DWORD maxVaEnd = nt->OptionalHeader.SizeOfImage;
-            for (WORD i = 0; i < numSecs; ++i)
-            {
-                if (secs[i].PointerToRawData != 0 && secs[i].SizeOfRawData != 0 &&
-                    secs[i].PointerToRawData < minRawPtr)
-                {
-                    minRawPtr = secs[i].PointerToRawData;
-                }
-                const DWORD span = secs[i].Misc.VirtualSize > secs[i].SizeOfRawData
-                    ? secs[i].Misc.VirtualSize : secs[i].SizeOfRawData;
-                const DWORD endVa = alignUp(secs[i].VirtualAddress + span, secAlign);
-                if (endVa > maxVaEnd)
-                    maxVaEnd = endVa;
-            }
-
-            bool headerReady = (newSecEnd <= nt->OptionalHeader.SizeOfHeaders) &&
-                (minRawPtr == 0xFFFFFFFFu || newSecEnd <= minRawPtr);
-            if (!headerReady && minRawPtr != 0xFFFFFFFFu && minRawPtr <= buf.size())
-            {
-                const DWORD newHdrSize = alignUp(static_cast<DWORD>(newSecEnd), fileAlign);
-                if (newHdrSize <= secAlign && newHdrSize > minRawPtr)
-                {
-                    const DWORD shift = newHdrSize - minRawPtr;
-                    // Shift DebugDirectory PointerToRawData before inserting bytes.
-                    const IMAGE_DATA_DIRECTORY dbgDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
-                    if (dbgDir.VirtualAddress && dbgDir.Size)
-                    {
-                        size_t dbgRaw = 0;
-                        if (WceFileRvaToOffset(secs, numSecs, dbgDir.VirtualAddress, buf.size(), dbgRaw))
-                        {
-                            for (DWORD off = 0; off + sizeof(IMAGE_DEBUG_DIRECTORY) <= dbgDir.Size &&
-                                 dbgRaw + off + sizeof(IMAGE_DEBUG_DIRECTORY) <= buf.size();
-                                 off += sizeof(IMAGE_DEBUG_DIRECTORY))
-                            {
-                                IMAGE_DEBUG_DIRECTORY* dd = reinterpret_cast<IMAGE_DEBUG_DIRECTORY*>(buf.data() + dbgRaw + off);
-                                if (dd->PointerToRawData >= minRawPtr)
-                                    dd->PointerToRawData += shift;
-                            }
-                        }
-                    }
-                    for (WORD i = 0; i < numSecs; ++i)
-                    {
-                        if (secs[i].PointerToRawData >= minRawPtr)
-                            secs[i].PointerToRawData += shift;
-                    }
-                    nt->OptionalHeader.SizeOfHeaders = newHdrSize;
-                    buf.insert(buf.begin() + minRawPtr, shift, 0);
-                    // Re-fetch pointers after vector reallocation.
-                    dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
-                    nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
-                    secs = IMAGE_FIRST_SECTION(nt);
-                    headerReady = true;
-                }
-            }
-
-            if (headerReady)
-            {
-                const DWORD trampRva = alignUp(maxVaEnd, secAlign);
-                const DWORD trampRawOff = alignUp(static_cast<DWORD>(buf.size()), fileAlign);
-                const DWORD trampRawSz = fileAlign;
-                buf.resize(static_cast<size_t>(trampRawOff) + trampRawSz, 0);
-                // Re-fetch pointers after vector resize.
-                dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
-                nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
-                secs = IMAGE_FIRST_SECTION(nt);
-
-                IMAGE_SECTION_HEADER& ns = secs[numSecs];
-                memset(&ns, 0, sizeof(ns));
-                memcpy(ns.Name, ".wce_tr", 7);
-                ns.Misc.VirtualSize = 32u;
-                ns.VirtualAddress = trampRva;
-                ns.SizeOfRawData = trampRawSz;
-                ns.PointerToRawData = trampRawOff;
-                ns.Characteristics = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
-
-                nt->FileHeader.NumberOfSections = static_cast<WORD>(numSecs + 1);
-                nt->OptionalHeader.SizeOfImage = trampRva + secAlign;
-                writeTramp(buf.data() + trampRawOff, trampRva);
-                nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
-                trampMode = 3;
-            }
-        }
-    }
-
-    WceEnsureDirRecursive(cacheDir);
-    std::wstring outPath = cacheDir + L"\\" + base;
-    HANDLE hOut = CreateFileW(outPath.c_str(), GENERIC_WRITE, 0, NULL,
-        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (hOut == INVALID_HANDLE_VALUE)
-        return false;
-
-    DWORD bw = 0;
-    BOOL wrOk = WriteFile(hOut, buf.data(), static_cast<DWORD>(buf.size()), &bw, NULL) && bw == buf.size();
-    CloseHandle(hOut);
-    if (!wrOk)
-        return false;
-
-    std::wstring origFullPath = WceFullPathW(srcPath);
-    patchedList.emplace_back(base, origFullPath);
-    Logf(hDlg, L"WinCE DLL pre-patch: '%s' ('%s') -> '%s' (Machine 0x%04X->0x01C4, Subsys %u->%u, DllMainTramp=%d)",
-        base.c_str(), origFullPath.c_str(), outPath.c_str(), origMachine, (unsigned)origSubsys,
-        (unsigned)nt->OptionalHeader.Subsystem, trampMode);
     return true;
 }
 
-static unsigned PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_T localImageSize,
-    const IMAGE_OPTIONAL_HEADER32* oh, const std::wstring& targetDir,
-    const std::vector<std::wstring>& extraDirs,
-    const std::wstring& wceWindowsDir, const std::wstring& cacheDir)
+enum class WceVisitState { Visiting, Done, Failed };
+static bool WceStageDllTree(const std::wstring& srcPath,
+    const std::wstring& targetDir, const std::vector<std::wstring>& extraDirs,
+    const std::wstring& wceWindowsDir, const std::wstring& storeRoot, bool useStore,
+    std::map<std::wstring, WceVisitState>& states, std::map<std::wstring, WceStoreEntry>& entries,
+    std::map<std::wstring, std::vector<BYTE>>& directBytes,
+    PrePatchResult& result, bool& cacheFailed, bool& treeFailed)
 {
-    if (!localImage || !oh || cacheDir.empty() ||
-        (targetDir.empty() && wceWindowsDir.empty() && extraDirs.empty()))
-        return 0;
-
-    const IMAGE_DATA_DIRECTORY& impDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    if (!impDir.VirtualAddress || !impDir.Size ||
-        !ImageRangeValid(impDir.VirtualAddress, sizeof(IMAGE_IMPORT_DESCRIPTOR), localImageSize))
+    const std::wstring norm = WceCacheFullPathW(srcPath);
+    const std::wstring base = WceCacheBaseNameOf(srcPath);
+    const std::wstring low = DiagToLowerW(base);
+    auto known = states.find(low);
+    if (known != states.end())
     {
-        return 0;
-    }
-
-    std::set<std::wstring> visited;
-    std::vector<std::pair<std::wstring, std::wstring>> patchedList;
-
-    for (SIZE_T off = impDir.VirtualAddress;
-         off + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= localImageSize;
-         off += sizeof(IMAGE_IMPORT_DESCRIPTOR))
-    {
-        IMAGE_IMPORT_DESCRIPTOR desc;
-        memcpy(&desc, localImage + off, sizeof(desc));
-        if (desc.OriginalFirstThunk == 0 && desc.FirstThunk == 0 && desc.Name == 0)
-            break;
-
-        if (!desc.Name || desc.Name >= localImageSize)
-            continue;
-
-        std::string dllNameA;
-        if (!WceReadSmallStringA(localImage, localImageSize, desc.Name, dllNameA))
-            continue;
-
-        std::wstring dllNameW = WceAsciiToWide(dllNameA);
-        if (IsBuiltInWceShimName(DiagToLowerW(dllNameW)))
-            continue;
-        std::wstring cand = FindBundledWinCeDll(dllNameW, targetDir, targetDir, extraDirs, wceWindowsDir);
-        if (!cand.empty())
-            PatchWinCeDllFileRecursive(hDlg, cand, targetDir, extraDirs, wceWindowsDir, cacheDir, visited, patchedList);
-    }
-
-    if (!patchedList.empty())
-    {
-        std::wstring mapText;
-        for (const auto& entry : patchedList)
+        if (known->second == WceVisitState::Visiting || known->second == WceVisitState::Done)
         {
-            mapText += entry.first;
-            mapText.push_back(L'\t');
-            mapText += entry.second;
-            mapText.push_back(L'\n');
+            auto prior = entries.find(low);
+            if (prior != entries.end() && _wcsicmp(prior->second.origFullPath.c_str(), norm.c_str()) != 0)
+                Logf(NULL, L"WinCE DLL basename collision '%s': keeping '%s' ahead of '%s'", base.c_str(), prior->second.origFullPath.c_str(), norm.c_str());
+            return true;
         }
-        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, mapText.c_str(),
-            static_cast<int>(mapText.size()), NULL, 0, NULL, NULL);
-        if (utf8Len > 0)
+        if (known->second == WceVisitState::Failed) return false;
+    }
+    states[low] = WceVisitState::Visiting;
+    WceStoreEntry entry = {};
+    bool hit = false;
+    bool notPe = false;
+    if (useStore)
+    {
+        if (!WceEnsureDllInStore(storeRoot, norm, entry, hit, &notPe))
         {
-            std::string utf8(static_cast<size_t>(utf8Len), '\0');
-            int written = WideCharToMultiByte(CP_UTF8, 0, mapText.c_str(),
-                static_cast<int>(mapText.size()), &utf8[0], utf8Len, NULL, NULL);
-            if (written > 0)
+            if (notPe)
             {
-                WceEnsureDirRecursive(cacheDir);
-                std::wstring mapPath = cacheDir + L"\\_wce_dllmap.txt";
-                HANDLE hMap = CreateFileW(mapPath.c_str(), GENERIC_WRITE, 0, NULL,
-                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-                if (hMap != INVALID_HANDLE_VALUE)
-                {
-                    DWORD bw = 0;
-                    WriteFile(hMap, utf8.data(), static_cast<DWORD>(written), &bw, NULL);
-                    CloseHandle(hMap);
-                }
+                states[low] = WceVisitState::Done;
+                return true;
             }
+            cacheFailed = true;
+            states[low] = WceVisitState::Failed;
+            return false;
+        }
+        if (hit) ++result.storeHits; else ++result.storeMisses;
+    }
+    else
+    {
+        std::vector<BYTE> bytes;
+        if (!WceCacheReadFile(norm, bytes))
+        {
+            states[low] = WceVisitState::Failed;
+            treeFailed = true;
+            return false;
+        }
+        if (!WceTransformWinCeDllPe(bytes, entry.info))
+        {
+            const bool recognizedWce = entry.info.origMachine == 0x01C0 || entry.info.origMachine == 0x01C2 ||
+                entry.info.origSubsys == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI;
+            states[low] = recognizedWce ? WceVisitState::Failed : WceVisitState::Done;
+            if (recognizedWce) treeFailed = true;
+            return !recognizedWce;
+        }
+        entry.origBase = base;
+        entry.origFullPath = norm;
+        entry.outSize = bytes.size();
+        directBytes[low] = std::move(bytes);
+    }
+    entry.origFullPath = norm;
+    entry.origBase = base;
+    entries[low] = entry;
+    for (const auto& dep : entry.info.directImports)
+    {
+        if (IsBuiltInWceShimName(DiagToLowerW(dep))) continue;
+        std::wstring found = FindBundledWinCeDll(dep, WceCacheDirNameOf(norm), targetDir, extraDirs, wceWindowsDir);
+        if (found.empty()) continue;
+        std::wstring depBaseLow = DiagToLowerW(WceCacheBaseNameOf(found));
+        auto old = entries.find(depBaseLow);
+        if (old != entries.end() && _wcsicmp(old->second.origFullPath.c_str(), WceCacheFullPathW(found).c_str()) != 0)
+        {
+            Logf(NULL, L"WinCE DLL basename collision '%s': keeping '%s' ahead of '%s'",
+                WceCacheBaseNameOf(found).c_str(), old->second.origFullPath.c_str(), found.c_str());
+            continue;
+        }
+        if (!WceStageDllTree(found, targetDir, extraDirs,
+            wceWindowsDir, storeRoot, useStore, states, entries, directBytes, result, cacheFailed, treeFailed) && treeFailed)
+        {
+            states[low] = WceVisitState::Failed;
+            return false;
+        }
+    }
+    states[low] = WceVisitState::Done;
+    return true;
+}
+
+static PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_T localImageSize,
+    const IMAGE_OPTIONAL_HEADER32* oh, const std::wstring& targetFull, const std::wstring& targetDir,
+    const std::vector<std::wstring>& extraDirs, const std::wstring& wceWindowsDir,
+    const std::wstring& wceclRootDir)
+{
+    PrePatchResult result;
+    const DWORD start = GetTickCount();
+    const std::wstring cacheRoot = WceCacheFullPathW(WceResolvePersistentCacheRoot(wceclRootDir));
+    const std::wstring storeRoot = cacheRoot + L"\\store";
+    bool noCache = DisableDllCache;
+    WCHAR env[8] = {};
+    if (GetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", env, 8) && wcscmp(env, L"1") == 0) noCache = true;
+    if (ClearDllCache) WceClearPersistentDllCache();
+    std::vector<std::wstring> imports;
+    if (!localImage || !oh || !WceCollectImportsFromImage(localImage, localImageSize, oh, imports))
+    {
+        result.noDllCache = noCache;
+        return result;
+    }
+    std::map<std::wstring, WceVisitState> states;
+    std::map<std::wstring, WceStoreEntry> entries;
+    std::map<std::wstring, std::vector<BYTE>> directBytes;
+    bool cacheFailed = false;
+    bool treeFailed = false;
+    for (const auto& dep : imports)
+    {
+        std::wstring found = FindBundledWinCeDll(dep, targetDir, targetDir, extraDirs, wceWindowsDir);
+        if (found.empty()) continue;
+        WceStageDllTree(found, targetDir, extraDirs, wceWindowsDir,
+            storeRoot, !noCache, states, entries, directBytes, result, cacheFailed, treeFailed);
+    }
+
+    std::wstring stubStoreFile, stubStoreKey;
+    bool stubHit = false;
+    if (!noCache && !entries.empty())
+        if (!WceEnsureStubInStore(storeRoot, StubPath, stubStoreKey, stubStoreFile, stubHit)) cacheFailed = true;
+
+    if (!noCache && cacheFailed)
+    {
+        entries.clear();
+        states.clear();
+        directBytes.clear();
+        result.storeHits = result.storeMisses = 0;
+        noCache = true;
+        treeFailed = false;
+        for (const auto& dep : imports)
+        {
+            std::wstring found = FindBundledWinCeDll(dep, targetDir, targetDir, extraDirs, wceWindowsDir);
+            if (!found.empty()) WceStageDllTree(found, targetDir, extraDirs, wceWindowsDir,
+                storeRoot, false, states, entries, directBytes, result, cacheFailed, treeFailed);
+        }
+        stubStoreFile.clear();
+    }
+    result.noDllCache = noCache;
+    if (treeFailed) { result.failed = true; return result; }
+    if (entries.empty())
+    {
+        result.elapsedMs = GetTickCount() - start;
+        return result;
+    }
+
+    bool persistentOk = !noCache && !stubStoreFile.empty();
+    std::wstring appKey, genKey, genDir;
+    if (persistentOk)
+    {
+        std::wstring appData = WceCacheFullPathW(targetFull);
+        for (const auto& d : extraDirs) appData += L"\n" + WceCacheFullPathW(d);
+        appData += L"\n" + WceCacheFullPathW(wceWindowsDir);
+        appKey = WceHashToHex16(WceFnv1a64StringW(appData));
+        std::vector<std::wstring> sorted;
+        for (const auto& kv : entries) sorted.push_back(kv.first + L"\n" + kv.second.storeKey + L"\n" + kv.second.origFullPath);
+        std::sort(sorted.begin(), sorted.end());
+        std::wstring genData = WceU64ToWStr(WCE_DLL_CACHE_SCHEMA_VERSION) + L"\n" + stubStoreKey;
+        for (const auto& item : sorted) genData += L"\n" + item;
+        genKey = WceHashToHex16(WceFnv1a64StringW(genData));
+        genDir = cacheRoot + L"\\apps\\" + appKey + L"\\gen\\" + genKey;
+        if (WceCacheFileExistsW(genDir + L"\\_ready") && WceCacheFileExistsW(genDir + L"\\pelauncher_stub.exe"))
+        {
+            result.cacheDir = genDir;
+            result.shadowStubPath = genDir + L"\\pelauncher_stub.exe";
+            result.genHit = true;
+            result.stagedCount = static_cast<unsigned>(entries.size());
+            result.elapsedMs = GetTickCount() - start;
+            return result;
+        }
+        std::wstring tmpGen = cacheRoot + L"\\apps\\" + appKey + L"\\gen\\.tmp_" + WceCacheTempSuffix();
+        const std::wstring genParent = WceCacheDirNameOf(tmpGen);
+        bool tmpCreated = WceCacheEnsureDirRecursive(genParent) && CreateDirectoryW(tmpGen.c_str(), NULL);
+        persistentOk = tmpCreated;
+        if (persistentOk)
+            for (const auto& kv : entries)
+                if (!WceLinkOrCopyImmutableFile(kv.second.storeFile, tmpGen + L"\\" + kv.second.origBase)) persistentOk = false;
+        if (persistentOk && !WceLinkOrCopyImmutableFile(stubStoreFile, tmpGen + L"\\pelauncher_stub.exe")) persistentOk = false;
+        std::wstring map;
+        for (const auto& kv : entries) map += kv.second.origBase + L"\t" + kv.second.origFullPath + L"\n";
+        if (persistentOk && !WceWriteUtf8New(tmpGen + L"\\_wce_dllmap.txt", map)) persistentOk = false;
+        if (persistentOk && !WceWriteNewFile(tmpGen + L"\\_ready", reinterpret_cast<const BYTE*>("1"), 1)) persistentOk = false;
+        if (persistentOk && !MoveFileExW(tmpGen.c_str(), genDir.c_str(), 0))
+            persistentOk = WceCacheFileExistsW(genDir + L"\\_ready") && WceCacheFileExistsW(genDir + L"\\pelauncher_stub.exe");
+        if (tmpCreated) WceCacheRemoveTree(tmpGen);
+        if (persistentOk)
+        {
+            result.cacheDir = genDir;
+            result.shadowStubPath = genDir + L"\\pelauncher_stub.exe";
+            result.stagedCount = static_cast<unsigned>(entries.size());
+            result.elapsedMs = GetTickCount() - start;
+            return result;
         }
     }
 
-    return static_cast<unsigned>(patchedList.size());
+    result.isTempFallback = true;
+    WCHAR tempPath[MAX_PATH] = {};
+    DWORD tempLen = GetTempPathW(MAX_PATH, tempPath);
+    std::wstring tempRoot = (tempLen && tempLen < MAX_PATH) ? std::wstring(tempPath, tempLen) : L".\\";
+    while (!tempRoot.empty() && (tempRoot.back() == L'\\' || tempRoot.back() == L'/')) tempRoot.pop_back();
+    result.cacheDir = tempRoot + L"\\WCECL_dllcache\\" + WceCacheTempSuffix();
+    const std::wstring tempParent = WceCacheDirNameOf(result.cacheDir);
+    if (!WceCacheEnsureDirRecursive(tempParent) || !CreateDirectoryW(result.cacheDir.c_str(), NULL))
+    {
+        result.cacheDir.clear();
+        result.shadowStubPath.clear();
+        result.failed = true;
+        return result;
+    }
+    bool tempOk = true;
+    for (const auto& kv : entries)
+    {
+        const std::wstring dst = result.cacheDir + L"\\" + kv.second.origBase;
+        if (noCache)
+        {
+            auto bytes = directBytes.find(kv.first);
+            if (bytes == directBytes.end() || !WceWriteNewFile(dst, bytes->second.data(), static_cast<DWORD>(bytes->second.size()))) tempOk = false;
+        }
+        else if (kv.second.storeFile.empty() || !WceLinkOrCopyImmutableFile(kv.second.storeFile, dst)) tempOk = false;
+    }
+    if (noCache) tempOk = CopyFileW(StubPath, (result.cacheDir + L"\\pelauncher_stub.exe").c_str(), TRUE) != FALSE && tempOk;
+    else tempOk = !stubStoreFile.empty() && WceLinkOrCopyImmutableFile(stubStoreFile, result.cacheDir + L"\\pelauncher_stub.exe") && tempOk;
+    std::wstring map;
+    for (const auto& kv : entries) map += kv.second.origBase + L"\t" + kv.second.origFullPath + L"\n";
+    if (!WceWriteUtf8New(result.cacheDir + L"\\_wce_dllmap.txt", map)) tempOk = false;
+    if (!tempOk)
+    {
+        WceCacheRemoveTree(result.cacheDir);
+        result.cacheDir.clear();
+        result.shadowStubPath.clear();
+        result.failed = true;
+        return result;
+    }
+    result.shadowStubPath = result.cacheDir + L"\\pelauncher_stub.exe";
+    result.stagedCount = static_cast<unsigned>(entries.size());
+    result.elapsedMs = GetTickCount() - start;
+    (void)hDlg;
+    return result;
+}
+
+BOOL WceClearPersistentDllCache()
+{
+    WCHAR temp[MAX_PATH] = {};
+    DWORD n = GetTempPathW(MAX_PATH, temp);
+    std::wstring tmp = n && n < MAX_PATH ? std::wstring(temp, n) : L".\\";
+    while (!tmp.empty() && (tmp.back() == L'\\' || tmp.back() == L'/')) tmp.pop_back();
+    std::wstring root = ResolveWceclRootDir(tmp);
+    std::wstring cache = WceCacheFullPathW(WceResolvePersistentCacheRoot(root));
+    WceCacheRemoveTree(cache + L"\\store");
+    WceCacheRemoveTree(cache + L"\\apps");
+    return TRUE;
 }
 
 static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
@@ -2454,6 +2310,9 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& targetDir,
     const std::wstring& launcherCliPath,
     const std::wstring& dllCacheDir,
+    const std::wstring& dllCacheRoot,
+    const std::wstring& dllStoreDir,
+    bool noDllCache,
     const std::wstring& wceclRootDir,
     const std::vector<std::wstring>& extraDirs)
 {
@@ -2488,8 +2347,20 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     setVar(L"WCECL_TARGET_EXE", targetExePath);
     if (!launcherCliPath.empty())
         setVar(L"WCECL_LAUNCHER_EXE", launcherCliPath);
-    if (!dllCacheDir.empty())
-        setVar(L"WCECL_DLL_CACHE_DIR", dllCacheDir);
+    if (!dllCacheDir.empty()) setVar(L"WCECL_DLL_CACHE_DIR", dllCacheDir);
+    else for (auto it = vars.begin(); it != vars.end(); ++it)
+        if (_wcsicmp(it->first.c_str(), L"WCECL_DLL_CACHE_DIR") == 0) { vars.erase(it); break; }
+    if (!dllCacheRoot.empty()) setVar(L"WCECL_DLL_CACHE_ROOT", dllCacheRoot);
+    if (!dllStoreDir.empty()) setVar(L"WCECL_DLL_STORE_DIR", dllStoreDir);
+    else for (auto it = vars.begin(); it != vars.end(); ++it)
+        if (_wcsicmp(it->first.c_str(), L"WCECL_DLL_STORE_DIR") == 0) { vars.erase(it); break; }
+    if (noDllCache)
+        setVar(L"WCECL_NO_DLL_CACHE", L"1");
+    else
+    {
+        for (auto it = vars.begin(); it != vars.end(); ++it)
+            if (_wcsicmp(it->first.c_str(), L"WCECL_NO_DLL_CACHE") == 0) { vars.erase(it); break; }
+    }
     if (!wceclRootDir.empty())
         setVar(L"WCECL_ROOT", wceclRootDir);
     if (!extraDirs.empty())
@@ -2879,6 +2750,8 @@ int RunPortableExecutable(HWND hDlg)
     // bytes through WriteProcessMemory; the file on disk is never modified.
     BOOL wcePeImage = FALSE;
     std::wstring wceDllCacheDir;
+    std::wstring wceDllCacheRoot;
+    bool wceCacheIsTempFallback = false;
     std::wstring launchStubPath(StubPath);
     std::vector<WCHAR> childEnvBlock;
     if (!is64)
@@ -2918,33 +2791,33 @@ int RunPortableExecutable(HWND hDlg)
             std::wstring wceclRootDir = ResolveWceclRootDir(tmpRoot);
             std::wstring wceWindowsDir = wceclRootDir + L"\\Windows";
 
-            WCHAR cacheBuf[MAX_PATH] = { };
-            swprintf_s(cacheBuf, MAX_PATH, L"%s\\WCECL_dllcache\\%lu_%lu",
-                tmpRoot.c_str(),
-                static_cast<unsigned long>(GetCurrentProcessId()),
-                static_cast<unsigned long>(GetTickCount()));
-            wceDllCacheDir = cacheBuf;
-
             std::vector<std::wstring> extraDirs = GetEffectiveExtraDllDirs();
-            unsigned prePatched = PrePatchTargetWceImports(
-                hDlg, image.data(), sizeOfImage, &localNt->OptionalHeader,
-                targetDir, extraDirs, wceWindowsDir, wceDllCacheDir);
-            if (prePatched > 0)
+            wceDllCacheRoot = WceCacheFullPathW(WceResolvePersistentCacheRoot(wceclRootDir));
+            PrePatchResult staging = PrePatchTargetWceImports(
+                hDlg, image.data(), sizeOfImage, &localNt->OptionalHeader, targetFull,
+                targetDir, extraDirs, wceWindowsDir, wceclRootDir);
+            wceDllCacheDir = staging.cacheDir;
+            wceCacheIsTempFallback = staging.isTempFallback;
+            if (staging.failed)
             {
-                // Place a temporary copy of pelauncher_stub.exe inside wceDllCacheDir so
-                // ntdll searches wceDllCacheDir FIRST (ahead of stubDir/CWD) when resolving
-                // static imports of bundled WinCE DLLs while keeping their original basenames.
-                std::wstring shadowStub = wceDllCacheDir + L"\\pelauncher_stub.exe";
-                if (CopyFileW(StubPath, shadowStub.c_str(), FALSE))
-                {
-                    launchStubPath = shadowStub;
-                    Logf(hDlg, L"WinCE DLL pre-patch: %u DLL(s) staged; using shadow stub '%s'",
-                        prePatched, launchStubPath.c_str());
-                }
+                Logf(hDlg, L"WinCE DLL staging failed; refusing to launch with an incomplete dependency set");
+                return ERROR_WRITE_FAULT;
+            }
+            if (!staging.shadowStubPath.empty())
+            {
+                launchStubPath = staging.shadowStubPath;
             }
 
+            WCHAR noCacheEnv[8] = {};
+            bool noDllCache = staging.noDllCache || DisableDllCache ||
+                (GetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", noCacheEnv, 8) && wcscmp(noCacheEnv, L"1") == 0);
+            std::wstring dllStoreDir = noDllCache ? L"" : wceDllCacheRoot + L"\\store";
             childEnvBlock = BuildWceChildEnvironmentBlock(
-                targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir, wceclRootDir, extraDirs);
+                targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir,
+                wceDllCacheRoot, dllStoreDir, noDllCache, wceclRootDir, extraDirs);
+            Logf(hDlg, L"WinCE DLL staging: %u DLL(s) (store hit=%u miss=%u, gen=%s) in %lu ms -> '%s'",
+                staging.stagedCount, staging.storeHits, staging.storeMisses,
+                staging.genHit ? L"hit" : L"miss", (unsigned long)staging.elapsedMs, staging.cacheDir.c_str());
             Logf(hDlg, L"WinCE env: WCECL_TARGET_EXE='%s' root='%s' cache='%s'",
                 targetFull.c_str(), wceclRootDir.c_str(), wceDllCacheDir.c_str());
         }
@@ -3441,7 +3314,7 @@ int RunPortableExecutable(HWND hDlg)
     if (process_info.hProcess && process_info.hProcess != INVALID_HANDLE_VALUE)
         CloseHandle(process_info.hProcess);
 
-    if (waitForExit && !wceDllCacheDir.empty())
+    if (waitForExit && wceCacheIsTempFallback && !wceDllCacheDir.empty())
         CleanupTempDirBestEffort(wceDllCacheDir);
 
     return RunPEResult;

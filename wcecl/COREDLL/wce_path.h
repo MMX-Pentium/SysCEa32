@@ -44,3 +44,4 @@ void WceRegisterLoadedWinCeDll(HMODULE hMod, const std::wstring& origPath);
 BOOL WceLookupLoadedWinCeDllPath(HMODULE hMod, std::wstring& outOrigPath);
 BOOL WceMapShadowPathToOriginal(const std::wstring& loadedPath, std::wstring& outOrigPath);
 BOOL WceLookupShadowPathByOriginal(const std::wstring& hostOrigPath, std::wstring& outShadowPath);
+void WceCleanupDynOverlayDir();

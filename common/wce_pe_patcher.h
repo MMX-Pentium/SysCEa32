@@ -1,0 +1,330 @@
+#pragma once
+#include <windows.h>
+#include <vector>
+#include <string>
+#include <cstring>
+#include <cwctype>
+
+struct WcePeTransformInfo
+{
+    WORD origMachine = 0;
+    WORD origSubsys = 0;
+    int trampMode = 0;
+    std::vector<std::wstring> directImports;
+};
+
+inline bool WcePeIsBuiltInShim(std::wstring name)
+{
+    for (wchar_t& c : name) c = towlower(c);
+    if (name.size() >= 4 && name.substr(name.size() - 4) == L".dll")
+        name.resize(name.size() - 4);
+    return name == L"coredll" || name == L"commctrl" || name == L"aygshell" ||
+        name == L"gx" || name == L"ws2" || name == L"winsock" ||
+        name == L"toolhelp" || name == L"wceshc" || name == L"shcore";
+}
+
+inline bool WcePeRvaToOffset(const IMAGE_SECTION_HEADER* secs, WORD count,
+    DWORD rva, size_t fileSize, size_t& offset)
+{
+    for (WORD i = 0; i < count; ++i)
+    {
+        const DWORD span = secs[i].Misc.VirtualSize > secs[i].SizeOfRawData
+            ? secs[i].Misc.VirtualSize : secs[i].SizeOfRawData;
+        if (rva >= secs[i].VirtualAddress && rva - secs[i].VirtualAddress < span)
+        {
+            DWORD delta = rva - secs[i].VirtualAddress;
+            offset = static_cast<size_t>(secs[i].PointerToRawData) + delta;
+            return delta < secs[i].SizeOfRawData && offset < fileSize;
+        }
+    }
+    return false;
+}
+
+inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& outInfo)
+{
+    outInfo = WcePeTransformInfo();
+    if (buf.size() < sizeof(IMAGE_DOS_HEADER)) return false;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || (dos->e_lfanew & 3) ||
+        static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS32) > buf.size())
+        return false;
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+        return false;
+    outInfo.origMachine = nt->FileHeader.Machine;
+    outInfo.origSubsys = nt->OptionalHeader.Subsystem;
+    if (outInfo.origMachine != 0x01C0 && outInfo.origMachine != 0x01C2 &&
+        outInfo.origSubsys != IMAGE_SUBSYSTEM_WINDOWS_CE_GUI)
+        return false;
+    const WORD numSecs = nt->FileHeader.NumberOfSections;
+    const size_t secOff = static_cast<size_t>(dos->e_lfanew) + sizeof(DWORD) +
+        sizeof(IMAGE_FILE_HEADER) + nt->FileHeader.SizeOfOptionalHeader;
+    if (nt->FileHeader.SizeOfOptionalHeader < sizeof(IMAGE_OPTIONAL_HEADER32) ||
+        (secOff & 3) || secOff > buf.size() || static_cast<size_t>(numSecs) * sizeof(IMAGE_SECTION_HEADER) > buf.size() - secOff)
+        return false;
+    auto* secs = reinterpret_cast<IMAGE_SECTION_HEADER*>(buf.data() + secOff);
+
+    const IMAGE_DATA_DIRECTORY impDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    size_t impOff = 0;
+    if (impDir.VirtualAddress && impDir.Size &&
+        WcePeRvaToOffset(secs, numSecs, impDir.VirtualAddress, buf.size(), impOff))
+    {
+        const size_t impEnd = impDir.Size < buf.size() - impOff ? impOff + impDir.Size : buf.size();
+        for (size_t pos = impOff; pos + sizeof(IMAGE_IMPORT_DESCRIPTOR) <= impEnd; pos += sizeof(IMAGE_IMPORT_DESCRIPTOR))
+        {
+            IMAGE_IMPORT_DESCRIPTOR descriptor;
+            memcpy(&descriptor, buf.data() + pos, sizeof(descriptor));
+            auto* desc = &descriptor;
+            if (!desc->OriginalFirstThunk && !desc->FirstThunk && !desc->Name) break;
+            size_t ilt = 0, iat = 0;
+            if (desc->OriginalFirstThunk && desc->FirstThunk && desc->OriginalFirstThunk != desc->FirstThunk &&
+                WcePeRvaToOffset(secs, numSecs, desc->OriginalFirstThunk, buf.size(), ilt) &&
+                WcePeRvaToOffset(secs, numSecs, desc->FirstThunk, buf.size(), iat) && iat + 4 <= buf.size())
+            {
+                DWORD first = 0;
+                memcpy(&first, buf.data() + iat, 4);
+                if (!first)
+                    for (size_t k = 0; ilt + k + 4 <= buf.size() && iat + k + 4 <= buf.size(); k += 4)
+                    {
+                        DWORD thunk = 0;
+                        memcpy(&thunk, buf.data() + ilt + k, 4);
+                        memcpy(buf.data() + iat + k, &thunk, 4);
+                        if (!thunk) break;
+                    }
+            }
+            size_t nameOff = 0;
+            if (desc->Name && WcePeRvaToOffset(secs, numSecs, desc->Name, buf.size(), nameOff))
+            {
+                size_t len = 0;
+                while (nameOff + len < buf.size() && len < 255 && buf[nameOff + len]) ++len;
+                if (len && nameOff + len < buf.size() && !buf[nameOff + len])
+                {
+                    std::string name(reinterpret_cast<char*>(buf.data() + nameOff), len);
+                    if (_stricmp(name.c_str(), "shcore.dll") == 0)
+                    {
+                        memcpy(buf.data() + nameOff, "wceshc.dll", 10);
+                        name = "wceshc.dll";
+                    }
+                    else if (_stricmp(name.c_str(), "shcore") == 0)
+                    {
+                        memcpy(buf.data() + nameOff, "wceshc", 6);
+                        name = "wceshc";
+                    }
+                    std::wstring wide;
+                    for (unsigned char c : name) wide.push_back(c);
+                    if (!WcePeIsBuiltInShim(wide))
+                    {
+                        bool found = false;
+                        for (const auto& dep : outInfo.directImports)
+                            if (_wcsicmp(dep.c_str(), wide.c_str()) == 0) { found = true; break; }
+                        if (!found) outInfo.directImports.push_back(wide);
+                    }
+                }
+            }
+            if (desc->OriginalFirstThunk)
+            {
+                desc->TimeDateStamp = 0;
+                desc->ForwarderChain = 0;
+                memcpy(buf.data() + pos, desc, sizeof(*desc));
+            }
+        }
+    }
+    nt->FileHeader.Machine = IMAGE_FILE_MACHINE_ARMNT;
+    if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI)
+        nt->OptionalHeader.Subsystem = IMAGE_SUBSYSTEM_WINDOWS_GUI;
+    if (nt->OptionalHeader.MajorOperatingSystemVersion < 6)
+    {
+        nt->OptionalHeader.MajorOperatingSystemVersion = 6;
+        nt->OptionalHeader.MinorOperatingSystemVersion = 0;
+    }
+    if (nt->OptionalHeader.MajorSubsystemVersion < 6)
+    {
+        nt->OptionalHeader.MajorSubsystemVersion = 6;
+        nt->OptionalHeader.MinorSubsystemVersion = 0;
+    }
+    nt->OptionalHeader.DllCharacteristics = static_cast<WORD>(
+        (nt->OptionalHeader.DllCharacteristics & ~IMAGE_DLLCHARACTERISTICS_GUARD_CF) |
+        IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE | IMAGE_DLLCHARACTERISTICS_NX_COMPAT);
+    nt->OptionalHeader.CheckSum = 0;
+    for (unsigned dir : { IMAGE_DIRECTORY_ENTRY_EXCEPTION, IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT, IMAGE_DIRECTORY_ENTRY_SECURITY })
+        nt->OptionalHeader.DataDirectory[dir] = IMAGE_DATA_DIRECTORY();
+    // Wrap A32 DllMain (bit0 == 0) with a 32-byte PIC Thumb-2 -> A32 trampoline:
+    //   1) Slack at end of entry section
+    //   2) Slack at end of any other executable section
+    //   3) Append new ".wce_tr" executable section (shifting raw data if header slack < 40)
+    const DWORD origEntryRva = nt->OptionalHeader.AddressOfEntryPoint;
+    int& trampMode = outInfo.trampMode;
+    if (origEntryRva != 0 && (origEntryRva & 1u) == 0)
+    {
+        auto writeTramp = [&](BYTE* dst, DWORD trampRva) {
+            const DWORD relDelta = origEntryRva - (trampRva + 0x14u);
+            const DWORD trampWords[8] = {
+                0x46C04778u, // Thumb: bx pc; nop
+                0xE92D4010u, // A32:   push {r4, lr}
+                0xE59F400Cu, // A32:   ldr  r4, [pc, #12] -> +0x1C
+                0xE08F4004u, // A32:   add  r4, pc, r4    -> base + origEntryRva
+                0xE12FFF34u, // A32:   blx  r4
+                0xE8BD4010u, // A32:   pop  {r4, lr}
+                0xE12FFF1Eu, // A32:   bx   lr
+                relDelta
+            };
+            memcpy(dst, trampWords, sizeof(trampWords));
+        };
+
+        // 1) Try slack at end of entry section.
+        for (WORD i = 0; i < numSecs; ++i)
+        {
+            const DWORD va = secs[i].VirtualAddress;
+            const DWORD vsz = secs[i].Misc.VirtualSize;
+            const DWORD rsz = secs[i].SizeOfRawData;
+            if (origEntryRva >= va && origEntryRva - va < (vsz > rsz ? vsz : rsz))
+            {
+                if (vsz > 0xFFFFFFDCu) continue;
+                const DWORD alignedEnd = (vsz + 3u) & ~3u;
+                if (alignedEnd + 32u <= rsz &&
+                    static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd + 32u <= buf.size())
+                {
+                    const DWORD trampRva = va + alignedEnd;
+                    writeTramp(buf.data() + static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd, trampRva);
+                    secs[i].Misc.VirtualSize = alignedEnd + 32u;
+                    nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
+                    trampMode = 1;
+                }
+                break;
+            }
+        }
+
+        // 2) Try slack in any other executable section.
+        if (trampMode == 0)
+        {
+            for (WORD i = 0; i < numSecs; ++i)
+            {
+                if ((secs[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) == 0)
+                    continue;
+                const DWORD va = secs[i].VirtualAddress;
+                const DWORD vsz = secs[i].Misc.VirtualSize;
+                const DWORD rsz = secs[i].SizeOfRawData;
+                if (vsz > 0xFFFFFFDCu) continue;
+                const DWORD alignedEnd = (vsz + 3u) & ~3u;
+                if (alignedEnd + 32u <= rsz &&
+                    static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd + 32u <= buf.size())
+                {
+                    const DWORD trampRva = va + alignedEnd;
+                    writeTramp(buf.data() + static_cast<size_t>(secs[i].PointerToRawData) + alignedEnd, trampRva);
+                    secs[i].Misc.VirtualSize = alignedEnd + 32u;
+                    nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
+                    trampMode = 2;
+                    break;
+                }
+            }
+        }
+
+        // 3) Append new ".wce_tr" executable section.
+        if (trampMode == 0)
+        {
+            auto alignUp = [](DWORD v, DWORD a) -> DWORD {
+                return a ? ((v + a - 1u) & ~(a - 1u)) : v;
+            };
+            const DWORD fileAlign = nt->OptionalHeader.FileAlignment ? nt->OptionalHeader.FileAlignment : 0x200u;
+            const DWORD secAlign = nt->OptionalHeader.SectionAlignment ? nt->OptionalHeader.SectionAlignment : 0x1000u;
+            if ((fileAlign & (fileAlign - 1)) || (secAlign & (secAlign - 1)) ||
+                fileAlign > 64u * 1024 * 1024 || secAlign > 64u * 1024 * 1024 || numSecs == 0xFFFF)
+                return false;
+            const size_t secTableOff = static_cast<size_t>(dos->e_lfanew) + sizeof(DWORD) +
+                sizeof(IMAGE_FILE_HEADER) + nt->FileHeader.SizeOfOptionalHeader;
+            const size_t newSecEnd = secTableOff + static_cast<size_t>(numSecs + 1) * sizeof(IMAGE_SECTION_HEADER);
+
+            DWORD minRawPtr = 0xFFFFFFFFu;
+            DWORD maxVaEnd = nt->OptionalHeader.SizeOfImage;
+            for (WORD i = 0; i < numSecs; ++i)
+            {
+                if (secs[i].PointerToRawData != 0 && secs[i].SizeOfRawData != 0 &&
+                    secs[i].PointerToRawData < minRawPtr)
+                {
+                    minRawPtr = secs[i].PointerToRawData;
+                }
+                const DWORD span = secs[i].Misc.VirtualSize > secs[i].SizeOfRawData
+                    ? secs[i].Misc.VirtualSize : secs[i].SizeOfRawData;
+                if (static_cast<ULONGLONG>(secs[i].VirtualAddress) + span + secAlign > 0xFFFFFFFFULL)
+                    return false;
+                const DWORD endVa = alignUp(secs[i].VirtualAddress + span, secAlign);
+                if (endVa > maxVaEnd)
+                    maxVaEnd = endVa;
+            }
+
+            if (minRawPtr != 0xFFFFFFFFu && minRawPtr < secTableOff + static_cast<size_t>(numSecs) * sizeof(IMAGE_SECTION_HEADER))
+                return false;
+            bool headerReady = (newSecEnd <= buf.size()) && (newSecEnd <= nt->OptionalHeader.SizeOfHeaders) &&
+                (minRawPtr == 0xFFFFFFFFu || newSecEnd <= minRawPtr);
+            if (!headerReady && minRawPtr != 0xFFFFFFFFu && minRawPtr <= buf.size())
+            {
+                const DWORD newHdrSize = alignUp(static_cast<DWORD>(newSecEnd), fileAlign);
+                if (newHdrSize <= secAlign && newHdrSize > minRawPtr)
+                {
+                    const DWORD shift = newHdrSize - minRawPtr;
+                    // Shift DebugDirectory PointerToRawData before inserting bytes.
+                    const IMAGE_DATA_DIRECTORY dbgDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+                    if (dbgDir.VirtualAddress && dbgDir.Size)
+                    {
+                        size_t dbgRaw = 0;
+                        if (WcePeRvaToOffset(secs, numSecs, dbgDir.VirtualAddress, buf.size(), dbgRaw))
+                        {
+                            for (DWORD off = 0; off + sizeof(IMAGE_DEBUG_DIRECTORY) <= dbgDir.Size &&
+                                 dbgRaw + off + sizeof(IMAGE_DEBUG_DIRECTORY) <= buf.size();
+                                 off += sizeof(IMAGE_DEBUG_DIRECTORY))
+                            {
+                                IMAGE_DEBUG_DIRECTORY dd;
+                                memcpy(&dd, buf.data() + dbgRaw + off, sizeof(dd));
+                                if (dd.PointerToRawData >= minRawPtr) dd.PointerToRawData += shift;
+                                memcpy(buf.data() + dbgRaw + off, &dd, sizeof(dd));
+                            }
+                        }
+                    }
+                    for (WORD i = 0; i < numSecs; ++i)
+                    {
+                        if (secs[i].PointerToRawData >= minRawPtr)
+                            secs[i].PointerToRawData += shift;
+                    }
+                    nt->OptionalHeader.SizeOfHeaders = newHdrSize;
+                    buf.insert(buf.begin() + minRawPtr, shift, 0);
+                    // Re-fetch pointers after vector reallocation.
+                    dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
+                    nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+                    secs = IMAGE_FIRST_SECTION(nt);
+                    headerReady = true;
+                }
+            }
+
+            if (headerReady)
+            {
+                if (static_cast<ULONGLONG>(maxVaEnd) + 2ULL * secAlign > 0xFFFFFFFFULL) return false;
+                const DWORD trampRva = alignUp(maxVaEnd, secAlign);
+                const DWORD trampRawOff = alignUp(static_cast<DWORD>(buf.size()), fileAlign);
+                const DWORD trampRawSz = alignUp(32u, fileAlign);
+                if (static_cast<ULONGLONG>(trampRawOff) + trampRawSz > 64ULL * 1024 * 1024) return false;
+                buf.resize(static_cast<size_t>(trampRawOff) + trampRawSz, 0);
+                // Re-fetch pointers after vector resize.
+                dos = reinterpret_cast<IMAGE_DOS_HEADER*>(buf.data());
+                nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+                secs = IMAGE_FIRST_SECTION(nt);
+
+                IMAGE_SECTION_HEADER& ns = secs[numSecs];
+                memset(&ns, 0, sizeof(ns));
+                memcpy(ns.Name, ".wce_tr", 7);
+                ns.Misc.VirtualSize = 32u;
+                ns.VirtualAddress = trampRva;
+                ns.SizeOfRawData = trampRawSz;
+                ns.PointerToRawData = trampRawOff;
+                ns.Characteristics = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
+
+                nt->FileHeader.NumberOfSections = static_cast<WORD>(numSecs + 1);
+                nt->OptionalHeader.SizeOfImage = trampRva + secAlign;
+                writeTramp(buf.data() + trampRawOff, trampRva);
+                nt->OptionalHeader.AddressOfEntryPoint = trampRva | 1u;
+                trampMode = 3;
+            }
+        }
+    }
+
+    return !origEntryRva || (origEntryRva & 1u) || trampMode != 0;
+}

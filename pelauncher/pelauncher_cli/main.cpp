@@ -24,6 +24,8 @@ static VOID PrintUsage()
     fputws(L"  --quiet            Suppress loader stdout banner/logs and propagate child exit code\n", stdout);
     fputws(L"  --force-unmap      Unmap the stub image even when the preferred base is free\n", stdout);
     fputws(L"  --skip-peb64       Do not update the WOW64 PEB64 ImageBaseAddress\n", stdout);
+    fputws(L"  --no-dll-cache     Disable the persistent WinCE DLL cache\n", stdout);
+    fputws(L"  --clear-dll-cache  Clear the persistent WinCE DLL cache (may be used alone)\n", stdout);
     fflush(stdout);
 }
 
@@ -148,11 +150,35 @@ int main()
             continue;
         }
 
+        if (wcscmp(argv[i], L"--no-dll-cache") == 0)
+        {
+            DisableDllCache = TRUE;
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--clear-dll-cache") == 0)
+        {
+            ClearDllCache = TRUE;
+            continue;
+        }
+
         Target = argv[i];
     }
 
     if (!Target)
     {
+        if (ClearDllCache)
+        {
+            if (!WceClearPersistentDllCache())
+            {
+                fputws(L"error: unable to clear persistent DLL cache\n", stderr);
+                LocalFree(argv);
+                return 1;
+            }
+            fputws(L"Persistent WinCE DLL cache cleared.\n", stdout);
+            LocalFree(argv);
+            return 0;
+        }
         fputws(L"error: no target executable given\n", stderr);
         PrintUsage();
         LocalFree(argv);
@@ -205,6 +231,18 @@ int main()
         fwprintf(stderr, L"error: stub not found: %s\n", StubPath);
         LocalFree(argv);
         return 2;
+    }
+
+    if (ClearDllCache)
+    {
+        if (!WceClearPersistentDllCache())
+        {
+            fputws(L"error: unable to clear persistent DLL cache\n", stderr);
+            LocalFree(argv);
+            return 1;
+        }
+        ClearDllCache = FALSE;
+        fputws(L"Persistent WinCE DLL cache cleared.\n", stdout);
     }
 
     if (!QuietMode)
