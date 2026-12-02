@@ -129,6 +129,47 @@ inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& o
             }
         }
     }
+    // Delay-loaded dependencies are staged by the same recursion as regular
+    // imports, so their names must be collected here as well.
+    const IMAGE_DATA_DIRECTORY delayDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT];
+    size_t delayOff = 0;
+    if (delayDir.VirtualAddress && delayDir.Size &&
+        WcePeRvaToOffset(secs, numSecs, delayDir.VirtualAddress, buf.size(), delayOff))
+    {
+        const size_t delayEnd = delayDir.Size < buf.size() - delayOff ? delayOff + delayDir.Size : buf.size();
+        for (size_t pos = delayOff; pos + sizeof(IMAGE_DELAYLOAD_DESCRIPTOR) <= delayEnd; pos += sizeof(IMAGE_DELAYLOAD_DESCRIPTOR))
+        {
+            IMAGE_DELAYLOAD_DESCRIPTOR descriptor;
+            memcpy(&descriptor, buf.data() + pos, sizeof(descriptor));
+            if (!descriptor.DllNameRVA && !descriptor.ImportAddressTableRVA && !descriptor.ImportNameTableRVA) break;
+            // v1 delay-load descriptors (VC6/eVC4) store absolute VAs
+            // (ImageBase + RVA) instead of RVAs when the dlattrRva
+            // attribute bit is clear; normalize the name pointer back to
+            // an RVA before resolving it.
+            DWORD nameRva = descriptor.DllNameRVA;
+            if (!(descriptor.Attributes.AllAttributes & 1) && nameRva >= nt->OptionalHeader.ImageBase)
+                nameRva -= nt->OptionalHeader.ImageBase;
+            size_t nameOff = 0;
+            if (nameRva && WcePeRvaToOffset(secs, numSecs, nameRva, buf.size(), nameOff))
+            {
+                size_t len = 0;
+                while (nameOff + len < buf.size() && len < 255 && buf[nameOff + len]) ++len;
+                if (len && nameOff + len < buf.size() && !buf[nameOff + len])
+                {
+                    std::string name(reinterpret_cast<char*>(buf.data() + nameOff), len);
+                    std::wstring wide;
+                    for (unsigned char c : name) wide.push_back(c);
+                    if (!WcePeIsBuiltInShim(wide))
+                    {
+                        bool found = false;
+                        for (const auto& dep : outInfo.directImports)
+                            if (_wcsicmp(dep.c_str(), wide.c_str()) == 0) { found = true; break; }
+                        if (!found) outInfo.directImports.push_back(wide);
+                    }
+                }
+            }
+        }
+    }
     nt->FileHeader.Machine = IMAGE_FILE_MACHINE_ARMNT;
     if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI)
         nt->OptionalHeader.Subsystem = IMAGE_SUBSYSTEM_WINDOWS_GUI;

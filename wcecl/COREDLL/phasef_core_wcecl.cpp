@@ -525,6 +525,38 @@ void WINAPI CeLogData_WCECL(
 // ---------------------------------------------------------------------------
 // Tier 2: NLS / Locale / CRT / FP APIs
 // ---------------------------------------------------------------------------
+
+// Guest user-default LCID set via SetUserDefaultLCID (#13). 0 = not set.
+// Shared with winnls_wcecl.cpp through the two helpers below.
+static volatile LONG g_wceUserLcid = 0;
+
+LCID WceGuestUserDefaultLCID()
+{
+    return static_cast<LCID>(g_wceUserLcid);
+}
+
+LCID WceResolveGuestLocale(LCID Locale)
+{
+    if (Locale == LOCALE_USER_DEFAULT)
+    {
+        LCID guest = WceGuestUserDefaultLCID();
+        if (guest != 0)
+            return guest;
+    }
+    return Locale;
+}
+
+BOOL WINAPI SetUserDefaultLCID_WCECL(LCID lcid)
+{
+    if (!::IsValidLocale(lcid, LCID_SUPPORTED))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    ::InterlockedExchange(&g_wceUserLcid, static_cast<LONG>(lcid));
+    return TRUE;
+}
+
 BOOL WINAPI IsValidCodePage_WCECL(UINT CodePage)
 {
     return ::IsValidCodePage(CodePage);
@@ -535,6 +567,15 @@ BOOL WINAPI IsValidLocale_WCECL(LCID Locale, DWORD dwFlags)
     return ::IsValidLocale(Locale, dwFlags);
 }
 
+// Guest time zone set via SetTimeZoneInformation is kept per-process here.
+// The host OS time zone must never be rewritten by a guest app (#30).
+// TIME_ZONE_INFORMATION is 172 bytes, so the struct copy must be lock
+// protected: an unguarded concurrent read/write could observe a torn mix
+// of two time zone settings.
+static SRWLOCK g_wceTimeZoneLock = SRWLOCK_INIT;
+static TIME_ZONE_INFORMATION g_wceTimeZoneInfo = {};
+static volatile LONG g_wceTimeZoneSet = 0;
+
 BOOL WINAPI SetTimeZoneInformation_WCECL(const TIME_ZONE_INFORMATION* lpTimeZoneInformation)
 {
     if (!lpTimeZoneInformation)
@@ -542,8 +583,30 @@ BOOL WINAPI SetTimeZoneInformation_WCECL(const TIME_ZONE_INFORMATION* lpTimeZone
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
-    // Avoid requiring SeTimeZonePrivilege on desktop; report success unless obviously invalid.
-    return ::SetTimeZoneInformation(lpTimeZoneInformation) ? TRUE : TRUE;
+    ::AcquireSRWLockExclusive(&g_wceTimeZoneLock);
+    g_wceTimeZoneInfo = *lpTimeZoneInformation;
+    ::InterlockedExchange(&g_wceTimeZoneSet, 1);
+    ::ReleaseSRWLockExclusive(&g_wceTimeZoneLock);
+    return TRUE;
+}
+
+DWORD WINAPI GetTimeZoneInformation_WCECL(LPTIME_ZONE_INFORMATION lpTimeZoneInformation)
+{
+    if (!lpTimeZoneInformation)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return TIME_ZONE_ID_INVALID;
+    }
+    if (g_wceTimeZoneSet)
+    {
+        ::AcquireSRWLockShared(&g_wceTimeZoneLock);
+        *lpTimeZoneInformation = g_wceTimeZoneInfo;
+        ::ReleaseSRWLockShared(&g_wceTimeZoneLock);
+        if (lpTimeZoneInformation->StandardDate.wMonth == 0 && lpTimeZoneInformation->DaylightDate.wMonth == 0)
+            return TIME_ZONE_ID_UNKNOWN;
+        return TIME_ZONE_ID_STANDARD;
+    }
+    return ::GetTimeZoneInformation(lpTimeZoneInformation);
 }
 
 BOOL WINAPI EnumSystemLocalesW_WCECL(LOCALE_ENUMPROCW lpLocaleEnumProc, DWORD dwFlags)
@@ -553,15 +616,7 @@ BOOL WINAPI EnumSystemLocalesW_WCECL(LOCALE_ENUMPROCW lpLocaleEnumProc, DWORD dw
 
 BOOL WINAPI EnumTimeFormatsW_WCECL(TIMEFMT_ENUMPROCW lpTimeFmtEnumProc, LCID Locale, DWORD dwFlags)
 {
-    return ::EnumTimeFormatsW(lpTimeFmtEnumProc, Locale, dwFlags);
-}
-
-static volatile LONG g_wceUserLcid = 0;
-
-BOOL WINAPI SetUserDefaultLCID_WCECL(LCID lcid)
-{
-    ::InterlockedExchange(&g_wceUserLcid, static_cast<LONG>(lcid));
-    return TRUE;
+    return ::EnumTimeFormatsW(lpTimeFmtEnumProc, WceResolveGuestLocale(Locale), dwFlags);
 }
 
 int _isctype_wcecl(int c, int desc)

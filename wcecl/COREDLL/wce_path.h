@@ -41,6 +41,7 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath);
 // Track loaded WinCE shadow DLL handles so GetModuleFileNameW(hMod) returns the
 // original WinCE DLL path instead of the shadow cache path.
 void WceRegisterLoadedWinCeDll(HMODULE hMod, const std::wstring& origPath);
+void WceUnregisterLoadedWinCeDll(HMODULE hMod);
 BOOL WceLookupLoadedWinCeDllPath(HMODULE hMod, std::wstring& outOrigPath);
 BOOL WceMapShadowPathToOriginal(const std::wstring& loadedPath, std::wstring& outOrigPath);
 BOOL WceLookupShadowPathByOriginal(const std::wstring& hostOrigPath, std::wstring& outShadowPath);

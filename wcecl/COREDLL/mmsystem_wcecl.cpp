@@ -8,6 +8,7 @@
 
 #include "stdafx.h"
 #include "wce_vfs.h"
+#include <stdarg.h>
 #include <deque>
 #include <map>
 #include <set>
@@ -69,8 +70,13 @@ static bool ValidateSoftWaveFormat(LPCWAVEFORMATEX pwfx, WAVEFORMATEX* outPcm)
 		outPcm->nSamplesPerSec = pwfx->nSamplesPerSec;
 		outPcm->wBitsPerSample = pwfx->wBitsPerSample;
 		outPcm->nBlockAlign = expectedAlign;
-		outPcm->nAvgBytesPerSec = pwfx->nAvgBytesPerSec ? pwfx->nAvgBytesPerSec
-			: (pwfx->nSamplesPerSec * expectedAlign);
+		// Always recompute instead of trusting the guest value: a
+		// WAVEFORMATEX whose nAvgBytesPerSec disagrees with
+		// nSamplesPerSec * nBlockAlign can make IAudioClient::Initialize
+		// reject the format (AUDCLNT_E_UNSUPPORTED_FORMAT), which used
+		// to degrade the stream to the silent Null fallback (#54). The
+		// Null pacer and waveOutGetPosition also divide by this value.
+		outPcm->nAvgBytesPerSec = pwfx->nSamplesPerSec * expectedAlign;
 		outPcm->cbSize = 0;
 	}
 	return true;
@@ -81,6 +87,8 @@ struct WceSoftWaveOut
 	CRITICAL_SECTION cs;
 	HANDLE hWakeEvent;
 	HANDLE hThread;
+	DWORD threadId;
+	BOOL workerDeletes;
 	DWORD_PTR dwCallback;
 	DWORD_PTR dwInstance;
 	DWORD fdwOpen;
@@ -90,6 +98,7 @@ struct WceSoftWaveOut
 	ULONGLONG bytesPlayed;
 	BOOL paused;
 	BOOL stopping;
+	BOOL closing;
 	BOOL resetPending;
 	DWORD frontOffset;
 	std::deque<LPWAVEHDR> queue;
@@ -100,6 +109,20 @@ static BOOL g_waveCsInit = FALSE;
 static std::set<WceSoftWaveOut*> g_softWaveDevs;
 static std::set<HWAVEOUT> g_closedSoftWaveHandles;
 static std::map<HWAVEOUT, WAVEFORMATEX> g_desktopWaveWfx;
+
+// Diagnostic tracing for the soft waveOut backend (#54: "no sound in
+// any app"). Follows the swprintf_s + OutputDebugStringW style used
+// elsewhere in COREDLL so the backend selection and every WASAPI
+// failure point are visible in a debugger / DebugView.
+static void WceWaveTrace(const WCHAR* format, ...)
+{
+	WCHAR msg[512] = {};
+	va_list ap;
+	va_start(ap, format);
+	vswprintf_s(msg, _countof(msg), format, ap);
+	va_end(ap);
+	::OutputDebugStringW(msg);
+}
 
 static void EnsureWaveCs()
 {
@@ -218,7 +241,7 @@ static void RunNullWaveOutLoop(WceSoftWaveOut* dev)
 	for (;;)
 	{
 		LPWAVEHDR pwh = NULL;
-		DWORD waitMs = INFINITE;
+		ULONGLONG waitMsTotal = 0;
 
 		EnterCriticalSection(&dev->cs);
 		if (dev->stopping)
@@ -232,8 +255,9 @@ static void RunNullWaveOutLoop(WceSoftWaveOut* dev)
 			DWORD bps = dev->nAvgBytesPerSec ? dev->nAvgBytesPerSec : 88200;
 			ULONGLONG ms = (static_cast<ULONGLONG>(pwh->dwBufferLength) * 1000ULL) / bps;
 			if (ms < 1) ms = 1;
-			if (ms > 2000) ms = 2000;
-			waitMs = static_cast<DWORD>(ms);
+			// #44: no upper cap; a buffer completes after its real
+			// duration, however long that is.
+			waitMsTotal = ms;
 		}
 		LeaveCriticalSection(&dev->cs);
 
@@ -243,20 +267,44 @@ static void RunNullWaveOutLoop(WceSoftWaveOut* dev)
 			continue;
 		}
 
-		DWORD wr = WaitForSingleObject(dev->hWakeEvent, waitMs);
-		if (wr == WAIT_OBJECT_0)
+		// Pace the front buffer over its real duration. Wait in short
+		// slices so stop/pause/queue changes are still noticed promptly
+		// even for multi-second buffers.
+		const ULONGLONG startTick = GetTickCount64();
+		BOOL stop = FALSE;
+		BOOL restart = FALSE;
+		for (;;)
 		{
+			// Sample the elapsed time once: reading GetTickCount64()
+			// separately for the comparison and the subtraction let
+			// the deadline pass between the two reads, underflowing
+			// the ULONGLONG remain and adding a spurious 100ms wait.
+			ULONGLONG elapsed = GetTickCount64() - startTick;
+			if (elapsed >= waitMsTotal)
+				break;
+			ULONGLONG remain = waitMsTotal - elapsed;
+			DWORD slice = static_cast<DWORD>(remain < 100 ? remain : 100);
+			DWORD wr = WaitForSingleObject(dev->hWakeEvent, slice);
+			if (wr != WAIT_OBJECT_0)
+				continue;
 			EnterCriticalSection(&dev->cs);
-			BOOL stop = dev->stopping;
-			BOOL paused = dev->paused;
-			BOOL stillFront = (!dev->queue.empty() && dev->queue.front() == pwh);
+			stop = dev->stopping;
+			BOOL changed = dev->paused || dev->queue.empty() || dev->queue.front() != pwh;
 			LeaveCriticalSection(&dev->cs);
 			if (stop)
 				break;
-			if (paused || !stillFront)
-				continue;
-			Sleep(waitMs);
+			if (changed)
+			{
+				restart = TRUE;
+				break;
+			}
+			// Woken for an unrelated reason: keep pacing this buffer
+			// against the same deadline.
 		}
+		if (stop)
+			break;
+		if (restart)
+			continue;
 
 		LPWAVEHDR doneHdr = NULL;
 		EnterCriticalSection(&dev->cs);
@@ -290,33 +338,50 @@ static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
 	UINT32 bufferFrames = 0;
 
 	HRESULT hrStart = E_FAIL;
+	// #54 diagnostics: remember which initialization step failed and
+	// its HRESULT. Previously any failure silently degraded the whole
+	// stream to the (silent) Null fallback with no trace at all, which
+	// made "no sound in any app" impossible to attribute.
+	HRESULT hrInit = SUCCEEDED(hrCo) ? E_FAIL : hrCo;
+	const WCHAR* initStep = L"CoInitializeEx";
 
 	if (SUCCEEDED(hrCo))
 	{
-		if (SUCCEEDED(CoCreateInstance(kClsidMMDeviceEnumerator, NULL, CLSCTX_ALL,
-				kIidIMMDeviceEnumerator, reinterpret_cast<void**>(&pEnum))) && pEnum)
+		initStep = L"CoCreateInstance(MMDeviceEnumerator)";
+		hrInit = CoCreateInstance(kClsidMMDeviceEnumerator, NULL, CLSCTX_ALL,
+			kIidIMMDeviceEnumerator, reinterpret_cast<void**>(&pEnum));
+		if (SUCCEEDED(hrInit) && pEnum)
 		{
-			if (SUCCEEDED(pEnum->GetDefaultAudioEndpoint(eRender, eConsole, &pDevice)) && pDevice)
+			initStep = L"GetDefaultAudioEndpoint";
+			hrInit = pEnum->GetDefaultAudioEndpoint(eRender, eConsole, &pDevice);
+			if (SUCCEEDED(hrInit) && pDevice)
 			{
-				if (SUCCEEDED(pDevice->Activate(kIidIAudioClient, CLSCTX_ALL, NULL,
-						reinterpret_cast<void**>(&pAudioClient))) && pAudioClient)
+				initStep = L"Activate(IAudioClient)";
+				hrInit = pDevice->Activate(kIidIAudioClient, CLSCTX_ALL, NULL,
+					reinterpret_cast<void**>(&pAudioClient));
+				if (SUCCEEDED(hrInit) && pAudioClient)
 				{
 					WAVEFORMATEX req = dev->wfx;
 					req.cbSize = 0;
-					if (SUCCEEDED(pAudioClient->Initialize(
-							AUDCLNT_SHAREMODE_SHARED,
-							AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-							1000000, // 100ms shared buffer
-							0,
-							&req,
-							NULL)))
+					initStep = L"IAudioClient::Initialize";
+					hrInit = pAudioClient->Initialize(
+						AUDCLNT_SHAREMODE_SHARED,
+						AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+						1000000, // 100ms shared buffer
+						0,
+						&req,
+						NULL);
+					if (SUCCEEDED(hrInit))
 					{
 						pAudioClient->GetBufferSize(&bufferFrames);
-						if (SUCCEEDED(pAudioClient->GetService(kIidIAudioRenderClient,
-								reinterpret_cast<void**>(&pRenderClient))) &&
-							pRenderClient && bufferFrames > 0)
+						initStep = L"GetService(IAudioRenderClient)";
+						hrInit = pAudioClient->GetService(kIidIAudioRenderClient,
+							reinterpret_cast<void**>(&pRenderClient));
+						if (SUCCEEDED(hrInit) && pRenderClient && bufferFrames > 0)
 						{
+							initStep = L"IAudioClient::Start";
 							hrStart = pAudioClient->Start();
+							hrInit = hrStart;
 						}
 					}
 				}
@@ -325,6 +390,19 @@ static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
 	}
 
 	BOOL wasapiActive = (SUCCEEDED(hrStart) && pRenderClient && pAudioClient && bufferFrames > 0);
+	if (wasapiActive)
+	{
+		WceWaveTrace(L"[WCE-WAVE] backend=WASAPI fmt=%uHz %uch %ubit frames=%u\n",
+			(unsigned)dev->wfx.nSamplesPerSec, (unsigned)dev->wfx.nChannels,
+			(unsigned)dev->wfx.wBitsPerSample, (unsigned)bufferFrames);
+	}
+	else
+	{
+		WceWaveTrace(L"[WCE-WAVE] backend=NULL (SILENT) failedStep=%s hr=0x%08X fmt=%uHz %uch %ubit\n",
+			initStep, (unsigned)hrInit,
+			(unsigned)dev->wfx.nSamplesPerSec, (unsigned)dev->wfx.nChannels,
+			(unsigned)dev->wfx.wBitsPerSample);
+	}
 	BOOL wasapiPaused = FALSE;
 	const DWORD blockAlign = dev->wfx.nBlockAlign ? dev->wfx.nBlockAlign
 		: (dev->wfx.nChannels * (dev->wfx.wBitsPerSample / 8 ? dev->wfx.wBitsPerSample / 8 : 2));
@@ -390,6 +468,7 @@ static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
 		HRESULT hr = pAudioClient->GetCurrentPadding(&padding);
 		if (FAILED(hr))
 		{
+			WceWaveTrace(L"[WCE-WAVE] GetCurrentPadding failed hr=0x%08X; falling back to NULL (SILENT)\n", (unsigned)hr);
 			wasapiActive = FALSE;
 			break;
 		}
@@ -452,6 +531,7 @@ static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
 			}
 			if (FAILED(hr))
 			{
+				WceWaveTrace(L"[WCE-WAVE] render GetBuffer/ReleaseBuffer failed hr=0x%08X; falling back to NULL (SILENT)\n", (unsigned)hr);
 				wasapiActive = FALSE;
 			}
 		}
@@ -483,6 +563,21 @@ static DWORD WINAPI SoftWaveOutThreadProc(LPVOID lpParam)
 	if (!stopping)
 	{
 		RunNullWaveOutLoop(dev);
+	}
+
+	// #19: if waveOutClose was called from this worker thread itself,
+	// it handed ownership of dev to us (see waveOutClose_WCECL).
+	EnterCriticalSection(&dev->cs);
+	BOOL workerDeletes = dev->workerDeletes;
+	LeaveCriticalSection(&dev->cs);
+	if (workerDeletes)
+	{
+		if (dev->hWakeEvent)
+			CloseHandle(dev->hWakeEvent);
+		if (dev->hThread)
+			CloseHandle(dev->hThread);
+		DeleteCriticalSection(&dev->cs);
+		delete dev;
 	}
 
 	return 0;
@@ -579,9 +674,20 @@ MMRESULT WINAPI waveOutOpen_WCECL(
 	if (!phwo)
 		return mr;
 
+	// Host waveOut could not open this stream (on SysArm32 the host
+	// typically has no usable waveOut device at all): use the soft
+	// backend. Trace the route so #54 reports can tell "soft backend
+	// in use" apart from a host device problem.
+	WceWaveTrace(L"[WCE-WAVE] host waveOutOpen failed mr=%u; trying soft backend fmt=%uHz %uch %ubit tag=0x%04X\n",
+		(unsigned)mr, (unsigned)pwfx->nSamplesPerSec, (unsigned)pwfx->nChannels,
+		(unsigned)pwfx->wBitsPerSample, (unsigned)pwfx->wFormatTag);
+
 	WAVEFORMATEX softWfx = {};
 	if (!ValidateSoftWaveFormat(pwfx, &softWfx))
+	{
+		WceWaveTrace(L"[WCE-WAVE] soft backend rejected format (WAVERR_BADFORMAT)\n");
 		return WAVERR_BADFORMAT;
+	}
 
 	EnsureWaveCs();
 	WceSoftWaveOut* dev = new WceSoftWaveOut();
@@ -596,9 +702,12 @@ MMRESULT WINAPI waveOutOpen_WCECL(
 	dev->bytesPlayed = 0;
 	dev->paused = FALSE;
 	dev->stopping = FALSE;
+	dev->closing = FALSE;
 	dev->resetPending = FALSE;
 	dev->frontOffset = 0;
-	dev->hThread = CreateThread(NULL, 0, SoftWaveOutThreadProc, dev, 0, NULL);
+	dev->threadId = 0;
+	dev->workerDeletes = FALSE;
+	dev->hThread = CreateThread(NULL, 0, SoftWaveOutThreadProc, dev, 0, &dev->threadId);
 
 	EnterCriticalSection(&g_waveCs);
 	g_closedSoftWaveHandles.erase(reinterpret_cast<HWAVEOUT>(dev));
@@ -657,6 +766,13 @@ MMRESULT WINAPI waveOutWrite_WCECL(HWAVEOUT hwo, LPWAVEHDR pwh, UINT cbwh)
 		if (!pwh || cbwh < sizeof(WAVEHDR))
 			return MMSYSERR_INVALPARAM;
 		EnterCriticalSection(&dev->cs);
+		if (dev->closing)
+		{
+			// waveOutClose has claimed this device; do not queue new
+			// buffers into a device that is being torn down.
+			LeaveCriticalSection(&dev->cs);
+			return MMSYSERR_INVALHANDLE;
+		}
 		BOOL wasEmpty = dev->queue.empty();
 		pwh->dwFlags = (pwh->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
 		dev->queue.push_back(pwh);
@@ -697,31 +813,91 @@ MMRESULT WINAPI waveOutClose_WCECL(HWAVEOUT hwo)
 	if (!g_waveCsInit || !hwo)
 		return ::waveOutClose(hwo);
 
-	WceSoftWaveOut* cand = reinterpret_cast<WceSoftWaveOut*>(hwo);
+	// Claim the device atomically: the lookup, the #19 still-playing
+	// check, setting stopping/closing and unregistering all happen
+	// while holding g_waveCs (lock order g_waveCs -> dev->cs is used
+	// consistently; no path takes g_waveCs while holding dev->cs).
+	// Previously g_waveCs was dropped between FindSoftWaveOut and the
+	// erase, so two concurrent waveOutClose calls could both proceed
+	// to teardown (double free), and a concurrent waveOutWrite could
+	// queue into a device whose teardown had already been decided.
 	WceSoftWaveOut* dev = NULL;
-	EnterCriticalSection(&g_waveCs);
-	auto it = g_softWaveDevs.find(cand);
-	if (it != g_softWaveDevs.end())
+	BOOL fromWorker = FALSE;
 	{
-		dev = *it;
-		g_softWaveDevs.erase(it);
-		g_closedSoftWaveHandles.insert(hwo);
+		WceSoftWaveOut* cand = reinterpret_cast<WceSoftWaveOut*>(hwo);
+		EnterCriticalSection(&g_waveCs);
+		if (g_softWaveDevs.find(cand) != g_softWaveDevs.end())
+		{
+			EnterCriticalSection(&cand->cs);
+			if (!cand->closing)
+			{
+				// #19: a device that still has queued (WHDR_INQUEUE)
+				// buffers cannot be closed. Report WAVERR_STILLPLAYING
+				// instead of silently discarding the queue and
+				// returning success; nothing is claimed in that case.
+				BOOL stillPlaying = FALSE;
+				for (LPWAVEHDR hdr : cand->queue)
+				{
+					if (hdr && (hdr->dwFlags & WHDR_INQUEUE))
+					{
+						stillPlaying = TRUE;
+						break;
+					}
+				}
+				if (stillPlaying)
+				{
+					LeaveCriticalSection(&cand->cs);
+					LeaveCriticalSection(&g_waveCs);
+					return WAVERR_STILLPLAYING;
+				}
+				cand->closing = TRUE;
+				cand->stopping = TRUE;
+				fromWorker = (cand->threadId && GetCurrentThreadId() == cand->threadId);
+				dev = cand;
+			}
+			LeaveCriticalSection(&cand->cs);
+			if (dev)
+			{
+				// Unregister while still holding g_waveCs so no new
+				// API call can find this device during teardown, and
+				// a second waveOutClose observes the closed handle.
+				g_softWaveDevs.erase(dev);
+				g_closedSoftWaveHandles.insert(hwo);
+			}
+		}
+		LeaveCriticalSection(&g_waveCs);
 	}
-	LeaveCriticalSection(&g_waveCs);
-
 	if (dev)
 	{
-		EnterCriticalSection(&dev->cs);
-		dev->stopping = TRUE;
-		dev->queue.clear();
-		dev->frontOffset = 0;
-		LeaveCriticalSection(&dev->cs);
 		SetEvent(dev->hWakeEvent);
+
+		if (fromWorker)
+		{
+			// Called from the worker thread itself (e.g. inside a
+			// WOM_DONE function callback): we cannot wait for our own
+			// exit. Hand ownership to the worker, which releases dev
+			// at the end of SoftWaveOutThreadProc instead of freeing
+			// it here while it is still in use. Notifying here is
+			// safe: the callback already runs on the worker thread.
+			EnterCriticalSection(&dev->cs);
+			dev->workerDeletes = TRUE;
+			LeaveCriticalSection(&dev->cs);
+			NotifySoftWaveOut(dev, MM_WOM_CLOSE, 0);
+			return MMSYSERR_NOERROR;
+		}
+
+		// Do not release dev or its synchronization objects until the
+		// worker thread has actually exited (use-after-free avoidance).
 		if (dev->hThread)
 		{
-			WaitForSingleObject(dev->hThread, 2000);
+			WaitForSingleObject(dev->hThread, INFINITE);
 			CloseHandle(dev->hThread);
+			dev->hThread = NULL;
 		}
+		// Deliver MM_WOM_CLOSE only after the worker has exited: an
+		// application may release its playback state or buffers from
+		// the WOM_CLOSE callback, and a still-running worker would
+		// race with that teardown.
 		NotifySoftWaveOut(dev, MM_WOM_CLOSE, 0);
 		if (dev->hWakeEvent)
 			CloseHandle(dev->hWakeEvent);

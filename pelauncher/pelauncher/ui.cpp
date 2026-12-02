@@ -96,6 +96,18 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
 
 VOID DoLaunch(HWND hDlg)
 {
+    // Never fall back to using pelauncher.exe itself as the host stub (#38):
+    // without pelauncher_stub.exe there is no valid launch, so fail loudly
+    // like pelauncher_cli does instead of mapping the target over the GUI.
+    if (!FileExists(StubPath))
+    {
+        Logf(hDlg, L"Error: pelauncher_stub.exe not found (expected next to pelauncher.exe). Launch aborted.");
+        MessageBox(hDlg,
+            L"pelauncher_stub.exe was not found next to pelauncher.exe.\n\nLaunching is not possible without the stub executable.",
+            L"PELauncher", MB_OK | MB_ICONERROR);
+        return;
+    }
+
     HANDLE hThread = CreateThread(
         NULL,
         0,
@@ -132,15 +144,19 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
 
         if (StubPath[0] == L'\0')
         {
-            GetModuleFileNameW(NULL, StubPath, MAX_PATH);
+            // Only adopt the default stub when it actually exists; if it is
+            // missing, StubPath stays empty and DoLaunch reports the error
+            // instead of silently using pelauncher.exe itself as the stub (#38).
             WCHAR candidate[MAX_PATH] = { };
-            wcscpy_s(candidate, MAX_PATH, StubPath);
-            WCHAR* slash = wcsrchr(candidate, L'\\');
-            if (slash)
+            if (GetModuleFileNameW(NULL, candidate, MAX_PATH))
             {
-                wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - candidate), L"pelauncher_stub.exe");
-                if (FileExists(candidate))
-                    wcscpy_s(StubPath, MAX_PATH, candidate);
+                WCHAR* slash = wcsrchr(candidate, L'\\');
+                if (slash)
+                {
+                    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - candidate), L"pelauncher_stub.exe");
+                    if (FileExists(candidate))
+                        wcscpy_s(StubPath, MAX_PATH, candidate);
+                }
             }
         }
         UpdateStub(hDlg);
