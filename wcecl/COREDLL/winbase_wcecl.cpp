@@ -3,6 +3,7 @@
 #include "a32_veh_wcecl.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
+#include <bcrypt.h>
 #include <vector>
 
 static inline HANDLE NormalizeWceThreadHandle(HANDLE hThread)
@@ -62,22 +63,22 @@ BOOL WINAPI FlushFileBuffers_WCECL(HANDLE hFile)
 BOOL WINAPI CeGenRandom_WCECL(DWORD dwLen, BYTE* pbBuffer)
 {
 	if (pbBuffer == NULL) {
-		return 0; // Fail if the buffer is not allocated
+		return FALSE; // Fail if the buffer is not allocated
+	}
+	if (dwLen == 0) {
+		return TRUE;
 	}
 
-	// Optionally, use the existing data in pbBuffer as a seed
-	unsigned int seed = 0;
-	for (DWORD i = 0; i < dwLen; i++) {
-		seed += pbBuffer[i];
+	// #16: Fill directly from the host CSPRNG. The previous srand(time)/rand()
+	// implementation was predictable and also reseeded the guest's process-wide
+	// CRT rand() state on every call.
+	NTSTATUS status = ::BCryptGenRandom(NULL, pbBuffer, dwLen,
+		BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+	if (status != 0) {
+		::SetLastError(ERROR_GEN_FAILURE);
+		return FALSE;
 	}
-	srand(seed + (unsigned int)time(NULL)); // Seed the random number generator
-
-	// Fill the buffer with random bytes
-	for (DWORD i = 0; i < dwLen; i++) {
-		pbBuffer[i] = (BYTE)rand(); // Note: rand() returns an int, we need to truncate it to BYTE
-	}
-
-	return 1; // Success
+	return TRUE; // Success
 }
 
 int WINAPI LoadStringW_WCECL(
@@ -203,7 +204,26 @@ HLOCAL WINAPI LocalFree_WCECL(HLOCAL hMem)
 
 BOOL WINAPI FreeLibrary_WCECL(HMODULE hLibModule)
 {
-	auto result = FreeLibrary(hLibModule);
+	auto result = ::FreeLibrary(hLibModule);
+	if (result && hLibModule)
+	{
+		// #12: If this was the last reference and the module actually
+		// unloaded, drop the HMODULE -> original WinCE DLL path registration.
+		// Otherwise a different DLL later loaded at the same base address
+		// would be reported with the stale original path. When references
+		// remain, the module is still loaded and the registration must stay.
+		std::wstring origPath;
+		if (WceLookupLoadedWinCeDllPath(hLibModule, origPath))
+		{
+			HMODULE hStillLoaded = NULL;
+			BOOL stillLoaded = ::GetModuleHandleExW(
+				GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+				GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+				reinterpret_cast<LPCWSTR>(hLibModule), &hStillLoaded);
+			if (!stillLoaded)
+				WceUnregisterLoadedWinCeDll(hLibModule);
+		}
+	}
 	return result;
 }
 

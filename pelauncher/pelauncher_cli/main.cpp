@@ -13,6 +13,7 @@
 #include "util.h"
 
 #include <stdio.h>
+#include <string>
 #include <vector>
 
 static VOID PrintUsage()
@@ -47,15 +48,44 @@ static BOOL ResolveDefaultStub(LPWSTR Buffer, size_t Count)
     return wcscpy_s(Buffer, Count, ModulePath) == 0;
 }
 
+// Serialize one argument using the standard Windows command-line quoting
+// rules (the inverse of CommandLineToArgvW): quote when the argument is
+// empty or contains space/tab/quote, escape embedded quotes as \", and
+// double any run of backslashes that immediately precedes a quote or the
+// closing quote (#37).
 static BOOL AppendTargetArg(LPWSTR Buffer, size_t Count, LPCWSTR Arg)
 {
-    BOOL Quote = (wcschr(Arg, L' ') != NULL || wcschr(Arg, L'\t') != NULL || wcschr(Arg, L'"') != NULL);
+    std::wstring Piece;
+    if (Buffer[0])
+        Piece += L' ';
 
-    if (Buffer[0] && wcscat_s(Buffer, Count, L" ") != 0) return FALSE;
-    if (Quote && wcscat_s(Buffer, Count, L"\"") != 0) return FALSE;
-    if (wcscat_s(Buffer, Count, Arg) != 0) return FALSE;
-    if (Quote && wcscat_s(Buffer, Count, L"\"") != 0) return FALSE;
-    return TRUE;
+    BOOL Quote = (Arg[0] == L'\0' || wcschr(Arg, L' ') != NULL || wcschr(Arg, L'\t') != NULL || wcschr(Arg, L'"') != NULL);
+    if (!Quote)
+    {
+        Piece += Arg;
+    }
+    else
+    {
+        Piece += L'"';
+        size_t Backslashes = 0;
+        for (const WCHAR* p = Arg; *p; ++p)
+        {
+            if (*p == L'\\')
+            {
+                ++Backslashes;
+                continue;
+            }
+            if (*p == L'"')
+                Piece.append(Backslashes * 2 + 1, L'\\');
+            else
+                Piece.append(Backslashes, L'\\');
+            Backslashes = 0;
+            Piece += *p;
+        }
+        Piece.append(Backslashes * 2, L'\\');
+        Piece += L'"';
+    }
+    return wcscat_s(Buffer, Count, Piece.c_str()) == 0;
 }
 
 int main()

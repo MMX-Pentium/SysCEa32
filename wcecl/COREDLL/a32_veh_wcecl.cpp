@@ -364,6 +364,67 @@ static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instruct
 	return true;
 }
 
+// --- Emulated KData page access helpers -------------------------------------
+// Offsets 0x00 (lpvTls), 0x08 (current thread id) and 0x0C (current process
+// id) hold per-thread values, not shared page content. Reads of any size
+// overlay the caller's own values byte by byte, and writes to those bytes
+// are dropped instead of being propagated into the shared page (issue #41).
+static bool WceKdataIsSpecialByte(DWORD offset)
+{
+	return offset < 0x04u || (offset >= 0x08u && offset < 0x10u);
+}
+
+static DWORD WceKdataSpecialDword(DWORD fieldOffset)
+{
+	switch (fieldOffset)
+	{
+	case 0x00u: return static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(WceGetThreadTlsArray()));
+	case 0x08u: return ::GetCurrentThreadId();
+	case 0x0Cu: return ::GetCurrentProcessId();
+	default: return 0;
+	}
+}
+
+static void WceKdataRead(DWORD offset, DWORD size, BYTE* destination)
+{
+	memcpy(destination, g_kdataPage + offset, size);
+	static const DWORD fields[] = { 0x00u, 0x08u, 0x0Cu };
+	for (unsigned i = 0; i < _countof(fields); i++)
+	{
+		const DWORD field = fields[i];
+		const DWORD begin = (offset > field) ? offset : field;
+		const DWORD end = (offset + size < field + 4u) ? (offset + size) : (field + 4u);
+		if (begin < end)
+		{
+			const DWORD value = WceKdataSpecialDword(field);
+			memcpy(destination + (begin - offset),
+				reinterpret_cast<const BYTE*>(&value) + (begin - field), end - begin);
+		}
+	}
+}
+
+static void WceKdataWrite(DWORD offset, DWORD size, const BYTE* source)
+{
+	for (DWORD i = 0; i < size; i++)
+	{
+		if (!WceKdataIsSpecialByte(offset + i))
+		{
+			g_kdataPage[offset + i] = source[i];
+		}
+	}
+}
+
+static unsigned WceA32PopCount16(DWORD value)
+{
+	unsigned count = 0;
+	while (value)
+	{
+		count += value & 1u;
+		value >>= 1;
+	}
+	return count;
+}
+
 static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 	DWORD instructionAddress, DWORD faultAddress)
 {
@@ -373,25 +434,215 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		return false;
 	}
 
-	const bool isSwp = (instruction & 0x0FB00FF0u) == 0x01000090u;
-	const bool isSingleTransfer = (instruction & 0x0C000000u) == 0x04000000u;
-	const bool isHalfword = !isSwp &&
-		((instruction & 0x0E000090u) == 0x00000090u) &&
-		((instruction & 0x00000060u) == 0x00000020u);
-
-	if (!isSingleTransfer && !isHalfword)
-	{
-		WceA32Trace(L"[WCE-VEH] KData unhandled PC=0x%08X fault=0x%08X insn=0x%08X\n",
-			(unsigned)instructionAddress, (unsigned)faultAddress, (unsigned)instruction);
-		return false;
-	}
-
 	const unsigned rn = (instruction >> 16) & 0xFu;
 	const unsigned rd = (instruction >> 12) & 0xFu;
 	const bool preIndex = (instruction & (1u << 24)) != 0;
 	const bool addOffset = (instruction & (1u << 23)) != 0;
 	const bool writebackBit = (instruction & (1u << 21)) != 0;
 	const bool isLoad = (instruction & (1u << 20)) != 0;
+
+	// SWP / SWPB against the emulated page (issue #22). The swap runs as a
+	// read-modify-write through the KData helpers; guest code never touches
+	// the real (unmapped) page, and the special offsets keep their
+	// per-thread meaning for the read side.
+	if ((instruction & 0x0FB00FF0u) == 0x01000090u)
+	{
+		const unsigned rm = instruction & 0xFu;
+		const bool isByte = (instruction & (1u << 22)) != 0;
+		const DWORD accessSize = isByte ? 1u : 4u;
+		const DWORD address = WceA32GetReg(context, rn);
+		const DWORD accessOffset = address - WCE_KDATA_BASE;
+		if (rd == 15u || address < WCE_KDATA_BASE ||
+			accessOffset + accessSize > WCE_KDATA_SIZE)
+		{
+			return false;
+		}
+
+		WceEnsureKdataInitialized();
+		BYTE oldBytes[4] = { };
+		WceKdataRead(accessOffset, accessSize, oldBytes);
+		DWORD oldValue = 0;
+		memcpy(&oldValue, oldBytes, accessSize);
+		const DWORD newValue = WceA32GetReg(context, rm);
+		WceKdataWrite(accessOffset, accessSize,
+			reinterpret_cast<const BYTE*>(&newValue));
+		WceA32SetReg(context, rd, oldValue);
+		WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X addr=0x%08X old=0x%08X new=0x%08X\n",
+			isByte ? L"SWPB" : L"SWP",
+			(unsigned)instructionAddress, (unsigned)address,
+			(unsigned)oldValue, (unsigned)newValue);
+		return true;
+	}
+
+	// LDM / STM (issue #22).
+	if ((instruction & 0x0E000000u) == 0x08000000u)
+	{
+		// The S bit (user-mode registers / SPSR restore) has no safe meaning
+		// here, and a base of PC cannot be written back past the handler's
+		// instruction skip. Leave both to the default exception path.
+		if ((instruction & (1u << 22)) != 0 || rn == 15u)
+		{
+			return false;
+		}
+		const DWORD regList = instruction & 0xFFFFu;
+		const unsigned count = WceA32PopCount16(regList);
+		if (count == 0 || (isLoad && (regList & 0x8000u) != 0))
+		{
+			// An empty list is architecturally a PC-only transfer with a
+			// 0x40 base adjustment, and a loaded PC would be overwritten by
+			// the handler's instruction skip. Neither is emulated.
+			return false;
+		}
+
+		const DWORD base = WceA32GetReg(context, rn);
+		DWORD startAddress;
+		DWORD newBase;
+		if (addOffset)
+		{
+			startAddress = preIndex ? (base + 4u) : base;
+			newBase = base + 4u * count;
+		}
+		else
+		{
+			startAddress = preIndex ? (base - 4u * count) : (base - 4u * count + 4u);
+			newBase = base - 4u * count;
+		}
+		const DWORD startOffset = startAddress - WCE_KDATA_BASE;
+		if (startAddress < WCE_KDATA_BASE ||
+			startOffset + 4u * count > WCE_KDATA_SIZE)
+		{
+			WceA32Trace(L"[WCE-VEH] KData block out-of-range PC=0x%08X fault=0x%08X base=0x%08X count=%u\n",
+				(unsigned)instructionAddress, (unsigned)faultAddress,
+				(unsigned)base, count);
+			return false;
+		}
+
+		WceEnsureKdataInitialized();
+		const bool rnInList = (regList & (1u << rn)) != 0;
+		unsigned firstReg = 0;
+		while ((regList & (1u << firstReg)) == 0)
+		{
+			firstReg++;
+		}
+		DWORD address = startAddress;
+		for (unsigned reg = 0; reg < 16u; reg++)
+		{
+			if ((regList & (1u << reg)) == 0)
+			{
+				continue;
+			}
+			const DWORD accessOffset = address - WCE_KDATA_BASE;
+			if (isLoad)
+			{
+				DWORD value = 0;
+				WceKdataRead(accessOffset, 4, reinterpret_cast<BYTE*>(&value));
+				WceA32SetReg(context, reg, value);
+			}
+			else
+			{
+				// Rn stored from a non-first position takes the written-back
+				// base (the original value is architecturally unpredictable
+				// there); from the first position it takes the original base,
+				// which WceA32GetReg still returns because Rn is only
+				// written back after the loop.
+				const DWORD value = (reg == rn && rnInList && reg != firstReg)
+					? newBase : WceA32GetReg(context, reg);
+				WceKdataWrite(accessOffset, 4,
+					reinterpret_cast<const BYTE*>(&value));
+			}
+			address += 4u;
+		}
+		if (writebackBit && !(isLoad && rnInList))
+		{
+			// For a load, a listed Rn keeps its loaded value.
+			WceA32SetReg(context, rn, newBase);
+		}
+		WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X base=0x%08X count=%u\n",
+			isLoad ? L"LDM" : L"STM",
+			(unsigned)instructionAddress, (unsigned)faultAddress,
+			(unsigned)base, count);
+		return true;
+	}
+
+	const bool isSingleTransfer = (instruction & 0x0C000000u) == 0x04000000u;
+	bool isExtraTransfer = false;
+	bool isDouble = false;
+	bool isSigned = false;
+	DWORD accessSize = 4;
+	const WCHAR* loadName = L"LDR";
+	const WCHAR* storeName = L"STR";
+	if (isSingleTransfer)
+	{
+		if ((instruction & (1u << 22)) != 0)
+		{
+			accessSize = 1;
+			loadName = L"LDRB";
+			storeName = L"STRB";
+		}
+	}
+	else if ((instruction & 0x0E000000u) == 0u && (instruction & 0x80u) != 0)
+	{
+		// Extra load/store space (bits 27-25 == 000, bit 7 set), selected by
+		// bits 7-4. SWP (1001) was handled above.
+		switch ((instruction >> 4) & 0xFu)
+		{
+		case 0xB: // LDRH / STRH
+			isExtraTransfer = true;
+			accessSize = 2;
+			loadName = L"LDRH";
+			storeName = L"STRH";
+			break;
+		case 0xD: // LDRSB (load only)
+			if (!isLoad)
+			{
+				return false;
+			}
+			isExtraTransfer = true;
+			isSigned = true;
+			accessSize = 1;
+			loadName = L"LDRSB";
+			break;
+		case 0xF: // LDRSH (load only)
+			if (!isLoad)
+			{
+				return false;
+			}
+			isExtraTransfer = true;
+			isSigned = true;
+			accessSize = 2;
+			loadName = L"LDRSH";
+			break;
+		case 0xC: // LDRD (bit 20 is fixed 0; Rd must be even and not R14)
+			if ((instruction & (1u << 20)) != 0 || (rd & 1u) != 0 || rd == 14u)
+			{
+				return false;
+			}
+			isExtraTransfer = true;
+			isDouble = true;
+			accessSize = 8;
+			loadName = L"LDRD";
+			break;
+		case 0xE: // STRD (bit 20 is fixed 0; Rd must be even)
+			if ((instruction & (1u << 20)) != 0 || (rd & 1u) != 0)
+			{
+				return false;
+			}
+			isExtraTransfer = true;
+			isDouble = true;
+			accessSize = 8;
+			storeName = L"STRD";
+			break;
+		default:
+			break;
+		}
+	}
+
+	if (!isSingleTransfer && !isExtraTransfer)
+	{
+		WceA32Trace(L"[WCE-VEH] KData unhandled PC=0x%08X fault=0x%08X insn=0x%08X\n",
+			(unsigned)instructionAddress, (unsigned)faultAddress, (unsigned)instruction);
+		return false;
+	}
 
 	DWORD offset;
 	if (isSingleTransfer)
@@ -427,10 +678,6 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 	const DWORD base = WceA32GetReg(context, rn);
 	const DWORD offsetAddress = addOffset ? (base + offset) : (base - offset);
 	const DWORD accessAddress = preIndex ? offsetAddress : base;
-
-	const bool isByte = isSingleTransfer && ((instruction & (1u << 22)) != 0);
-	const bool isHalf = isHalfword;
-	const DWORD accessSize = isByte ? 1u : (isHalf ? 2u : 4u);
 	const DWORD accessOffset = accessAddress - WCE_KDATA_BASE;
 
 	if (accessAddress < WCE_KDATA_BASE ||
@@ -446,50 +693,68 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 
 	if (isLoad)
 	{
-		DWORD value = 0;
-		bool quietHotPath = false;
-		if (accessOffset == 0x00 && accessSize == 4)
+		const bool quietHotPath = accessSize == 4u &&
+			(accessOffset == 0x00u || accessOffset == 0x08u || accessOffset == 0x0Cu);
+		if (isDouble)
 		{
-			// KDataStruct + 0x00 (lpvTls) is per-thread TLS array pointer.
-			value = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(WceGetThreadTlsArray()));
-			quietHotPath = true;
-		}
-		else if (accessOffset == 0x08 && accessSize == 4)
-		{
-			// KDataStruct + 0x08 (ahSys[SH_CURTHREAD]): inlined WinCE GetCurrentThreadId().
-			value = ::GetCurrentThreadId();
-			quietHotPath = true;
-		}
-		else if (accessOffset == 0x0C && accessSize == 4)
-		{
-			// KDataStruct + 0x0C (ahSys[SH_CURPROC]): inlined WinCE GetCurrentProcessId().
-			value = ::GetCurrentProcessId();
-			quietHotPath = true;
+			BYTE bytes[8] = { };
+			WceKdataRead(accessOffset, 8, bytes);
+			DWORD low = 0;
+			DWORD high = 0;
+			memcpy(&low, bytes, 4);
+			memcpy(&high, bytes + 4, 4);
+			WceA32SetReg(context, rd, low);
+			WceA32SetReg(context, rd + 1u, high);
+			WceA32Trace(L"[WCE-VEH] KData LDRD PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X_%08X\n",
+				(unsigned)instructionAddress, (unsigned)faultAddress,
+				(unsigned)rd, (unsigned)high, (unsigned)low);
 		}
 		else
 		{
-			memcpy(&value, g_kdataPage + accessOffset, accessSize);
-		}
-		WceA32SetReg(context, rd, value);
+			DWORD value = 0;
+			WceKdataRead(accessOffset, accessSize, reinterpret_cast<BYTE*>(&value));
+			if (isSigned)
+			{
+				value = (accessSize == 1u)
+					? static_cast<DWORD>(static_cast<LONG>(static_cast<signed char>(value & 0xFFu)))
+					: static_cast<DWORD>(static_cast<LONG>(static_cast<SHORT>(value & 0xFFFFu)));
+			}
+			WceA32SetReg(context, rd, value);
 
-		static LONG g_kdataLogCount = 0;
-		if (!quietHotPath || ::InterlockedIncrement(&g_kdataLogCount) <= 8)
-		{
-			WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",
-				isByte ? L"LDRB" : (isHalf ? L"LDRH" : L"LDR"),
-				(unsigned)instructionAddress, (unsigned)faultAddress,
-				(unsigned)rd, (unsigned)value);
+			static LONG g_kdataLogCount = 0;
+			if (!quietHotPath || ::InterlockedIncrement(&g_kdataLogCount) <= 8)
+			{
+				WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",
+					loadName,
+					(unsigned)instructionAddress, (unsigned)faultAddress,
+					(unsigned)rd, (unsigned)value);
+			}
 		}
 	}
 	else
 	{
-		const DWORD value = WceA32GetReg(context, rd);
-		memcpy(g_kdataPage + accessOffset, &value, accessSize);
-
-		WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X <- Rt=r%u val=0x%08X\n",
-			isByte ? L"STRB" : (isHalf ? L"STRH" : L"STR"),
-			(unsigned)instructionAddress, (unsigned)faultAddress,
-			(unsigned)rd, (unsigned)value);
+		if (isDouble)
+		{
+			const DWORD low = WceA32GetReg(context, rd);
+			const DWORD high = WceA32GetReg(context, rd + 1u);
+			BYTE bytes[8] = { };
+			memcpy(bytes, &low, 4);
+			memcpy(bytes + 4, &high, 4);
+			WceKdataWrite(accessOffset, 8, bytes);
+			WceA32Trace(L"[WCE-VEH] KData STRD PC=0x%08X fault=0x%08X <- Rt=r%u val=0x%08X_%08X\n",
+				(unsigned)instructionAddress, (unsigned)faultAddress,
+				(unsigned)rd, (unsigned)high, (unsigned)low);
+		}
+		else
+		{
+			const DWORD value = WceA32GetReg(context, rd);
+			WceKdataWrite(accessOffset, accessSize,
+				reinterpret_cast<const BYTE*>(&value));
+			WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X <- Rt=r%u val=0x%08X\n",
+				storeName,
+				(unsigned)instructionAddress, (unsigned)faultAddress,
+				(unsigned)rd, (unsigned)value);
+		}
 	}
 
 	if (!preIndex || writebackBit)
@@ -539,6 +804,18 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 
 		if ((instruction & 0x0FB00FF0u) == 0x01000090u)
 		{
+			// A SWP aimed at the KData page must go through the KData
+			// emulation: the page is unmapped, so the direct atomic
+			// exchange would fault again inside the handler.
+			const unsigned swpRn = (instruction >> 16) & 0xFu;
+			const DWORD swpAddress = WceA32GetReg(context, swpRn);
+			if (swpAddress >= WCE_KDATA_BASE &&
+				swpAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE &&
+				WceA32EmulateKdataAccess(context, instruction, instructionAddress, swpAddress))
+			{
+				WceA32SkipInstruction(context);
+				return EXCEPTION_CONTINUE_EXECUTION;
+			}
 			if (WceA32EmulateSwp(context, instruction, instructionAddress))
 			{
 				WceA32SkipInstruction(context);

@@ -61,7 +61,7 @@ COREDLL_CXXFLAGS  := -O2 -mstackrealign -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D
 	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0A00 -fms-extensions -Wno-everything -I$(COREDLL_DIR) -Icommon
 COREDLL_LIBS      := -lkernel32 -luser32 -lgdi32 -lwinspool -lcomdlg32 -ladvapi32 \
 	-lshell32 -lole32 -loleaut32 -luuid -lodbc32 -lodbccp32 -lcomctl32 \
-	-limm32 -lrasapi32 -lcrypt32 -lpsapi -lmsimg32 -lwinmm -lversion
+	-limm32 -lrasapi32 -lcrypt32 -lpsapi -lmsimg32 -lwinmm -lversion -lbcrypt
 
 # --- WCECL commctrl.dll ---
 COMMCTRL_DIR       := wcecl/COMMCTRL

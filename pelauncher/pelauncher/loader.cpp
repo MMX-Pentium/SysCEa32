@@ -75,6 +75,8 @@ static LPCWSTR MemTypeName(DWORD Type)
 struct BaseRelocCounts
 {
     unsigned absolute;
+    unsigned high;
+    unsigned highAdj;
     unsigned highlow;
     unsigned dir64;
     unsigned thumbMov32;
@@ -353,6 +355,44 @@ static BOOL ApplyBaseRelocations(HWND hDlg, BYTE* image, SIZE_T imageSize,
                 counts->absolute++;
                 break;
 
+            case IMAGE_REL_BASED_HIGH:
+                if (!ImageRangeValid(target64, 2, imageSize))
+                {
+                    Logf(hDlg, L"HIGH relocation out of range: RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+                // Only the high 16 bits of the 32-bit field are stored here;
+                // add the high half of the delta (no carry from the low half,
+                // which is what distinguishes HIGH from HIGHADJ).
+                WriteU16LE(image + target, (unsigned short)(ReadU16LE(image + target) +
+                    (unsigned short)(delta32 >> 16)));
+                counts->high++;
+                break;
+
+            case IMAGE_REL_BASED_HIGHADJ:
+            {
+                if (!ImageRangeValid(target64, 2, imageSize))
+                {
+                    Logf(hDlg, L"HIGHADJ relocation out of range: RVA=0x%X", (unsigned)target64);
+                    return FALSE;
+                }
+                // The low 16 bits of the 32-bit field are stored in the next
+                // relocation entry itself (the whole entry is data, not a
+                // type/offset pair), treated as a signed value.
+                if (i + 1 >= entryCount)
+                {
+                    Logf(hDlg, L"HIGHADJ relocation at RVA=0x%X has no following low-part entry",
+                        (unsigned)target64);
+                    return FALSE;
+                }
+                const unsigned int combined = ((unsigned int)ReadU16LE(image + target) << 16) +
+                    (unsigned int)(int)(short)entries[i + 1];
+                WriteU16LE(image + target, (unsigned short)((combined + delta32) >> 16));
+                counts->highAdj++;
+                ++i; // consume the low-part entry
+                break;
+            }
+
             case IMAGE_REL_BASED_HIGHLOW:
                 if (!ImageRangeValid(target64, 4, imageSize))
                 {
@@ -427,10 +467,10 @@ static BOOL ApplyBaseRelocations(HWND hDlg, BYTE* image, SIZE_T imageSize,
         offset += blockSize;
     }
 
-    const unsigned total = counts->highlow + counts->dir64 + counts->thumbMov32 +
-        counts->armMov32 + counts->unknown;
-    Logf(hDlg, L"Base relocations applied: HIGHLOW=%u DIR64=%u THUMB_MOV32=%u ARM_MOV32=%u ABSOLUTE=%u UNKNOWN=%u (applied=%u blocks=%u)",
-        counts->highlow, counts->dir64, counts->thumbMov32, counts->armMov32,
+    const unsigned total = counts->high + counts->highAdj + counts->highlow +
+        counts->dir64 + counts->thumbMov32 + counts->armMov32 + counts->unknown;
+    Logf(hDlg, L"Base relocations applied: HIGH=%u HIGHADJ=%u HIGHLOW=%u DIR64=%u THUMB_MOV32=%u ARM_MOV32=%u ABSOLUTE=%u UNKNOWN=%u (applied=%u blocks=%u)",
+        counts->high, counts->highAdj, counts->highlow, counts->dir64, counts->thumbMov32, counts->armMov32,
         counts->absolute, counts->unknown, total, blocks);
 
     return counts->unknown == 0;
@@ -2042,6 +2082,24 @@ static bool WceCollectImportsFromImage(const BYTE* image, SIZE_T imageSize,
         std::wstring wide = WceAsciiToWide(name);
         if (!IsBuiltInWceShimName(DiagToLowerW(wide))) imports.push_back(wide);
     }
+    // Delay-loaded DLLs must be pre-patched too: they are only resolved when
+    // first called, long after the launcher's staging pass has finished.
+    const IMAGE_DATA_DIRECTORY& delayDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT];
+    if (delayDir.VirtualAddress && delayDir.Size)
+    {
+        if (delayDir.VirtualAddress >= imageSize || delayDir.Size > imageSize - delayDir.VirtualAddress) return false;
+        for (SIZE_T off = delayDir.VirtualAddress; off + sizeof(IMAGE_DELAYLOAD_DESCRIPTOR) <= delayDir.VirtualAddress + delayDir.Size; off += sizeof(IMAGE_DELAYLOAD_DESCRIPTOR))
+        {
+            IMAGE_DELAYLOAD_DESCRIPTOR dd = {};
+            memcpy(&dd, image + off, sizeof(dd));
+            if (!dd.DllNameRVA && !dd.ImportAddressTableRVA && !dd.ImportNameTableRVA) break;
+            if (!dd.DllNameRVA || dd.DllNameRVA >= imageSize) continue;
+            std::string name;
+            if (!WceReadSmallStringA(image, imageSize, dd.DllNameRVA, name)) continue;
+            std::wstring wide = WceAsciiToWide(name);
+            if (!IsBuiltInWceShimName(DiagToLowerW(wide))) imports.push_back(wide);
+        }
+    }
     return true;
 }
 
@@ -2681,6 +2739,23 @@ int RunPortableExecutable(HWND hDlg)
             return ERROR_IMAGE_MACHINE_TYPE_MISMATCH;
         }
 #endif
+
+        // A DLL has no usable process entry point for this launcher, and an
+        // executable without an entry point inside its own image can only
+        // crash the stub; reject both here instead of mapping them.
+        if (fileCharacteristics & IMAGE_FILE_DLL)
+        {
+            Logf(hDlg, L"Target is a DLL (IMAGE_FILE_DLL), not an executable: Characteristics=0x%04X",
+                (unsigned)fileCharacteristics);
+            return ERROR_BAD_EXE_FORMAT;
+        }
+
+        if (!entryRVA || entryRVA >= sizeOfImage)
+        {
+            Logf(hDlg, L"Invalid entry point: AddressOfEntryPoint=0x%X SizeOfImage=0x%llX",
+                (unsigned)entryRVA, (unsigned long long)sizeOfImage);
+            return ERROR_BAD_EXE_FORMAT;
+        }
     }
 
     const BOOL relocsStripped = (fileCharacteristics & IMAGE_FILE_RELOCS_STRIPPED) != 0;

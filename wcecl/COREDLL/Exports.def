@@ -436,7 +436,7 @@ EXPORTS
     ; Not found in the COREDLL code
     ExitThread @6
     GetSystemTime @25
-    GetTimeZoneInformation @27
+    GetTimeZoneInformation = GetTimeZoneInformation_WCECL @27
     GetAPIAddress @32
     LocalSize @35
     HeapCreate @44

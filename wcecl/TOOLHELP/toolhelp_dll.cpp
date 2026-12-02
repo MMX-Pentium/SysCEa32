@@ -64,6 +64,33 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
     return TRUE;
 }
 
+// The guest process is really the PELauncher stub host process, so host
+// Toolhelp reports the stub's exe name for it. PELauncher propagates the
+// real target via the WCECL_TARGET_EXE environment variable (the same
+// channel COREDLL's wce_path uses); use it to present the target WinCE
+// exe name for the guest's own process / main module (#20).
+static const WCHAR* WceTargetExePath()
+{
+    static WCHAR path[MAX_PATH] = {};
+    static LONG tried = 0;
+    if (::InterlockedCompareExchange(&tried, 1, 0) == 0)
+    {
+        DWORD n = ::GetEnvironmentVariableW(L"WCECL_TARGET_EXE", path, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH)
+            path[0] = L'\0';
+    }
+    return path[0] ? path : NULL;
+}
+
+static const WCHAR* WceTargetExeBaseName()
+{
+    const WCHAR* path = WceTargetExePath();
+    if (!path)
+        return NULL;
+    const WCHAR* base = wcsrchr(path, L'\\');
+    return base ? base + 1 : path;
+}
+
 static void CopyProcessEntryToWce(WCE_PROCESSENTRY32* dst, const PROCESSENTRY32W* src)
 {
     const DWORD origSize = dst->dwSize;
@@ -77,6 +104,15 @@ static void CopyProcessEntryToWce(WCE_PROCESSENTRY32* dst, const PROCESSENTRY32W
     dst->dwFlags = src->dwFlags;
     wcsncpy(dst->szExeFile, src->szExeFile, MAX_PATH - 1);
     dst->szExeFile[MAX_PATH - 1] = L'\0';
+    if (src->th32ProcessID == ::GetCurrentProcessId())
+    {
+        const WCHAR* targetName = WceTargetExeBaseName();
+        if (targetName)
+        {
+            wcsncpy(dst->szExeFile, targetName, MAX_PATH - 1);
+            dst->szExeFile[MAX_PATH - 1] = L'\0';
+        }
+    }
     if (origSize >= sizeof(WCE_PROCESSENTRY32))
     {
         dst->th32MemoryBase = 0;
@@ -114,6 +150,23 @@ static void CopyModuleEntryToWce(WCE_MODULEENTRY32* dst, const MODULEENTRY32W* s
     dst->szModule[MAX_PATH - 1] = L'\0';
     wcsncpy(dst->szExePath, src->szExePath, MAX_PATH - 1);
     dst->szExePath[MAX_PATH - 1] = L'\0';
+    // Own process's main module is the stub image; present the target instead (#20).
+    if (src->th32ProcessID == ::GetCurrentProcessId() &&
+        src->hModule == ::GetModuleHandleW(NULL))
+    {
+        const WCHAR* targetPath = WceTargetExePath();
+        const WCHAR* targetName = WceTargetExeBaseName();
+        if (targetName)
+        {
+            wcsncpy(dst->szModule, targetName, MAX_PATH - 1);
+            dst->szModule[MAX_PATH - 1] = L'\0';
+        }
+        if (targetPath)
+        {
+            wcsncpy(dst->szExePath, targetPath, MAX_PATH - 1);
+            dst->szExePath[MAX_PATH - 1] = L'\0';
+        }
+    }
     if (origSize >= sizeof(WCE_MODULEENTRY32))
     {
         dst->dwFlags = 0;
@@ -125,9 +178,10 @@ extern "C" {
 HANDLE WINAPI CreateToolhelp32Snapshot_WCE(DWORD dwFlags, DWORD th32ProcessID)
 {
     // Strip WinCE-only TH32CS_GETALLMODS (0x80000000) and other non-desktop bits.
-    DWORD hostFlags = dwFlags & (TH32CS_SNAPHEAPLIST | TH32CS_SNAPPROCESS | TH32CS_SNAPTHREAD | TH32CS_SNAPMODULE);
-    if (hostFlags == 0)
-        hostFlags = TH32CS_SNAPPROCESS;
+    // TH32CS_SNAPMODULE32 is meaningful on the host too; keep it (#48).
+    // Flags == 0 is left as-is so the host API applies its own default
+    // instead of silently substituting SNAPPROCESS.
+    DWORD hostFlags = dwFlags & (TH32CS_SNAPHEAPLIST | TH32CS_SNAPPROCESS | TH32CS_SNAPTHREAD | TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32);
     return ::CreateToolhelp32Snapshot(hostFlags, th32ProcessID);
 }
 

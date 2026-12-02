@@ -566,21 +566,17 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 	{
 		const std::wstring full = WceCacheFullPathW(path);
 		const std::wstring base = WceCacheBaseNameOf(full);
-		const std::wstring key = LowerPath(base);
+		// #10: Identify DLLs by normalized full path, not basename, so two
+		// different DLLs that share a basename are not treated as one file.
+		const std::wstring key = LowerPath(full);
+		const bool isRoot = (key == LowerPath(root));
 		if (WceIsBuiltInShimDll(base.c_str())) return true;
 		std::wstring staticShadow;
 		if (IsStaticPrePatched(full, &staticShadow)) return true;
 		auto state = states.find(key);
 		if (state != states.end())
 		{
-			if (state->second == DynDllState::Visiting || state->second == DynDllState::Done)
-			{
-				auto prior = items.find(key);
-				if (prior != items.end() && _wcsicmp(prior->second.origPath.c_str(), full.c_str()) != 0)
-					OutputDebugStringW(L"[WCECL] Duplicate WinCE DLL basename; keeping first search result.\n");
-				return true;
-			}
-			return false;
+			return state->second == DynDllState::Visiting || state->second == DynDllState::Done;
 		}
 		states[key] = DynDllState::Visiting;
 		DynDllItem item;
@@ -598,7 +594,7 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 			}
 			else if (notWce)
 			{
-				if (key != LowerPath(WceCacheBaseNameOf(root)))
+				if (!isRoot)
 				{
 					states[key] = DynDllState::Done;
 					return true;
@@ -608,7 +604,7 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 			}
 			else if (!WceReadAndTransformDll(full, item.bytes, info, &notWce))
 			{
-				if (notWce && key != LowerPath(WceCacheBaseNameOf(root)))
+				if (notWce && !isRoot)
 				{
 					states[key] = DynDllState::Done;
 					return true;
@@ -622,7 +618,7 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 			bool notWce = false;
 			if (!WceReadAndTransformDll(full, item.bytes, info, &notWce))
 			{
-				if (notWce && key != LowerPath(WceCacheBaseNameOf(root)))
+				if (notWce && !isRoot)
 				{
 					states[key] = DynDllState::Done;
 					return true;
@@ -677,11 +673,36 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 	bool ok = true;
 	std::map<std::wstring, std::wstring> staged;
 	std::vector<std::wstring> createdFiles;
+	// Stage the root DLL first so it always gets the plain basename slot in
+	// destDir; same-basename dependencies from other directories (#10) are
+	// placed in per-item alt subdirectories instead of overwriting it.
+	std::vector<const std::pair<const std::wstring, DynDllItem>*> orderedItems;
+	auto rootItem = items.find(LowerPath(root));
+	if (rootItem != items.end())
+		orderedItems.push_back(&*rootItem);
 	for (const auto& pair : items)
 	{
+		if (rootItem == items.end() || &pair != &*rootItem)
+			orderedItems.push_back(&pair);
+	}
+	std::map<std::wstring, std::wstring> usedDest; // lower dest path -> lower orig path
+	unsigned altSeq = 0;
+	for (const auto* pairPtr : orderedItems)
+	{
+		const auto& pair = *pairPtr;
 		const DynDllItem& item = pair.second;
 		const std::wstring origKey = LowerPath(item.origPath);
 		std::wstring dest = destDir + L"\\" + item.base;
+		auto used = usedDest.find(LowerPath(dest));
+		if (used != usedDest.end() && used->second != origKey)
+		{
+			wchar_t suffix[32] = { };
+			swprintf_s(suffix, 32, L"\\alt_%u", ++altSeq);
+			std::wstring altDir = destDir + suffix;
+			WceCacheEnsureDirRecursive(altDir);
+			dest = altDir + L"\\" + item.base;
+		}
+		usedDest[LowerPath(dest)] = origKey;
 		const std::wstring destKey = LowerPath(dest);
 		auto exact = g_dynOrigPathByShadow.find(destKey);
 		if (exact != g_dynOrigPathByShadow.end() &&
@@ -692,7 +713,7 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 		}
 		auto known = g_dynShadowByOrig.find(origKey);
 		if (known != g_dynShadowByOrig.end() && WceCacheFileExistsW(known->second) &&
-			_wcsicmp(WceCacheDirNameOf(known->second).c_str(), destDir.c_str()) == 0)
+			_wcsicmp(WceCacheDirNameOf(known->second).c_str(), WceCacheDirNameOf(dest).c_str()) == 0)
 		{
 			staged[pair.first] = known->second;
 			continue;
@@ -719,7 +740,7 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 			if (known == g_dynShadowByOrig.end() || !WceCacheFileExistsW(known->second))
 				g_dynShadowByOrig[origKey] = shadow;
 		}
-		auto result = staged.find(LowerPath(WceCacheBaseNameOf(root)));
+		auto result = staged.find(LowerPath(root));
 		if (result != staged.end()) outShadowPath = result->second;
 		else ok = false;
 	}
@@ -740,6 +761,15 @@ void WceRegisterLoadedWinCeDll(HMODULE hMod, const std::wstring& origPath)
 	EnsureWcePathsInit();
 	EnterCriticalSection(&g_wceDllMapCs);
 	g_loadedWceDlls[hMod] = origPath;
+	LeaveCriticalSection(&g_wceDllMapCs);
+}
+
+void WceUnregisterLoadedWinCeDll(HMODULE hMod)
+{
+	if (!hMod) return;
+	EnsureWcePathsInit();
+	EnterCriticalSection(&g_wceDllMapCs);
+	g_loadedWceDlls.erase(hMod);
 	LeaveCriticalSection(&g_wceDllMapCs);
 }
 
