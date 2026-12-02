@@ -33,6 +33,7 @@ struct WceThreadTlsNode {
 	DWORD slots[WCE_TLS_SLOTS]; // MUST be at offset 0 so pointer to node == DWORD* array
 	WceThreadTlsNode* prev;
 	WceThreadTlsNode* next;
+	DWORD sehDepth;
 };
 static_assert(offsetof(WceThreadTlsNode, slots) == 0, "WceThreadTlsNode::slots must be at offset 0");
 static_assert(sizeof(DWORD) == sizeof(LPVOID), "ARM32 DWORD/LPVOID TLS slot size mismatch");
@@ -82,11 +83,11 @@ static void WceEnsureKdataInitialized()
 	InitOnceExecuteOnce(&g_kdataOnce, WceInitKdataOnce, NULL, NULL);
 }
 
-DWORD* WceGetThreadTlsArray()
+static WceThreadTlsNode* WceGetThreadTlsNode()
 {
 	WceEnsureKdataInitialized();
 	if (g_hostTlsSlot == TLS_OUT_OF_INDEXES)
-		return g_fallbackTlsArray;
+		return NULL;
 
 	DWORD lastErr = GetLastError();
 	WceThreadTlsNode* node = static_cast<WceThreadTlsNode*>(TlsGetValue(g_hostTlsSlot));
@@ -112,14 +113,15 @@ DWORD* WceGetThreadTlsArray()
 				node = NULL;
 			}
 		}
-		if (!node)
-		{
-			SetLastError(lastErr);
-			return g_fallbackTlsArray;
-		}
 	}
 	SetLastError(lastErr);
-	return node->slots;
+	return node;
+}
+
+DWORD* WceGetThreadTlsArray()
+{
+	WceThreadTlsNode* node = WceGetThreadTlsNode();
+	return node ? node->slots : g_fallbackTlsArray;
 }
 
 DWORD WceTlsAlloc()
@@ -289,6 +291,342 @@ static void WceA32SetReg(CONTEXT* context, unsigned reg, DWORD value)
 	case 15: context->Pc = value; break;
 	default: break;
 	}
+}
+
+__attribute__((section(".text"), aligned(4)))
+static const DWORD g_wceCallA32SehFilterCode[8] = {
+	0xE92D4830u, // push {r4, r5, r11, lr}
+	0xE1A04000u, // mov  r4, r0
+	0xE1A00001u, // mov  r0, r1
+	0xE1A0B002u, // mov  r11, r2
+	0xE1A01002u, // mov  r1, r2
+	0xE12FFF34u, // blx  r4
+	0xE8BD4830u, // pop  {r4, r5, r11, lr}
+	0xE12FFF1Eu  // bx   lr
+};
+
+static int WceCallA32SehFilter(DWORD target, PEXCEPTION_POINTERS excPtrs, DWORD frameR11)
+{
+	typedef int (*WceA32SehFilterBridgeFn)(DWORD, PEXCEPTION_POINTERS, DWORD);
+	const ULONG_PTR volatile rawAddr = reinterpret_cast<ULONG_PTR>(g_wceCallA32SehFilterCode);
+	WceA32SehFilterBridgeFn bridge = reinterpret_cast<WceA32SehFilterBridgeFn>(rawAddr & ~ULONG_PTR(1));
+	return bridge(target, excPtrs, frameR11);
+}
+
+static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
+{
+	if (size > ~ULONG_PTR(0) - addr)
+		return false;
+	const ULONG_PTR end = addr + size;
+	while (addr < end)
+	{
+		MEMORY_BASIC_INFORMATION mbi;
+		if (!VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) ||
+			mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+			return false;
+		const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(mbi.BaseAddress);
+		if (mbi.RegionSize > ~ULONG_PTR(0) - base)
+			return false;
+		const ULONG_PTR next = base + mbi.RegionSize;
+		if (next <= addr)
+			return false;
+		addr = next;
+	}
+	return true;
+}
+
+struct WcePdataRuntimeEntry {
+	DWORD beginAddress;
+	DWORD flags;
+};
+
+struct WceScopeRecord {
+	DWORD beginAddr;
+	DWORD endAddr;
+	DWORD handlerAddr;
+	DWORD jumpTarget;
+};
+
+static bool WceFindWinCeModulePdata(DWORD pc, ULONG_PTR& outModBase, ULONG_PTR& outModEnd,
+	const WcePdataRuntimeEntry*& outEntries, DWORD& outCount)
+{
+	HMODULE module = NULL;
+	if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+		GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(ULONG_PTR)pc, &module))
+	{
+		MEMORY_BASIC_INFORMATION mbi;
+		if (!VirtualQuery((LPCVOID)(ULONG_PTR)pc, &mbi, sizeof(mbi)))
+			return false;
+		module = (HMODULE)mbi.AllocationBase;
+	}
+	const ULONG_PTR modBase = reinterpret_cast<ULONG_PTR>(module);
+	if (!WceIsReadableRange(modBase, sizeof(IMAGE_DOS_HEADER)))
+		return false;
+	const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)modBase;
+	if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+		(ULONG_PTR)dos->e_lfanew > ~ULONG_PTR(0) - modBase)
+		return false;
+	const ULONG_PTR ntAddr = modBase + dos->e_lfanew;
+	if (!WceIsReadableRange(ntAddr, sizeof(IMAGE_NT_HEADERS32)))
+		return false;
+	const IMAGE_NT_HEADERS32* nt = (const IMAGE_NT_HEADERS32*)ntAddr;
+	if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC ||
+		nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].VirtualAddress != 0 ||
+		nt->OptionalHeader.SizeOfImage > ~ULONG_PTR(0) - modBase)
+		return false;
+	const ULONG_PTR modEnd = modBase + nt->OptionalHeader.SizeOfImage;
+	const IMAGE_SECTION_HEADER* sections = IMAGE_FIRST_SECTION(nt);
+	if (!WceIsReadableRange((ULONG_PTR)sections, nt->FileHeader.NumberOfSections * sizeof(IMAGE_SECTION_HEADER)))
+		return false;
+	for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i)
+	{
+		const IMAGE_SECTION_HEADER& sec = sections[i];
+		if (memcmp(sec.Name, ".pdata", 6) != 0 || sec.Name[6] != '\0')
+			continue;
+		const DWORD span = sec.Misc.VirtualSize ? sec.Misc.VirtualSize : sec.SizeOfRawData;
+		if (span < sizeof(WcePdataRuntimeEntry) || sec.VirtualAddress > ~ULONG_PTR(0) - modBase ||
+			!WceIsReadableRange(modBase + sec.VirtualAddress, span))
+			return false;
+		const WcePdataRuntimeEntry* entries = (const WcePdataRuntimeEntry*)(modBase + sec.VirtualAddress);
+		const DWORD begin = entries[0].beginAddress & ~1u;
+		if (begin < modBase || begin >= modEnd)
+			return false;
+		outModBase = modBase;
+		outModEnd = modEnd;
+		outEntries = entries;
+		outCount = span / 8u;
+		return true;
+	}
+	return false;
+}
+
+static const WcePdataRuntimeEntry* WceLookupPdataEntry(const WcePdataRuntimeEntry* entries,
+	DWORD count, DWORD pc)
+{
+	DWORD low = 0;
+	DWORD high = count;
+	while (low < high)
+	{
+		const DWORD mid = low + (high - low) / 2u;
+		const WcePdataRuntimeEntry& e = entries[mid];
+		const DWORD begin = e.beginAddress & ~1u;
+		const DWORD funcLen = (e.flags >> 8) & 0x3FFFFFu;
+		const bool isArm32 = (e.flags & 0x40000000u) != 0;
+		const DWORD end = begin + funcLen * (isArm32 ? 4u : 2u);
+		if (pc < begin)
+			high = mid;
+		else if (pc >= end)
+			low = mid + 1u;
+		else
+			return &e;
+	}
+	return NULL;
+}
+
+static bool WceUnwindOneArmFrame(CONTEXT& cur, DWORD pc,
+	const WcePdataRuntimeEntry& entry, bool& lrRestored)
+{
+	lrRestored = false;
+	const DWORD prolog = entry.flags & 0xFFu;
+	if ((entry.flags & 0x40000000u) == 0 || prolog == 0)
+		return false;
+	const DWORD begin = entry.beginAddress & ~1u;
+	const DWORD execProlog = (pc >= begin && pc < begin + prolog * 4u) ? ((pc - begin) / 4u) : prolog;
+	for (DWORD k = execProlog; k > 0; --k)
+	{
+		const DWORD idx = k - 1u;
+		const DWORD addr = begin + idx * 4u;
+		if (!WceIsReadableRange(addr, 4))
+			return false;
+		const DWORD w = *(const DWORD*)(ULONG_PTR)addr;
+		if ((w & 0xFFFFF000u) == 0xE24DD000u)
+		{
+			const DWORD imm8 = w & 0xFFu;
+			const DWORD rot = ((w >> 8) & 0xFu) * 2u;
+			const DWORD val = rot ? ((imm8 >> rot) | (imm8 << (32 - rot))) : imm8;
+			cur.Sp += val;
+		}
+		else if (w == 0xE04DD00Cu)
+		{
+			bool found = false;
+			for (int j = (int)idx - 1; j >= 0; --j)
+			{
+				const DWORD prevAddr = begin + (DWORD)j * 4u;
+				if (!WceIsReadableRange(prevAddr, 4))
+					return false;
+				const DWORD prev = *(const DWORD*)(ULONG_PTR)prevAddr;
+				if ((prev & 0xFFFFF000u) == 0xE59FC000u)
+				{
+					const DWORD litAddr = prevAddr + 8u + (prev & 0xFFFu);
+					if (!WceIsReadableRange(litAddr, 4))
+						return false;
+					cur.Sp += *(const DWORD*)(ULONG_PTR)litAddr;
+					found = true;
+					break;
+				}
+			}
+			if (!found)
+				return false;
+		}
+		else if ((w & 0xFFFF0000u) == 0xE92D0000u)
+		{
+			if ((cur.Sp & 3u) != 0)
+				return false;
+			for (unsigned r = 0; r < 16; ++r)
+			{
+				if ((w & (1u << r)) == 0)
+					continue;
+				if (!WceIsReadableRange(cur.Sp, 4))
+					return false;
+				const DWORD val = *(const DWORD*)(ULONG_PTR)cur.Sp;
+				if (r != 13 && r != 15)
+					WceA32SetReg(&cur, r, val);
+				if (r == 14)
+					lrRestored = true;
+				cur.Sp += 4;
+			}
+		}
+		else if ((w & 0xFFFF0000u) == 0xE52D0000u)
+		{
+			if ((cur.Sp & 3u) != 0 || !WceIsReadableRange(cur.Sp, 4))
+				return false;
+			const DWORD val = *(const DWORD*)(ULONG_PTR)cur.Sp;
+			const DWORD rn = (w >> 12) & 0xFu;
+			if (rn != 13 && rn != 15)
+				WceA32SetReg(&cur, rn, val);
+			if (rn == 14)
+				lrRestored = true;
+			cur.Sp += w & 0xFFFu;
+		}
+		// Frame-pointer setup, literal loads and other prologue instructions need no action.
+	}
+	return true;
+}
+
+static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
+{
+	WceThreadTlsNode* node = WceGetThreadTlsNode();
+	if (node && node->sehDepth >= 4)
+		return false;
+	if (node)
+		++node->sehDepth;
+	struct WceSehDepthGuard {
+		WceThreadTlsNode* node;
+		~WceSehDepthGuard() { if (node) --node->sehDepth; }
+	} guard = { node };
+	struct WceSehFrameRecord {
+		CONTEXT ctx;
+		DWORD pc;
+		DWORD scopeTable;
+		DWORD scopeCount;
+		ULONG_PTR modBase;
+		ULONG_PTR modEnd;
+	} frames[16];
+	CONTEXT cur = *exceptionInfo->ContextRecord;
+	DWORD pc = cur.Pc & ~1u;
+	for (unsigned depth = 0; depth < 16; ++depth)
+	{
+		ULONG_PTR modBase, modEnd;
+		const WcePdataRuntimeEntry* entries;
+		DWORD count;
+		if (!WceFindWinCeModulePdata(pc, modBase, modEnd, entries, count))
+			break;
+		frames[depth].ctx = cur;
+		frames[depth].pc = pc;
+		frames[depth].scopeTable = 0;
+		frames[depth].scopeCount = 0;
+		frames[depth].modBase = modBase;
+		frames[depth].modEnd = modEnd;
+		const WcePdataRuntimeEntry* entry = WceLookupPdataEntry(entries, count, pc);
+		if (entry && (entry->flags & 0x80000000u) != 0)
+		{
+			const DWORD begin = entry->beginAddress & ~1u;
+			if (begin >= modBase + 8 && WceIsReadableRange(begin - 8u, 8))
+			{
+				const DWORD scopeTable = *(const DWORD*)(ULONG_PTR)(begin - 4u);
+				if (scopeTable >= modBase && scopeTable < modEnd && WceIsReadableRange(scopeTable, 4))
+				{
+					const DWORD scopeCount = *(const DWORD*)(ULONG_PTR)scopeTable;
+					if (scopeCount > 0 && scopeCount <= 64 &&
+						WceIsReadableRange(scopeTable + 4u, scopeCount * sizeof(WceScopeRecord)))
+					{
+						frames[depth].scopeTable = scopeTable;
+						frames[depth].scopeCount = scopeCount;
+						const WceScopeRecord* scopes = (const WceScopeRecord*)(ULONG_PTR)(scopeTable + 4u);
+						for (DWORD i = 0; i < scopeCount; ++i)
+						{
+							const WceScopeRecord& s = scopes[i];
+							if (s.jumpTarget == 0 || !(pc >= s.beginAddr && pc < s.endAddr))
+								continue;
+							int filterRes;
+							if (s.handlerAddr == 1u)
+								filterRes = 1;
+							else if (s.handlerAddr >= modBase && s.handlerAddr < modEnd)
+								filterRes = WceCallA32SehFilter(s.handlerAddr, exceptionInfo, cur.R11);
+							else
+								continue;
+							if (filterRes < 0)
+								return true;
+							if (filterRes > 0)
+							{
+								if (s.jumpTarget < modBase || s.jumpTarget >= modEnd)
+									continue;
+								for (unsigned f = 0; f <= depth; ++f)
+								{
+									if (frames[f].scopeCount == 0)
+										continue;
+									const WceScopeRecord* unwindScopes = (const WceScopeRecord*)(ULONG_PTR)(frames[f].scopeTable + 4u);
+									const DWORD limit = f == depth ? i : frames[f].scopeCount;
+									for (DWORD j = 0; j < limit; ++j)
+									{
+										const WceScopeRecord& fj = unwindScopes[j];
+										if (fj.jumpTarget == 0 && frames[f].pc >= fj.beginAddr &&
+											frames[f].pc < fj.endAddr && fj.handlerAddr >= frames[f].modBase &&
+											fj.handlerAddr < frames[f].modEnd)
+											WceCallA32SehFilter(fj.handlerAddr, (PEXCEPTION_POINTERS)(ULONG_PTR)1, frames[f].ctx.R11);
+									}
+								}
+								*exceptionInfo->ContextRecord = cur;
+								exceptionInfo->ContextRecord->Pc = s.jumpTarget & ~1u;
+								if (s.jumpTarget & 1u)
+									exceptionInfo->ContextRecord->Cpsr |= 0x20u;
+								else
+									exceptionInfo->ContextRecord->Cpsr &= ~0x20u;
+								WceA32Trace(L"[WCE-VEH] WinCE SEH caught code=0x%08X faultPC=0x%08X -> jump=0x%08X (depth=%u)\n",
+									(unsigned)exceptionInfo->ExceptionRecord->ExceptionCode, (unsigned)frames[0].pc,
+									(unsigned)s.jumpTarget, depth);
+								return true;
+							}
+						}
+					}
+				}
+			}
+		}
+		if (!entry || (entry->flags & 0xFFu) == 0)
+		{
+			if (depth != 0)
+				break;
+		}
+		else if ((entry->flags & 0x40000000u) != 0)
+		{
+			bool lrRestored = false;
+			if (!WceUnwindOneArmFrame(cur, pc, *entry, lrRestored))
+				break;
+			if (!lrRestored && depth > 0)
+				break;
+		}
+		else
+			break;
+		const DWORD prevPc = pc;
+		const DWORD rawLr = cur.Lr;
+		if ((rawLr & ~1u) < 0x10000u)
+			break;
+		pc = (rawLr & ~1u) - ((rawLr & 1u) ? 2u : 4u);
+		if (pc == prevPc)
+			break;
+		cur.Pc = pc;
+	}
+	return false;
 }
 
 static DWORD WceA32ApplyShift(DWORD value, unsigned type, unsigned amount)
@@ -561,10 +899,6 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 				return EXCEPTION_CONTINUE_EXECUTION;
 			}
 		}
-
-		WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X\n",
-			(unsigned)instructionAddress, (unsigned)instruction);
-		return EXCEPTION_CONTINUE_SEARCH;
 	}
 
 	if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2) // STATUS_ACCESS_VIOLATION
@@ -614,6 +948,18 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 				return EXCEPTION_CONTINUE_EXECUTION;
 			}
 		}
+	}
+	if (record->ExceptionCode != 0x80000003u && record->ExceptionCode != 0x80000004u &&
+		record->ExceptionCode != 0x40010006u && record->ExceptionCode != 0x4001000Au)
+	{
+		if (WceDispatchWinCeSeh(exceptionInfo))
+			return EXCEPTION_CONTINUE_EXECUTION;
+	}
+	if (record->ExceptionCode == 0xC000001Du)
+	{
+		const DWORD instructionAddress = context->Pc & ~1u;
+		WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X\n",
+			(unsigned)instructionAddress, (unsigned)*(const DWORD*)(ULONG_PTR)instructionAddress);
 	}
 #else
 	(void)exceptionInfo;
