@@ -20,6 +20,7 @@ static std::wstring g_windowsDir;
 static std::wstring g_storageCardDir;
 static std::wstring g_documentsDir;
 static std::wstring g_tempDir;
+static std::vector<std::wstring> g_extraDllDirs;
 static BOOL g_useHostPaths = FALSE;
 
 static CRITICAL_SECTION g_wceDllMapCs;
@@ -234,6 +235,30 @@ static BOOL CALLBACK InitWcePathsOnce(PINIT_ONCE, PVOID, PVOID*)
 
 	LoadPrePatchedDllMap(g_dllCacheDir);
 
+	std::wstring extraDllEnv = GetEnvW(L"WCECL_DLL_PATHS");
+	if (!extraDllEnv.empty())
+	{
+		size_t pos = 0;
+		while (pos < extraDllEnv.size())
+		{
+			size_t semi = extraDllEnv.find(L';', pos);
+			std::wstring tok = (semi == std::wstring::npos)
+				? extraDllEnv.substr(pos)
+				: extraDllEnv.substr(pos, semi - pos);
+			pos = (semi == std::wstring::npos) ? extraDllEnv.size() : (semi + 1);
+
+			while (!tok.empty() && (tok.front() == L' ' || tok.front() == L'\t' || tok.front() == L'"'))
+				tok.erase(tok.begin());
+			while (!tok.empty() && (tok.back() == L' ' || tok.back() == L'\t' || tok.back() == L'"'))
+				tok.pop_back();
+			while (!tok.empty() && (tok.back() == L'\\' || tok.back() == L'/'))
+				tok.pop_back();
+
+			if (!tok.empty())
+				g_extraDllDirs.push_back(tok);
+		}
+	}
+
 	return TRUE;
 }
 
@@ -264,6 +289,12 @@ const std::wstring& WceGetDllCacheDir()
 {
 	EnsureWcePathsInit();
 	return g_dllCacheDir;
+}
+
+const std::vector<std::wstring>& WceGetExtraDllDirs()
+{
+	EnsureWcePathsInit();
+	return g_extraDllDirs;
 }
 
 BOOL WceUseHostPathOutput()
@@ -388,6 +419,12 @@ std::wstring WceResolveExistingFile(LPCWSTR path, LPCWSTR defaultExt)
 		std::wstring hit = tryInDir(g_targetExeDir);
 		if (!hit.empty())
 			return hit;
+		for (const std::wstring& extraDir : g_extraDllDirs)
+		{
+			hit = tryInDir(extraDir);
+			if (!hit.empty())
+				return hit;
+		}
 		hit = tryInDir(g_windowsDir);
 		if (!hit.empty())
 			return hit;
@@ -444,7 +481,29 @@ BOOL WceIsBuiltInShimDll(LPCWSTR name)
 	        base == L"gx.dll"       || base == L"gx"       ||
 	        base == L"ws2.dll"      || base == L"ws2"      ||
 	        base == L"winsock.dll"  || base == L"winsock"  ||
-	        base == L"toolhelp.dll" || base == L"toolhelp") ? TRUE : FALSE;
+	        base == L"toolhelp.dll" || base == L"toolhelp" ||
+	        base == L"wceshc.dll"   || base == L"wceshc") ? TRUE : FALSE;
+}
+
+std::wstring WceNormalizeBuiltInShimName(LPCWSTR name)
+{
+	if (!name || !name[0])
+		return L"";
+	std::wstring base = BaseNameOf(name);
+	std::wstring lower = base;
+	for (WCHAR& c : lower) c = towlower(c);
+
+	if (lower == L"shcore.dll" || lower == L"shcore" ||
+	    lower == L"wceshc.dll" || lower == L"wceshc")
+		return L"wceshc.dll";
+
+	if (lower == L"coredll.dll" || lower == L"coredll")
+		return L"COREDLL.dll";
+
+	if (WceIsBuiltInShimDll(base.c_str()) && base.find(L'.') == std::wstring::npos)
+		return base + L".dll";
+
+	return base;
 }
 
 static bool PatchWinCeDllRecursive(
@@ -553,16 +612,56 @@ static bool PatchWinCeDllRecursive(
 						depA.push_back(static_cast<char>(buf[p]));
 					if (!depA.empty())
 					{
-						std::wstring depW(depA.begin(), depA.end());
-						std::wstring cand = srcDir.empty() ? depW : (srcDir + L"\\" + depW);
-						if (!FileExistsW(cand) && !exeDir.empty())
-							cand = exeDir + L"\\" + depW;
-						if (!FileExistsW(cand) && !g_windowsDir.empty())
-							cand = g_windowsDir + L"\\" + depW;
-						if (FileExistsW(cand) && WceIsWinCePeFile(cand.c_str()))
+						if (_stricmp(depA.c_str(), "shcore.dll") == 0 && nameOff + 10 <= buf.size())
 						{
-							std::wstring dummy;
-							PatchWinCeDllRecursive(cand, cacheDir, visited, dummy);
+							memcpy(buf.data() + nameOff, "wceshc.dll", 10);
+							depA = "wceshc.dll";
+						}
+						else if (_stricmp(depA.c_str(), "shcore") == 0 && nameOff + 6 <= buf.size())
+						{
+							memcpy(buf.data() + nameOff, "wceshc", 6);
+							depA = "wceshc";
+						}
+
+						std::wstring depW(depA.begin(), depA.end());
+						if (!WceIsBuiltInShimDll(depW.c_str()))
+						{
+							auto findDepInDir = [&](const std::wstring& dir) -> std::wstring
+							{
+								if (dir.empty())
+									return L"";
+								std::wstring cand = dir + L"\\" + depW;
+								if (FileExistsW(cand))
+									return cand;
+								if (depW.find(L'.') == std::wstring::npos)
+								{
+									cand += L".dll";
+									if (FileExistsW(cand))
+										return cand;
+								}
+								return L"";
+							};
+
+							std::wstring cand = findDepInDir(srcDir);
+							if (cand.empty())
+								cand = findDepInDir(exeDir);
+							if (cand.empty())
+							{
+								for (const std::wstring& extraDir : g_extraDllDirs)
+								{
+									cand = findDepInDir(extraDir);
+									if (!cand.empty())
+										break;
+								}
+							}
+							if (cand.empty())
+								cand = findDepInDir(g_windowsDir);
+
+							if (!cand.empty() && WceIsWinCePeFile(cand.c_str()))
+							{
+								std::wstring dummy;
+								PatchWinCeDllRecursive(cand, cacheDir, visited, dummy);
+							}
 						}
 					}
 				}

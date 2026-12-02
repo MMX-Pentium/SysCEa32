@@ -1,0 +1,50 @@
+LIBRARY wceshc
+
+EXPORTS
+    PathCompactPathW = PathCompactPathW_WCE @1
+    PathCompactSlashes = PathCompactSlashes_WCE @2
+    PathFileExistsW = PathFileExistsW_WCE @3
+    PathFindExtensionW = PathFindExtensionW_WCE @4
+    PathFindFileNameW = PathFindFileNameW_WCE @5
+    PathFindRootDevice = PathFindRootDevice_WCE @6
+    PathGetArgsW = PathGetArgsW_WCE @7
+    PathGetAssociation = PathGetAssociation_WCE @8
+    PathIsDatabase = PathIsDatabase_WCE @9
+    PathIsDirectoryW = PathIsDirectoryW_WCE @10
+    PathIsExe = PathIsExe_WCE @11
+    PathIsExtension = PathIsExtension_WCE @12
+    PathIsGUID = PathIsGUID_WCE @13
+    PathIsLink = PathIsLink_WCE @14
+    PathIsRemovableDevice = PathIsRemovableDevice_WCE @15
+    PathIsSameDevice = PathIsSameDevice_WCE @16
+    PathIsURLW = PathIsURLW_WCE @17
+    PathIsValidFileName = PathIsValidFileName_WCE @18
+    PathIsValidPath = PathIsValidPath_WCE @19
+    PathMakePrettyW = PathMakePrettyW_WCE @20
+    PathMakeUniqueName = PathMakeUniqueName_WCE @21
+    PathMakeUniqueNameEx = PathMakeUniqueNameEx_WCE @22
+    PathMatchSpecW = PathMatchSpecW_WCE @23
+    PathRemoveArgsW = PathRemoveArgsW_WCE @24
+    PathRemoveBlanksW = PathRemoveBlanks_WCE @25
+    PathRemoveExtensionW = PathRemoveExtensionW_WCE @26
+    PathRemoveFileSpecW = PathRemoveFileSpecW_WCE @27
+    PathRemoveQuotes = PathRemoveQuotes_WCE @28
+    PathRemoveQuotesAndArgs = PathRemoveQuotesAndArgs_WCE @29
+    PathRemoveTrailingSlashes = PathRemoveTrailingSlashes_WCE @30
+    PathStripPathW = PathStripPathW_WCE @31
+
+    ; Un-suffixed aliases after @31
+    PathCompactPath = PathCompactPathW_WCE
+    PathFileExists = PathFileExistsW_WCE
+    PathFindExtension = PathFindExtensionW_WCE
+    PathFindFileName = PathFindFileNameW_WCE
+    PathGetArgs = PathGetArgsW_WCE
+    PathIsDirectory = PathIsDirectoryW_WCE
+    PathIsURL = PathIsURLW_WCE
+    PathMakePretty = PathMakePrettyW_WCE
+    PathMatchSpec = PathMatchSpecW_WCE
+    PathRemoveArgs = PathRemoveArgsW_WCE
+    PathRemoveBlanks = PathRemoveBlanks_WCE
+    PathRemoveExtension = PathRemoveExtensionW_WCE
+    PathRemoveFileSpec = PathRemoveFileSpecW_WCE
+    PathStripPath = PathStripPathW_WCE

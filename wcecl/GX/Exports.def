@@ -2,18 +2,18 @@ LIBRARY gx
 
 EXPORTS
     ; Exact Pocket PC GAPI C++ decorated exports
-    ?GXOpenDisplay@@YAHPAUHWND__@@K@Z = GXOpenDisplay_WCE @1
+    ?GXBeginDraw@@YAPAXXZ = GXBeginDraw_WCE @1
     ?GXCloseDisplay@@YAHXZ = GXCloseDisplay_WCE @2
-    ?GXBeginDraw@@YAPAXXZ = GXBeginDraw_WCE @3
+    ?GXCloseInput@@YAHXZ = GXCloseInput_WCE @3
     ?GXEndDraw@@YAHXZ = GXEndDraw_WCE @4
-    ?GXOpenInput@@YAHXZ = GXOpenInput_WCE @5
-    ?GXCloseInput@@YAHXZ = GXCloseInput_WCE @6
-    ?GXGetDisplayProperties@@YA?AUGXDisplayProperties@@XZ = GXGetDisplayProperties_WCE @7
-    ?GXGetDefaultKeys@@YA?AUGXKeyList@@H@Z = GXGetDefaultKeys_WCE @8
-    ?GXSuspend@@YAHXZ = GXSuspend_WCE @9
+    ?GXGetDefaultKeys@@YA?AUGXKeyList@@H@Z = GXGetDefaultKeys_WCE @5
+    ?GXGetDisplayProperties@@YA?AUGXDisplayProperties@@XZ = GXGetDisplayProperties_WCE @6
+    ?GXIsDisplayDRAMBuffer@@YAHXZ = GXIsDisplayDRAMBuffer_WCE @7
+    ?GXOpenDisplay@@YAHPAUHWND__@@K@Z = GXOpenDisplay_WCE @8
+    ?GXOpenInput@@YAHXZ = GXOpenInput_WCE @9
     ?GXResume@@YAHXZ = GXResume_WCE @10
     ?GXSetViewport@@YAHKKKK@Z = GXSetViewport_WCE @11
-    ?GXIsDisplayDRAMBuffer@@YAHXZ = GXIsDisplayDRAMBuffer_WCE @12
+    ?GXSuspend@@YAHXZ = GXSuspend_WCE @12
 
     ; Plain C aliases (for dynamic loaders / non-MSVC callers)
     GXOpenDisplay = GXOpenDisplay_WCE

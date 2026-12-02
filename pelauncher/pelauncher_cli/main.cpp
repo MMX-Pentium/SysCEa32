@@ -19,6 +19,7 @@ static VOID PrintUsage()
 {
     fputws(L"Usage: pelauncher_cli.exe [options] <target.exe> [target args...]\n", stdout);
     fputws(L"  --stub <stub.exe>  Host process template (default: pelauncher_stub.exe next to this exe)\n", stdout);
+    fputws(L"  --dll-dir <dir>    Additional directory to search for WinCE DLLs (repeatable)\n", stdout);
     fputws(L"  --debug            Attach as debugger and trace child debug events\n", stdout);
     fputws(L"  --quiet            Suppress loader stdout banner/logs and propagate child exit code\n", stdout);
     fputws(L"  --force-unmap      Unmap the stub image even when the preferred base is free\n", stdout);
@@ -87,6 +88,32 @@ int main()
                 return 2;
             }
             Stub = argv[++i];
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--dll-dir") == 0)
+        {
+            if (i + 1 >= argc)
+            {
+                fputws(L"error: --dll-dir requires a directory path\n", stderr);
+                PrintUsage();
+                LocalFree(argv);
+                return 2;
+            }
+            ExtraDllDirs.emplace_back(argv[++i]);
+            continue;
+        }
+
+        if (wcsncmp(argv[i], L"--dll-dir=", 10) == 0)
+        {
+            if (argv[i][10] == L'\0')
+            {
+                fputws(L"error: --dll-dir= requires a directory path\n", stderr);
+                PrintUsage();
+                LocalFree(argv);
+                return 2;
+            }
+            ExtraDllDirs.emplace_back(argv[i] + 10);
             continue;
         }
 

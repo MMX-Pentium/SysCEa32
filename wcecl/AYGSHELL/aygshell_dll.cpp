@@ -149,19 +149,25 @@ static LPCWSTR ResolveWcePathViaCoredll(LPCWSTR wcePath, WCHAR* outBuf, DWORD ou
     return wcePath;
 }
 
-static HBITMAP LoadBitmapViaWic(LPCWSTR hostPath)
+typedef HRESULT (WINAPI *PFN_CoInitializeEx)(LPVOID, DWORD);
+typedef void    (WINAPI *PFN_CoUninitialize)(void);
+typedef HRESULT (WINAPI *PFN_CoCreateInstance)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
+typedef HRESULT (WINAPI *PFN_CreateStreamOnHGlobal)(HGLOBAL, BOOL, LPSTREAM*);
+
+struct Ole32Procs {
+    PFN_CoInitializeEx        pCoInitializeEx;
+    PFN_CoUninitialize        pCoUninitialize;
+    PFN_CoCreateInstance      pCoCreateInstance;
+    PFN_CreateStreamOnHGlobal pCreateStreamOnHGlobal;
+};
+
+static BOOL EnsureOle32Procs(Ole32Procs* procs)
 {
-    if (!hostPath || !hostPath[0])
-        return NULL;
-
-    typedef HRESULT (WINAPI *PFN_CoInitializeEx)(LPVOID, DWORD);
-    typedef void    (WINAPI *PFN_CoUninitialize)(void);
-    typedef HRESULT (WINAPI *PFN_CoCreateInstance)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
-
     static HMODULE s_hOle32 = NULL;
     static PFN_CoInitializeEx s_pCoInitializeEx = NULL;
     static PFN_CoUninitialize s_pCoUninitialize = NULL;
     static PFN_CoCreateInstance s_pCoCreateInstance = NULL;
+    static PFN_CreateStreamOnHGlobal s_pCreateStreamOnHGlobal = NULL;
     static BOOL s_oleLoaded = FALSE;
 
     if (!s_oleLoaded)
@@ -177,43 +183,36 @@ static HBITMAP LoadBitmapViaWic(LPCWSTR hostPath)
                 GetProcAddress(s_hOle32, "CoUninitialize"));
             s_pCoCreateInstance = reinterpret_cast<PFN_CoCreateInstance>(
                 GetProcAddress(s_hOle32, "CoCreateInstance"));
+            s_pCreateStreamOnHGlobal = reinterpret_cast<PFN_CreateStreamOnHGlobal>(
+                GetProcAddress(s_hOle32, "CreateStreamOnHGlobal"));
         }
         s_oleLoaded = TRUE;
     }
 
-    if (!s_pCoInitializeEx || !s_pCoUninitialize || !s_pCoCreateInstance)
+    if (!s_pCoInitializeEx || !s_pCoUninitialize ||
+        !s_pCoCreateInstance || !s_pCreateStreamOnHGlobal)
+        return FALSE;
+
+    if (procs)
+    {
+        procs->pCoInitializeEx = s_pCoInitializeEx;
+        procs->pCoUninitialize = s_pCoUninitialize;
+        procs->pCoCreateInstance = s_pCoCreateInstance;
+        procs->pCreateStreamOnHGlobal = s_pCreateStreamOnHGlobal;
+    }
+    return TRUE;
+}
+
+static HBITMAP DecodeWicDecoderToBitmap(IWICImagingFactory* pFactory, IWICBitmapDecoder* pDecoder)
+{
+    if (!pFactory || !pDecoder)
         return NULL;
 
-    HRESULT hrCo = s_pCoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    BOOL needUninit = (hrCo == S_OK || hrCo == S_FALSE);
-    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE)
-        return NULL;
-
-    IWICImagingFactory* pFactory = NULL;
-    IWICBitmapDecoder* pDecoder = NULL;
     IWICBitmapFrameDecode* pFrame = NULL;
     IWICFormatConverter* pConverter = NULL;
     HBITMAP hbm = NULL;
 
-    HRESULT hr = s_pCoCreateInstance(
-        kClsidWicImagingFactory,
-        NULL,
-        CLSCTX_INPROC_SERVER,
-        kIidWicImagingFactory,
-        reinterpret_cast<void**>(&pFactory));
-    if (SUCCEEDED(hr) && pFactory)
-    {
-        hr = pFactory->CreateDecoderFromFilename(
-            hostPath,
-            NULL,
-            GENERIC_READ,
-            WICDecodeMetadataCacheOnLoad,
-            &pDecoder);
-    }
-    if (SUCCEEDED(hr) && pDecoder)
-    {
-        hr = pDecoder->GetFrame(0, &pFrame);
-    }
+    HRESULT hr = pDecoder->GetFrame(0, &pFrame);
     if (SUCCEEDED(hr) && pFrame)
     {
         hr = pFactory->CreateFormatConverter(&pConverter);
@@ -272,15 +271,159 @@ static HBITMAP LoadBitmapViaWic(LPCWSTR hostPath)
         pConverter->Release();
     if (pFrame)
         pFrame->Release();
+
+    return hbm;
+}
+
+static HBITMAP LoadBitmapViaWic(LPCWSTR hostPath)
+{
+    if (!hostPath || !hostPath[0])
+        return NULL;
+
+    Ole32Procs ole = {};
+    if (!EnsureOle32Procs(&ole))
+        return NULL;
+
+    HRESULT hrCo = ole.pCoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    BOOL needUninit = (hrCo == S_OK || hrCo == S_FALSE);
+    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE)
+        return NULL;
+
+    IWICImagingFactory* pFactory = NULL;
+    IWICBitmapDecoder* pDecoder = NULL;
+    HBITMAP hbm = NULL;
+
+    HRESULT hr = ole.pCoCreateInstance(
+        kClsidWicImagingFactory,
+        NULL,
+        CLSCTX_INPROC_SERVER,
+        kIidWicImagingFactory,
+        reinterpret_cast<void**>(&pFactory));
+    if (SUCCEEDED(hr) && pFactory)
+    {
+        hr = pFactory->CreateDecoderFromFilename(
+            hostPath,
+            NULL,
+            GENERIC_READ,
+            WICDecodeMetadataCacheOnLoad,
+            &pDecoder);
+    }
+    if (SUCCEEDED(hr) && pDecoder)
+        hbm = DecodeWicDecoderToBitmap(pFactory, pDecoder);
+
     if (pDecoder)
         pDecoder->Release();
     if (pFactory)
         pFactory->Release();
 
     if (needUninit)
-        s_pCoUninitialize();
+        ole.pCoUninitialize();
 
     return hbm;
+}
+
+static HBITMAP LoadBitmapFromMemoryViaWic(const void* data, DWORD size)
+{
+    if (!data || size == 0)
+        return NULL;
+
+    Ole32Procs ole = {};
+    if (!EnsureOle32Procs(&ole))
+        return NULL;
+
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (!hMem)
+        return NULL;
+
+    void* dst = GlobalLock(hMem);
+    if (!dst)
+    {
+        GlobalFree(hMem);
+        return NULL;
+    }
+    memcpy(dst, data, size);
+    GlobalUnlock(hMem);
+
+    IStream* pStream = NULL;
+    HRESULT hr = ole.pCreateStreamOnHGlobal(hMem, TRUE, &pStream);
+    if (FAILED(hr) || !pStream)
+    {
+        GlobalFree(hMem);
+        return NULL;
+    }
+
+    HRESULT hrCo = ole.pCoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    BOOL needUninit = (hrCo == S_OK || hrCo == S_FALSE);
+    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE)
+    {
+        pStream->Release();
+        return NULL;
+    }
+
+    IWICImagingFactory* pFactory = NULL;
+    IWICBitmapDecoder* pDecoder = NULL;
+    HBITMAP hbm = NULL;
+
+    hr = ole.pCoCreateInstance(
+        kClsidWicImagingFactory,
+        NULL,
+        CLSCTX_INPROC_SERVER,
+        kIidWicImagingFactory,
+        reinterpret_cast<void**>(&pFactory));
+    if (SUCCEEDED(hr) && pFactory)
+    {
+        hr = pFactory->CreateDecoderFromStream(
+            pStream,
+            NULL,
+            WICDecodeMetadataCacheOnLoad,
+            &pDecoder);
+    }
+    if (SUCCEEDED(hr) && pDecoder)
+        hbm = DecodeWicDecoderToBitmap(pFactory, pDecoder);
+
+    if (pDecoder)
+        pDecoder->Release();
+    if (pFactory)
+        pFactory->Release();
+    pStream->Release();
+
+    if (needUninit)
+        ole.pCoUninitialize();
+
+    return hbm;
+}
+
+static HBITMAP TryLoadImageRes(HINSTANCE mod, UINT id)
+{
+    if (!mod)
+        return NULL;
+
+    HBITMAP hbm = LoadBitmapW(mod, MAKEINTRESOURCEW(id));
+    if (hbm)
+        return hbm;
+
+    const LPCWSTR kResTypes[] = {
+        L"GIF", L"PNG", L"JPG", L"JPEG", MAKEINTRESOURCEW(10) /* RT_RCDATA */, L"IMAGE"
+    };
+    for (size_t i = 0; i < sizeof(kResTypes) / sizeof(kResTypes[0]); ++i)
+    {
+        HRSRC hRes = FindResourceW(mod, MAKEINTRESOURCEW(id), kResTypes[i]);
+        if (!hRes)
+            continue;
+        DWORD size = SizeofResource(mod, hRes);
+        if (size == 0)
+            continue;
+        HGLOBAL hData = LoadResource(mod, hRes);
+        if (!hData)
+            continue;
+        const void* bytes = LockResource(hData);
+        if (!bytes)
+            continue;
+        hbm = LoadBitmapFromMemoryViaWic(bytes, size);
+        if (hbm)
+            return hbm;
+    }
+    return NULL;
 }
 
 static WceMenuBarState* GetMbState(HWND hwndMB)
@@ -684,11 +827,21 @@ HBITMAP WINAPI SHLoadImageFile_WCE(LPCWSTR pszFileName)
 
 HBITMAP WINAPI SHLoadImageResource_WCE(HINSTANCE hinst, UINT uIdImageFile)
 {
-    HINSTANCE h = hinst ? hinst : GetModuleHandleW(NULL);
-    HBITMAP hbm = LoadBitmapW(h, MAKEINTRESOURCEW(uIdImageFile));
-    if (!hbm && h != GetModuleHandleW(NULL))
-        hbm = LoadBitmapW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(uIdImageFile));
+    HINSTANCE hExe = GetModuleHandleW(NULL);
+    HINSTANCE h = hinst ? hinst : hExe;
+    HBITMAP hbm = TryLoadImageRes(h, uIdImageFile);
+    if (!hbm && h != hExe)
+        hbm = TryLoadImageRes(hExe, uIdImageFile);
     return hbm;
+}
+
+BOOL WINAPI SHHdrGrpSepLineDraw_WCE(HWND hwndDlg, HWND hwndCtrl, HDC hdc, DWORD dwFlags)
+{
+    (void)hwndDlg;
+    (void)hwndCtrl;
+    (void)hdc;
+    (void)dwFlags;
+    return TRUE;
 }
 
 LRESULT WINAPI SHNotificationAdd_WCE(void* pndAdd) { (void)pndAdd; return ERROR_SUCCESS; }

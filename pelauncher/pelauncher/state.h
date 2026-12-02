@@ -1,6 +1,8 @@
 #pragma once
 
 #include "stdafx.h"
+#include <string>
+#include <vector>
 
 #define ARGS_LEN 1024
 
@@ -16,4 +18,5 @@ extern BOOL ForceUnmapStub;
 extern BOOL SkipPeb64Update;
 extern BOOL QuietMode;
 extern DWORD LastChildExitCode;
+extern std::vector<std::wstring> ExtraDllDirs;
 

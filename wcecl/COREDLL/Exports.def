@@ -1143,5 +1143,50 @@ EXPORTS
     CredDelete = CredDelete_WCECL @1881
     CredFree = CredFree_WCECL @1882
 
+    ; Phase H (R2) — 43-App Startup Failure Remediation
+    ClearCommError = ClearCommError_WCECL @108
+    SetCommMask = SetCommMask_WCECL @117
+    SetCommState = SetCommState_WCECL @118
+    SetCommTimeouts = SetCommTimeouts_WCECL @119
+    WaitCommEvent = WaitCommEvent_WCECL @122
+    GetSystemMemoryDivision = GetSystemMemoryDivision_WCECL @336
+    SetSystemMemoryDivision = SetSystemMemoryDivision_WCECL @337
+    RasEnumConnections = RasEnumConnections_WCECL @353
+    CeSetUserNotification = CeSetUserNotification_WCECL @473
+    CeClearUserNotification = CeClearUserNotification_WCECL @474
+    CeRunAppAtTime = CeRunAppAtTime_WCECL @475
+    CeHandleAppNotifications = CeHandleAppNotifications_WCECL @477
+    CeGetUserNotificationPreferences = CeGetUserNotificationPreferences_WCECL @478
+    SHGetShortcutTarget = SHGetShortcutTarget_WCECL @485
+    SHShowOutOfMemory = SHShowOutOfMemory_WCECL @486
+    SetDaylightTime = SetDaylightTime_WCECL @547
+    VirtualCopy = VirtualCopy_WCECL @560
+    SetCleanRebootFlag = SetCleanRebootFlag_WCECL @615
+    BatteryNotifyOfTimeChange = BatteryNotifyOfTimeChange_WCECL @714
+    GetSystemPowerStatusEx = GetSystemPowerStatusEx_WCECL @715
+    PostKeybdMessage = PostKeybdMessage_WCECL @832
+    SystemIdleTimerReset = SystemIdleTimerReset_WCECL @837
+    _fpreset = _fpreset_WCECL @1017
+    _fcloseall = _fcloseall_WCECL @1119
+    wscanf = wscanf_WCECL @1133
+    _setmode = _setmode_WCECL @1187
+    _strdup = _strdup_WCECL @1409
+    CeGetRandomSeed = CeGetRandomSeed_WCECL @1443
+    AllKeys = AllKeys_WCECL @1453
+    VerQueryValueW = VerQueryValueW_WCECL @1459
+    GetFileVersionInfoW = GetFileVersionInfoW_WCECL @1460
+    GetFileVersionInfoSizeW = GetFileVersionInfoSizeW_WCECL @1461
+    ThreadExceptionExit = ThreadExceptionExit_WCECL @1474
+    __CxxFrameHandler = __CxxFrameHandler_WCECL @1550
+    SetSystemPowerState = SetSystemPowerState_WCECL @1582
+    mixerOpen = mixerOpen_WCECL @1595
+    ExtCreateRegion = ExtCreateRegion_WCECL @1617
+    ??2@YAPAXIABUnothrow_t@std@@@Z = new_nothrow_WCECL @1646
+    ?nothrow@std@@3Unothrow_t@1@B = wcecl_std_nothrow @1647 DATA
+    ?_Xlen@std@@YAXXZ = wcecl_std_Xlen @1658
+    ?_Xran@std@@YAXXZ = wcecl_std_Xran @1659
+    SetBitmapBits = SetBitmapBits_WCECL @1725
+    CeGetFileNotificationInfo = CeGetFileNotificationInfo_WCECL @1798
+
     ; Internal WCECL cross-shim helpers
     WceclResolveReadPathW = WceclResolveReadPathW

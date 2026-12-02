@@ -2,12 +2,14 @@
 
 #include <windows.h>
 #include <string>
+#include <vector>
 
 // Target WinCE executable path propagated by pelauncher (WCECL_TARGET_EXE).
 const std::wstring& WceGetTargetExePath();
 const std::wstring& WceGetTargetExeDir();
 const std::wstring& WceGetLauncherExePath();
 const std::wstring& WceGetDllCacheDir();
+const std::vector<std::wstring>& WceGetExtraDllDirs();
 
 // Translate WinCE root-relative paths (\Temp\..., \My Documents\..., \Windows\...,
 // \Program Files\..., \Storage Card\..., \<other>) into safe host desktop paths.
@@ -20,9 +22,13 @@ std::wstring WceTranslatePath(LPCWSTR path);
 BOOL WceIsWinCePeFile(LPCWSTR path, BOOL* outIsDll = NULL);
 
 // Return TRUE if the DLL basename is one of WCECL's built-in ARMNT runtime shims
-// (coredll, commctrl, aygshell, gx, ws2, winsock, toolhelp) that must never be
+// (coredll, commctrl, aygshell, gx, ws2, winsock, toolhelp, wceshc) that must never be
 // shadowed by copies placed in <targetDir> or <WCECL_ROOT>\Windows.
 BOOL WceIsBuiltInShimDll(LPCWSTR name);
+
+// Map a built-in shim or shcore reference to its canonical ARMNT shim DLL basename
+// (e.g. shcore / shcore.dll -> wceshc.dll, coredll -> COREDLL.dll).
+std::wstring WceNormalizeBuiltInShimName(LPCWSTR name);
 
 // Resolve a bare filename or WinCE path to an existing file (checking translated
 // path first, then target exe directory).

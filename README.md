@@ -8,11 +8,16 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 
 | Output (`dist/`) | Description |
 |---|---|
-| `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`, 801 exports): A32 VEH emulation (`KDataStruct` / `SWP` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
-| `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (71 exports, A32 entry veneers): implements `CommandBar_*` on Desktop `ToolbarWindow32` + `SetMenu` (including WinCE `TB_ADDTOOLTIPS`), self-contained `DSA_*` / `DPA_*` (compatible with `comctl32.dll` v5.82), and standard Common Controls forwarding. |
+| `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`): A32 VEH emulation (`KDataStruct` / `SWP` / `MRC p15,0,Rd,c0,c0,0` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, VFS overlay (`WCECL_ROOT`), WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
+| `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (`CommandBar_*` on Desktop `ToolbarWindow32` + `SetMenu`, self-contained `DSA_*` / `DPA_*`, and standard Common Controls forwarding with A32 veneers). |
+| `aygshell.dll` | Native ARMNT Pocket PC / Windows Mobile shell UI shim (`@2..@232` WinCE ordinal table, `SHCreateMenuBar`, `SHInitDialog`, `SHLoadImageFile`/`SHLoadImageResource` via WIC for BMP/PNG/JPG/GIF). |
+| `gx.dll` | Native ARMNT Game API (GAPI) 16bpp RGB565 DIBSection framebuffer + keyboard mapping shim (including WinCE ARM `R0` struct-return ABI for `GXGetDisplayProperties` / `GXGetDefaultKeys` and `@1..@12` ordinals). |
+| `wceshc.dll` | Native ARMNT replacement shim for WinCE `shcore.dll` (`@1..@31` WinCE `Path*` APIs with VFS support), rewriting `shcore.dll` imports in-place to avoid collisions with Desktop `SysArm32\SHCore.dll`. |
+| `ws2.dll` / `winsock.dll` | Native ARMNT Winsock / Winsock2 shims forwarding to `ws2_32.dll` with A32 entry veneers. |
+| `toolhelp.dll` | Native ARMNT WinCE ToolHelp process/thread/heap snapshot shim. |
 | `pelauncher.exe` | GUI PE loader (ARMNT port of [PELauncher](https://github.com/dz333n/pelauncher)). |
-| `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer. |
-| `pelauncher_stub.exe` | Host stub executable (`ImageBase=0x10000000`, `DYNAMIC_BASE` preserved) keeping WinCE's fixed `0x00010000` range free. |
+| `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer and `--dll-dir` search-path support. |
+| `pelauncher_stub.exe` | Host stub executable (`ImageBase=0x10000000`, `DYNAMIC_BASE` preserved) keeping WinCE's fixed `0x00010000` range free (with retry on fixed-base collisions). |
 
 ## Prerequisites (Build)
 
@@ -41,10 +46,16 @@ Artifacts are written to `dist/`:
 ```text
 dist/
 ├── COREDLL.dll
+├── aygshell.dll
 ├── commctrl.dll
+├── gx.dll
 ├── pelauncher.exe
 ├── pelauncher_cli.exe
-└── pelauncher_stub.exe
+├── pelauncher_stub.exe
+├── toolhelp.dll
+├── wceshc.dll
+├── winsock.dll
+└── ws2.dll
 ```
 
 Clean build artifacts:
@@ -63,10 +74,10 @@ Copy all files in `dist/` into a single folder on the target Windows on ARM mach
 pelauncher_cli.exe "C:\path\to\WinCEApp.exe"
 ```
 
-With loader and debug-event diagnostics:
+With loader and debug-event diagnostics (and optional shared WinCE DLL directories via `--dll-dir` or `;`-delimited `WCECL_DLL_PATHS`):
 
 ```bat
-pelauncher_cli.exe --debug "C:\path\to\WinCEApp.exe"
+pelauncher_cli.exe --debug --dll-dir "C:\path\to\SharedCE" "C:\path\to\WinCEApp.exe"
 ```
 
 Or use the GUI launcher `pelauncher.exe`.
@@ -87,6 +98,15 @@ Confirmed running natively on Windows 11 on ARM (SysArm32):
 - `calc.exe` (ARMv4 `0x01C0`, `CommandBar_*`, soft-float arithmetic & math)
 - `notepad.exe` (UPX-packed ARMv4 `0x01C0`, empty-IAT recovery, `CacheSync`, `CommandBar_*` menu bar, text editing)
 - `tetris-wce-armv4-jp.exe` ([OUCC/tetris](https://github.com/OUCC/tetris) v1.3, ARMv4 `0x01C0`, `CommandBar_InsertMenubarEx`, `QueryPerformanceCounter`/`Frequency`, `__rt_sdiv64by64`, `MM_WOM_DONE`-driven 15 FPS game loop & PCM audio playback via WASAPI)
+
+## Scope & Non-Goals
+
+- **Out of Scope**:
+  - **Managed `.NET Compact Framework` (`.NET CF` / `ILONLY` CLR) applications**: This project executes native WinCE ARM binaries directly on SysArm32 without a CLR runtime. `pelauncher` detects `IMAGE_COR20_HEADER` assemblies prior to mapping and exits cleanly with `ERROR_NOT_SUPPORTED`.
+  - **Single-app-specific quirks / proprietary missing assets**: Development prioritizes common cross-application compatibility gaps rather than workarounds isolated to a single proprietary binary or missing app-private asset.
+- **Deferred Roadmap (Post-Foundation)**:
+  - WinCE kernel driver & physical memory emulation (`VirtualCopy` physical mappings, hardware driver DLLs): tracked in [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51).
+  - Unported WinCE proprietary subsystems & deep CE COM stacks (CEDB, WinCE DirectShow filter graphs, PIM/HTMLView COM servers): tracked in [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52).
 
 ## License & Credits
 

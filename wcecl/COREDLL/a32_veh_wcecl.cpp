@@ -546,6 +546,22 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 			}
 		}
 
+		// MRC<cond> p15, 0, Rd, c0, c0, 0 (MIDR / Main ID Register)
+		if ((instruction & 0x0FFF0FFFu) == 0x0E100F10u)
+		{
+			const DWORD rd = (instruction >> 12) & 0xFu;
+			if (rd != 15u)
+			{
+				const DWORD midr = 0x41129200u; // ARM920T MIDR
+				WceA32SetReg(context, rd, midr);
+				WceA32Trace(L"[WCE-VEH] MRC p15 MIDR PC=0x%08X insn=0x%08X -> r%u=0x%08X\n",
+					(unsigned)instructionAddress, (unsigned)instruction,
+					(unsigned)rd, (unsigned)midr);
+				WceA32SkipInstruction(context);
+				return EXCEPTION_CONTINUE_EXECUTION;
+			}
+		}
+
 		WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X\n",
 			(unsigned)instructionAddress, (unsigned)instruction);
 		return EXCEPTION_CONTINUE_SEARCH;

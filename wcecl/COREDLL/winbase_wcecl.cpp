@@ -1078,6 +1078,47 @@ static LPCWSTR ExtractModuleBaseName(LPCWSTR path)
 	return base;
 }
 
+static bool IsBuiltInOrShcoreShim(LPCWSTR name)
+{
+	if (!name || !name[0])
+		return false;
+	if (WceIsBuiltInShimDll(name))
+		return true;
+	LPCWSTR base = ExtractModuleBaseName(name);
+	return (_wcsicmp(base, L"shcore.dll") == 0 || _wcsicmp(base, L"shcore") == 0);
+}
+
+static HMODULE LoadBuiltInShimDll(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags, bool useEx)
+{
+	std::wstring targetShimBase = WceNormalizeBuiltInShimName(lpLibFileName);
+	HMODULE hCore = ::GetModuleHandleW(L"COREDLL.dll");
+	if (hCore)
+	{
+		WCHAR corePath[MAX_PATH] = {};
+		DWORD n = ::GetModuleFileNameW(hCore, corePath, MAX_PATH);
+		if (n > 0 && n < MAX_PATH)
+		{
+			WCHAR* slash1 = wcsrchr(corePath, L'\\');
+			WCHAR* slash2 = wcsrchr(corePath, L'/');
+			WCHAR* slash = (slash2 && (!slash1 || slash2 > slash1)) ? slash2 : slash1;
+			if (slash)
+			{
+				*(slash + 1) = L'\0';
+				std::wstring shimPath = std::wstring(corePath) + targetShimBase;
+				if (::GetFileAttributesW(shimPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+				{
+					return useEx
+						? ::LoadLibraryExW(shimPath.c_str(), hFile, dwFlags)
+						: ::LoadLibraryW(shimPath.c_str());
+				}
+			}
+		}
+	}
+	return useEx
+		? ::LoadLibraryExW(targetShimBase.c_str(), hFile, dwFlags)
+		: ::LoadLibraryW(targetShimBase.c_str());
+}
+
 HMODULE WINAPI GetModuleHandleW_WCECL(LPCWSTR lpModuleName)
 {
 	if (!lpModuleName || !lpModuleName[0])
@@ -1085,9 +1126,13 @@ HMODULE WINAPI GetModuleHandleW_WCECL(LPCWSTR lpModuleName)
 
 	LPCWSTR base = ExtractModuleBaseName(lpModuleName);
 
-	// 1. Built-in WCECL ARMNT runtime shims always resolve by basename.
-	if (WceIsBuiltInShimDll(lpModuleName))
-		return ::GetModuleHandleW(base);
+	// 1. Built-in WCECL ARMNT runtime shims always resolve by canonical basename
+	//    (mapping shcore / shcore.dll -> wceshc.dll so Desktop SHCore.dll is never matched).
+	if (IsBuiltInOrShcoreShim(lpModuleName))
+	{
+		std::wstring shimBase = WceNormalizeBuiltInShimName(lpModuleName);
+		return ::GetModuleHandleW(shimBase.c_str());
+	}
 
 	const bool isBareName = (wcspbrk(lpModuleName, L"\\/:") == NULL);
 	const bool baseHasDot = (wcschr(base, L'.') != NULL);
@@ -1376,17 +1421,10 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 		return NULL;
 
 	// 1. Never shadow built-in WCECL ARMNT runtime shims (COREDLL, commctrl, aygshell,
-	//    gx, ws2, winsock, toolhelp) with stale or WinCE copies located in <targetDir>
-	//    or <WCECL_ROOT>\Windows. Always load by basename so the active WCECL shim is reused.
-	if (WceIsBuiltInShimDll(lpLibFileName))
-	{
-		LPCWSTR slash1 = wcsrchr(lpLibFileName, L'\\');
-		LPCWSTR slash2 = wcsrchr(lpLibFileName, L'/');
-		LPCWSTR base = lpLibFileName;
-		if (slash1 && slash1 + 1 > base) base = slash1 + 1;
-		if (slash2 && slash2 + 1 > base) base = slash2 + 1;
-		return ::LoadLibraryW(base);
-	}
+	//    gx, ws2, winsock, toolhelp, wceshc/shcore) with stale or WinCE copies located in
+	//    <targetDir> or <WCECL_ROOT>\Windows, and never load Desktop SysArm32\SHCore.dll.
+	if (IsBuiltInOrShcoreShim(lpLibFileName))
+		return LoadBuiltInShimDll(lpLibFileName, NULL, 0, false);
 
 	// 2. If a bundled WinCE ARMv4/ARMv4I DLL exists at the resolved path, patch it into
 	//    the per-process shadow cache so ARMNT ntdll can load it natively.
@@ -1473,15 +1511,8 @@ extern "C" HMODULE WINAPI LoadLibraryExW_WCECL(LPCWSTR lpLibFileName, HANDLE hFi
 	}
 
 	// Executable DLL load: apply the same built-in shim guard and WinCE PE shadow patcher as LoadLibraryW.
-	if (WceIsBuiltInShimDll(lpLibFileName))
-	{
-		LPCWSTR slash1 = wcsrchr(lpLibFileName, L'\\');
-		LPCWSTR slash2 = wcsrchr(lpLibFileName, L'/');
-		LPCWSTR base = lpLibFileName;
-		if (slash1 && slash1 + 1 > base) base = slash1 + 1;
-		if (slash2 && slash2 + 1 > base) base = slash2 + 1;
-		return ::LoadLibraryExW(base, hFile, dwFlags);
-	}
+	if (IsBuiltInOrShcoreShim(lpLibFileName))
+		return LoadBuiltInShimDll(lpLibFileName, hFile, dwFlags, true);
 
 	std::wstring resolved = WceResolveExistingFile(lpLibFileName, L".dll");
 	if (!resolved.empty() && WceIsWinCePeFile(resolved.c_str()))

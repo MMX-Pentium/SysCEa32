@@ -35,6 +35,7 @@ struct GXDisplayProperties {
     LONG  cBPP;
     DWORD ffFormat;
 };
+static_assert(sizeof(GXDisplayProperties) == 24, "GXDisplayProperties must be 24 bytes");
 
 struct GXKeyList {
     SHORT vkUp;
@@ -54,6 +55,7 @@ struct GXKeyList {
     SHORT vkStart;
     POINT ptStart;
 };
+static_assert(sizeof(GXKeyList) == 96, "GXKeyList must be 96 bytes");
 
 struct GxState {
     CRITICAL_SECTION cs;
@@ -302,47 +304,52 @@ int __cdecl GXCloseInput_WCE(void)
     return 1;
 }
 
-GXDisplayProperties __cdecl GXGetDisplayProperties_WCE(void)
+GXDisplayProperties* __cdecl GXGetDisplayProperties_WCE(GXDisplayProperties* out)
 {
+    if (!out)
+        return NULL;
+
     EnsureGxLock();
     EnterCriticalSection(&g_gx.cs);
 
-    GXDisplayProperties props = {};
     DWORD w = g_gx.displayOpen && g_gx.width ? g_gx.width : 240;
     DWORD h = g_gx.displayOpen && g_gx.height ? g_gx.height : 320;
-    props.cxWidth = w;
-    props.cyHeight = h;
-    props.cbxPitch = 2;
-    props.cbyPitch = static_cast<LONG>(w * 2);
-    props.cBPP = 16;
-    props.ffFormat = kfDirect | kfDirect565;
+    out->cxWidth = w;
+    out->cyHeight = h;
+    out->cbxPitch = 2;
+    out->cbyPitch = static_cast<LONG>(w * 2);
+    out->cBPP = 16;
+    out->ffFormat = kfDirect | kfDirect565;
 
     LeaveCriticalSection(&g_gx.cs);
-    return props;
+    return out;
 }
 
-GXKeyList __cdecl GXGetDefaultKeys_WCE(int iOptions)
+GXKeyList* __cdecl GXGetDefaultKeys_WCE(GXKeyList* out, int iOptions)
 {
-    GXKeyList kl = {};
+    if (!out)
+        return NULL;
+
+    memset(out, 0, sizeof(*out));
     if (iOptions == GX_LANDSCAPEKEYS)
     {
-        kl.vkUp    = VK_LEFT;
-        kl.vkDown  = VK_RIGHT;
-        kl.vkLeft  = VK_DOWN;
-        kl.vkRight = VK_UP;
+        out->vkUp    = VK_LEFT;
+        out->vkDown  = VK_RIGHT;
+        out->vkLeft  = VK_DOWN;
+        out->vkRight = VK_UP;
     }
     else
     {
-        kl.vkUp    = VK_UP;
-        kl.vkDown  = VK_DOWN;
-        kl.vkLeft  = VK_LEFT;
-        kl.vkRight = VK_RIGHT;
+        out->vkUp    = VK_UP;
+        out->vkDown  = VK_DOWN;
+        out->vkLeft  = VK_LEFT;
+        out->vkRight = VK_RIGHT;
     }
-    kl.vkA     = 'Z';
-    kl.vkB     = 'X';
-    kl.vkC     = 'C';
-    kl.vkStart = VK_RETURN;
-    return kl;
+    out->vkA     = 'Z';
+    out->vkB     = 'X';
+    out->vkC     = 'C';
+    out->vkStart = VK_RETURN;
+    return out;
 }
 
 int __cdecl GXSuspend_WCE(void)

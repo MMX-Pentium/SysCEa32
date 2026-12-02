@@ -890,9 +890,24 @@ static void DiagnoseMissingImports(
             for (char c : dllA)
                 dllW.push_back(static_cast<WCHAR>(static_cast<unsigned char>(c)));
             std::wstring dllKey = DiagToLowerW(dllW);
+            if (dllKey == L"shcore" || dllKey == L"shcore.dll")
+                dllKey = L"wceshc.dll";
+            else if (dllKey.find(L'.') == std::wstring::npos &&
+                     exportsByDll.find(dllKey) == exportsByDll.end())
+                dllKey += L".dll";
             auto expIt = exportsByDll.find(dllKey);
             if (expIt == exportsByDll.end())
+            {
+                WCHAR keyBuf[512] = {};
+                swprintf_s(keyBuf, _countof(keyBuf), L"%s->MISSING_DLL:%s", modBase.c_str(), dllKey.c_str());
+                if (reportedKeys.insert(keyBuf).second)
+                {
+                    Logf(hDlg, L"  [MISSING DLL] %s -> %s (mapped=%s, not loaded)",
+                        modBase.c_str(), dllW.c_str(), dllKey.c_str());
+                    reportedNow++;
+                }
                 continue;
+            }
 
             DWORD thunkRva = desc.OriginalFirstThunk ? desc.OriginalFirstThunk : desc.FirstThunk;
             size_t thunkOff = 0;
@@ -1155,7 +1170,7 @@ static VOID LogDebugStringEvent(HWND hDlg, HANDLE hProcess, DWORD threadId,
 
 // Child debug-event trace used by --debug. This must only be called after
 // ResumeThread so the initial breakpoint and loader activity are observed.
-static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, LPCWSTR targetFilePath)
+static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR targetFilePath)
 {
     Logf(hDlg, L"Debug trace: waiting for events (initial breakpoint is continued with DBG_CONTINUE)");
     std::map<LPVOID, std::wstring> loadedDlls;
@@ -1170,6 +1185,12 @@ static VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, LPCWSTR targetFile
         {
             Logf(hDlg, L"WaitForDebugEvent failed: %u", GetLastError());
             return;
+        }
+
+        if (targetPid != 0 && de.dwProcessId != targetPid)
+        {
+            ContinueDebugEvent(de.dwProcessId, de.dwThreadId, DBG_CONTINUE);
+            continue;
         }
 
         DWORD continueStatus = DBG_EXCEPTION_NOT_HANDLED;
@@ -1599,6 +1620,32 @@ static BOOL PatchWcePe32Image(HWND hDlg, IMAGE_NT_HEADERS32* nt,
         boundDir->Size = 0;
     }
 
+    // Rewrite WinCE shcore[.dll] import descriptors in-place to wceshc[.dll]
+    // so Desktop SysArm32\SHCore.dll never collides with WinCE shcore.dll ordinals.
+    auto rewriteShcoreNameInPlace = [&](BYTE* basePtr, SIZE_T maxSize, DWORD nameRva) -> int
+    {
+        if (!nameRva || nameRva >= maxSize)
+            return 0;
+        char* p = reinterpret_cast<char*>(basePtr + nameRva);
+        SIZE_T avail = maxSize - nameRva;
+        SIZE_T len = 0;
+        while (len < avail && p[len] != '\0' && len < 32)
+            ++len;
+        if (len >= avail)
+            return 0;
+        if (len == 10 && _strnicmp(p, "shcore.dll", 10) == 0)
+        {
+            memcpy(p, "wceshc.dll", 10);
+            return 1;
+        }
+        if (len == 6 && _strnicmp(p, "shcore", 6) == 0)
+        {
+            memcpy(p, "wceshc", 6);
+            return 2;
+        }
+        return 0;
+    };
+
     const IMAGE_DATA_DIRECTORY& impDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     if (impDir.VirtualAddress && impDir.Size)
     {
@@ -1610,6 +1657,11 @@ static BOOL PatchWcePe32Image(HWND hDlg, IMAGE_NT_HEADERS32* nt,
             if (!desc->OriginalFirstThunk && !desc->TimeDateStamp &&
                 !desc->ForwarderChain && !desc->Name && !desc->FirstThunk)
                 break;
+            int rw = rewriteShcoreNameInPlace(localImage, localImageSize, desc->Name);
+            if (rw == 1)
+                Logf(hDlg, L"WinCE PE patch: import shcore.dll -> wceshc.dll");
+            else if (rw == 2)
+                Logf(hDlg, L"WinCE PE patch: import shcore -> wceshc");
             if (desc->OriginalFirstThunk != 0)
             {
                 desc->TimeDateStamp = 0;
@@ -1870,21 +1922,105 @@ static std::wstring ResolveWceclRootDir(const std::wstring& tmpRoot)
     return root;
 }
 
+static std::vector<std::wstring> GetEffectiveExtraDllDirs()
+{
+    std::vector<std::wstring> out;
+    std::set<std::wstring> seen;
+    auto addDir = [&](std::wstring d)
+    {
+        while (!d.empty() && (d.front() == L' ' || d.front() == L'\t' || d.front() == L'"'))
+            d.erase(d.begin());
+        while (!d.empty() && (d.back() == L' ' || d.back() == L'\t' || d.back() == L'"' ||
+                              d.back() == L'\\' || d.back() == L'/'))
+            d.pop_back();
+        if (d.empty())
+            return;
+        std::wstring low = DiagToLowerW(d);
+        if (seen.insert(low).second)
+            out.push_back(std::move(d));
+    };
+
+    for (const auto& d : ExtraDllDirs)
+        addDir(d);
+
+    std::wstring envDirs = WceGetEnvW(L"WCECL_DLL_PATHS");
+    size_t pos = 0;
+    while (pos < envDirs.size())
+    {
+        size_t semi = envDirs.find(L';', pos);
+        std::wstring seg = (semi == std::wstring::npos)
+            ? envDirs.substr(pos)
+            : envDirs.substr(pos, semi - pos);
+        addDir(seg);
+        if (semi == std::wstring::npos)
+            break;
+        pos = semi + 1;
+    }
+    return out;
+}
+
+static std::wstring FindBundledWinCeDll(
+    const std::wstring& dllName,
+    const std::wstring& srcDir,
+    const std::wstring& targetDir,
+    const std::vector<std::wstring>& extraDirs,
+    const std::wstring& wceWindowsDir)
+{
+    std::wstring base = WceBaseNameOf(dllName);
+    bool hasDot = (base.find(L'.') != std::wstring::npos);
+
+    auto tryDir = [&](const std::wstring& dir) -> std::wstring
+    {
+        if (dir.empty())
+            return L"";
+        std::wstring cand = dir + L"\\" + dllName;
+        if (WceFileExistsW(cand))
+            return cand;
+        if (!hasDot)
+        {
+            std::wstring withExt = cand + L".dll";
+            if (WceFileExistsW(withExt))
+                return withExt;
+        }
+        return L"";
+    };
+
+    std::wstring hit = tryDir(srcDir);
+    if (!hit.empty()) return hit;
+    hit = tryDir(targetDir);
+    if (!hit.empty()) return hit;
+    for (const auto& d : extraDirs)
+    {
+        hit = tryDir(d);
+        if (!hit.empty()) return hit;
+    }
+    return tryDir(wceWindowsDir);
+}
+
+static bool IsBuiltInWceShimName(const std::wstring& lowerName)
+{
+    return (lowerName == L"coredll.dll"  || lowerName == L"coredll"  ||
+            lowerName == L"commctrl.dll" || lowerName == L"commctrl" ||
+            lowerName == L"aygshell.dll" || lowerName == L"aygshell" ||
+            lowerName == L"gx.dll"       || lowerName == L"gx"       ||
+            lowerName == L"ws2.dll"      || lowerName == L"ws2"      ||
+            lowerName == L"winsock.dll"  || lowerName == L"winsock"  ||
+            lowerName == L"toolhelp.dll" || lowerName == L"toolhelp" ||
+            lowerName == L"wceshc.dll"   || lowerName == L"wceshc"   ||
+            lowerName == L"shcore.dll"   || lowerName == L"shcore");
+}
+
 static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
-    const std::wstring& targetDir, const std::wstring& wceWindowsDir,
-    const std::wstring& cacheDir, std::set<std::wstring>& visited,
+    const std::wstring& targetDir, const std::vector<std::wstring>& extraDirs,
+    const std::wstring& wceWindowsDir, const std::wstring& cacheDir,
+    std::set<std::wstring>& visited,
     std::vector<std::pair<std::wstring, std::wstring>>& patchedList)
 {
     std::wstring base = WceBaseNameOf(srcPath);
-    std::wstring lowerBase = base;
-    for (WCHAR& c : lowerBase)
-        c = static_cast<WCHAR>(towlower(c));
+    std::wstring lowerBase = DiagToLowerW(base);
 
     // Never shadow core runtime shims provided natively as ARMNT DLLs.
-    if (lowerBase == L"coredll.dll" || lowerBase == L"commctrl.dll" ||
-        lowerBase == L"aygshell.dll" || lowerBase == L"gx.dll" ||
-        lowerBase == L"ws2.dll" || lowerBase == L"winsock.dll" ||
-        lowerBase == L"toolhelp.dll")
+    if (IsBuiltInWceShimName(lowerBase))
         return false;
 
     if (visited.count(lowerBase))
@@ -1973,28 +2109,23 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
             if (desc.Name && WceFileRvaToOffset(secs, numSecs, desc.Name, buf.size(), nameOff) &&
                 WceReadSmallStringA(buf.data(), buf.size(), nameOff, depNameA))
             {
+                if (_stricmp(depNameA.c_str(), "shcore.dll") == 0 && nameOff + 10 < buf.size())
+                {
+                    memcpy(buf.data() + nameOff, "wceshc.dll", 10);
+                    depNameA = "wceshc.dll";
+                }
+                else if (_stricmp(depNameA.c_str(), "shcore") == 0 && nameOff + 6 < buf.size())
+                {
+                    memcpy(buf.data() + nameOff, "wceshc", 6);
+                    depNameA = "wceshc";
+                }
                 std::wstring depW = WceAsciiToWide(depNameA);
-                std::wstring cand;
-                if (!srcDir.empty())
+                if (!IsBuiltInWceShimName(DiagToLowerW(depW)))
                 {
-                    std::wstring tryPath = srcDir + L"\\" + depW;
-                    if (WceFileExistsW(tryPath))
-                        cand = tryPath;
+                    std::wstring cand = FindBundledWinCeDll(depW, srcDir, targetDir, extraDirs, wceWindowsDir);
+                    if (!cand.empty())
+                        PatchWinCeDllFileRecursive(hDlg, cand, targetDir, extraDirs, wceWindowsDir, cacheDir, visited, patchedList);
                 }
-                if (cand.empty() && !targetDir.empty())
-                {
-                    std::wstring tryPath = targetDir + L"\\" + depW;
-                    if (WceFileExistsW(tryPath))
-                        cand = tryPath;
-                }
-                if (cand.empty() && !wceWindowsDir.empty())
-                {
-                    std::wstring tryPath = wceWindowsDir + L"\\" + depW;
-                    if (WceFileExistsW(tryPath))
-                        cand = tryPath;
-                }
-                if (!cand.empty())
-                    PatchWinCeDllFileRecursive(hDlg, cand, targetDir, wceWindowsDir, cacheDir, visited, patchedList);
             }
         }
     }
@@ -2240,9 +2371,11 @@ static bool PatchWinCeDllFileRecursive(HWND hDlg, const std::wstring& srcPath,
 
 static unsigned PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_T localImageSize,
     const IMAGE_OPTIONAL_HEADER32* oh, const std::wstring& targetDir,
+    const std::vector<std::wstring>& extraDirs,
     const std::wstring& wceWindowsDir, const std::wstring& cacheDir)
 {
-    if (!localImage || !oh || cacheDir.empty() || (targetDir.empty() && wceWindowsDir.empty()))
+    if (!localImage || !oh || cacheDir.empty() ||
+        (targetDir.empty() && wceWindowsDir.empty() && extraDirs.empty()))
         return 0;
 
     const IMAGE_DATA_DIRECTORY& impDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
@@ -2272,21 +2405,11 @@ static unsigned PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE
             continue;
 
         std::wstring dllNameW = WceAsciiToWide(dllNameA);
-        std::wstring cand;
-        if (!targetDir.empty())
-        {
-            std::wstring tryPath = targetDir + L"\\" + dllNameW;
-            if (WceFileExistsW(tryPath))
-                cand = tryPath;
-        }
-        if (cand.empty() && !wceWindowsDir.empty())
-        {
-            std::wstring tryPath = wceWindowsDir + L"\\" + dllNameW;
-            if (WceFileExistsW(tryPath))
-                cand = tryPath;
-        }
+        if (IsBuiltInWceShimName(DiagToLowerW(dllNameW)))
+            continue;
+        std::wstring cand = FindBundledWinCeDll(dllNameW, targetDir, targetDir, extraDirs, wceWindowsDir);
         if (!cand.empty())
-            PatchWinCeDllFileRecursive(hDlg, cand, targetDir, wceWindowsDir, cacheDir, visited, patchedList);
+            PatchWinCeDllFileRecursive(hDlg, cand, targetDir, extraDirs, wceWindowsDir, cacheDir, visited, patchedList);
     }
 
     if (!patchedList.empty())
@@ -2331,7 +2454,8 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& targetDir,
     const std::wstring& launcherCliPath,
     const std::wstring& dllCacheDir,
-    const std::wstring& wceclRootDir)
+    const std::wstring& wceclRootDir,
+    const std::vector<std::wstring>& extraDirs)
 {
     std::vector<std::pair<std::wstring, std::wstring>> vars;
     LPWCH envRaw = GetEnvironmentStringsW();
@@ -2368,9 +2492,20 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
         setVar(L"WCECL_DLL_CACHE_DIR", dllCacheDir);
     if (!wceclRootDir.empty())
         setVar(L"WCECL_ROOT", wceclRootDir);
+    if (!extraDirs.empty())
+    {
+        std::wstring joined;
+        for (size_t i = 0; i < extraDirs.size(); ++i)
+        {
+            if (i > 0)
+                joined.push_back(L';');
+            joined += extraDirs[i];
+        }
+        setVar(L"WCECL_DLL_PATHS", joined);
+    }
 
     // Prepend stubDir (ARMNT COREDLL/commctrl), dllCacheDir (patched WinCE DLLs),
-    // and targetDir to PATH so both static and dynamic DLL loads resolve cleanly.
+    // targetDir, and any extra DLL search dirs to PATH.
     std::wstring pathPrefix;
     if (!stubDir.empty())
         pathPrefix += stubDir + L";";
@@ -2378,6 +2513,11 @@ static std::vector<WCHAR> BuildWceChildEnvironmentBlock(
         pathPrefix += dllCacheDir + L";";
     if (!targetDir.empty() && _wcsicmp(targetDir.c_str(), stubDir.c_str()) != 0)
         pathPrefix += targetDir + L";";
+    for (const auto& d : extraDirs)
+    {
+        if (!d.empty())
+            pathPrefix += d + L";";
+    }
 
     bool foundPath = false;
     for (auto& kv : vars)
@@ -2423,6 +2563,44 @@ static void CleanupTempDirBestEffort(const std::wstring& dir)
         FindClose(hFind);
     }
     RemoveDirectoryW(dir.c_str());
+}
+
+static bool CheckRemoteRangeFree(HANDLE hProcess, ULONG_PTR base, SIZE_T size)
+{
+    if (!hProcess || !size)
+        return false;
+    ULONG_PTR addr = base;
+    const ULONGLONG end = (ULONGLONG)base + size;
+    for (unsigned step = 0; step < 512 && (ULONGLONG)addr < end; ++step)
+    {
+        MEMORY_BASIC_INFORMATION mbi = {};
+        if (VirtualQueryEx(hProcess, (LPCVOID)addr, &mbi, sizeof(mbi)) != sizeof(mbi))
+            return false;
+        if (mbi.State != MEM_FREE)
+            return false;
+        const ULONGLONG regionEnd = (ULONGLONG)(ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
+        if (regionEnd <= (ULONGLONG)addr)
+            return false;
+        if (regionEnd >= end)
+            return true;
+        addr = (ULONG_PTR)regionEnd;
+    }
+    return false;
+}
+
+static void TerminateRetryChild(PROCESS_INFORMATION& pi, bool debugAttached)
+{
+    if (debugAttached && pi.dwProcessId != 0)
+        DebugActiveProcessStop(pi.dwProcessId);
+    if (pi.hThread && pi.hThread != INVALID_HANDLE_VALUE)
+        CloseHandle(pi.hThread);
+    if (pi.hProcess && pi.hProcess != INVALID_HANDLE_VALUE)
+    {
+        TerminateProcess(pi.hProcess, 1);
+        WaitForSingleObject(pi.hProcess, 2000);
+        CloseHandle(pi.hProcess);
+    }
+    SecureZeroMemory(&pi, sizeof(pi));
 }
 
 int RunPortableExecutable(HWND hDlg)
@@ -2597,6 +2775,42 @@ int RunPortableExecutable(HWND hDlg)
 
     LogSections(hDlg, firstSection, numberOfSections);
 
+    // R5: Detect managed (.NET / .NET Compact Framework) CLR assemblies and
+    // non-ARM architectures before allocating or spawning a stub process.
+    {
+        const IMAGE_DATA_DIRECTORY comDir = is64
+            ? ((const IMAGE_NT_HEADERS64*)nt_base)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR]
+            : ((const IMAGE_NT_HEADERS32*)nt_base)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR];
+        const WORD fileMachine = ((const IMAGE_NT_HEADERS*)nt_base)->FileHeader.Machine;
+
+        if (comDir.VirtualAddress != 0 && comDir.Size >= sizeof(IMAGE_COR20_HEADER))
+        {
+            DWORD clrFlags = 0;
+            size_t corOff = 0;
+            if (WceFileRvaToOffset(firstSection, numberOfSections, comDir.VirtualAddress, fLen, corOff) &&
+                corOff + sizeof(IMAGE_COR20_HEADER) <= fLen)
+            {
+                IMAGE_COR20_HEADER corHdr = {};
+                memcpy(&corHdr, binary.data() + corOff, sizeof(corHdr));
+                clrFlags = corHdr.Flags;
+            }
+            Logf(hDlg,
+                L"Managed .NET / .NET Compact Framework PE detected (CLR header RVA=0x%X Size=0x%X Flags=0x%X ILONLY=%d); native execution is unsupported without a CLR runtime",
+                (unsigned)comDir.VirtualAddress, (unsigned)comDir.Size, (unsigned)clrFlags, (clrFlags & 1u) ? 1 : 0);
+            return ERROR_NOT_SUPPORTED;
+        }
+
+#if defined(EnvARM)
+        if (is64 || (fileMachine != 0x01C0 && fileMachine != 0x01C2 && fileMachine != 0x01C4))
+        {
+            Logf(hDlg,
+                L"Unsupported PE architecture: Machine=0x%04X is64=%d (only ARM 0x01C0/0x01C2/0x01C4 PE32 executables are supported)",
+                (unsigned)fileMachine, is64 ? 1 : 0);
+            return ERROR_IMAGE_MACHINE_TYPE_MISMATCH;
+        }
+#endif
+    }
+
     const BOOL relocsStripped = (fileCharacteristics & IMAGE_FILE_RELOCS_STRIPPED) != 0;
     const BOOL relocDirUsable = baseRelocRva != 0 &&
         baseRelocSize >= sizeof(IMAGE_BASE_RELOCATION) &&
@@ -2711,9 +2925,10 @@ int RunPortableExecutable(HWND hDlg)
                 static_cast<unsigned long>(GetTickCount()));
             wceDllCacheDir = cacheBuf;
 
+            std::vector<std::wstring> extraDirs = GetEffectiveExtraDllDirs();
             unsigned prePatched = PrePatchTargetWceImports(
                 hDlg, image.data(), sizeOfImage, &localNt->OptionalHeader,
-                targetDir, wceWindowsDir, wceDllCacheDir);
+                targetDir, extraDirs, wceWindowsDir, wceDllCacheDir);
             if (prePatched > 0)
             {
                 // Place a temporary copy of pelauncher_stub.exe inside wceDllCacheDir so
@@ -2729,7 +2944,7 @@ int RunPortableExecutable(HWND hDlg)
             }
 
             childEnvBlock = BuildWceChildEnvironmentBlock(
-                targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir, wceclRootDir);
+                targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir, wceclRootDir, extraDirs);
             Logf(hDlg, L"WinCE env: WCECL_TARGET_EXE='%s' root='%s' cache='%s'",
                 targetFull.c_str(), wceclRootDir.c_str(), wceDllCacheDir.c_str());
         }
@@ -2739,10 +2954,16 @@ int RunPortableExecutable(HWND hDlg)
 
     STARTUPINFOW startup_info;
     PROCESS_INFORMATION process_info;
-
     SecureZeroMemory(&startup_info, sizeof(startup_info));
     SecureZeroMemory(&process_info, sizeof(process_info));
     startup_info.cb = sizeof(startup_info);
+
+    CONTEXT* const ctx = (CONTEXT*)VirtualAlloc(NULL, sizeof(CONTEXT), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!ctx)
+    {
+        Logf(hDlg, L"VirtualAlloc for CONTEXT failed: %u", GetLastError());
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
 
     WCHAR Args[ARGS_LEN] = { };
     swprintf_s(Args, ARGS_LEN, L"\"%s\" %s", launchStubPath.c_str(), FilePathArgs);
@@ -2753,283 +2974,272 @@ int RunPortableExecutable(HWND hDlg)
         creationFlags |= CREATE_UNICODE_ENVIRONMENT;
         envPtr = childEnvBlock.data();
     }
-    Logf(hDlg, L"CreateProcess: '%s' args='%s' flags=0x%X", launchStubPath.c_str(), Args, (unsigned)creationFlags);
-    success = CreateProcessW(launchStubPath.c_str(), Args, NULL, NULL, FALSE, creationFlags, envPtr, NULL, &startup_info, &process_info);
 
-    if (!success)
-    {
-        DWORD err = GetLastError();
-        Logf(hDlg, L"CreateProcess failed: %u", err);
-        return RunPEResult;
-    }
-
-    Logf(hDlg, L"Child created suspended: PID=%u TID=%u",
-        (unsigned)process_info.dwProcessId, (unsigned)process_info.dwThreadId);
-
-    // Dump the child address space while it is still suspended.
-    LogMemoryMap(hDlg, process_info.hProcess, 0x00000000, 0x02000000);
-    LogMemoryRegion(hDlg, process_info.hProcess, 0x00010000, L"Probe");
-
-    SetStatus(hDlg, L"Allocating context...");
-
-    CONTEXT* const ctx = (CONTEXT*)VirtualAlloc(NULL, sizeof(CONTEXT), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-#if defined(Env64)
-    if (!ctx) { Logf(hDlg, L"VirtualAlloc for CONTEXT failed: %u", GetLastError()); return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, NULL); }
-    ctx->ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-#else
-    if (!ctx) { Logf(hDlg, L"VirtualAlloc for CONTEXT failed: %u", GetLastError()); return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, NULL); }
-    ctx->ContextFlags = CONTEXT_FULL;
-#endif
-
-    SetStatus(hDlg, L"Getting context...");
-
-    success = GetThreadContext(process_info.hThread, ctx);
-    if (!success)
-    {
-        Logf(hDlg, L"GetThreadContext failed: %u", GetLastError());
-        return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx);
-    }
-
-#if defined(EnvARM)
-    Logf(hDlg, L"Initial CONTEXT: R0=0x%08X R1=0x%08X R2=0x%08X R3=0x%08X R11=0x%08X Sp=0x%08X Lr=0x%08X Pc=0x%08X Cpsr=0x%08X",
-        (unsigned)ctx->R0, (unsigned)ctx->R1, (unsigned)ctx->R2, (unsigned)ctx->R3,
-        (unsigned)ctx->R11, (unsigned)ctx->Sp, (unsigned)ctx->Lr, (unsigned)ctx->Pc,
-        (unsigned)ctx->Cpsr);
-#else
-    Logf(hDlg, L"Initial CONTEXT: PEB reg=0x%p Entry reg=0x%p",
-        (void*)ctx->PEB_PTR_REG, (void*)ctx->ENTRY_REG);
-#endif
-
-    // The register pointing at the PEB is not guaranteed to be valid on every
-    // platform (SysArm32 in particular), so ask the kernel and prefer its answer.
-    PROCESS_BASIC_INFORMATION pbi;
-    ULONG pbiLength = 0;
-    SecureZeroMemory(&pbi, sizeof(pbi));
-
-    NTSTATUS pbiStatus = NtQueryInformationProcess(
-        process_info.hProcess,
-        ProcessBasicInformation,
-        &pbi,
-        sizeof(pbi),
-        &pbiLength);
-
-    ULONG_PTR pebBase = (ULONG_PTR)pbi.PebBaseAddress;
-    ULONG_PTR ctxPeb = (ULONG_PTR)ctx->PEB_PTR_REG;
-
-    if (pbiStatus >= 0)
-        Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation): status=0x%08X PEB=0x%08X len=%u",
-            (unsigned)pbiStatus, (unsigned)pebBase, (unsigned)pbiLength);
-    else
-        Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation) failed: status=0x%08X",
-            (unsigned)pbiStatus);
-
-    Logf(hDlg, L"PEB check: ctx->PEB_PTR_REG=0x%08X PebBaseAddress=0x%08X %s",
-        (unsigned)ctxPeb, (unsigned)pebBase,
-        (pbiStatus >= 0 && pebBase == ctxPeb) ? L"(match)" : L"(mismatch)");
-
-    if (pbiStatus < 0 || pebBase == 0)
-    {
-        pebBase = ctxPeb;
-        Logf(hDlg, L"PEB: falling back to ctx->PEB_PTR_REG=0x%08X", (unsigned)pebBase);
-    }
-    else if (pebBase != ctxPeb)
-    {
-        Logf(hDlg, L"PEB: preferring PebBaseAddress=0x%08X over ctx->PEB_PTR_REG=0x%08X",
-            (unsigned)pebBase, (unsigned)ctxPeb);
-    }
-
-    if (!pebBase)
-    {
-        Logf(hDlg, L"PEB address is null; cannot continue");
-        return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
-    }
-
-    void* const pebImageBaseField = (void*)(pebBase + PEB_IMAGEBASE_OFF);
-    Logf(hDlg, L"PEB ImageBase field: PEB=0x%08X + 0x%X = 0x%p",
-        (unsigned)pebBase, PEB_IMAGEBASE_OFF, pebImageBaseField);
-
+    ULONG_PTR pebBase = 0;
+    void* pebImageBaseField = NULL;
     ULONG_PTR stubImageBase = 0;
-    SIZE_T pebRead = 0;
-    if (ReadProcessMemory(process_info.hProcess, pebImageBaseField, &stubImageBase, sizeof(stubImageBase), &pebRead))
-    {
-        Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)stubImageBase);
-    }
-    else
-    {
-        Logf(hDlg, L"ReadProcessMemory(PEB ImageBaseAddress) failed: %u", GetLastError());
-    }
-
 #if !defined(Env64)
-    // SysArm32 (WOW64) exposes two PEBs in the child: PEB32 at PebBaseAddress
-    // and PEB64 at PebBaseAddress - 0x1000. The 64-bit loader reads its image
-    // base from PEB64+0x10 (8 bytes), so a stale value there faults after the
-    // stub image is unmapped. Probe and remember the field before touching it.
     ULONGLONG peb64ImageBase = 0;
     ULONG_PTR peb64ImageBaseField = 0;
     BOOL peb64Detected = FALSE;
+#endif
+    void* remoteBase = NULL;
+    BOOL usedRelocationFallback = FALSE;
+    const ULONGLONG preferredBase64 = (ULONGLONG)(ULONG_PTR)preferredBase;
+    const int maxLaunchAttempts = (!canRelocate) ? 12 : 1;
 
-    if (pebBase >= 0x1000)
+    for (int attempt = 1; attempt <= maxLaunchAttempts; ++attempt)
     {
-        peb64ImageBaseField = pebBase - 0x1000 + 0x10;
-        SIZE_T peb64Read = 0;
-        if (ReadProcessMemory(process_info.hProcess, (LPCVOID)peb64ImageBaseField,
-                &peb64ImageBase, sizeof(peb64ImageBase), &peb64Read))
-        {
-            Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX)",
-                (unsigned)peb64ImageBaseField,
-                (unsigned long long)peb64ImageBase,
-                (unsigned long long)stubImageBase);
+        SecureZeroMemory(&startup_info, sizeof(startup_info));
+        SecureZeroMemory(&process_info, sizeof(process_info));
+        startup_info.cb = sizeof(startup_info);
+        pebBase = 0;
+        pebImageBaseField = NULL;
+        stubImageBase = 0;
+#if !defined(Env64)
+        peb64ImageBase = 0;
+        peb64ImageBaseField = 0;
+        peb64Detected = FALSE;
+#endif
+        remoteBase = NULL;
+        usedRelocationFallback = FALSE;
 
-            if (stubImageBase && (ULONG_PTR)peb64ImageBase == stubImageBase)
-            {
-                peb64Detected = TRUE;
-                Logf(hDlg, L"PEB64 detected: ImageBaseAddress matches the stub image");
-            }
+        Logf(hDlg, L"CreateProcess: '%s' args='%s' flags=0x%X (attempt %d/%d)",
+            launchStubPath.c_str(), Args, (unsigned)creationFlags, attempt, maxLaunchAttempts);
+        success = CreateProcessW(launchStubPath.c_str(), Args, NULL, NULL, FALSE, creationFlags, envPtr, NULL, &startup_info, &process_info);
+
+        if (!success)
+        {
+            DWORD err = GetLastError();
+            Logf(hDlg, L"CreateProcess failed: %u", err);
+            VirtualFree(ctx, 0, MEM_RELEASE);
+            return err ? (int)err : -1;
+        }
+
+        Logf(hDlg, L"Child created suspended: PID=%u TID=%u",
+            (unsigned)process_info.dwProcessId, (unsigned)process_info.dwThreadId);
+
+        if (attempt == 1)
+        {
+            // Dump the child address space on the initial attempt while suspended.
+            LogMemoryMap(hDlg, process_info.hProcess, 0x00000000, 0x02000000);
+            LogMemoryRegion(hDlg, process_info.hProcess, 0x00010000, L"Probe");
+        }
+
+        SetStatus(hDlg, L"Getting context...");
+#if defined(Env64)
+        ctx->ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+#else
+        ctx->ContextFlags = CONTEXT_FULL;
+#endif
+        success = GetThreadContext(process_info.hThread, ctx);
+        if (!success)
+        {
+            Logf(hDlg, L"GetThreadContext failed: %u", GetLastError());
+            return FinalizeRunPE(success, rc, process_info.hProcess, process_info.hThread, ctx);
+        }
+
+        if (attempt == 1)
+        {
+#if defined(EnvARM)
+            Logf(hDlg, L"Initial CONTEXT: R0=0x%08X R1=0x%08X R2=0x%08X R3=0x%08X R11=0x%08X Sp=0x%08X Lr=0x%08X Pc=0x%08X Cpsr=0x%08X",
+                (unsigned)ctx->R0, (unsigned)ctx->R1, (unsigned)ctx->R2, (unsigned)ctx->R3,
+                (unsigned)ctx->R11, (unsigned)ctx->Sp, (unsigned)ctx->Lr, (unsigned)ctx->Pc,
+                (unsigned)ctx->Cpsr);
+#else
+            Logf(hDlg, L"Initial CONTEXT: PEB reg=0x%p Entry reg=0x%p",
+                (void*)ctx->PEB_PTR_REG, (void*)ctx->ENTRY_REG);
+#endif
+        }
+
+        // The register pointing at the PEB is not guaranteed to be valid on every
+        // platform (SysArm32 in particular), so ask the kernel and prefer its answer.
+        PROCESS_BASIC_INFORMATION pbi;
+        ULONG pbiLength = 0;
+        SecureZeroMemory(&pbi, sizeof(pbi));
+
+        NTSTATUS pbiStatus = NtQueryInformationProcess(
+            process_info.hProcess,
+            ProcessBasicInformation,
+            &pbi,
+            sizeof(pbi),
+            &pbiLength);
+
+        pebBase = (ULONG_PTR)pbi.PebBaseAddress;
+        ULONG_PTR ctxPeb = (ULONG_PTR)ctx->PEB_PTR_REG;
+
+        if (attempt == 1)
+        {
+            if (pbiStatus >= 0)
+                Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation): status=0x%08X PEB=0x%08X len=%u",
+                    (unsigned)pbiStatus, (unsigned)pebBase, (unsigned)pbiLength);
             else
+                Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation) failed: status=0x%08X",
+                    (unsigned)pbiStatus);
+
+            Logf(hDlg, L"PEB check: ctx->PEB_PTR_REG=0x%08X PebBaseAddress=0x%08X %s",
+                (unsigned)ctxPeb, (unsigned)pebBase,
+                (pbiStatus >= 0 && pebBase == ctxPeb) ? L"(match)" : L"(mismatch)");
+        }
+
+        if (pbiStatus < 0 || pebBase == 0)
+            pebBase = ctxPeb;
+
+        if (!pebBase)
+        {
+            Logf(hDlg, L"PEB address is null; cannot continue");
+            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+        }
+
+        pebImageBaseField = (void*)(pebBase + PEB_IMAGEBASE_OFF);
+        SIZE_T pebRead = 0;
+        if (ReadProcessMemory(process_info.hProcess, pebImageBaseField, &stubImageBase, sizeof(stubImageBase), &pebRead))
+        {
+            if (attempt == 1)
+                Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)stubImageBase);
+        }
+        else if (attempt == 1)
+        {
+            Logf(hDlg, L"ReadProcessMemory(PEB ImageBaseAddress) failed: %u", GetLastError());
+        }
+
+#if !defined(Env64)
+        if (pebBase >= 0x1000)
+        {
+            peb64ImageBaseField = pebBase - 0x1000 + 0x10;
+            SIZE_T peb64Read = 0;
+            if (ReadProcessMemory(process_info.hProcess, (LPCVOID)peb64ImageBaseField,
+                    &peb64ImageBase, sizeof(peb64ImageBase), &peb64Read))
             {
-                Logf(hDlg, L"PEB64 not recognised: ImageBaseAddress does not match the stub image");
+                if (attempt == 1)
+                {
+                    Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX)",
+                        (unsigned)peb64ImageBaseField,
+                        (unsigned long long)peb64ImageBase,
+                        (unsigned long long)stubImageBase);
+                }
+                if (stubImageBase && (ULONG_PTR)peb64ImageBase == stubImageBase)
+                {
+                    peb64Detected = TRUE;
+                    if (attempt == 1)
+                        Logf(hDlg, L"PEB64 detected: ImageBaseAddress matches the stub image");
+                }
             }
         }
-        else
-        {
-            Logf(hDlg, L"ReadProcessMemory(PEB64 ImageBaseAddress 0x%08X) failed: %u",
-                (unsigned)peb64ImageBaseField, GetLastError());
-        }
-    }
-    else
-    {
-        Logf(hDlg, L"PEB64 probe skipped: PEB32=0x%08X is below 0x1000", (unsigned)pebBase);
-    }
 #endif
 
-    // Remove the stub image only when the target's preferred base actually
-    // collides with the stub image itself. On SysArm32 the stub may live far
-    // away (for example 0x00E30000 while the target prefers 0x00400000), and
-    // 0x00400000 may be occupied by an unrelated MEM_PRIVATE reservation.
-    // Unmapping the stub in that case would only invalidate PEB64 references.
-    BOOL unmapStub = ForceUnmapStub;
-    MEMORY_BASIC_INFORMATION preferredInfo;
-    SecureZeroMemory(&preferredInfo, sizeof(preferredInfo));
+        BOOL unmapStub = ForceUnmapStub;
+        MEMORY_BASIC_INFORMATION preferredInfo;
+        SecureZeroMemory(&preferredInfo, sizeof(preferredInfo));
 
-    const BOOL preferredQueried =
-        VirtualQueryEx(process_info.hProcess, preferredBase, &preferredInfo, sizeof(preferredInfo)) == sizeof(preferredInfo);
-    const DWORD preferredQueryError = preferredQueried ? 0 : GetLastError();
+        const BOOL preferredQueried =
+            VirtualQueryEx(process_info.hProcess, preferredBase, &preferredInfo, sizeof(preferredInfo)) == sizeof(preferredInfo);
 
-    ULONGLONG stubSpanStart = 0;
-    SIZE_T stubSpanSize = 0;
-    if (stubImageBase && QueryMappedImageSpan(process_info.hProcess, stubImageBase, &stubSpanStart, &stubSpanSize))
-    {
-        Logf(hDlg, L"Stub image span: 0x%llX-0x%llX (0x%llX bytes)",
-            stubSpanStart, stubSpanStart + stubSpanSize,
-            (unsigned long long)stubSpanSize);
-    }
-    else
-    {
-        Logf(hDlg, L"Stub image span: unavailable");
-    }
-
-    if (unmapStub)
-    {
-        Logf(hDlg, L"ForceUnmapStub is set; unmapping the stub image regardless of the preferred base");
-    }
-    else if (!preferredQueried)
-    {
-        Logf(hDlg, L"VirtualQueryEx(preferred=0x%p) failed: %u; leaving the stub mapped",
-            preferredBase, (unsigned)preferredQueryError);
-    }
-    else
-    {
-        Logf(hDlg, L"Preferred base check: 0x%p State=0x%04X(%-7s) Base=0x%p Size=0x%08X Type=0x%08X(%s) AllocBase=0x%p",
-            preferredBase, (unsigned)preferredInfo.State, MemStateName(preferredInfo.State),
-            (void*)(ULONG_PTR)preferredInfo.BaseAddress, (unsigned)preferredInfo.RegionSize,
-            (unsigned)preferredInfo.Type, MemTypeName(preferredInfo.Type),
-            (void*)(ULONG_PTR)preferredInfo.AllocationBase);
-
-        const BOOL stubAllocation = preferredInfo.State != MEM_FREE &&
-            (ULONG_PTR)preferredInfo.AllocationBase == stubImageBase;
-        const BOOL stubOverlap = stubSpanSize != 0 &&
-            RangesOverlap((ULONGLONG)(ULONG_PTR)preferredBase, sizeOfImage,
-                stubSpanStart, stubSpanStart + stubSpanSize);
-
-        if (preferredInfo.State != MEM_FREE)
+        ULONGLONG stubSpanStart = 0;
+        SIZE_T stubSpanSize = 0;
+        if (stubImageBase && QueryMappedImageSpan(process_info.hProcess, stubImageBase, &stubSpanStart, &stubSpanSize))
         {
-            if (stubAllocation || stubOverlap)
+            if (attempt == 1)
+                Logf(hDlg, L"Stub image span: 0x%llX-0x%llX (0x%llX bytes)",
+                    stubSpanStart, stubSpanStart + stubSpanSize,
+                    (unsigned long long)stubSpanSize);
+        }
+
+        if (!unmapStub && preferredQueried)
+        {
+            if (attempt == 1)
+            {
+                Logf(hDlg, L"Preferred base check: 0x%p State=0x%04X(%-7s) Base=0x%p Size=0x%08X Type=0x%08X(%s) AllocBase=0x%p",
+                    preferredBase, (unsigned)preferredInfo.State, MemStateName(preferredInfo.State),
+                    (void*)(ULONG_PTR)preferredInfo.BaseAddress, (unsigned)preferredInfo.RegionSize,
+                    (unsigned)preferredInfo.Type, MemTypeName(preferredInfo.Type),
+                    (void*)(ULONG_PTR)preferredInfo.AllocationBase);
+            }
+
+            const BOOL stubAllocation = preferredInfo.State != MEM_FREE &&
+                (ULONG_PTR)preferredInfo.AllocationBase == stubImageBase;
+            const BOOL stubOverlap = stubSpanSize != 0 &&
+                RangesOverlap((ULONGLONG)(ULONG_PTR)preferredBase, sizeOfImage,
+                    stubSpanStart, stubSpanStart + stubSpanSize);
+
+            if ((preferredInfo.State != MEM_FREE || preferredInfo.RegionSize < sizeOfImage) &&
+                (stubAllocation || stubOverlap))
             {
                 Logf(hDlg, L"Preferred base 0x%p collides with the stub image; unmapping the stub",
                     preferredBase);
                 unmapStub = TRUE;
             }
-            else
-            {
-                Logf(hDlg, L"Preferred base 0x%p is occupied by an unrelated region (Type=0x%08X(%s) AllocBase=0x%p); leaving the stub mapped",
-                    preferredBase, (unsigned)preferredInfo.Type, MemTypeName(preferredInfo.Type),
-                    (void*)(ULONG_PTR)preferredInfo.AllocationBase);
-            }
         }
-        else if (preferredInfo.RegionSize < sizeOfImage)
+
+        if (unmapStub && stubImageBase)
         {
-            if (stubAllocation || stubOverlap)
-            {
-                Logf(hDlg, L"Preferred base 0x%p is free but too small and overlaps the stub image; unmapping the stub",
-                    preferredBase);
-                unmapStub = TRUE;
-            }
-            else
-            {
-                Logf(hDlg, L"Preferred base 0x%p is FREE but only 0x%X bytes (< SizeOfImage 0x%llX); leaving the stub mapped and using the relocation fallback",
-                    preferredBase, (unsigned)preferredInfo.RegionSize,
-                    (unsigned long long)sizeOfImage);
-            }
+            NTSTATUS unmapStatus = NtUnmapViewOfSection(process_info.hProcess, (PVOID)stubImageBase);
+            Logf(hDlg, L"NtUnmapViewOfSection(0x%p) status=0x%08X (%s)",
+                (void*)stubImageBase, (unsigned)unmapStatus,
+                unmapStatus >= 0 ? L"success" : L"failure");
         }
-        else
-        {
-            Logf(hDlg, L"Preferred base 0x%p is FREE with 0x%X bytes; skipping NtUnmapViewOfSection(0x%p)",
-                preferredBase, (unsigned)preferredInfo.RegionSize, (void*)stubImageBase);
-        }
-    }
-
-    if (unmapStub && stubImageBase)
-    {
-        NTSTATUS unmapStatus = NtUnmapViewOfSection(process_info.hProcess, (PVOID)stubImageBase);
-        Logf(hDlg, L"NtUnmapViewOfSection(0x%p) status=0x%08X (%s)",
-            (void*)stubImageBase, (unsigned)unmapStatus,
-            unmapStatus >= 0 ? L"success" : L"failure");
-    }
-    else if (!stubImageBase)
-    {
-        Logf(hDlg, L"Stub ImageBaseAddress is null; skipping NtUnmapViewOfSection");
-    }
-
-    const ULONGLONG preferredBase64 = (ULONGLONG)(ULONG_PTR)preferredBase;
-
-    Logf(hDlg, L"Allocating remote image: preferred=0x%p size=0x%llX",
-        preferredBase, (unsigned long long)sizeOfImage);
-    void* remoteBase = VirtualAllocEx(process_info.hProcess, preferredBase, sizeOfImage,
-        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    BOOL usedRelocationFallback = FALSE;
-
-    if (!remoteBase)
-    {
-        const DWORD preferredAllocError = GetLastError();
-        Logf(hDlg, L"VirtualAllocEx(preferred=0x%p) failed: %u",
-            preferredBase, (unsigned)preferredAllocError);
 
         if (!canRelocate)
         {
-            Logf(hDlg, L"Preferred base is unavailable and the image cannot be relocated (RELOCS_STRIPPED=%d dirRVA=0x%X dirSize=0x%X)",
-                relocsStripped ? 1 : 0, (unsigned)baseRelocRva, (unsigned)baseRelocSize);
-            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+            if (!CheckRemoteRangeFree(process_info.hProcess, (ULONG_PTR)preferredBase, sizeOfImage))
+            {
+                if (attempt < maxLaunchAttempts)
+                {
+                    Logf(hDlg,
+                        L"Fixed base 0x%p..0x%p blocked by non-stub ASLR allocation (attempt %d/%d); terminating child and retrying",
+                        preferredBase, (void*)((ULONG_PTR)preferredBase + sizeOfImage),
+                        attempt, maxLaunchAttempts);
+                    TerminateRetryChild(process_info, DebugTraceChild != FALSE);
+                    continue;
+                }
+                Logf(hDlg, L"Fixed base 0x%p unavailable after %d attempts", preferredBase, maxLaunchAttempts);
+                return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+            }
         }
 
-        Logf(hDlg, L"Falling back to an arbitrary base; base relocations will be applied");
-        remoteBase = VirtualAllocEx(process_info.hProcess, NULL, sizeOfImage,
+        Logf(hDlg, L"Allocating remote image: preferred=0x%p size=0x%llX",
+            preferredBase, (unsigned long long)sizeOfImage);
+        remoteBase = VirtualAllocEx(process_info.hProcess, preferredBase, sizeOfImage,
             MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+
         if (!remoteBase)
         {
-            Logf(hDlg, L"VirtualAllocEx(fallback) failed: %u", GetLastError());
-            return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+            const DWORD preferredAllocError = GetLastError();
+            Logf(hDlg, L"VirtualAllocEx(preferred=0x%p) failed: %u",
+                preferredBase, (unsigned)preferredAllocError);
+
+            if (!canRelocate)
+            {
+                if (attempt < maxLaunchAttempts)
+                {
+                    Logf(hDlg, L"Fixed-base VirtualAllocEx failed (attempt %d/%d); retrying child process",
+                        attempt, maxLaunchAttempts);
+                    TerminateRetryChild(process_info, DebugTraceChild != FALSE);
+                    continue;
+                }
+                Logf(hDlg, L"Preferred base is unavailable and the image cannot be relocated (RELOCS_STRIPPED=%d dirRVA=0x%X dirSize=0x%X)",
+                    relocsStripped ? 1 : 0, (unsigned)baseRelocRva, (unsigned)baseRelocSize);
+                return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+            }
+
+            Logf(hDlg, L"Falling back to an arbitrary base; base relocations will be applied");
+            remoteBase = VirtualAllocEx(process_info.hProcess, NULL, sizeOfImage,
+                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+            if (!remoteBase)
+            {
+                Logf(hDlg, L"VirtualAllocEx(fallback) failed: %u", GetLastError());
+                return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
+            }
+            usedRelocationFallback = TRUE;
         }
-        usedRelocationFallback = TRUE;
+
+        if (attempt > 1)
+        {
+            Logf(hDlg, L"Fixed base 0x%p acquired on retry attempt %d/%d (PID=%u)",
+                preferredBase, attempt, maxLaunchAttempts, (unsigned)process_info.dwProcessId);
+            LogMemoryMap(hDlg, process_info.hProcess, 0x00000000, 0x02000000);
+        }
+        break;
     }
 
     Logf(hDlg, L"Remote image allocation: MEM_COMMIT|MEM_RESERVE PAGE_EXECUTE_READWRITE (IAT in read-only sections stays writable for the ntdll loader%s)",
@@ -3196,7 +3406,7 @@ int RunPortableExecutable(HWND hDlg)
     Logf(hDlg, L"ResumeThread: previous suspend count=%u", (unsigned)suspendCount);
 
     if (DebugTraceChild)
-        TraceChildDebugEvents(hDlg, process_info.hProcess, FilePath);
+        TraceChildDebugEvents(hDlg, process_info.hProcess, process_info.dwProcessId, FilePath);
 
     // In console mode there is no checkbox, so always wait for the child.
     BOOL waitForExit = hDlg

@@ -12,4 +12,5 @@ BOOL ForceUnmapStub = FALSE;
 BOOL SkipPeb64Update = FALSE;
 BOOL QuietMode = FALSE;
 DWORD LastChildExitCode = 0;
+std::vector<std::wstring> ExtraDllDirs;
 

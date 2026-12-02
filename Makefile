@@ -61,7 +61,7 @@ COREDLL_CXXFLAGS  := -O2 -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -DCOREDLL_EXPORTS
 	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0A00 -fms-extensions -Wno-everything -I$(COREDLL_DIR)
 COREDLL_LIBS      := -lkernel32 -luser32 -lgdi32 -lwinspool -lcomdlg32 -ladvapi32 \
 	-lshell32 -lole32 -loleaut32 -luuid -lodbc32 -lodbccp32 -lcomctl32 \
-	-limm32 -lrasapi32 -lcrypt32 -lpsapi -lmsimg32 -lwinmm
+	-limm32 -lrasapi32 -lcrypt32 -lpsapi -lmsimg32 -lwinmm -lversion
 
 # --- WCECL commctrl.dll ---
 COMMCTRL_DIR       := wcecl/COMMCTRL
@@ -111,6 +111,14 @@ TOOLHELP_VENEERS_S := $(BUILD_DIR)/toolhelp_a32_veneers.S
 TOOLHELP_VENEERS_O := $(BUILD_DIR)/toolhelp_a32_veneers.o
 TOOLHELP_LIBS      := -lkernel32
 
+SHCORE_DIR         := wcecl/SHCORE
+SHCORE_BUILD       := $(BUILD_DIR)/shcore_obj
+SHCORE_OBJ         := $(SHCORE_BUILD)/shcore_dll.o
+SHCORE_DEF         := $(BUILD_DIR)/wceshc_armnt.def
+SHCORE_VENEERS_S   := $(BUILD_DIR)/wceshc_a32_veneers.S
+SHCORE_VENEERS_O   := $(BUILD_DIR)/wceshc_a32_veneers.o
+SHCORE_LIBS        := -lkernel32 -luser32 -lgdi32 -ladvapi32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
@@ -119,6 +127,7 @@ TARGETS := \
 	$(OUT_DIR)/ws2.dll \
 	$(OUT_DIR)/winsock.dll \
 	$(OUT_DIR)/toolhelp.dll \
+	$(OUT_DIR)/wceshc.dll \
 	$(OUT_DIR)/pelauncher_stub.exe \
 	$(OUT_DIR)/pelauncher.exe \
 	$(OUT_DIR)/pelauncher_cli.exe
@@ -265,6 +274,23 @@ $(TOOLHELP_VENEERS_O): $(TOOLHELP_DEF)
 $(OUT_DIR)/toolhelp.dll: $(TOOLHELP_OBJ) $(TOOLHELP_VENEERS_O) $(TOOLHELP_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(TOOLHELP_OBJ) $(TOOLHELP_VENEERS_O) $(TOOLHELP_DEF) -o $@ $(TOOLHELP_LIBS)
+
+# --- wceshc.dll (WinCE shcore.dll shim) ---
+$(SHCORE_OBJ): $(SHCORE_DIR)/shcore_dll.cpp
+	@mkdir -p $(SHCORE_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(SHCORE_DEF): $(SHCORE_DIR)/Exports.def $(SHCORE_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(SHCORE_VENEERS_S) \
+		$(NM) $(CXXFILT) $(SHCORE_DIR)/Exports.def $(SHCORE_DEF) $(SHCORE_OBJ)
+
+$(SHCORE_VENEERS_O): $(SHCORE_DEF)
+	$(CXX) -c $(SHCORE_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceshc.dll: $(SHCORE_OBJ) $(SHCORE_VENEERS_O) $(SHCORE_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(SHCORE_OBJ) $(SHCORE_VENEERS_O) $(SHCORE_DEF) -o $@ $(SHCORE_LIBS)
 
 clean:
 	rm -rf $(BUILD_DIR) $(OUT_DIR)
