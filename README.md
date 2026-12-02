@@ -99,14 +99,21 @@ Confirmed running natively on Windows 11 on ARM (SysArm32):
 - `notepad.exe` (UPX-packed ARMv4 `0x01C0`, empty-IAT recovery, `CacheSync`, `CommandBar_*` menu bar, text editing)
 - `tetris-wce-armv4-jp.exe` ([OUCC/tetris](https://github.com/OUCC/tetris) v1.3, ARMv4 `0x01C0`, `CommandBar_InsertMenubarEx`, `QueryPerformanceCounter`/`Frequency`, `__rt_sdiv64by64`, `MM_WOM_DONE`-driven 15 FPS game loop & PCM audio playback via WASAPI)
 
+## Documentation
+
+- [Documentation Index (Japanese)](docs/README.md)
+- [Windows CE ARM PE Loading & Native Execution Principles](docs/pe_loading_principles.md)
+- [Overall Design & Architecture](docs/architecture.md)
+
 ## Scope & Non-Goals
 
 - **Out of Scope**:
   - **Managed `.NET Compact Framework` (`.NET CF` / `ILONLY` CLR) applications**: This project executes native WinCE ARM binaries directly on SysArm32 without a CLR runtime. `pelauncher` detects `IMAGE_COR20_HEADER` assemblies prior to mapping and exits cleanly with `ERROR_NOT_SUPPORTED`.
   - **Single-app-specific quirks / proprietary missing assets**: Development prioritizes common cross-application compatibility gaps rather than workarounds isolated to a single proprietary binary or missing app-private asset.
-- **Deferred Roadmap (Post-Foundation)**:
+- **Deferred Roadmap & Planned Enhancements**:
   - WinCE kernel driver & physical memory emulation (`VirtualCopy` physical mappings, hardware driver DLLs): tracked in [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51).
   - Unported WinCE proprietary subsystems & deep CE COM stacks (CEDB, WinCE DirectShow filter graphs, PIM/HTMLView COM servers): tracked in [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52).
+  - Persistent two-layer patched WinCE DLL cache for faster cold/warm launches: tracked in [Issue #53](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/53).
 
 ## License & Credits
 
