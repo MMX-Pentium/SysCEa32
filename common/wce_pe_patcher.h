@@ -88,8 +88,9 @@ inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& o
                     {
                         DWORD thunk = 0;
                         memcpy(&thunk, buf.data() + ilt + k, 4);
-                        memcpy(buf.data() + iat + k, &thunk, 4);
+                        // Do not let the zero terminator overwrite adjacent data, such as a UPX OEP literal.
                         if (!thunk) break;
+                        memcpy(buf.data() + iat + k, &thunk, 4);
                     }
             }
             size_t nameOff = 0;

@@ -120,7 +120,7 @@ Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COR
 ```text
 %LOCALAPPDATA%\WCECL\dllcache\          (既定: <WCECL_ROOT の親>\dllcache, WCECL_DLL_CACHE_ROOT で上書可)
 ├── store\                              [Layer 1: 不変パッチ済みバイナリストア]
-│   ├── v1_<hash(src)>_<size>_<mtime>_<vol^fid>\
+│   ├── v2_<hash(src)>_<size>_<mtime>_<vol^fid>\
 │   │   ├── <origBase>.dll              (WceTransformWinCeDllPe 適用済みバイナリ)
 │   │   └── _meta.txt                   (スキーマ版数・元パス・ファイルID・出力サイズ・直接依存一覧)
 │   └── stub_<hash(stub)>_<size>_<mtime>_<vol^fid>\
@@ -138,7 +138,7 @@ Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COR
 ```
 
 主な設計不変条件：
-- **単一ハンドル同定とウォームヒット最適化**: `CreateFileW` で開いた単一ハンドルの `GetFileInformationByHandle`（`size`・`mtime`・`volSerial`・`fileIndex`）と `_meta.txt` を照合し、一致時は **元の WinCE DLL 本体を読み込まず** 即キャッシュヒットします（`WCE_DLL_CACHE_SCHEMA_VERSION = 1`）。
+- **単一ハンドル同定とウォームヒット最適化**: `CreateFileW` で開いた単一ハンドルの `GetFileInformationByHandle`（`size`・`mtime`・`volSerial`・`fileIndex`）と `_meta.txt` を照合し、一致時は **元の WinCE DLL 本体を読み込まず** 即キャッシュヒットします（`WCE_DLL_CACHE_SCHEMA_VERSION = 2`）。
 - **完全原子的公開（ロック耐性・クラッシュ安全性）**: `store\` と `apps\<appKey>\gen\<genKey>\` はともに `.tmp_<pid>_<tid>_<tick>_<seq>` に全ファイルを書き出してから `MoveFileExW` でリネーム公開します。既存世代ディレクトリや実行中 DLL を上書きしないため、同一アプリの同時多重起動や強制終了後も破損しません。
 - **静的パス変換の一致と 0 DLL 時のスキップ**: 静的プレパッチ（`loader.cpp`）と動的 `LoadLibraryW`（`wce_path.cpp`）は同一の `WceTransformWinCeDllPe` を共有し、バイト単位で同一の出力を生成します。また静的 WinCE DLL が 0 個のアプリ（例：`FileManCE.exe`）では世代ディレクトリ作成と `pelauncher_stub.exe` 複製自体をスキップします（3 状態 `Visiting`/`Done`/`Failed` による循環依存ガード付き）。
 - **動的ロード分離とフォールバック**: 実行時の `LoadLibraryW`/`LoadLibraryExW` で追加解決される DLL は永続世代ディレクトリ `gen\<genKey>\` を変更せず、プロセス専用の `%TEMP%\WCECL_dyn_*` に `store\` からハードリンク（同名別パス衝突時は `sub_<N>\` に退避）し、`DLL_PROCESS_DETACH` で回収します。`--no-dll-cache` 指定時やストア書込エラー時は、メモリ上の `WceReadAndTransformDll` に自動フォールバックします。
