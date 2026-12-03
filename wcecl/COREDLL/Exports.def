@@ -1190,3 +1190,4 @@ EXPORTS
 
     ; Internal WCECL cross-shim helpers
     WceclResolveReadPathW = WceclResolveReadPathW
+    WceclInitAudioSession = WceclInitAudioSession
