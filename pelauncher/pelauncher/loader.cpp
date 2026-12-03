@@ -1743,23 +1743,159 @@ static BOOL PatchWcePe32Image(HWND hDlg, IMAGE_NT_HEADERS32* nt,
 #define WCE_TRAMPOLINE_PAGE_SIZE  4096
 #define WCE_TRAMPOLINE_ARG_OFFSET 0x100
 
+// Resolve a named export of the on-disk stub image to its RVA. The child
+// stub image stays mapped as the process main image with its imports
+// already resolved by the host loader, so the entry trampoline can call
+// stubBase + RVA directly. Returns false when the file cannot be parsed,
+// the export is absent, or the export is a forwarder string; the caller
+// then keeps the previous behaviour (no stub call).
+static bool WceFindStubExportRva(HWND hDlg, const std::wstring& stubPath,
+    const char* exportName, DWORD& outRva)
+{
+    outRva = 0;
+
+    HANDLE hf = CreateFileW(stubPath.c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hf == INVALID_HANDLE_VALUE)
+    {
+        Logf(hDlg, L"WinCE PE trampoline: stub export lookup: CreateFileW('%s') failed: %u",
+            stubPath.c_str(), GetLastError());
+        return false;
+    }
+    LARGE_INTEGER fileSize = {};
+    std::vector<BYTE> buf;
+    BOOL ok = GetFileSizeEx(hf, &fileSize) && fileSize.QuadPart >= 0x100 &&
+        fileSize.QuadPart <= 64 * 1024 * 1024;
+    if (ok)
+    {
+        buf.resize((size_t)fileSize.QuadPart);
+        DWORD read = 0;
+        ok = ReadFile(hf, buf.data(), (DWORD)buf.size(), &read, NULL) && read == buf.size();
+    }
+    CloseHandle(hf);
+    if (!ok || buf.size() < sizeof(IMAGE_DOS_HEADER))
+    {
+        Logf(hDlg, L"WinCE PE trampoline: stub export lookup: cannot read '%s'", stubPath.c_str());
+        return false;
+    }
+
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(buf.data());
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+        (size_t)dos->e_lfanew + sizeof(IMAGE_NT_HEADERS32) > buf.size())
+        return false;
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE ||
+        nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+        return false;
+
+    const WORD numSecs = nt->FileHeader.NumberOfSections;
+    const size_t secOff = (size_t)dos->e_lfanew +
+        FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+    if (secOff + (size_t)numSecs * sizeof(IMAGE_SECTION_HEADER) > buf.size())
+        return false;
+    const auto* secs = reinterpret_cast<const IMAGE_SECTION_HEADER*>(buf.data() + secOff);
+
+    auto rvaToOff = [&](DWORD rva, size_t& off) -> bool {
+        for (WORD i = 0; i < numSecs; ++i)
+        {
+            const DWORD va = secs[i].VirtualAddress;
+            const DWORD span = secs[i].Misc.VirtualSize > secs[i].SizeOfRawData
+                ? secs[i].Misc.VirtualSize : secs[i].SizeOfRawData;
+            if (rva >= va && rva < va + span)
+            {
+                const DWORD delta = rva - va;
+                if (delta < secs[i].SizeOfRawData &&
+                    (size_t)secs[i].PointerToRawData + delta < buf.size())
+                {
+                    off = (size_t)secs[i].PointerToRawData + delta;
+                    return true;
+                }
+                return false;
+            }
+        }
+        return false;
+    };
+
+    const DWORD expRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+    const DWORD expSize = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
+    size_t expOff = 0;
+    if (!expRva || !expSize || !rvaToOff(expRva, expOff) ||
+        expOff + sizeof(IMAGE_EXPORT_DIRECTORY) > buf.size())
+    {
+        Logf(hDlg, L"WinCE PE trampoline: stub '%s' has no export directory; stub call skipped",
+            stubPath.c_str());
+        return false;
+    }
+    const auto* exp = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(buf.data() + expOff);
+
+    size_t namesOff = 0, ordsOff = 0, funcsOff = 0;
+    if (!exp->AddressOfNames || !exp->AddressOfNameOrdinals || !exp->AddressOfFunctions ||
+        !rvaToOff(exp->AddressOfNames, namesOff) ||
+        !rvaToOff(exp->AddressOfNameOrdinals, ordsOff) ||
+        !rvaToOff(exp->AddressOfFunctions, funcsOff))
+        return false;
+
+    const size_t wantLen = strlen(exportName);
+    for (DWORD i = 0; i < exp->NumberOfNames && i < 65536; ++i)
+    {
+        if (namesOff + (i + 1) * sizeof(DWORD) > buf.size())
+            break;
+        DWORD nameRva = 0;
+        memcpy(&nameRva, buf.data() + namesOff + i * sizeof(DWORD), sizeof(DWORD));
+        size_t nOff = 0;
+        if (!nameRva || !rvaToOff(nameRva, nOff))
+            continue;
+        if (nOff + wantLen + 1 > buf.size() ||
+            memcmp(buf.data() + nOff, exportName, wantLen) != 0 ||
+            buf[nOff + wantLen] != 0)
+            continue;
+
+        if (ordsOff + (i + 1) * sizeof(WORD) > buf.size())
+            return false;
+        WORD ordinalIndex = 0;
+        memcpy(&ordinalIndex, buf.data() + ordsOff + i * sizeof(WORD), sizeof(WORD));
+        if (funcsOff + ((size_t)ordinalIndex + 1) * sizeof(DWORD) > buf.size())
+            return false;
+        DWORD fnRva = 0;
+        memcpy(&fnRva, buf.data() + funcsOff + (size_t)ordinalIndex * sizeof(DWORD), sizeof(DWORD));
+        if (!fnRva || (fnRva >= expRva && fnRva < expRva + expSize))
+        {
+            // Zero or a forwarder string inside the export directory.
+            Logf(hDlg, L"WinCE PE trampoline: stub export '%S' in '%s' is not a code RVA; stub call skipped",
+                exportName, stubPath.c_str());
+            return false;
+        }
+        outRva = fnRva;
+        return true;
+    }
+
+    Logf(hDlg, L"WinCE PE trampoline: stub export '%S' not found in '%s'; stub call skipped",
+        exportName, stubPath.c_str());
+    return false;
+}
+
 // Build the WinCE entry trampoline in the child. The WinCE entry point follows
 // the Windows CE signature
 //     int WINAPI WinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
 // while the ARMNT thread start thunk enters ENTRY_REG directly. The trampoline
-// supplies the four arguments, calls the real entry with BLX (so both A32 with
-// bit0=0 and Thumb with bit0=1 work), and returns the entry's exit code to the
-// caller through r0.
+// first calls the stub's WceStubInitAudioSession export (issue #54: reset the
+// stub process's own WASAPI session volumes, which a previous guest may have
+// left at 0%/muted), then supplies the four arguments, calls the real entry
+// with BLX (so both A32 with bit0=0 and Thumb with bit0=1 work), and returns
+// the entry's exit code to the caller through r0.
 //
 // The instruction words below were verified with:
 //   clang -target armv7-none-eabi -c trampoline.s
 //   llvm-objdump -d trampoline.o
-// The three literal words start at +0x24 and hold:
-//   +0x24 hInstance  = remoteBase
-//   +0x28 lpCmdLine  = trampBase + 0x100
-//   +0x2C realEntry  = remoteBase + entryRVA (bit0 preserved)
+// The five literal words start at +0x3C and hold:
+//   +0x3C stubAudioInit = child stub base + WceStubInitAudioSession RVA (0 = skip)
+//   +0x40 hInstance     = remoteBase
+//   +0x44 lpCmdLine     = trampBase + 0x100
+//   +0x48 realEntry     = remoteBase + entryRVA (bit0 preserved)
+//   +0x4C ExitProcess   = kernel32!ExitProcess
 static PVOID PrepareWceEntryTrampoline(HWND hDlg, HANDLE hProcess,
-    PVOID remoteBase, DWORD entryRVA)
+    PVOID remoteBase, DWORD entryRVA, DWORD_PTR stubAudioInit)
 {
     PVOID const trampBase = VirtualAllocEx(hProcess, NULL, WCE_TRAMPOLINE_PAGE_SIZE,
         MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -1777,13 +1913,16 @@ static PVOID PrepareWceEntryTrampoline(HWND hDlg, HANDLE hProcess,
     static const DWORD trampolineCode[] =
     {
         0xE92D4010u, // push  {r4, lr}         (SP stays 8-byte aligned)
-        0xE59F0024u, // ldr   r0, [pc, #0x24]  -> +0x30 (hInstance)
+        0xE59F4030u, // ldr   r4, [pc, #0x30]  -> +0x3C (stub WceStubInitAudioSession, may be 0)
+        0xE3540000u, // cmp   r4, #0
+        0x112FFF34u, // blxne r4               (reset stub audio session volumes before entry)
+        0xE59F0028u, // ldr   r0, [pc, #0x28]  -> +0x40 (hInstance)
         0xE3A01000u, // mov   r1, #0           (hPrevInstance = NULL)
-        0xE59F2020u, // ldr   r2, [pc, #0x20]  -> +0x34 (lpCmdLine)
+        0xE59F2024u, // ldr   r2, [pc, #0x24]  -> +0x44 (lpCmdLine)
         0xE3A03001u, // mov   r3, #1           (nCmdShow = SW_SHOWNORMAL)
-        0xE59F401Cu, // ldr   r4, [pc, #0x1C]  -> +0x38 (real entry)
+        0xE59F4020u, // ldr   r4, [pc, #0x20]  -> +0x48 (real entry)
         0xE12FFF34u, // blx   r4               (A32 or Thumb, bit0 decides)
-        0xE59F4018u, // ldr   r4, [pc, #0x18]  -> +0x3C (kernel32!ExitProcess)
+        0xE59F401Cu, // ldr   r4, [pc, #0x1C]  -> +0x4C (kernel32!ExitProcess)
         0xE3540000u, // cmp   r4, #0
         0x112FFF34u, // blxne r4               (ExitProcess(r0) terminates background threads)
         0xE8BD4010u, // pop   {r4, lr}
@@ -1794,10 +1933,11 @@ static PVOID PrepareWceEntryTrampoline(HWND hDlg, HANDLE hProcess,
     SecureZeroMemory(page, sizeof(page));
     memcpy(page, trampolineCode, sizeof(trampolineCode));
 
-    WriteU32LE(page + 0x30, (DWORD)(DWORD_PTR)remoteBase);
-    WriteU32LE(page + 0x34, (DWORD)(tramp + WCE_TRAMPOLINE_ARG_OFFSET));
-    WriteU32LE(page + 0x38, (DWORD)realEntry);
-    WriteU32LE(page + 0x3C, (DWORD)(ULONG_PTR)pExitProcess);
+    WriteU32LE(page + 0x3C, (DWORD)stubAudioInit);
+    WriteU32LE(page + 0x40, (DWORD)(DWORD_PTR)remoteBase);
+    WriteU32LE(page + 0x44, (DWORD)(tramp + WCE_TRAMPOLINE_ARG_OFFSET));
+    WriteU32LE(page + 0x48, (DWORD)realEntry);
+    WriteU32LE(page + 0x4C, (DWORD)(ULONG_PTR)pExitProcess);
 
     WCHAR args[1024] = { 0 };
     if (FilePathArgs[0])
@@ -1830,7 +1970,9 @@ static PVOID PrepareWceEntryTrampoline(HWND hDlg, HANDLE hProcess,
     Logf(hDlg, L"WinCE PE trampoline: hInstance=0x%p lpCmdLine=0x%p (base+0x%X) nCmdShow=1 realEntry=0x%p (bit0=%u, RVA=0x%X)",
         remoteBase, (void*)(tramp + WCE_TRAMPOLINE_ARG_OFFSET), WCE_TRAMPOLINE_ARG_OFFSET,
         (void*)realEntry, (unsigned)(realEntry & 1u), (unsigned)entryRVA);
-    Logf(hDlg, L"WinCE PE trampoline: code=push {r4,lr}; ldr r0,lit; mov r1,#0; ldr r2,lit; mov r3,#1; ldr r4,lit; blx r4; pop {r4,lr}; bx lr; FlushInstructionCache OK");
+    Logf(hDlg, L"WinCE PE trampoline: stubAudioInit=0x%p (%s)",
+        (void*)stubAudioInit, stubAudioInit ? L"called before entry" : L"skipped");
+    Logf(hDlg, L"WinCE PE trampoline: code=push {r4,lr}; ldr r4,lit; cmp r4,#0; blxne r4 (stub audio init); ldr r0,lit; mov r1,#0; ldr r2,lit; mov r3,#1; ldr r4,lit; blx r4; ldr r4,lit; cmp r4,#0; blxne r4 (ExitProcess); pop {r4,lr}; bx lr; FlushInstructionCache OK");
 
     return trampBase;
 }
@@ -2939,6 +3081,7 @@ int RunPortableExecutable(HWND hDlg)
     ULONG_PTR pebBase = 0;
     void* pebImageBaseField = NULL;
     ULONG_PTR stubImageBase = 0;
+    BOOL stubWasUnmapped = FALSE;
 #if !defined(Env64)
     ULONGLONG peb64ImageBase = 0;
     ULONG_PTR peb64ImageBaseField = 0;
@@ -2957,6 +3100,7 @@ int RunPortableExecutable(HWND hDlg)
         pebBase = 0;
         pebImageBaseField = NULL;
         stubImageBase = 0;
+        stubWasUnmapped = FALSE;
 #if !defined(Env64)
         peb64ImageBase = 0;
         peb64ImageBaseField = 0;
@@ -3138,6 +3282,8 @@ int RunPortableExecutable(HWND hDlg)
             Logf(hDlg, L"NtUnmapViewOfSection(0x%p) status=0x%08X (%s)",
                 (void*)stubImageBase, (unsigned)unmapStatus,
                 unmapStatus >= 0 ? L"success" : L"failure");
+            if (unmapStatus >= 0)
+                stubWasUnmapped = TRUE;
         }
 
         if (!canRelocate)
@@ -3335,8 +3481,30 @@ int RunPortableExecutable(HWND hDlg)
     PVOID wceTrampoline = NULL;
     if (wcePeImage)
     {
+        // Issue #54: resolve the stub's WceStubInitAudioSession export so
+        // the trampoline can reset the stub process's audio session volumes
+        // before the guest entry runs. Only possible while the stub image
+        // is still mapped at the base the PEB reported; when it was
+        // unmapped (or its base is unknown) the call is skipped.
+        DWORD_PTR stubAudioInit = 0;
+        if (stubImageBase && !stubWasUnmapped)
+        {
+            DWORD audioInitRva = 0;
+            if (WceFindStubExportRva(hDlg, launchStubPath, "WceStubInitAudioSession", audioInitRva) &&
+                audioInitRva)
+            {
+                stubAudioInit = (DWORD_PTR)stubImageBase + audioInitRva;
+                Logf(hDlg, L"WinCE PE trampoline: stub audio init WceStubInitAudioSession at 0x%p (stubBase=0x%p + RVA=0x%X)",
+                    (void*)stubAudioInit, (void*)stubImageBase, (unsigned)audioInitRva);
+            }
+        }
+        else
+        {
+            Logf(hDlg, L"WinCE PE trampoline: stub audio init skipped (stubImageBase=0x%p unmapped=%d)",
+                (void*)stubImageBase, stubWasUnmapped ? 1 : 0);
+        }
         wceTrampoline = PrepareWceEntryTrampoline(hDlg, process_info.hProcess,
-            remoteBase, entryRVA);
+            remoteBase, entryRVA, stubAudioInit);
         if (!wceTrampoline)
             return FinalizeRunPE(FALSE, rc, process_info.hProcess, process_info.hThread, ctx);
     }

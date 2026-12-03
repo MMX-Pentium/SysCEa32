@@ -142,7 +142,8 @@ all: $(TARGETS)
 $(OUT_DIR)/pelauncher_stub.exe: $(PELAUNCHER_STUB_DIR)/main.cpp
 	@mkdir -p $(OUT_DIR)
 	$(CXX) $(PELAUNCHER_CXXFLAGS) -mwindows -municode $< -o $@ $(LDFLAGS) \
-		-Wl,--image-base,0x10000000 -Xlinker --stack -Xlinker 0x100000,0x10000
+		-Wl,--image-base,0x10000000 -Xlinker --stack -Xlinker 0x100000,0x10000 \
+		-lole32 -luuid
 
 $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 	@mkdir -p $(PELAUNCHER_BUILD)
