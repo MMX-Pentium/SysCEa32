@@ -1,0 +1,652 @@
+{
+  "schema_version": 1,
+  "apis": {
+    "aygshell.dll!CancelSIPUp": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!ExitWindowsEx": {
+      "status": "STUB_FAILURE",
+      "issue": 47,
+      "note": "No-op compatibility stub returning failure/FALSE/empty (#47)"
+    },
+    "aygshell.dll!SHAppNotifyDone": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHChangeNotifyDeregister": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHChangeNotifyRegister": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHCloseApps": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHCreateMenuBar": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H01_Aygshell_Ordinals_And_GifResource"
+    },
+    "aygshell.dll!SHCreateMenuBarInternal": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H01_Aygshell_Ordinals_And_GifResource"
+    },
+    "aygshell.dll!SHCreateNewItem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Always returns E_NOTIMPL"
+    },
+    "aygshell.dll!SHForceBaseState": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHFullScreen": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHGetAutoRunPath": {
+      "status": "STUB_FAILURE",
+      "issue": 47,
+      "note": "No-op compatibility stub returning failure/FALSE/empty (#47)"
+    },
+    "aygshell.dll!SHGetInputContext": {
+      "status": "STUB_FAILURE",
+      "issue": 47,
+      "note": "No-op compatibility stub returning failure/FALSE/empty (#47)"
+    },
+    "aygshell.dll!SHInputDialog": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHNotificationAdd": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHNotificationGetData": {
+      "status": "STUB_FAILURE",
+      "issue": 47,
+      "note": "No-op compatibility stub returning failure/FALSE/empty (#47)"
+    },
+    "aygshell.dll!SHNotificationRemove": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHNotificationUpdate": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHRecognizeGesture": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHSetInputContext": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHSipPreference": {
+      "status": "STUB_SUCCESS",
+      "issue": 47,
+      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "commctrl.dll!CommandBar_InsertComboBox": {
+      "status": "PARTIAL",
+      "issue": 33,
+      "note": "Ignores iButton index instead of embedding control at requested toolbar position (#33)"
+    },
+    "commctrl.dll!CommandBar_InsertControl": {
+      "status": "PARTIAL",
+      "issue": 33,
+      "note": "Ignores iButton index instead of embedding control at requested toolbar position (#33)"
+    },
+    "commctrl.dll!CommandBar_InsertMenubarEx": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device"
+    },
+    "commctrl.dll!Header_Init": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitAnimateClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitCapEdit": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitDateClasses": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitLabelEditClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitProgressClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitReBarClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitSBEdit": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitStatusClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitToolbarClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitToolTipsClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitTrackBar": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitTTButton": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitTTStatic": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!InitUpDownClass": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!ListView_Init": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!Tab_Init": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "commctrl.dll!TV_Init": {
+      "status": "PARTIAL",
+      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+    },
+    "COREDLL.dll!__GetUserKData": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "StubSilent(): unconditionally returns FALSE/0 without kernel table lookup"
+    },
+    "COREDLL.dll!_except_handler4_common": {
+      "status": "STUB_FAILURE",
+      "issue": 39,
+      "note": "Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch"
+    },
+    "COREDLL.dll!_XcptFilter": {
+      "status": "STUB_FAILURE",
+      "issue": 39,
+      "note": "Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch"
+    },
+    "COREDLL.dll!CeCreateDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeCreateDatabaseEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeCreateDatabaseEx2": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeDeleteDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeDeleteDatabaseEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeDeleteRecord": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeFindFirstDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeFindFirstDatabaseEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeFindNextDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeFindNextDatabaseEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeFlushDBVol": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeGenRandom": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by I05_CeGenRandom_NoRandInterference"
+    },
+    "COREDLL.dll!CeMountDBVol": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeOidGetInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeOidGetInfoEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeOidGetInfoEx2": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeOpenDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeOpenDatabaseEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeOpenDatabaseEx2": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeReadRecordProps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeReadRecordPropsEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeSeekDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeSeekDatabaseEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeSetDatabaseInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeSetDatabaseInfoEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeSetDatabaseInfoEx2": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeUnmountDBVol": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeWriteRecordProps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CloseGestureInfoHandle": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!CloseMsgQueue": {
+      "status": "PARTIAL",
+      "issue": 11,
+      "note": "Process-local queue implementation only; cross-process IPC not supported (#11)"
+    },
+    "COREDLL.dll!CreateMsgQueue": {
+      "status": "PARTIAL",
+      "issue": 11,
+      "note": "Process-local queue implementation only; cross-process IPC not supported (#11)"
+    },
+    "COREDLL.dll!CreateWindowExW": {
+      "status": "PARTIAL",
+      "issue": 42,
+      "note": "May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42)"
+    },
+    "COREDLL.dll!CredDelete": {
+      "status": "STUB_FAILURE",
+      "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
+    },
+    "COREDLL.dll!CredFree": {
+      "status": "PARTIAL",
+      "note": "Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer"
+    },
+    "COREDLL.dll!CredRead": {
+      "status": "STUB_FAILURE",
+      "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
+    },
+    "COREDLL.dll!CredWrite": {
+      "status": "STUB_FAILURE",
+      "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
+    },
+    "COREDLL.dll!FreeLibrary": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by I03_DllCache_SameBasename_And_FreeLibrary"
+    },
+    "COREDLL.dll!GetAnimateMessageInfo": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!GetAPIAddress": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "StubSilent(): unconditionally returns FALSE/0 without kernel table lookup"
+    },
+    "COREDLL.dll!GetGestureExtraArguments": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!GetGestureInfo": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!GetGweApiSetTables": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "StubSilent(): unconditionally returns FALSE/0 without kernel table lookup"
+    },
+    "COREDLL.dll!GetHeapSnapshot": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!GetMouseMovePoints": {
+      "status": "STUB_FAILURE",
+      "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
+    },
+    "COREDLL.dll!GetMsgQueueInfo": {
+      "status": "PARTIAL",
+      "issue": 11,
+      "note": "Process-local queue implementation only; cross-process IPC not supported (#11)"
+    },
+    "COREDLL.dll!GetOpenFileNameW": {
+      "status": "PARTIAL",
+      "issue": 45,
+      "note": "Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45)"
+    },
+    "COREDLL.dll!GetSaveFileNameW": {
+      "status": "PARTIAL",
+      "issue": 45,
+      "note": "Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45)"
+    },
+    "COREDLL.dll!GetStdioPathW": {
+      "status": "PARTIAL",
+      "issue": 15,
+      "note": "GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15)"
+    },
+    "COREDLL.dll!GetTimeZoneInformation": {
+      "status": "IMPLEMENTED",
+      "note": "Time zone overrides are kept process-local without modifying host OS timezone"
+    },
+    "COREDLL.dll!GetUserDefaultLCID": {
+      "status": "IMPLEMENTED",
+      "note": "User-default LCID override is kept process-local"
+    },
+    "COREDLL.dll!GetWindowAutoGesture": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!GetWindowLongW": {
+      "status": "PARTIAL",
+      "issue": 46,
+      "note": "GWL_EXSTYLE read/write conversion is asymmetric (#46)"
+    },
+    "COREDLL.dll!lineAddProvider": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!OpenMsgQueue": {
+      "status": "PARTIAL",
+      "issue": 11,
+      "note": "Process-local queue implementation only; cross-process IPC not supported (#11)"
+    },
+    "COREDLL.dll!ReadMsgQueue": {
+      "status": "PARTIAL",
+      "issue": 11,
+      "note": "Process-local queue implementation only; cross-process IPC not supported (#11)"
+    },
+    "COREDLL.dll!RegisterDefaultGestureHandler": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!SetCleanRebootFlag": {
+      "status": "STUB_SUCCESS",
+      "note": "Logs debug trace and no-ops without rebooting host OS"
+    },
+    "COREDLL.dll!SetStdioPathW": {
+      "status": "PARTIAL",
+      "issue": 15,
+      "note": "GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15)"
+    },
+    "COREDLL.dll!SetSystemPowerState": {
+      "status": "STUB_SUCCESS",
+      "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS"
+    },
+    "COREDLL.dll!SetTimeZoneInformation": {
+      "status": "IMPLEMENTED",
+      "note": "Time zone overrides are kept process-local without modifying host OS timezone"
+    },
+    "COREDLL.dll!SetUserDefaultLCID": {
+      "status": "IMPLEMENTED",
+      "note": "User-default LCID override is kept process-local"
+    },
+    "COREDLL.dll!SetWindowAutoGesture": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!SetWindowLongW": {
+      "status": "PARTIAL",
+      "issue": 46,
+      "note": "GWL_EXSTYLE read/write conversion is asymmetric (#46)"
+    },
+    "COREDLL.dll!SHCreateShortcut": {
+      "status": "STUB_FAILURE",
+      "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
+    },
+    "COREDLL.dll!SHGetShortcutTarget": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H06_Coredll_ShortcutTarget_VFS"
+    },
+    "COREDLL.dll!THCreateSnapshot": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!type_info": {
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
+    },
+    "COREDLL.dll!VirtualCopy": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Always fails with ERROR_ACCESS_DENIED (physical memory mapping out of user-mode scope)"
+    },
+    "COREDLL.dll!waveOutClose": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by I06_WaveOut_Close_And_Pacing"
+    },
+    "COREDLL.dll!WceclInitAudioSession": {
+      "status": "IMPLEMENTED",
+      "disposition": "INTERNAL",
+      "note": "Internal audio session volume reset helper called by PELauncher"
+    },
+    "COREDLL.dll!WceclResolveReadPathW": {
+      "status": "IMPLEMENTED",
+      "disposition": "INTERNAL",
+      "note": "Internal cross-shim VFS read-path helper"
+    },
+    "COREDLL.dll!WriteMsgQueue": {
+      "status": "PARTIAL",
+      "issue": 11,
+      "note": "Process-local queue implementation only; cross-process IPC not supported (#11)"
+    },
+    "gx.dll!?GXGetDefaultKeys@@YA?AUGXKeyList@@H@Z": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H02_Gx_StructReturn_ABI"
+    },
+    "gx.dll!?GXGetDisplayProperties@@YA?AUGXDisplayProperties@@XZ": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H02_Gx_StructReturn_ABI"
+    },
+    "gx.dll!GXGetDefaultKeys": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H02_Gx_StructReturn_ABI"
+    },
+    "gx.dll!GXGetDisplayProperties": {
+      "status": "IMPLEMENTED",
+      "note": "Verified by H02_Gx_StructReturn_ABI"
+    },
+    "shcore.dll!PathIsDatabase": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Always returns FALSE because CEDB object store is unimplemented"
+    },
+    "toolhelp.dll!CloseToolhelp32Snapshot": {
+      "status": "IMPLEMENTED",
+      "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
+    },
+    "toolhelp.dll!CreateToolhelp32Snapshot": {
+      "status": "IMPLEMENTED",
+      "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
+    },
+    "toolhelp.dll!Module32First": {
+      "status": "IMPLEMENTED",
+      "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
+    },
+    "toolhelp.dll!Module32Next": {
+      "status": "IMPLEMENTED",
+      "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
+    },
+    "toolhelp.dll!Process32First": {
+      "status": "IMPLEMENTED",
+      "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
+    },
+    "toolhelp.dll!Process32Next": {
+      "status": "IMPLEMENTED",
+      "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
+    },
+    "winsock.dll!sethostname": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "winsock.dll!WsControl": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "ws2.dll!sethostname": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "ws2.dll!WSAAsyncGetAddrInfo": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "ws2.dll!WSCDeinstallProvider": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "ws2.dll!WSCInstallNameSpace": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "ws2.dll!WSCInstallProvider": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    },
+    "ws2.dll!WSCUnInstallNameSpace": {
+      "status": "STUB_FAILURE",
+      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+    }
+  }
+}
