@@ -24,6 +24,15 @@ static const GUID kIidIAudioClient =
 	{ 0x1cb9ad4c, 0xdbfa, 0x4c32, { 0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2 } };
 static const GUID kIidIAudioRenderClient =
 	{ 0xf294acfc, 0x3146, 0x4483, { 0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2 } };
+static const GUID kIidISimpleAudioVolume =
+	{ 0x87ce5498, 0x68d6, 0x44e5, { 0x92, 0x15, 0x6d, 0xa4, 0x7e, 0xf8, 0x83, 0xd8 } };
+static const GUID kIidIChannelAudioVolume =
+	{ 0x1c158861, 0xb533, 0x4b30, { 0xb1, 0xcf, 0xe8, 0x53, 0xe5, 0x1c, 0x59, 0xb8 } };
+// Event-context GUID attached to the session volume changes made by
+// WceclInitAudioSession. The value is arbitrary; it only tags the
+// origin of the change for audio session events.
+static const GUID kWceVolEventContext =
+	{ 0x3f7a1c58, 0x9d24, 0x4b6e, { 0xa5, 0x1c, 0x82, 0x6d, 0x0e, 0x47, 0x93, 0x5b } };
 static const GUID kSubTypePcm =
 	{ 0x00000001, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
 
@@ -122,6 +131,320 @@ static void WceWaveTrace(const WCHAR* format, ...)
 	vswprintf_s(msg, _countof(msg), format, ap);
 	va_end(ap);
 	::OutputDebugStringW(msg);
+}
+
+// ---------------------------------------------------------------------------
+// #54: reset this process's own default audio session volume before the
+// guest entry point runs. A previous CE app (VolumeX) can leave the
+// pelauncher_stub.exe audio session with every channel at 0, the master
+// at 0 and/or muted, and that per-session state persists across
+// launches, leaving every later app silent even though the WASAPI path
+// itself is healthy.
+//
+// The reset lives in COREDLL (not in the stub EXE): by the time the
+// entry trampoline runs, COREDLL is loaded and initialized by ntdll,
+// while the stub's own IAT/CRT never get initialized in the RunPE
+// flow. The trampoline calls the internal export WceclInitAudioSession
+// once, before the guest entry; the COM work runs on a private MTA
+// worker thread and the caller waits with a bounded timeout so a stuck
+// audio stack can never hang startup. Only this process's default
+// session is touched -- never the endpoint volume and never another
+// process's session -- and nothing re-applies the reset afterwards, so
+// a guest app remains free to change the volume while it runs.
+
+static void WceVolLogChannels(const WCHAR* roleName, const WCHAR* when,
+	IChannelAudioVolume* pChannels, UINT32 channelCount,
+	ISimpleAudioVolume* pSimple)
+{
+	float master = 0.0f;
+	BOOL mute = FALSE;
+	if (pSimple)
+	{
+		pSimple->GetMasterVolume(&master);
+		pSimple->GetMute(&mute);
+	}
+	WCHAR list[512] = {};
+	for (UINT32 i = 0; i < channelCount && i < 16; ++i)
+	{
+		float v = 0.0f;
+		HRESULT hrCh = pChannels ? pChannels->GetChannelVolume(i, &v)
+			: E_POINTER;
+		WCHAR one[40] = {};
+		if (SUCCEEDED(hrCh))
+		{
+			swprintf_s(one, _countof(one), L"%s%.3f", i ? L" " : L"",
+				(double)v);
+		}
+		else
+		{
+			// A channel whose value could not be read must not
+			// be silently shown as 0.000.
+			swprintf_s(one, _countof(one), L"%sch%u=ERR(0x%08X)",
+				i ? L" " : L"", (unsigned)i, (unsigned)hrCh);
+		}
+		wcscat_s(list, _countof(list), one);
+	}
+	WceWaveTrace(L"[WCE-VOL] role=%s %s: master=%.3f mute=%d channels=%u [%s]\n",
+		roleName, when, (double)master, mute ? 1 : 0,
+		(unsigned)channelCount, list);
+}
+
+static HRESULT WceVolResetDeviceSession(IMMDevice* pDevice, const WCHAR* roleName)
+{
+	LPWSTR deviceId = NULL;
+	pDevice->GetId(&deviceId);
+	WceWaveTrace(L"[WCE-VOL] role=%s device=%s\n", roleName,
+		deviceId ? deviceId : L"(unknown id)");
+	if (deviceId)
+		CoTaskMemFree(deviceId);
+
+	IAudioClient* pClient = NULL;
+	ISimpleAudioVolume* pSimple = NULL;
+	IChannelAudioVolume* pChannels = NULL;
+	WAVEFORMATEX* pMixFormat = NULL;
+
+	const WCHAR* step = L"Activate(IAudioClient)";
+	HRESULT hr = pDevice->Activate(kIidIAudioClient, CLSCTX_ALL, NULL,
+		reinterpret_cast<void**>(&pClient));
+	if (SUCCEEDED(hr) && pClient)
+	{
+		step = L"IAudioClient::GetMixFormat";
+		hr = pClient->GetMixFormat(&pMixFormat);
+	}
+	if (SUCCEEDED(hr) && pMixFormat)
+	{
+		// Session GUID NULL: the stream joins this process's default
+		// session, which is exactly the session whose volume state a
+		// previous guest app may have left at 0/muted. No fixed format
+		// is imposed (the endpoint mix format is used) and the stream
+		// is never started; the client only has to exist so the
+		// session is prepared and its volume interfaces are reachable.
+		step = L"IAudioClient::Initialize";
+		hr = pClient->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 0, 0,
+			pMixFormat, NULL);
+	}
+	if (pMixFormat)
+	{
+		CoTaskMemFree(pMixFormat);
+		pMixFormat = NULL;
+	}
+	if (SUCCEEDED(hr) && pClient)
+	{
+		step = L"GetService(ISimpleAudioVolume)";
+		hr = pClient->GetService(kIidISimpleAudioVolume,
+			reinterpret_cast<void**>(&pSimple));
+	}
+	if (SUCCEEDED(hr) && pClient)
+	{
+		step = L"GetService(IChannelAudioVolume)";
+		hr = pClient->GetService(kIidIChannelAudioVolume,
+			reinterpret_cast<void**>(&pChannels));
+	}
+
+	UINT32 channelCount = 0;
+	if (SUCCEEDED(hr) && pChannels)
+	{
+		step = L"IChannelAudioVolume::GetChannelCount";
+		hr = pChannels->GetChannelCount(&channelCount);
+		if (SUCCEEDED(hr) && channelCount == 0)
+		{
+			// A session reporting no channels was not really
+			// prepared; do not pretend the reset happened.
+			WceWaveTrace(L"[WCE-VOL] role=%s channelCount=0; treating as failure\n",
+				roleName);
+			hr = E_FAIL;
+		}
+	}
+
+	if (SUCCEEDED(hr) && pChannels && pSimple)
+	{
+		WceVolLogChannels(roleName, L"before", pChannels, channelCount, pSimple);
+
+		std::vector<float> allOnes(channelCount, 1.0f);
+		step = L"IChannelAudioVolume::SetAllVolumes";
+		hr = pChannels->SetAllVolumes(channelCount, allOnes.data(),
+			&kWceVolEventContext);
+		if (SUCCEEDED(hr))
+		{
+			step = L"ISimpleAudioVolume::SetMasterVolume";
+			hr = pSimple->SetMasterVolume(1.0f, &kWceVolEventContext);
+		}
+		if (SUCCEEDED(hr))
+		{
+			step = L"ISimpleAudioVolume::SetMute";
+			hr = pSimple->SetMute(FALSE, &kWceVolEventContext);
+		}
+		if (SUCCEEDED(hr))
+			WceVolLogChannels(roleName, L"after", pChannels, channelCount, pSimple);
+	}
+
+	WceWaveTrace(L"[WCE-VOL] role=%s step=%s hr=0x%08X\n",
+		roleName, step, (unsigned)hr);
+
+	// The client is released only after the new values are set: it is
+	// what keeps the prepared session alive while we work on it.
+	if (pChannels)
+		pChannels->Release();
+	if (pSimple)
+		pSimple->Release();
+	if (pClient)
+		pClient->Release();
+	return hr;
+}
+
+static HRESULT WceVolRunOnWorker()
+{
+	HRESULT hrCo = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+	if (FAILED(hrCo))
+	{
+		WceWaveTrace(L"[WCE-VOL] step=CoInitializeEx hr=0x%08X\n", (unsigned)hrCo);
+		return hrCo;
+	}
+
+	HRESULT result = E_FAIL;
+	IMMDeviceEnumerator* pEnum = NULL;
+	HRESULT hr = CoCreateInstance(kClsidMMDeviceEnumerator, NULL, CLSCTX_ALL,
+		kIidIMMDeviceEnumerator, reinterpret_cast<void**>(&pEnum));
+	if (FAILED(hr) || !pEnum)
+	{
+		WceWaveTrace(L"[WCE-VOL] step=CoCreateInstance(MMDeviceEnumerator) hr=0x%08X\n",
+			(unsigned)(FAILED(hr) ? hr : E_POINTER));
+		if (pEnum)
+			pEnum->Release();
+		CoUninitialize();
+		return FAILED(hr) ? hr : E_POINTER;
+	}
+
+	// mmsystem/winmm output resolves to the eConsole default device,
+	// so that role is mandatory. eMultimedia can resolve to a
+	// different endpoint; reset that session too when it does, and
+	// skip it when both roles name the same device.
+	IMMDevice* pConsole = NULL;
+	hr = pEnum->GetDefaultAudioEndpoint(eRender, eConsole, &pConsole);
+	if (FAILED(hr) || !pConsole)
+	{
+		WceWaveTrace(L"[WCE-VOL] step=GetDefaultAudioEndpoint(eConsole) hr=0x%08X\n",
+			(unsigned)hr);
+		result = FAILED(hr) ? hr : E_POINTER;
+	}
+	else
+	{
+		result = WceVolResetDeviceSession(pConsole, L"eConsole");
+
+		LPWSTR consoleId = NULL;
+		pConsole->GetId(&consoleId);
+
+		IMMDevice* pMultimedia = NULL;
+		HRESULT hrMm = pEnum->GetDefaultAudioEndpoint(eRender, eMultimedia,
+			&pMultimedia);
+		if (SUCCEEDED(hrMm) && pMultimedia)
+		{
+			LPWSTR mmId = NULL;
+			pMultimedia->GetId(&mmId);
+			if (consoleId && mmId && wcscmp(consoleId, mmId) == 0)
+			{
+				WceWaveTrace(L"[WCE-VOL] role=eMultimedia same device as eConsole; skipped\n");
+			}
+			else
+			{
+				// eMultimedia is best-effort only: its outcome
+				// stays in the per-role log lines and must not
+				// overwrite the overall result, which is
+				// decided by the mandatory eConsole role alone.
+				(void)WceVolResetDeviceSession(pMultimedia,
+					L"eMultimedia");
+			}
+			if (mmId)
+				CoTaskMemFree(mmId);
+			pMultimedia->Release();
+		}
+		else
+		{
+			WceWaveTrace(L"[WCE-VOL] step=GetDefaultAudioEndpoint(eMultimedia) hr=0x%08X (optional role)\n",
+				(unsigned)hrMm);
+		}
+
+		if (consoleId)
+			CoTaskMemFree(consoleId);
+		pConsole->Release();
+	}
+
+	pEnum->Release();
+	CoUninitialize();
+	return result;
+}
+
+// Result handoff through static storage: the worker writes its final
+// HRESULT here before exiting, so it stays safe even when the caller
+// has already stopped waiting after the timeout.
+static volatile LONG g_wceVolResult = static_cast<LONG>(E_PENDING);
+static CRITICAL_SECTION g_wceVolCs;
+static INIT_ONCE g_wceVolCsOnce = INIT_ONCE_STATIC_INIT;
+
+static BOOL CALLBACK WceVolInitCsOnce(PINIT_ONCE initOnce, PVOID parameter,
+	PVOID* context)
+{
+	(void)initOnce;
+	(void)parameter;
+	(void)context;
+	InitializeCriticalSection(&g_wceVolCs);
+	return TRUE;
+}
+
+static DWORD WINAPI WceVolWorkerThreadProc(LPVOID)
+{
+	HRESULT hr = WceVolRunOnWorker();
+	InterlockedExchange(&g_wceVolResult, static_cast<LONG>(hr));
+	return 0;
+}
+
+// Internal export (see Exports.def). Called once by the entry
+// trampoline in the child process, before the guest entry point runs.
+// Returns S_OK on success or the failing HRESULT; failures are logged
+// step by step as [WCE-VOL] and never block or abort startup.
+extern "C" DWORD WINAPI WceclInitAudioSession(void)
+{
+	// InitOnceExecuteOnce blocks concurrent callers until the
+	// critical section is fully initialized, so no thread can enter
+	// a half-initialized section (the previous plain flag check raced).
+	InitOnceExecuteOnce(&g_wceVolCsOnce, WceVolInitCsOnce, NULL, NULL);
+	EnterCriticalSection(&g_wceVolCs);
+
+	InterlockedExchange(&g_wceVolResult, static_cast<LONG>(E_PENDING));
+	HANDLE hThread = CreateThread(NULL, 0, WceVolWorkerThreadProc, NULL, 0, NULL);
+	DWORD ret;
+	if (!hThread)
+	{
+		DWORD gle = GetLastError();
+		WceWaveTrace(L"[WCE-VOL] step=CreateThread gle=%u\n", (unsigned)gle);
+		ret = static_cast<DWORD>(HRESULT_FROM_WIN32(gle));
+	}
+	else
+	{
+		DWORD wait = WaitForSingleObject(hThread, 5000);
+		if (wait == WAIT_OBJECT_0)
+		{
+			ret = static_cast<DWORD>(
+				static_cast<HRESULT>(InterlockedCompareExchange(
+					&g_wceVolResult, 0, 0)));
+		}
+		else
+		{
+			// Do not block startup indefinitely. The worker only
+			// writes to static storage when it eventually finishes,
+			// so abandoning the wait is safe.
+			WceWaveTrace(L"[WCE-VOL] worker did not finish within 5000ms (wait=0x%08X); continuing startup\n",
+				(unsigned)wait);
+			ret = static_cast<DWORD>(HRESULT_FROM_WIN32(WAIT_TIMEOUT));
+		}
+		CloseHandle(hThread);
+	}
+
+	WceWaveTrace(L"[WCE-VOL] reset %s: hr=0x%08X\n",
+		SUCCEEDED(static_cast<HRESULT>(ret)) ? L"succeeded" : L"FAILED",
+		(unsigned)ret);
+	LeaveCriticalSection(&g_wceVolCs);
+	return ret;
 }
 
 static void EnsureWaveCs()
