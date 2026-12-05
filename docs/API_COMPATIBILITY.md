@@ -13,15 +13,15 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 821 | 36 | 26 | 54 | 0 | 194 | 31 | 72.6% |
-| `aygshell.dll` | `aygshell.dll` | 59 | 0 | 25 | 8 | 18 | 5 | 0 | 3 | 1 | 42.4% |
-| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 46 | 27 | 3 | 2 | 0 | 1 | 0 | 58.2% |
-| `gx.dll` | `gx.dll` | 24 | 0 | 17 | 2 | 4 | 0 | 0 | 1 | 0 | 70.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 955 | 36 | 26 | 54 | 0 | 60 | 31 | 84.4% |
+| `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
+| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
+| `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 43 | 1 | 0 | 1 | 0 | 0 | 1 | 95.6% |
-| `ws2.dll` | `ws2.dll` | 79 | 0 | 64 | 1 | 0 | 6 | 0 | 8 | 0 | 81.0% |
-| `winsock.dll` | `winsock.dll` | 35 | 0 | 31 | 0 | 0 | 2 | 0 | 2 | 0 | 88.6% |
+| `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 0 | 91.1% |
+| `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 0 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1060** | **75** | **51** | **70** | **0** | **209** | **33** | **72.4%** |
+| **Total** | **8 shims** | **1465** | **2** | **1209** | **75** | **51** | **70** | **0** | **60** | **33** | **82.5%** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (51)
 
