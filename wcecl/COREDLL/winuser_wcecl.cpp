@@ -915,10 +915,18 @@ HANDLE WINAPI LoadImageW_WCECL(
 	// With LR_LOADFROMFILE, name is a WinCE file path (e.g. \Windows\foo.bmp),
 	// not a resource name: route it through the VFS so it resolves to the host
 	// file. Names that do not resolve keep the previous pass-through behavior.
-	// The IS_INTRESOURCE guard keeps a mistaken LR_LOADFROMFILE + resource-ID
-	// combination from being dereferenced as a path string.
-	if ((fuLoad & LR_LOADFROMFILE) != 0 && name != NULL && !IS_INTRESOURCE(name))
+	if ((fuLoad & LR_LOADFROMFILE) != 0)
 	{
+		if (name == NULL || IS_INTRESOURCE(name))
+		{
+			// A NULL or resource-ID "name" can never be a file path, and
+			// forwarding it to the host LoadImageW makes it dereference the
+			// ID as a path string (confirmed on device: MAKEINTRESOURCEW(101)
+			// with LR_LOADFROMFILE crashed with 0xC0000005). Fail the call
+			// instead of forwarding an invalid pointer.
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return NULL;
+		}
 		VfsResult resolved = WceVfsResolve(name, VfsIntent::Lookup);
 		if (resolved.win32Error == ERROR_SUCCESS && !resolved.isSynthetic && !resolved.hostPath.empty())
 		{
