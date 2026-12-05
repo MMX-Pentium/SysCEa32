@@ -2866,9 +2866,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
     },
     "COREDLL.dll!GetWindowLongW": {
-      "status": "PARTIAL",
-      "issue": 46,
-      "note": "GWL_EXSTYLE read/write conversion is asymmetric (#46)"
+      "status": "IMPLEMENTED",
+      "note": "Restores WinCE-specific GWL_EXSTYLE bits tracked per-window via WCECL.CeExStyleBits property and pending creation state (#46). Verified on real device by pr63_coredll_test (P63_04_GWL_EXSTYLE_Roundtrip, P63_05_GWL_EXSTYLE_ClearInCreate_And_Dialog)."
     },
     "COREDLL.dll!GetWindowOrgEx": {
       "status": "IMPLEMENTED",
@@ -3483,8 +3482,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!LoadImageW": {
-      "status": "PARTIAL",
-      "note": "LoadImageW_WCECL forwards name unchanged to desktop LoadImageW (line 796) even when fuLoad includes LR_LOADFROMFILE, so a WinCE path like \\Windows\\foo.bmp is never run through the WCECL VFS path translation."
+      "status": "IMPLEMENTED",
+      "note": "Resolves WinCE VFS paths via WceclResolveReadPathW when LR_LOADFROMFILE is set and rejects NULL/IS_INTRESOURCE file names with ERROR_INVALID_PARAMETER. Verified on real device by pr63_coredll_test (P63_02_LoadImageW_VFS, P63_06_LoadImageW_IntResourceGuard)."
     },
     "COREDLL.dll!LoadLibraryExW": {
       "status": "IMPLEMENTED",
@@ -4186,9 +4185,8 @@
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!SetWindowLongW": {
-      "status": "PARTIAL",
-      "issue": 46,
-      "note": "GWL_EXSTYLE read/write conversion is asymmetric (#46)"
+      "status": "IMPLEMENTED",
+      "note": "Strips WinCE-specific GWL_EXSTYLE bits for desktop Win32 while persisting them per-window via WCECL.CeExStyleBits property on success (#46). Verified on real device by pr63_coredll_test (P63_04_GWL_EXSTYLE_Roundtrip, P63_05_GWL_EXSTYLE_ClearInCreate_And_Dialog)."
     },
     "COREDLL.dll!SetWindowPos": {
       "status": "IMPLEMENTED",
@@ -4615,8 +4613,8 @@
       "note": "terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214)."
     },
     "COREDLL.dll!THCreateSnapshot": {
-      "status": "STUB_FAILURE",
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Masks WinCE-specific snapshot flags, delegates to CreateToolhelp32Snapshot (returning NULL on failure), and returns a handle consumable by toolhelp.dll enumeration APIs. Verified on real device by pr63_coredll_test (P63_03_THCreateSnapshot)."
     },
     "COREDLL.dll!TlsCall": {
       "status": "IMPLEMENTED",
@@ -4895,8 +4893,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!wcstok": {
-      "status": "PARTIAL",
-      "note": "Direct .def forward to UCRT's 3-argument wcstok, but WinCE exports the 2-argument (no context) signature, so the forwarded call reads an undefined third argument and cannot match WinCE tokenization."
+      "status": "IMPLEMENTED",
+      "note": "WinCE 2-argument wcstok_wcecl using thread_local context via wcstok_s (handles NULL delimiters without fastfail). Verified on real device by pr63_coredll_test (P63_01_wcstok)."
     },
     "COREDLL.dll!wcstol": {
       "status": "IMPLEMENTED",
