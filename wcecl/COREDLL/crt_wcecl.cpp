@@ -41,7 +41,14 @@ wchar_t* wcstok_wcecl(wchar_t* s, const wchar_t* d)
     // (the previous direct .def forward made it read an undefined third
     // argument), so keep the context in thread-local storage and forward to
     // wcstok_s, matching WinCE tokenization semantics.
+    // Guard the inputs UCRT would reject through its invalid-parameter
+    // handler (which terminates the process): a NULL delimiter, and a
+    // continuation call (s == NULL) before any tokenization has started.
+    if (!d)
+        return nullptr;
     static thread_local wchar_t* ctx = nullptr;
+    if (!s && !ctx)
+        return nullptr;
     return wcstok_s(s, d, &ctx);
 }
 size_t wcscspn_wcecl(const wchar_t* s, const wchar_t* r) { return wcscspn(s, r); }

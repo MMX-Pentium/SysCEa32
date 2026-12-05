@@ -190,6 +190,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
+    "aygshell.dll!SHMessageBox": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G02_MessageBoxes"
+    },
     "aygshell.dll!SHNavigateBack": {
       "status": "STUB_SUCCESS",
       "note": "SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation."
@@ -219,6 +223,10 @@
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
     },
+    "aygshell.dll!SHSendBackToFocusWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
     "aygshell.dll!SHSetAppKeyWndAssoc": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
@@ -240,6 +248,10 @@
       "status": "STUB_SUCCESS",
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHTrackPopupMenu": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G03_PopupMenus"
     },
     "aygshell.dll!StrStrI": {
       "status": "IMPLEMENTED",
@@ -535,6 +547,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
+    "commctrl.dll!PropertySheetW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G04_PropertySheet"
+    },
     "commctrl.dll!SHGetSysColor": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
@@ -562,6 +578,10 @@
     "COREDLL.dll!??2@YAPAXIABUnothrow_t@std@@@Z": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CppOperators"
+    },
+    "COREDLL.dll!?nothrow@std@@3Unothrow_t@1@B": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
     },
     "COREDLL.dll!__addd": {
       "status": "IMPLEMENTED",
@@ -819,6 +839,10 @@
       "issue": 39,
       "note": "Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch"
     },
+    "COREDLL.dll!_fcloseall": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B06_Process_Isolated_CRT_Power"
+    },
     "COREDLL.dll!_fcvt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -835,9 +859,21 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!_fpreset": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
+    },
     "COREDLL.dll!_gcvt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
+    },
+    "COREDLL.dll!_getstdfilex": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
+    },
+    "COREDLL.dll!_HUGE": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
     },
     "COREDLL.dll!_hypot": {
       "status": "IMPLEMENTED",
@@ -1076,6 +1112,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
     },
+    "COREDLL.dll!BringWindowToTop": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
     "COREDLL.dll!CacheSync": {
       "status": "PARTIAL",
       "note": "CacheSync_WCECL (lines 558-562) discards flags and always calls FlushInstructionCache for the whole current process, so flag-specific cache semantics are not implemented."
@@ -1173,6 +1213,10 @@
     "COREDLL.dll!CeGetFileNotificationInfo": {
       "status": "STUB_FAILURE",
       "note": "CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706)."
+    },
+    "COREDLL.dll!CeGetRandomSeed": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
     },
     "COREDLL.dll!CeGetThreadPriority": {
       "status": "PARTIAL",
@@ -1346,6 +1390,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
     },
+    "COREDLL.dll!CheckRadioButton": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
     "COREDLL.dll!ChildWindowFromPoint": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
@@ -1357,6 +1405,14 @@
     "COREDLL.dll!ClientToScreen": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
+    },
+    "COREDLL.dll!ClipCursor": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
+    },
+    "COREDLL.dll!CloseClipboard": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
     },
     "COREDLL.dll!CloseGestureInfoHandle": {
       "status": "STUB_FAILURE",
@@ -1430,6 +1486,10 @@
     "COREDLL.dll!CreateCursor": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!CreateDCW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!CreateDialogIndirectParamW": {
       "status": "PARTIAL",
@@ -1507,6 +1567,10 @@
     "COREDLL.dll!CreatePopupMenu": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
+    },
+    "COREDLL.dll!CreateProcessW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B06_Process_Isolated_CRT_Power"
     },
     "COREDLL.dll!CreateRectRgn": {
       "status": "IMPLEMENTED",
@@ -1633,6 +1697,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G06_CryptoKeys"
     },
+    "COREDLL.dll!CryptProtectData": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B08_Crypto_Roundtrip"
+    },
     "COREDLL.dll!CryptReleaseContext": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
@@ -1649,9 +1717,17 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G07_CryptoProvidersSign"
     },
+    "COREDLL.dll!CryptUnprotectData": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B08_Crypto_Roundtrip"
+    },
     "COREDLL.dll!CryptVerifySignatureW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G07_CryptoProvidersSign"
+    },
+    "COREDLL.dll!DefDlgProcW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
     "COREDLL.dll!DeferWindowPos": {
       "status": "IMPLEMENTED",
@@ -1716,6 +1792,18 @@
     "COREDLL.dll!DestroyWindow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages, G11_COMMCTRL_Controls)"
+    },
+    "COREDLL.dll!DeviceIoControl": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B10_Device_ReadOnly"
+    },
+    "COREDLL.dll!DialogBoxIndirectParamW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!DisableThreadLibraryCalls": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B05_Thread_And_DLL"
     },
     "COREDLL.dll!DispatchMessageW": {
       "status": "IMPLEMENTED",
@@ -1801,6 +1889,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G07_ImageList_Operations"
     },
+    "COREDLL.dll!DrawMenuBar": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
     "COREDLL.dll!DrawTextW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
@@ -1881,6 +1973,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
     },
+    "COREDLL.dll!EndDialog": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
     "COREDLL.dll!EndPaint": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
@@ -1893,9 +1989,17 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
+    "COREDLL.dll!EnumClipboardFormats": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
     "COREDLL.dll!EnumDisplayMonitors": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!EnumDisplaySettings": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!EnumFontFamiliesW": {
       "status": "IMPLEMENTED",
@@ -1940,6 +2044,10 @@
     "COREDLL.dll!ExtEscape": {
       "status": "PARTIAL",
       "note": "ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85)."
+    },
+    "COREDLL.dll!ExtractIconExW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
     },
     "COREDLL.dll!ExtractResource": {
       "status": "IMPLEMENTED",
@@ -2155,6 +2263,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
     },
+    "COREDLL.dll!GetAsyncKeyState": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
+    },
     "COREDLL.dll!GetBkColor": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing, api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
@@ -2175,6 +2287,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!GetCharABCWidthsI": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
     "COREDLL.dll!GetClassInfoW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
@@ -2191,9 +2307,21 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)"
     },
+    "COREDLL.dll!GetClipboardData": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
+    "COREDLL.dll!GetClipboardDataAlloc": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
     "COREDLL.dll!GetClipboardFormatNameW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!GetClipboardOwner": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
     },
     "COREDLL.dll!GetClipBox": {
       "status": "IMPLEMENTED",
@@ -2231,6 +2359,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
     },
+    "COREDLL.dll!GetCursor": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
+    },
     "COREDLL.dll!GetCursorPos": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
@@ -2266,6 +2398,22 @@
     "COREDLL.dll!GetDiskFreeSpaceExW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G03_FilesMapping"
+    },
+    "COREDLL.dll!GetDlgCtrlID": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!GetDlgItem": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!GetDlgItemInt": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!GetDlgItemTextW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
     "COREDLL.dll!GetDoubleClickTime": {
       "status": "IMPLEMENTED",
@@ -2311,6 +2459,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!GetFontData": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
+    "COREDLL.dll!GetForegroundWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
     "COREDLL.dll!GetGestureExtraArguments": {
       "status": "STUB_FAILURE",
       "note": "StubSilent(): unconditionally returns FALSE/0"
@@ -2348,6 +2504,10 @@
     "COREDLL.dll!GetKeyboardType": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!GetKeyState": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
     "COREDLL.dll!GetLastError": {
       "status": "IMPLEMENTED",
@@ -2393,6 +2553,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion"
     },
+    "COREDLL.dll!GetMonitorInfoW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
     "COREDLL.dll!GetMouseMovePoints": {
       "status": "STUB_FAILURE",
       "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
@@ -2410,6 +2574,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!GetNextDlgGroupItem": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!GetNextDlgTabItem": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
     "COREDLL.dll!GetNumberFormatW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
@@ -2426,10 +2598,18 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
+    "COREDLL.dll!GetOpenClipboardWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
     "COREDLL.dll!GetOpenFileNameW": {
       "status": "PARTIAL",
       "issue": 45,
       "note": "Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45)"
+    },
+    "COREDLL.dll!GetOutlineTextMetricsW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!GetOwnerProcess": {
       "status": "STUB_SUCCESS",
@@ -2446,6 +2626,10 @@
     "COREDLL.dll!GetPixel": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
+    },
+    "COREDLL.dll!GetPriorityClipboardFormat": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
     },
     "COREDLL.dll!GetProcAddressA": {
       "status": "IMPLEMENTED",
@@ -2557,6 +2741,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)"
     },
+    "COREDLL.dll!GetSystemPaletteEntries": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
     "COREDLL.dll!GetSystemPowerStatusEx": {
       "status": "PARTIAL",
       "note": "GetSystemPowerStatusEx ignores fUpdate and fabricates backup-battery fields as high/100 percent instead of querying them (phaseh_core_wcecl.cpp:407-446)."
@@ -2596,6 +2784,10 @@
     "COREDLL.dll!GetTextMetricsW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
+    },
+    "COREDLL.dll!GetThreadContext": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B05_Thread_And_DLL"
     },
     "COREDLL.dll!GetThreadPriority": {
       "status": "IMPLEMENTED",
@@ -2637,6 +2829,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
+    "COREDLL.dll!GetUserNameExW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
+    },
     "COREDLL.dll!GetVersionExW": {
       "status": "PARTIAL",
       "note": "Direct .def forward to kernel32's GetVersionExW returns the host Windows version and platform ID 2 instead of WinCE's platform ID 3 and CE version/build fields."
@@ -2648,6 +2844,10 @@
     "COREDLL.dll!GetViewportOrgEx": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
+    },
+    "COREDLL.dll!getwchar": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B06_Process_Isolated_CRT_Power"
     },
     "COREDLL.dll!GetWindow": {
       "status": "IMPLEMENTED",
@@ -2666,9 +2866,9 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
     },
     "COREDLL.dll!GetWindowLongW": {
-      "status": "IMPLEMENTED",
+      "status": "PARTIAL",
       "issue": 46,
-      "note": "GWL_EXSTYLE conversion is symmetric (#46): CeWsExToWin strips the WinCE-only bits on write and they are stored per-window as a property, then merged back on read so the value round-trips."
+      "note": "GWL_EXSTYLE read/write conversion is asymmetric (#46)"
     },
     "COREDLL.dll!GetWindowOrgEx": {
       "status": "IMPLEMENTED",
@@ -2878,6 +3078,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
     },
+    "COREDLL.dll!ImmAssociateContextEx": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I02_Context_Locks"
+    },
+    "COREDLL.dll!ImmConfigureIMEW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
     "COREDLL.dll!ImmCreateContext": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
@@ -2894,13 +3102,73 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
     },
+    "COREDLL.dll!ImmDisableIME": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I08_Disable_Worker"
+    },
+    "COREDLL.dll!ImmEnumRegisterWordW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I07_Word_Registration"
+    },
+    "COREDLL.dll!ImmEscapeW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
+    "COREDLL.dll!ImmGenerateMessage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
+    "COREDLL.dll!ImmGetCandidateListCountW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I05_Composition_Lists"
+    },
+    "COREDLL.dll!ImmGetCandidateListW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I05_Composition_Lists"
+    },
+    "COREDLL.dll!ImmGetCandidateWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
+    "COREDLL.dll!ImmGetCompositionFontW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
     "COREDLL.dll!ImmGetCompositionStringW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
     },
+    "COREDLL.dll!ImmGetCompositionWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
     "COREDLL.dll!ImmGetContext": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
+    },
+    "COREDLL.dll!ImmGetConversionListW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I05_Composition_Lists"
+    },
+    "COREDLL.dll!ImmGetConversionStatus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I04_Conversion_Open"
+    },
+    "COREDLL.dll!ImmGetDefaultIMEWnd": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I01_Capabilities"
+    },
+    "COREDLL.dll!ImmGetDescriptionW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I01_Capabilities"
+    },
+    "COREDLL.dll!ImmGetGuideLineW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I05_Composition_Lists"
+    },
+    "COREDLL.dll!ImmGetHotKey": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I01_Capabilities"
     },
     "COREDLL.dll!ImmGetIMCCLockCount": {
       "status": "IMPLEMENTED",
@@ -2910,29 +3178,125 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
     },
+    "COREDLL.dll!ImmGetIMCLockCount": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I02_Context_Locks"
+    },
+    "COREDLL.dll!ImmGetIMEFileNameW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I01_Capabilities"
+    },
+    "COREDLL.dll!ImmGetImeMenuItemsW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
+    "COREDLL.dll!ImmGetOpenStatus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I04_Conversion_Open"
+    },
+    "COREDLL.dll!ImmGetProperty": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I01_Capabilities"
+    },
+    "COREDLL.dll!ImmGetRegisterWordStyleW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I07_Word_Registration"
+    },
+    "COREDLL.dll!ImmGetStatusWindowPos": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
+    "COREDLL.dll!ImmGetVirtualKey": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
+    "COREDLL.dll!ImmIsIME": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I01_Capabilities"
+    },
+    "COREDLL.dll!ImmIsUIMessageW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
+    "COREDLL.dll!ImmLockIMC": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I02_Context_Locks"
+    },
     "COREDLL.dll!ImmLockIMCC": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
+    },
+    "COREDLL.dll!ImmNotifyIME": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
+    "COREDLL.dll!ImmRegisterWordW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I07_Word_Registration"
     },
     "COREDLL.dll!ImmReleaseContext": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
     },
+    "COREDLL.dll!ImmRequestMessageW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
     "COREDLL.dll!ImmReSizeIMCC": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
+    },
+    "COREDLL.dll!ImmSetCandidateWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
+    "COREDLL.dll!ImmSetCompositionFontW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
+    "COREDLL.dll!ImmSetCompositionStringW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I05_Composition_Lists"
+    },
+    "COREDLL.dll!ImmSetCompositionWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
+    "COREDLL.dll!ImmSetConversionStatus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I04_Conversion_Open"
     },
     "COREDLL.dll!ImmSetHotKey": {
       "status": "STUB_FAILURE",
       "note": "ImmSetHotKey_WCECL casts all four arguments to void and unconditionally returns FALSE without registering any hotkey (imm_wcecl.cpp:38-45)."
     },
+    "COREDLL.dll!ImmSetOpenStatus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I04_Conversion_Open"
+    },
+    "COREDLL.dll!ImmSetStatusWindowPos": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I03_Window_State"
+    },
+    "COREDLL.dll!ImmSimulateHotKey": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
+    },
     "COREDLL.dll!ImmSIPanelState": {
       "status": "STUB_FAILURE",
       "note": "ImmSIPanelState is a stub that discards dwCmd and pValue and unconditionally returns FALSE (imm_wcecl.cpp:31-36)."
     },
+    "COREDLL.dll!ImmUnlockIMC": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I02_Context_Locks"
+    },
     "COREDLL.dll!ImmUnlockIMCC": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G08_IMM_Safe_Context_Memory"
+    },
+    "COREDLL.dll!ImmUnregisterWordW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_c_ime_test/I07_Word_Registration"
     },
     "COREDLL.dll!InflateRect": {
       "status": "IMPLEMENTED",
@@ -3010,6 +3374,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!IsClipboardFormatAvailable": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
     "COREDLL.dll!IsDBCSLeadByte": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
@@ -3017,6 +3385,10 @@
     "COREDLL.dll!IsDBCSLeadByteEx": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!IsDialogMessageW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
     "COREDLL.dll!IsProcessDying": {
       "status": "STUB_SUCCESS",
@@ -3057,6 +3429,10 @@
     "COREDLL.dll!KernelIoControl": {
       "status": "PARTIAL",
       "note": "KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194)."
+    },
+    "COREDLL.dll!keybd_event": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
     "COREDLL.dll!KillTimer": {
       "status": "IMPLEMENTED",
@@ -3107,8 +3483,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!LoadImageW": {
-      "status": "IMPLEMENTED",
-      "note": "LoadImageW_WCECL routes LR_LOADFROMFILE names through WceclResolveReadPathW (VFS) before calling the host LoadImageW; unresolvable names keep the pass-through behavior."
+      "status": "PARTIAL",
+      "note": "LoadImageW_WCECL forwards name unchanged to desktop LoadImageW (line 796) even when fuLoad includes LR_LOADFROMFILE, so a WinCE path like \\Windows\\foo.bmp is never run through the WCECL VFS path translation."
     },
     "COREDLL.dll!LoadLibraryExW": {
       "status": "IMPLEMENTED",
@@ -3174,6 +3550,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
     },
+    "COREDLL.dll!MapDialogRect": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
     "COREDLL.dll!MapViewOfFile": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G03_FilesMapping"
@@ -3226,6 +3606,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
     },
+    "COREDLL.dll!MessageBoxW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G02_MessageBoxes"
+    },
     "COREDLL.dll!mixerOpen": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
@@ -3245,6 +3629,10 @@
     "COREDLL.dll!MonitorFromWindow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!mouse_event": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
     "COREDLL.dll!MoveFileW": {
       "status": "IMPLEMENTED",
@@ -3278,6 +3666,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CppOperators"
     },
+    "COREDLL.dll!NKDbgPrintfW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B03_Debug_Returns"
+    },
     "COREDLL.dll!OffsetRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
@@ -3285,6 +3677,10 @@
     "COREDLL.dll!OffsetRgn": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
+    },
+    "COREDLL.dll!OpenClipboard": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
     },
     "COREDLL.dll!OpenEventW": {
       "status": "IMPLEMENTED",
@@ -3299,6 +3695,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G02_ProcessSync"
     },
+    "COREDLL.dll!OutputDebugStringW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B03_Debug_Returns"
+    },
     "COREDLL.dll!PatBlt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
@@ -3306,6 +3706,14 @@
     "COREDLL.dll!PeekMessageW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)"
+    },
+    "COREDLL.dll!PlayEnhMetaFile": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
+    "COREDLL.dll!PlaySoundW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/PlaySound"
     },
     "COREDLL.dll!Polygon": {
       "status": "IMPLEMENTED",
@@ -3347,6 +3755,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
     },
+    "COREDLL.dll!putwchar": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B06_Process_Isolated_CRT_Power"
+    },
     "COREDLL.dll!qsort": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
@@ -3366,6 +3778,10 @@
     "COREDLL.dll!rand": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTNumbers"
+    },
+    "COREDLL.dll!Random": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
     },
     "COREDLL.dll!RasDial": {
       "status": "PARTIAL",
@@ -3452,6 +3868,10 @@
       "status": "STUB_FAILURE",
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
+    "COREDLL.dll!RegisterHotKey": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
     "COREDLL.dll!RegisterWindowMessageW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
@@ -3471,6 +3891,10 @@
     "COREDLL.dll!RegSetValueExW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+    },
+    "COREDLL.dll!ReleaseCapture": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!ReleaseDC": {
       "status": "IMPLEMENTED",
@@ -3499,6 +3923,10 @@
     "COREDLL.dll!RestoreDC": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing, api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
+    },
+    "COREDLL.dll!ResumeThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B05_Thread_And_DLL"
     },
     "COREDLL.dll!RoundRect": {
       "status": "IMPLEMENTED",
@@ -3532,6 +3960,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!SendDlgItemMessageW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
     "COREDLL.dll!SendMessageTimeout": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
@@ -3543,6 +3975,10 @@
     "COREDLL.dll!SendNotifyMessageW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
+    },
+    "COREDLL.dll!SetActiveWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!SetAssociatedMenu": {
       "status": "IMPLEMENTED",
@@ -3564,6 +4000,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!SetCapture": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
     "COREDLL.dll!SetCaretPos": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/OffscreenGDI"
@@ -3575,6 +4015,14 @@
     "COREDLL.dll!SetCleanRebootFlag": {
       "status": "STUB_SUCCESS",
       "note": "Logs debug trace and no-ops without rebooting host OS"
+    },
+    "COREDLL.dll!SetCursor": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
+    },
+    "COREDLL.dll!SetCursorPos": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
     "COREDLL.dll!SetDaylightTime": {
       "status": "STUB_SUCCESS",
@@ -3592,6 +4040,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/OffscreenGDI"
     },
+    "COREDLL.dll!SetDlgItemInt": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!SetDlgItemTextW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
     "COREDLL.dll!SetEndOfFile": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime"
@@ -3607,6 +4063,14 @@
     "COREDLL.dll!SetFileTime": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G03_FilesMapping"
+    },
+    "COREDLL.dll!SetFocus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
+    "COREDLL.dll!SetForegroundWindow": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!setjmp": {
       "status": "IMPLEMENTED",
@@ -3627,6 +4091,10 @@
     "COREDLL.dll!SetMenuItemInfoW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
+    },
+    "COREDLL.dll!SetParent": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!SetPixel": {
       "status": "IMPLEMENTED",
@@ -3673,6 +4141,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/OffscreenGDI"
     },
+    "COREDLL.dll!SetSystemMemoryDivision": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B04_Memory_Division"
+    },
     "COREDLL.dll!SetSystemPowerState": {
       "status": "STUB_SUCCESS",
       "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS"
@@ -3684,6 +4156,10 @@
     "COREDLL.dll!SetTextColor": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing, api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
+    },
+    "COREDLL.dll!SetThreadContext": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B05_Thread_And_DLL"
     },
     "COREDLL.dll!SetThreadPriority": {
       "status": "IMPLEMENTED",
@@ -3710,9 +4186,9 @@
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!SetWindowLongW": {
-      "status": "IMPLEMENTED",
+      "status": "PARTIAL",
       "issue": 46,
-      "note": "GWL_EXSTYLE conversion is symmetric (#46): CeWsExToWin strips the WinCE-only bits on write and they are stored per-window as a property, then merged back on read so the value round-trips."
+      "note": "GWL_EXSTYLE read/write conversion is asymmetric (#46)"
     },
     "COREDLL.dll!SetWindowPos": {
       "status": "IMPLEMENTED",
@@ -3738,9 +4214,17 @@
       "status": "STUB_FAILURE",
       "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
     },
+    "COREDLL.dll!Shell_NotifyIcon": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G08_TrayIcon"
+    },
     "COREDLL.dll!ShellExecuteEx": {
       "status": "PARTIAL",
       "note": "ShellExecuteEx_WCECL passes a local copy to ::ShellExecuteExW but copies back only hInstApp and hProcess (lines 54-57), discarding other output fields such as hkeyClass."
+    },
+    "COREDLL.dll!SHGetFileInfo": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
     },
     "COREDLL.dll!SHGetShortcutTarget": {
       "status": "IMPLEMENTED",
@@ -3754,9 +4238,17 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G09_Shell_File_Images"
     },
+    "COREDLL.dll!SHLoadIndirectString": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
+    },
     "COREDLL.dll!ShowCaret": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!ShowCursor": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
     "COREDLL.dll!ShowWindow": {
       "status": "IMPLEMENTED",
@@ -3785,6 +4277,10 @@
     "COREDLL.dll!SleepTillTick": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!sndPlaySoundW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/SndPlaySound"
     },
     "COREDLL.dll!sprintf": {
       "status": "IMPLEMENTED",
@@ -4082,6 +4578,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!SuspendThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B05_Thread_And_DLL"
+    },
     "COREDLL.dll!swprintf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
@@ -4089,6 +4589,10 @@
     "COREDLL.dll!swscanf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
+    },
+    "COREDLL.dll!SystemIdleTimerReset": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B06_Process_Isolated_CRT_Power"
     },
     "COREDLL.dll!SystemParametersInfoW": {
       "status": "IMPLEMENTED",
@@ -4111,8 +4615,8 @@
       "note": "terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214)."
     },
     "COREDLL.dll!THCreateSnapshot": {
-      "status": "IMPLEMENTED",
-      "note": "THCreateSnapshot_WCECL masks WinCE-only flag bits (TH32CS_GETALLMODS) and forwards to the host CreateToolhelp32Snapshot, translating INVALID_HANDLE_VALUE to the WinCE NULL failure convention; the handle is consumed by the toolhelp shim enumeration functions."
+      "status": "STUB_FAILURE",
+      "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!TlsCall": {
       "status": "IMPLEMENTED",
@@ -4141,6 +4645,10 @@
     "COREDLL.dll!towupper": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
+    },
+    "COREDLL.dll!TrackPopupMenuEx": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G03_PopupMenus"
     },
     "COREDLL.dll!TranslateAcceleratorW": {
       "status": "IMPLEMENTED",
@@ -4185,6 +4693,10 @@
     "COREDLL.dll!UnregisterClassW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)"
+    },
+    "COREDLL.dll!UnregisterHotKey": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!UpdateWindow": {
       "status": "IMPLEMENTED",
@@ -4276,9 +4788,45 @@
       "status": "PARTIAL",
       "note": "waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963)."
     },
+    "COREDLL.dll!waveOutGetPosition": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutGetVolume": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
     "COREDLL.dll!waveOutOpen": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!waveOutPause": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutPrepareHeader": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutReset": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutRestart": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutSetVolume": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutUnprepareHeader": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutWrite": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
     },
     "COREDLL.dll!WceclInitAudioSession": {
       "status": "IMPLEMENTED",
@@ -4347,8 +4895,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!wcstok": {
-      "status": "IMPLEMENTED",
-      "note": "wcstok_wcecl wraps wcstok_s with a thread-local context, matching the WinCE 2-argument signature (previously a direct .def forward to UCRT's 3-argument wcstok read an undefined third argument)."
+      "status": "PARTIAL",
+      "note": "Direct .def forward to UCRT's 3-argument wcstok, but WinCE exports the 2-argument (no context) signature, so the forwarded call reads an undefined third argument and cannot match WinCE tokenization."
     },
     "COREDLL.dll!wcstol": {
       "status": "IMPLEMENTED",
@@ -4386,6 +4934,10 @@
     "COREDLL.dll!WriteProcessMemory": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G02_ProcessSync"
+    },
+    "COREDLL.dll!wscanf": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B06_Process_Isolated_CRT_Power"
     },
     "COREDLL.dll!wsprintfW": {
       "status": "IMPLEMENTED",
@@ -4466,6 +5018,10 @@
     "gx.dll!GXGetDisplayProperties": {
       "status": "IMPLEMENTED",
       "note": "Verified by H02_Gx_StructReturn_ABI"
+    },
+    "gx.dll!GXIsDisplayDRAMBuffer": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B13_GX_ReadOnly"
     },
     "gx.dll!GXOpenDisplay": {
       "status": "PARTIAL",
@@ -4741,6 +5297,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Winsock_TCP"
     },
+    "winsock.dll!EnumProtocolsW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B11_Winsock_Explicit_Modules"
+    },
+    "winsock.dll!gethostbyaddr": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B11_Winsock_Explicit_Modules"
+    },
     "winsock.dll!gethostbyname": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Winsock_TCP"
@@ -4881,6 +5445,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/WS2_LocalServices"
     },
+    "ws2.dll!gethostbyaddr": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B11_Winsock_Explicit_Modules"
+    },
     "ws2.dll!gethostbyname": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/WS2_LocalServices"
@@ -4928,6 +5496,14 @@
     "ws2.dll!htons": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G13_WS2_And_Winsock)"
+    },
+    "ws2.dll!in6addr_any": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
+    },
+    "ws2.dll!in6addr_loopback": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
     },
     "ws2.dll!inet_addr": {
       "status": "IMPLEMENTED",
@@ -5065,6 +5641,22 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/WS2_TCP"
     },
+    "ws2.dll!WSAJoinLeaf": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B12_Winsock_Local_Lookup_Errors"
+    },
+    "ws2.dll!WSALookupServiceBeginW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B12_Winsock_Local_Lookup_Errors"
+    },
+    "ws2.dll!WSALookupServiceEnd": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B12_Winsock_Local_Lookup_Errors"
+    },
+    "ws2.dll!WSALookupServiceNextW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B12_Winsock_Local_Lookup_Errors"
+    },
     "ws2.dll!WSANtohl": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/WS2_LocalServices"
@@ -5100,6 +5692,10 @@
     "ws2.dll!WSASetLastError": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G13_WS2_And_Winsock)"
+    },
+    "ws2.dll!WSASetServiceW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_b_core_ws_test/B12_Winsock_Local_Lookup_Errors"
     },
     "ws2.dll!WSASocketW": {
       "status": "IMPLEMENTED",

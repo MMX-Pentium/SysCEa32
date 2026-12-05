@@ -379,11 +379,17 @@ DWORD WINAPI GetProcessIndexFromID(HANDLE hProc)
 
 HANDLE WINAPI THCreateSnapshot_WCECL(DWORD dwFlags, DWORD th32ProcessID)
 {
-	// Same contract and flag semantics as toolhelp.dll's
-	// CreateToolhelp32Snapshot: strip the WinCE-only TH32CS_GETALLMODS bit
-	// (and any other non-desktop bits) and take a host snapshot. The returned
-	// handle is a plain host Toolhelp32 handle, so the enumeration functions
-	// in the toolhelp shim consume it unchanged.
+	// Premise: real WinCE THCreateSnapshot returns a THSNAP* structure
+	// buffer, but this implementation deliberately returns a host kernel
+	// HANDLE from CreateToolhelp32Snapshot instead, because WCECL's
+	// toolhelp.dll shim enumeration functions (Process32First etc.) are
+	// built to consume host Toolhelp32 handles. The two are only ever used
+	// together inside the guest, so the representation difference is not
+	// observable to it (other than the CE failure convention, NULL, which
+	// is preserved below).
+	// Same flag semantics as toolhelp.dll's CreateToolhelp32Snapshot: strip
+	// the WinCE-only TH32CS_GETALLMODS bit (and any other non-desktop bits)
+	// and take a host snapshot.
 	DWORD hostFlags = dwFlags & (TH32CS_SNAPHEAPLIST | TH32CS_SNAPPROCESS | TH32CS_SNAPTHREAD | TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32);
 	HANDLE hSnapshot = ::CreateToolhelp32Snapshot(hostFlags, th32ProcessID);
 	// WinCE returns NULL on failure; the desktop API returns
