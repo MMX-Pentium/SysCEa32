@@ -152,6 +152,35 @@ Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COR
 | `WCECL_DLL_CACHE_ROOT` | 永続キャッシュのルートディレクトリを上書き |
 | `WCECL_DLL_CACHE_DIR` / `WCECL_DLL_STORE_DIR` | ランチャーから子プロセスへステージング済みディレクトリ／ストアパスを伝播 |
 
+### 4.4 デバイス情報エミュレーション設定（Issue #57 / [wce_device_config.cpp](../wcecl/COREDLL/wce_device_config.cpp)）
+`SystemParametersInfoW` の WinCE 固有デバイス識別文字列（`257`/`258`/`260`/`262`）および Idle Timeout（`251`〜`256`）は、環境変数および `wcecl.ini` によりプロセス単位・アプリ単位で柔軟に上書きできます（レジストリ設定は不使用）。
+
+- **設定優先順位（キー単位フォールバック）**:
+  1. ランタイム更新値（同一プロセス内で `SPI_SET*IDLETIMEOUT` に `uiParam > 0` が渡された場合）
+  2. 環境変数（`WCECL_PLATFORM_TYPE`, `WCECL_OEM_INFO`, `WCECL_PLATFORM_NAME`, `WCECL_PLATFORM_MANUFACTURER`, `WCECL_PLATFORM_TYPE_BUFFER_UNIT`, `WCECL_BATTERY_IDLE_TIMEOUT`, `WCECL_EXTERNAL_IDLE_TIMEOUT`, `WCECL_WAKEUP_IDLE_TIMEOUT`）
+  3. 明示 INI（`WCECL_CONFIG`）→ 4. アプリ側 INI（`<targetExeDir>\wcecl.ini`）→ 5. ランチャー側 INI（`<launcherDir>\wcecl.ini`）→ 6. VFS ルート INI（`<WCECL_ROOT>\wcecl.ini`）（各 INI 内は `[App:<TargetExeName>]` → `[Device]` の順で解決）
+  7. 組み込み既定値（`"PocketPC"`, `"WCECL-ARMNT"`, `"WindowsCE"`, `"WCECL"`, `PlatformTypeBufferUnit=Bytes`, Idle Timeout `0/0/0`）
+- **バッファ単位と容量不足**: 既定では全 4 文字列で `uiParam` をバイト単位として扱い、容量不足時はバッファを書換えず `FALSE`（`ERROR_INSUFFICIENT_BUFFER`、`pvParam == NULL` は `ERROR_INVALID_PARAMETER`）を返します。`SPI_GETPLATFORMTYPE` に文字数（`_countof`）を渡すアプリには `PlatformTypeBufferUnit=Chars` をオプトイン指定できます。
+- **Idle Timeout 仕様**: 実際のサスペンドは伴わないプロセスローカルな設定値エミュレーションであり、`SPI_SET*(0)` は WinCE 仕様に従い無視、`fWinIni`（`SPIF_UPDATEINIFILE` / `SPIF_SENDCHANGE`）も無視してホスト電源設定や INI ファイルを変更しません。
+- **ローダーロック安全性 & 制約**: `wce_device_config` は `InitWcePathsOnce()`・`GetModuleFileNameW()`・`GetModuleHandleW()`・`SHGetSpecialFolderPathW()` を一切呼ばず、`pelauncher` が渡す環境変数＋`kernel32` ファイル API のみで初期化します（UTF-8 BOM 有無・UTF-16LE・最大 64 KiB 上限、同名別ディレクトリの EXE を区別する場合はアプリ側 `wcecl.ini` を使用）。
+
+```ini
+[Device]
+PlatformType=PocketPC
+OemInfo=WCECL-ARMNT
+PlatformName=WindowsCE
+PlatformManufacturer=WCECL
+PlatformTypeBufferUnit=Bytes
+BatteryIdleTimeout=0
+ExternalIdleTimeout=0
+WakeupIdleTimeout=0
+
+[App:MyApp.exe]
+PlatformType=H/PC
+PlatformTypeBufferUnit=Chars
+BatteryIdleTimeout=300
+```
+
 ---
 
 ## 5. ビルドと静的・実機検証パイプライン
@@ -166,7 +195,7 @@ Desktop Windows (`C:\Windows\SysArm32\`) にも `SHCore.dll` が存在し、`COR
 1. **EAT アライメント監査**: `llvm-readobj --coff-exports dist/*.dll` で全コードエクスポートの RVA `bit0 == 0`（`odd_bit0 == 0`）を検証し、Thumb-2 エントリの誤露出をゼロに保ちます。
 2. **シム独立性監査**: `llvm-readobj --coff-imports dist/wceshc.dll` / `dist/aygshell.dll` で Desktop `SHCore.dll` や `ole32.dll` の静的混入がないことを確認します。
 3. **静的 PE インポート検証**: [scripts/check_wce_imports.py](../scripts/check_wce_imports.py) を用いて WinCE EXE/DLL のヘッダ・`.pdata`・空 IAT・不足エクスポートを事前に検出します。
-4. **実機検証ハーネス**: ARMv4 (`0x01C0`, `Subsystem=9`) としてコンパイルされた検証用テスト群（Phase A〜H、累計 85 テストケース）を Windows 11 on ARM (SysArm32) 実機で実行し回帰を防止しています。
+4. **実機検証ハーネス**: ARMv4 (`0x01C0`, `Subsystem=9`) としてコンパイルされた検証用テスト群（Phase A〜H、累計 85 テストケース、および Issue #57 のデバイス設定・Idle Timeout・ローダーロック検証スイート `issue57_device_cfg_test` 8/8 ケース）を Windows 11 on ARM (SysArm32) 実機で実行し回帰を防止しています。
 
 ---
 

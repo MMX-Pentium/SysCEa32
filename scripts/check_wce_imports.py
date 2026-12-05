@@ -18,6 +18,19 @@ import struct
 import sys
 from dataclasses import dataclass, field
 
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from wce_compat import (  # noqa: E402
+    SHIM_BY_WINCE_LOWER,
+    SHIM_SPECS,
+    ResolvedApi,
+    build_lookup_index,
+    load_catalog,
+    read_pe_exports_and_veneers,
+)
+
 
 IMAGE_DIRECTORY_ENTRY_EXPORT = 0
 IMAGE_DIRECTORY_ENTRY_IMPORT = 1
@@ -304,12 +317,36 @@ def format_directory(pe: PEImage, index: int) -> str:
     return f"RVA=0x{rva:08X} Size=0x{size:08X}"
 
 
+def load_shim_exports(shim_dir: str) -> dict[str, tuple[set[str], dict[int, str], str]]:
+    """Load EAT names/ordinals for every WCECL shim DLL found in shim_dir via wce_compat."""
+    out: dict[str, tuple[set[str], dict[int, str], str]] = {}
+    for spec in SHIM_SPECS:
+        dll_path = os.path.join(shim_dir, spec.shim_dll)
+        if os.path.isfile(dll_path):
+            by_name, by_ord = read_pe_exports_and_veneers(dll_path)
+            names = set(by_name.keys())
+            ords = {ord_num: (pe_exp.name or "") for ord_num, pe_exp in by_ord.items()}
+            out[spec.wince_dll] = (names, ords, spec.shim_dll)
+    return out
+
+
+def _format_status_flag(entry: ResolvedApi) -> str:
+    parts = [entry.status]
+    if entry.disposition == "DEFERRED":
+        parts.append("DEFERRED")
+    if entry.issue is not None:
+        parts.append(f"#{entry.issue}")
+    return f"{entry.key} ({', '.join(parts)})"
+
+
 def check_target(
     pe: PEImage,
     coredll_names: set[str],
     coredll_ordinals: dict[int, str],
     stats: dict | None = None,
     quiet: bool = False,
+    shim_exports: dict[str, tuple[set[str], dict[int, str], str]] | None = None,
+    status_index: dict[str, tuple[dict[str, ResolvedApi], dict[int, ResolvedApi]]] | None = None,
 ) -> bool:
     if not quiet:
         print(f"== {pe.path} ==")
@@ -413,7 +450,57 @@ def check_target(
                 print("  result: OK (all COREDLL imports resolved)")
         print()
 
-    return not missing_ordinals and not missing_names
+    shim_missing: list[str] = []
+    shim_risks: list[str] = []
+    if shim_exports or status_index:
+        for desc in descriptors:
+            spec = SHIM_BY_WINCE_LOWER.get(desc.dll.lower())
+            if spec is None:
+                continue
+            names, ords, shim_dll_name = (set(), {}, spec.shim_dll)
+            has_eat = False
+            if shim_exports and spec.wince_dll in shim_exports:
+                names, ords, shim_dll_name = shim_exports[spec.wince_dll]
+                has_eat = True
+            man_names, man_ords = (status_index or {}).get(spec.wince_dll, ({}, {}))
+            for sym in desc.symbols:
+                label = f"@{sym.ordinal}" if sym.ordinal is not None else (sym.name or "?")
+                resolved = True
+                if has_eat:
+                    if sym.ordinal is not None:
+                        resolved = sym.ordinal in ords
+                    elif sym.name is not None:
+                        resolved = sym.name in names
+                if not resolved:
+                    msg = f"{desc.dll} -> {shim_dll_name}: missing {label}"
+                    shim_missing.append(msg)
+                    if stats is not None:
+                        key = f"{spec.wince_dll}!{label}"
+                        stats["shim_missing"][key] = stats["shim_missing"].get(key, 0) + 1
+                    continue
+
+                entry = None
+                if sym.ordinal is not None:
+                    entry = man_ords.get(sym.ordinal)
+                elif sym.name is not None:
+                    entry = man_names.get(sym.name)
+                if entry and (
+                    entry.status in ("STUB_FAILURE", "STUB_SUCCESS", "PARTIAL")
+                    or entry.disposition == "DEFERRED"
+                ):
+                    flag = _format_status_flag(entry)
+                    shim_risks.append(flag)
+                    if stats is not None:
+                        stats["shim_risks"][flag] = stats["shim_risks"].get(flag, 0) + 1
+
+        if not quiet and (shim_missing or shim_risks):
+            for msg in sorted(set(shim_missing)):
+                print(f"  shim missing: {msg}")
+            for flag in sorted(set(shim_risks)):
+                print(f"  api status: {flag}")
+            print()
+
+    return not missing_ordinals and not missing_names and not shim_missing
 
 
 def expand_targets(raw_targets: list[str]) -> list[str]:
@@ -439,6 +526,14 @@ def main() -> int:
         help="COREDLL.dll used for the export cross-check (default: COREDLL.dll)",
     )
     parser.add_argument(
+        "--shim-dir",
+        help="Directory containing all 8 built WCECL shim DLLs (enables multi-shim EAT & shcore->wceshc checks)",
+    )
+    parser.add_argument(
+        "--status",
+        help="Path to compatibility/api_status.json to flag imported stubs/partial/deferred APIs",
+    )
+    parser.add_argument(
         "--summary",
         action="store_true",
         help="Print aggregated missing COREDLL ordinals and external DLL counts across all targets",
@@ -453,7 +548,22 @@ def main() -> int:
     if args.quiet:
         args.summary = True
 
+    shim_exports = load_shim_exports(args.shim_dir) if args.shim_dir else None
+    status_index = None
+    if args.status:
+        repo_root = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
+        catalog, status_errors = load_catalog(repo_root, args.status)
+        if status_errors:
+            for err in status_errors:
+                print(f"error: {err}", file=sys.stderr)
+            return 2
+        status_index = build_lookup_index(catalog)
+
     coredll_path = args.coredll
+    if args.shim_dir and args.coredll == "COREDLL.dll":
+        cand_coredll = os.path.join(args.shim_dir, "COREDLL.dll")
+        if os.path.exists(cand_coredll):
+            coredll_path = cand_coredll
     if not os.path.exists(coredll_path):
         sibling = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", coredll_path)
         if os.path.exists(sibling):
@@ -478,6 +588,8 @@ def main() -> int:
         "missing_name": {},
         "ext_dlls": {},
         "ext_syms": {},
+        "shim_missing": {},
+        "shim_risks": {},
     }
 
     all_ok = True
@@ -490,7 +602,15 @@ def main() -> int:
             all_ok = False
             continue
         try:
-            if not check_target(pe, coredll_names, coredll_ordinals, stats=stats, quiet=args.quiet):
+            if not check_target(
+                pe,
+                coredll_names,
+                coredll_ordinals,
+                stats=stats,
+                quiet=args.quiet,
+                shim_exports=shim_exports,
+                status_index=status_index,
+            ):
                 all_ok = False
         except (PEError, struct.error) as exc:
             if not args.quiet:
@@ -509,6 +629,14 @@ def main() -> int:
             print("Missing COREDLL names (count of PEs):")
             for name, cnt in sorted(stats["missing_name"].items(), key=lambda kv: (-kv[1], kv[0])):
                 print(f"  {name}: {cnt} PE(s)")
+        if stats["shim_missing"]:
+            print("Missing WCECL shim imports across all shims (count of PEs):")
+            for sym, cnt in sorted(stats["shim_missing"].items(), key=lambda kv: (-kv[1], kv[0])):
+                print(f"  {sym}: {cnt} PE(s)")
+        if stats["shim_risks"]:
+            print("Imported WCECL APIs marked STUB / PARTIAL / DEFERRED (count of PEs):")
+            for flag, cnt in sorted(stats["shim_risks"].items(), key=lambda kv: (-kv[1], kv[0])):
+                print(f"  {flag}: {cnt} PE(s)")
         if stats["ext_dlls"]:
             print("External (non-COREDLL) DLL dependencies:")
             for dll, cnt in sorted(stats["ext_dlls"].items(), key=lambda kv: (-kv[1], kv[0])):

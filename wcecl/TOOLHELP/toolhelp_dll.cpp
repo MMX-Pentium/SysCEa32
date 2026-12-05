@@ -319,7 +319,21 @@ BOOL WINAPI Toolhelp32ReadProcessMemory_WCE(
     SIZE_T cbRead,
     SIZE_T* lpNumberOfBytesRead)
 {
-    return ::Toolhelp32ReadProcessMemory(th32ProcessID, lpBaseAddress, lpBuffer, cbRead, lpNumberOfBytesRead);
+    if (th32ProcessID == 0 || th32ProcessID == ::GetCurrentProcessId())
+    {
+        return ::ReadProcessMemory(
+            ::GetCurrentProcess(),
+            lpBaseAddress,
+            lpBuffer,
+            cbRead,
+            lpNumberOfBytesRead);
+    }
+    return ::Toolhelp32ReadProcessMemory(
+        th32ProcessID,
+        lpBaseAddress,
+        lpBuffer,
+        cbRead,
+        lpNumberOfBytesRead);
 }
 
 } // extern "C"

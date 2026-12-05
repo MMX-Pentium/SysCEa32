@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Audit WCECL API status catalog, built DLL EAT/A32 veneers, stub candidates, and docs/API_COMPATIBILITY.md.
+
+Usage:
+    python3 scripts/api_audit.py [--dist dist] [--stub-candidates] [--write-report | --check-report]
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import os
+import re
+import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from wce_compat import (  # noqa: E402
+    A32_VENEER_WORDS,
+    SHIM_SPECS,
+    VALID_STATUSES,
+    ResolvedApi,
+    ShimSpec,
+    load_catalog,
+    read_pe_exports_and_veneers,
+)
+
+
+def audit_built_dll(entries: list[ResolvedApi], dll_path: str, spec: ShimSpec) -> list[str]:
+    errors: list[str] = []
+    if not os.path.isfile(dll_path):
+        return [f"{spec.wince_dll}: built DLL not found: {dll_path}"]
+
+    try:
+        by_name, _ = read_pe_exports_and_veneers(dll_path)
+    except (OSError, ValueError) as exc:
+        return [f"{spec.wince_dll}: failed parsing {dll_path}: {exc}"]
+
+    expected_names: set[str] = set()
+    for entry in entries:
+        if entry.status == "MISSING" or not entry.name:
+            continue
+        expected_names.add(entry.name)
+        pe_exp = by_name.get(entry.name)
+        if pe_exp is None:
+            errors.append(f"{entry.key}: missing from built EAT of {spec.shim_dll}")
+            continue
+        if entry.ordinal_mode == "FIXED" and pe_exp.ordinal != entry.ordinal:
+            errors.append(f"{entry.key}: EAT ordinal={pe_exp.ordinal}, expected @{entry.ordinal}")
+        if entry.kind == "FUNCTION":
+            if pe_exp.rva & 1:
+                errors.append(f"{entry.key}: code export RVA=0x{pe_exp.rva:X} has odd bit0 (missing A32 veneer)")
+            elif not pe_exp.is_forwarder:
+                if (
+                    pe_exp.first_words is None
+                    or pe_exp.first_words[:2] != A32_VENEER_WORDS
+                    or pe_exp.first_words[2] == 0
+                ):
+                    errors.append(f"{entry.key}: RVA=0x{pe_exp.rva:X} does not start with valid 12-byte A32 veneer")
+
+    extra_names = sorted(set(by_name.keys()) - expected_names)
+    if extra_names:
+        errors.append(f"{spec.wince_dll}: built {spec.shim_dll} has extra exports not in {spec.def_file}: {extra_names[:10]}")
+    return errors
+
+
+def find_stub_candidates(entries: list[ResolvedApi], repo_root: str, spec: ShimSpec) -> list[str]:
+    warnings: list[str] = []
+    abs_dir = os.path.join(repo_root, spec.src_dir)
+    stub_syms: set[str] = set()
+    for cpp_path in sorted(glob.glob(os.path.join(abs_dir, "*.cpp"))):
+        with open(cpp_path, "r", encoding="utf-8", errors="replace") as f:
+            raw = f.read()
+        text = re.sub(r"//[^\n]*|/\*.*?\*/", "", raw, flags=re.DOTALL)
+        for m in re.finditer(
+            r"^\s*(?:StubSilent|Stub)(?:Ex)?\s*\([^,)]*,\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)"
+            r"|^\s*(?:StubSilent|Stub)\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)",
+            text,
+            re.MULTILINE,
+        ):
+            sym = m.group(1) or m.group(2)
+            if sym:
+                stub_syms.add(sym)
+        for m in re.finditer(
+            r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}()]*\)\s*(?:const\s+|noexcept\s*)*\{([^{}]{0,320})\}",
+            text,
+        ):
+            fn, body = m.group(1), m.group(2)
+            if any(
+                marker in body
+                for marker in (
+                    "ERROR_CALL_NOT_IMPLEMENTED",
+                    "E_NOTIMPL",
+                    "WSAEOPNOTSUPP",
+                    "return FALSE; /* stub",
+                    "no-op",
+                )
+            ):
+                stub_syms.add(fn)
+
+    for entry in entries:
+        if entry.symbol in stub_syms and entry.status in ("UNKNOWN", "IMPLEMENTED"):
+            warnings.append(
+                f"WARN {entry.key} (symbol={entry.symbol}) looks like a stub in {spec.src_dir} but status={entry.status}"
+            )
+    return warnings
+
+
+def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
+    totals: dict[str, int] = {st: 0 for st in VALID_STATUSES}
+    totals.update({"wince_total": 0, "internal": 0, "deferred": 0, "out_of_scope": 0})
+    notable: dict[str, list[ResolvedApi]] = {
+        "STUB_SUCCESS": [],
+        "STUB_FAILURE": [],
+        "PARTIAL": [],
+        "DEFERRED": [],
+    }
+    rows: list[tuple[ShimSpec, dict[str, int]]] = []
+
+    for spec in SHIM_SPECS:
+        row: dict[str, int] = {st: 0 for st in VALID_STATUSES}
+        row.update({"wince_total": 0, "internal": 0, "deferred": 0, "out_of_scope": 0})
+        for entry in catalog[spec.wince_dll]:
+            if entry.disposition == "INTERNAL":
+                row["internal"] += 1
+                totals["internal"] += 1
+                continue
+            row["wince_total"] += 1
+            totals["wince_total"] += 1
+            row[entry.status] += 1
+            totals[entry.status] += 1
+            if entry.disposition == "DEFERRED":
+                row["deferred"] += 1
+                totals["deferred"] += 1
+                notable["DEFERRED"].append(entry)
+            elif entry.disposition == "OUT_OF_SCOPE":
+                row["out_of_scope"] += 1
+                totals["out_of_scope"] += 1
+            if entry.disposition != "DEFERRED" and entry.status in ("STUB_SUCCESS", "STUB_FAILURE", "PARTIAL"):
+                notable[entry.status].append(entry)
+        rows.append((spec, row))
+
+    def fmt_pct(impl_cnt: int, wince_cnt: int, oos_cnt: int) -> str:
+        denom = wince_cnt - oos_cnt
+        return f"{(100.0 * impl_cnt / denom):.1f}%" if denom > 0 else "N/A"
+
+    lines = [
+        "<!-- Auto-generated by scripts/api_audit.py from wcecl/*/*.def and compatibility/api_status.json. Do not edit manually. -->",
+        "",
+        "# WCECL API Compatibility Report",
+        "",
+        "## Coverage Model & Caveats",
+        "",
+        "- **Source of truth**: Full export definitions come from `wcecl/*/*.def`; only reviewed/non-default classifications live in [`compatibility/api_status.json`](../compatibility/api_status.json) (unlisted exports default to `UNKNOWN`).",
+        "- **Denominator (`WinCE Exports`)**: All `.def` exports excluding `disposition = INTERNAL` helpers (`WceclResolveReadPathW`, `WceclInitAudioSession`).",
+        "- **Implementation coverage (`Impl %`)**: Only exports explicitly marked `IMPLEMENTED` count toward `Impl %`; `UNKNOWN`, `PARTIAL`, `STUB_SUCCESS`, and `STUB_FAILURE` never inflate coverage.",
+        "- **Out-of-band runtime subsystems**: A32 VEH (`KDataStruct` / `.pdata` SEH / `MRC p15`), RunPE, VFS, and the persistent DLL cache are documented in [`docs/architecture.md`](architecture.md).",
+        "",
+        "## Summary by Shim DLL",
+        "",
+        "| WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for spec, r in rows:
+        pct = fmt_pct(r["IMPLEMENTED"], r["wince_total"], r["out_of_scope"])
+        lines.append(
+            f"| `{spec.wince_dll}` | `{spec.shim_dll}` | {r['wince_total']} | {r['internal']} | "
+            f"{r['IMPLEMENTED']} | {r['PARTIAL']} | {r['STUB_SUCCESS']} | {r['STUB_FAILURE']} | "
+            f"{r['MISSING']} | {r['UNKNOWN']} | {r['deferred']} | {pct} |"
+        )
+    tot_pct = fmt_pct(totals["IMPLEMENTED"], totals["wince_total"], totals["out_of_scope"])
+    lines.append(
+        f"| **Total** | **8 shims** | **{totals['wince_total']}** | **{totals['internal']}** | "
+        f"**{totals['IMPLEMENTED']}** | **{totals['PARTIAL']}** | **{totals['STUB_SUCCESS']}** | "
+        f"**{totals['STUB_FAILURE']}** | **{totals['MISSING']}** | **{totals['UNKNOWN']}** | **{totals['deferred']}** | **{tot_pct}** |"
+    )
+
+    sections = (
+        ("Active Silent-Success Stubs (`STUB_SUCCESS`)", "STUB_SUCCESS"),
+        ("Active Failure Stubs (`STUB_FAILURE`)", "STUB_FAILURE"),
+        ("Partial / Issue-Tracked APIs (`PARTIAL`)", "PARTIAL"),
+        ("Deferred Roadmap APIs (`DEFERRED`)", "DEFERRED"),
+    )
+    for title, sec_key in sections:
+        items = sorted(notable[sec_key], key=lambda e: e.key.lower())
+        lines.extend(["", f"## {title} ({len(items)})", ""])
+        if not items:
+            lines.append("_None currently recorded._")
+            continue
+        lines.append("| API | Ordinal | Status | Issue | Note |")
+        lines.append("|---|---|---|---|---|")
+        for e in items:
+            ord_str = f"@{e.ordinal}" if e.ordinal is not None else "AUTO"
+            iss_str = f"#{e.issue}" if e.issue is not None else "-"
+            note_str = e.note or "-"
+            lines.append(f"| `{e.key}` | `{ord_str}` | `{e.status}` | {iss_str} | {note_str} |")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Audit WCECL API catalog, built DLL EAT/veneers, stubs, and report.")
+    parser.add_argument("--repo-root", default=os.path.normpath(os.path.join(SCRIPT_DIR, "..")))
+    parser.add_argument("--status", help="Path to api_status.json (default: compatibility/api_status.json)")
+    parser.add_argument("--dist", help="Optional dist directory containing built ARMNT DLLs")
+    parser.add_argument("--stub-candidates", action="store_true", help="Warn on obvious source stubs still marked UNKNOWN or IMPLEMENTED")
+    parser.add_argument("--report-out", default="docs/API_COMPATIBILITY.md", help="Report path (default: docs/API_COMPATIBILITY.md)")
+    parser.add_argument("--write-report", action="store_true", help="Regenerate Markdown compatibility report")
+    parser.add_argument("--check-report", action="store_true", help="Fail if Markdown compatibility report is missing or stale")
+    args = parser.parse_args()
+
+    catalog, errors = load_catalog(args.repo_root, args.status)
+    dist_dir = os.path.join(args.repo_root, args.dist) if args.dist and not os.path.isabs(args.dist) else args.dist
+    report_path = os.path.join(args.repo_root, args.report_out) if not os.path.isabs(args.report_out) else args.report_out
+
+    warnings: list[str] = []
+    if dist_dir:
+        for spec in SHIM_SPECS:
+            errors.extend(audit_built_dll(catalog[spec.wince_dll], os.path.join(dist_dir, spec.shim_dll), spec))
+
+    if args.stub_candidates:
+        for spec in SHIM_SPECS:
+            warnings.extend(find_stub_candidates(catalog[spec.wince_dll], args.repo_root, spec))
+
+    if args.write_report or args.check_report:
+        rendered = render_report(catalog)
+        if args.write_report and not errors:
+            with open(report_path, "w", encoding="utf-8") as f:
+                f.write(rendered)
+            print(f"Generated {os.path.relpath(report_path, args.repo_root)}")
+        if args.check_report:
+            if not os.path.isfile(report_path):
+                errors.append(f"missing generated report: {args.report_out}")
+            else:
+                with open(report_path, "r", encoding="utf-8") as f:
+                    if f.read() != rendered:
+                        errors.append(f"{args.report_out} is out of date; run: python3 scripts/api_audit.py --write-report")
+
+    total = sum(len(v) for v in catalog.values())
+    annotated = sum(1 for entries in catalog.values() for e in entries if e.status != "UNKNOWN" or e.disposition != "ACTIVE")
+
+    for w in warnings:
+        print(w)
+    for err in errors:
+        print(f"ERROR {err}", file=sys.stderr)
+
+    print(
+        f"API audit summary: shims={len(SHIM_SPECS)} total={total} annotated={annotated} "
+        f"warnings={len(warnings)} errors={len(errors)}"
+        + (f" dist={dist_dir}" if dist_dir else "")
+    )
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
