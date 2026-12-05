@@ -34,6 +34,16 @@ char* _strrev_wcecl(char* s) { return _strrev(s); }
 char* _strlwr_wcecl(char* s) { return _strlwr(s); }
 char* _strupr_wcecl(char* s) { return _strupr(s); }
 wchar_t* _wcsrev_wcecl(wchar_t* s) { return _wcsrev(s); }
+wchar_t* wcstok_wcecl(wchar_t* s, const wchar_t* d)
+{
+    // WinCE exports the 2-argument wcstok whose continuation context is kept
+    // internally per thread. Desktop UCRT only provides the 3-argument form
+    // (the previous direct .def forward made it read an undefined third
+    // argument), so keep the context in thread-local storage and forward to
+    // wcstok_s, matching WinCE tokenization semantics.
+    static thread_local wchar_t* ctx = nullptr;
+    return wcstok_s(s, d, &ctx);
+}
 size_t wcscspn_wcecl(const wchar_t* s, const wchar_t* r) { return wcscspn(s, r); }
 size_t wcsspn_wcecl(const wchar_t* s, const wchar_t* a) { return wcsspn(s, a); }
 int tolower_wcecl(int c) { return tolower(c); }

@@ -4,6 +4,7 @@
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <io.h>
+#include <tlhelp32.h>
 
 // Functions
 HANDLE GetOwnerProcess_WCECL()
@@ -376,6 +377,20 @@ DWORD WINAPI GetProcessIndexFromID(HANDLE hProc)
 	return 0;
 }
 
+HANDLE WINAPI THCreateSnapshot_WCECL(DWORD dwFlags, DWORD th32ProcessID)
+{
+	// Same contract and flag semantics as toolhelp.dll's
+	// CreateToolhelp32Snapshot: strip the WinCE-only TH32CS_GETALLMODS bit
+	// (and any other non-desktop bits) and take a host snapshot. The returned
+	// handle is a plain host Toolhelp32 handle, so the enumeration functions
+	// in the toolhelp shim consume it unchanged.
+	DWORD hostFlags = dwFlags & (TH32CS_SNAPHEAPLIST | TH32CS_SNAPPROCESS | TH32CS_SNAPTHREAD | TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32);
+	HANDLE hSnapshot = ::CreateToolhelp32Snapshot(hostFlags, th32ProcessID);
+	// WinCE returns NULL on failure; the desktop API returns
+	// INVALID_HANDLE_VALUE, so translate it to the WinCE convention.
+	return (hSnapshot == INVALID_HANDLE_VALUE) ? NULL : hSnapshot;
+}
+
 // Silent compatibility stubs for WinCE-only gesture/internal APIs (no popup dialogs)
 StubSilent(RegisterDefaultGestureHandler_WCECL);
 StubSilent(CloseGestureInfoHandle_WCECL);
@@ -388,7 +403,6 @@ StubSilent(RegisterDefaultGestureHandler);
 StubSilent(GetAnimateMessageInfo);
 StubSilent(GetWindowAutoGesture);
 StubSilent(SetWindowAutoGesture);
-StubSilent(THCreateSnapshot);
 StubSilent(GetHeapSnapshot);
 StubSilent(__GetUserKData);
 StubSilent(GetAPIAddress);

@@ -234,8 +234,44 @@ VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 #endif
 }
 
+// WinCE-only extended-style bits that CeWsExToWin strips before the value
+// reaches a host window. They have no desktop counterpart, so they are kept
+// on the window itself as a property (which dies with the window, so no
+// stale state can leak into a recycled HWND) and merged back by
+// GetWindowLongW_WCECL. This makes GWL_EXSTYLE round-trip like on WinCE
+// instead of losing the CE bits on every write (#46).
+#define WCE_CE_EXSTYLE_BITS \
+	(WINCE_WS_EX_CAPTIONOKBTN | WINCE_WS_EX_NODRAG | WINCE_WS_EX_ABOVESTARTUP | \
+	 WINCE_WS_EX_INK | WINCE_WS_EX_NOANIMATION)
+static const WCHAR kCeExStyleProp[] = L"WCECL.CeExStyleBits";
+
+static void WceStoreCeExStyleBits(HWND hwnd, DWORD dwExStyle)
+{
+	DWORD bits = dwExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
+	if (bits != 0)
+	{
+		SetPropW(hwnd, kCeExStyleProp, reinterpret_cast<HANDLE>(static_cast<uintptr_t>(bits)));
+	}
+	else
+	{
+		RemovePropW(hwnd, kCeExStyleProp);
+	}
+}
+
+static DWORD WceGetCeExStyleBits(HWND hwnd)
+{
+	return static_cast<DWORD>(reinterpret_cast<uintptr_t>(GetPropW(hwnd, kCeExStyleProp)));
+}
+
 VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 {
+	// Record the creation-time CE bits, unless the app already stored newer
+	// ones via SetWindowLongW during WM_CREATE/WM_NCCREATE: the app's latest
+	// intent wins over the creation-time value.
+	if (GetPropW(hwnd, kCeExStyleProp) == NULL)
+	{
+		WceStoreCeExStyleBits(hwnd, dwExStyle);
+	}
 	if (dwExStyle & WINCE_WS_EX_CAPTIONOKBTN)
 	{
 		CreateWindowCaptionOKButton(hInstance, hwnd);
@@ -819,6 +855,11 @@ HWND WINAPI GetDlgItem_WCECL(
 	return result;
 }
 
+// Internal VFS helper implemented in wce_vfs.cpp (also exported for the other
+// shim DLLs): resolves a WinCE path to the host path for reading. Returns the
+// resolved path length, or 0 when the path cannot be resolved.
+extern "C" DWORD WINAPI WceclResolveReadPathW(LPCWSTR wcePath, LPWSTR outBuf, DWORD outChars);
+
 HANDLE WINAPI LoadImageW_WCECL(
 	HINSTANCE hInstance,
 	LPCWSTR name,
@@ -827,6 +868,17 @@ HANDLE WINAPI LoadImageW_WCECL(
 	int cy,
 	UINT fuLoad)
 {
+	// With LR_LOADFROMFILE, name is a WinCE file path (e.g. \Windows\foo.bmp),
+	// not a resource name: route it through the VFS so it resolves to the host
+	// file. Names that do not resolve keep the previous pass-through behavior.
+	if ((fuLoad & LR_LOADFROMFILE) != 0 && name != NULL)
+	{
+		WCHAR resolved[1024];
+		if (WceclResolveReadPathW(name, resolved, ARRAYSIZE(resolved)) > 0)
+		{
+			return LoadImageW(hInstance, resolved, type, cx, cy, fuLoad);
+		}
+	}
 	auto result = LoadImageW(hInstance, name, type, cx, cy, fuLoad);
 	return result;
 }
@@ -1060,7 +1112,21 @@ LONG WINAPI SetWindowLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
 	}
 	if (nIndex == GWL_EXSTYLE)
 	{
-		return SetWindowLongW(hWnd, nIndex, static_cast<LONG>(CeWsExToWin(static_cast<DWORD>(dwNewLong))));
+		// Capture the previously stored WinCE-only bits first: the return
+		// value must be the previous extended style as the app sees it.
+		DWORD prevCeBits = WceGetCeExStyleBits(hWnd);
+		SetLastError(ERROR_SUCCESS);
+		LONG prev = SetWindowLongW(hWnd, nIndex, static_cast<LONG>(CeWsExToWin(static_cast<DWORD>(dwNewLong))));
+		if (prev == 0 && GetLastError() != ERROR_SUCCESS)
+		{
+			// The host rejected the change; keep the stored bits consistent
+			// with the (unchanged) host value.
+			return prev;
+		}
+		// Keep the stripped WinCE-only bits on the window so a later
+		// GetWindowLongW(GWL_EXSTYLE) returns the value the app set (#46).
+		WceStoreCeExStyleBits(hWnd, static_cast<DWORD>(dwNewLong));
+		return prev | static_cast<LONG>(prevCeBits);
 	}
 	return SetWindowLongW(hWnd, nIndex, dwNewLong);
 }
@@ -1152,7 +1218,14 @@ HWND WINAPI GetWindow_WCECL(HWND hWnd, UINT uCmd)
 
 LONG WINAPI GetWindowLongW_WCECL(HWND hWnd, int nIndex)
 {
-	return GetWindowLongW(hWnd, nIndex);
+	LONG result = GetWindowLongW(hWnd, nIndex);
+	if (nIndex == GWL_EXSTYLE)
+	{
+		// Merge back the WinCE-only bits that were stripped when the style
+		// was written, so GWL_EXSTYLE round-trips like on WinCE (#46).
+		result |= static_cast<LONG>(WceGetCeExStyleBits(hWnd));
+	}
+	return result;
 }
 
 int WINAPI GetWindowTextLengthW_WCECL(HWND hWnd)
