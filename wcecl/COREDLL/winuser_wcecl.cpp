@@ -270,6 +270,39 @@ HWND WINAPI CreateWindowExW_WCECL(
 		ex &= ~WS_EX_CONTEXTHELP;
 	}
 
+	// WinCE GWES has no cascading window manager: a top-level window created with a
+	// CW_USEDEFAULT coordinate is placed at the work-area origin. CE apps rely on
+	// this when they position child windows from GetWindowRect() screen
+	// coordinates (e.g. Microsoft Solitaire's WM_CREATE places its side panel at
+	// mainRect.right - panelWidth - 4 via SetWindowPos, which only lands on the
+	// parent's right edge when the main window sits at the screen origin).
+	// Desktop Windows instead cascades CW_USEDEFAULT windows to an offset that
+	// varies from launch to launch, shifting such children right by the window's
+	// screen position: the panel (and its topmost button) ends up half clipped
+	// by the parent's right edge or pushed entirely outside the client area.
+	// Anchor CW_USEDEFAULT coordinates of top-level windows to the work area.
+	// Each coordinate is anchored independently: when only one of X/Y is
+	// CW_USEDEFAULT, an explicitly specified other coordinate is honored as-is
+	// (desktop Windows would ignore it), matching the app's intent under CE.
+	if (hWndParent == NULL && (style & WS_CHILD) == 0 &&
+		(X == CW_USEDEFAULT || Y == CW_USEDEFAULT))
+	{
+		RECT workArea = { 0, 0, 0, 0 };
+		if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0))
+		{
+			workArea.left = 0;
+			workArea.top = 0;
+		}
+		if (X == CW_USEDEFAULT)
+		{
+			X = workArea.left;
+		}
+		if (Y == CW_USEDEFAULT)
+		{
+			Y = workArea.top;
+		}
+	}
+
 	auto result = ::CreateWindowExW(
 		ex,
 		lpClassName,
