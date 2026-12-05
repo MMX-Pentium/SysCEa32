@@ -462,7 +462,7 @@ EXPORTS
     _wcsdup @74
     wcstombs @75
     mbstowcs @76
-    wcstok @77
+    wcstok = wcstok_wcecl @77
     _wtol @78
     Random @80
     GlobalMemoryStatus = GlobalMemoryStatus_WCECL @88
@@ -564,7 +564,7 @@ EXPORTS
     ReadProcessMemory = ReadProcessMemory_WCECL @506
     WriteProcessMemory = WriteProcessMemory_WCECL @507
     FlushInstructionCache = FlushInstructionCache_WCECL @508
-    THCreateSnapshot @511
+    THCreateSnapshot = THCreateSnapshot_WCECL @511
     GetThreadPriority = GetThreadPriority_WCECL @515
     GetExitCodeThread = GetExitCodeThread_WCECL @518
     SizeofResource @534

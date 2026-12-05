@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "winuser_wcecl.h"
 #include "wce_device_config.h"
+#include "wce_vfs.h"
 #include <map>
 #include <assert.h>
 
@@ -234,8 +235,68 @@ VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 #endif
 }
 
+// WinCE-only extended-style bits that CeWsExToWin strips before the value
+// reaches a host window. They have no desktop counterpart, so they are kept
+// on the window itself as a property (which dies with the window, so no
+// stale state can leak into a recycled HWND) and merged back by
+// GetWindowLongW_WCECL. This makes GWL_EXSTYLE round-trip like on WinCE
+// instead of losing the CE bits on every write (#46).
+#define WCE_CE_EXSTYLE_BITS \
+	(WINCE_WS_EX_CAPTIONOKBTN | WINCE_WS_EX_NODRAG | WINCE_WS_EX_ABOVESTARTUP | \
+	 WINCE_WS_EX_INK | WINCE_WS_EX_NOANIMATION)
+static const WCHAR kCeExStyleProp[] = L"WCECL.CeExStyleBits";
+
+static void WceStoreCeExStyleBits(HWND hwnd, DWORD dwExStyle)
+{
+	DWORD bits = dwExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
+	// Store bits | 1: bit 0 never overlaps WCE_CE_EXSTYLE_BITS, so it acts
+	// as a "recorded" sentinel. A stored value of 1 therefore means
+	// "recorded as zero" and stays distinguishable from "not recorded"
+	// (no property at all). Never RemovePropW here: if the app explicitly
+	// clears the CE bits to 0 during WM_CREATE, that must not look
+	// unrecorded to CheckWsEx afterwards, or the creation-time bits would
+	// be resurrected over the app's clear.
+	SetPropW(hwnd, kCeExStyleProp, reinterpret_cast<HANDLE>(static_cast<uintptr_t>(bits | 1u)));
+}
+
+static DWORD WceGetCeExStyleBits(HWND hwnd)
+{
+	DWORD raw = static_cast<DWORD>(reinterpret_cast<uintptr_t>(GetPropW(hwnd, kCeExStyleProp)));
+	return raw & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
+}
+
+// While a window is being created on this thread, its CE bits cannot be
+// recorded on the window yet (CheckWsEx runs after creation returns), so
+// for the duration of the host creation call the bits are kept here and
+// GetWindowLongW_WCECL merges them for not-yet-recorded windows. This
+// keeps GWL_EXSTYLE reads during WM_NCCREATE/WM_CREATE consistent with
+// reads after creation. Saved/restored around nested creations.
+static thread_local DWORD g_pendingCeExStyleBits = 0;
+static thread_local bool g_hasPendingCeExStyleBits = false;
+
+// The CE bits a read of GWL_EXSTYLE should report for this window: the
+// recorded ones when present, otherwise the pending creation-time bits
+// while a creation is in progress on this thread, otherwise zero.
+static DWORD WceGetVisibleCeExStyleBits(HWND hwnd)
+{
+	if (GetPropW(hwnd, kCeExStyleProp) != NULL)
+	{
+		return WceGetCeExStyleBits(hwnd);
+	}
+	return g_hasPendingCeExStyleBits ? g_pendingCeExStyleBits : 0;
+}
+
 VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 {
+	// Record the creation-time CE bits, unless the app already stored newer
+	// ones via SetWindowLongW during WM_CREATE/WM_NCCREATE: the app's latest
+	// intent wins over the creation-time value. Thanks to the sentinel in
+	// WceStoreCeExStyleBits, an explicit clear to 0 also counts as recorded
+	// and is not overwritten here.
+	if (GetPropW(hwnd, kCeExStyleProp) == NULL)
+	{
+		WceStoreCeExStyleBits(hwnd, dwExStyle);
+	}
 	if (dwExStyle & WINCE_WS_EX_CAPTIONOKBTN)
 	{
 		CreateWindowCaptionOKButton(hInstance, hwnd);
@@ -303,6 +364,14 @@ HWND WINAPI CreateWindowExW_WCECL(
 		}
 	}
 
+	// Publish the creation-time CE bits as pending while the host creates
+	// the window, so GWL_EXSTYLE reads from WM_NCCREATE/WM_CREATE already
+	// see them; CheckWsEx records them on the window once creation returns.
+	DWORD prevPendingBits = g_pendingCeExStyleBits;
+	bool prevHasPending = g_hasPendingCeExStyleBits;
+	g_pendingCeExStyleBits = dwExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
+	g_hasPendingCeExStyleBits = true;
+
 	auto result = ::CreateWindowExW(
 		ex,
 		lpClassName,
@@ -316,6 +385,9 @@ HWND WINAPI CreateWindowExW_WCECL(
 		hMenu,
 		hInstance,
 		lpParam);
+
+	g_pendingCeExStyleBits = prevPendingBits;
+	g_hasPendingCeExStyleBits = prevHasPending;
 
 	if (result != NULL)
 	{
@@ -758,9 +830,22 @@ HWND WINAPI CreateDialogIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
+	// Same pending-bits publication as in CreateWindowExW_WCECL, so
+	// GWL_EXSTYLE reads during WM_INITDIALOG already see the template's
+	// WinCE-only bits; CheckWsEx records them once creation returns.
+	DWORD prevPendingBits = g_pendingCeExStyleBits;
+	bool prevHasPending = g_hasPendingCeExStyleBits;
+	g_pendingCeExStyleBits = (lpTemplate != NULL)
+		? (lpTemplate->dwExtendedStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS))
+		: 0;
+	g_hasPendingCeExStyleBits = true;
+
 	HWND result = ::CreateDialogIndirectParamW(hInstance, lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
 	if (!result && hInstance != NULL)
 		result = ::CreateDialogIndirectParamW(NULL, lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
+
+	g_pendingCeExStyleBits = prevPendingBits;
+	g_hasPendingCeExStyleBits = prevHasPending;
 
 	if (result != NULL && lpTemplate != NULL)
 	{
@@ -827,6 +912,27 @@ HANDLE WINAPI LoadImageW_WCECL(
 	int cy,
 	UINT fuLoad)
 {
+	// With LR_LOADFROMFILE, name is a WinCE file path (e.g. \Windows\foo.bmp),
+	// not a resource name: route it through the VFS so it resolves to the host
+	// file. Names that do not resolve keep the previous pass-through behavior.
+	if ((fuLoad & LR_LOADFROMFILE) != 0)
+	{
+		if (name == NULL || IS_INTRESOURCE(name))
+		{
+			// A NULL or resource-ID "name" can never be a file path, and
+			// forwarding it to the host LoadImageW makes it dereference the
+			// ID as a path string (confirmed on device: MAKEINTRESOURCEW(101)
+			// with LR_LOADFROMFILE crashed with 0xC0000005). Fail the call
+			// instead of forwarding an invalid pointer.
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return NULL;
+		}
+		VfsResult resolved = WceVfsResolve(name, VfsIntent::Lookup);
+		if (resolved.win32Error == ERROR_SUCCESS && !resolved.isSynthetic && !resolved.hostPath.empty())
+		{
+			return LoadImageW(hInstance, resolved.hostPath.c_str(), type, cx, cy, fuLoad);
+		}
+	}
 	auto result = LoadImageW(hInstance, name, type, cx, cy, fuLoad);
 	return result;
 }
@@ -1060,7 +1166,22 @@ LONG WINAPI SetWindowLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
 	}
 	if (nIndex == GWL_EXSTYLE)
 	{
-		return SetWindowLongW(hWnd, nIndex, static_cast<LONG>(CeWsExToWin(static_cast<DWORD>(dwNewLong))));
+		// Capture the previously visible WinCE-only bits first: the return
+		// value must be the previous extended style as the app sees it,
+		// including pending creation-time bits during WM_CREATE.
+		DWORD prevCeBits = WceGetVisibleCeExStyleBits(hWnd);
+		SetLastError(ERROR_SUCCESS);
+		LONG prev = SetWindowLongW(hWnd, nIndex, static_cast<LONG>(CeWsExToWin(static_cast<DWORD>(dwNewLong))));
+		if (prev == 0 && GetLastError() != ERROR_SUCCESS)
+		{
+			// The host rejected the change; keep the stored bits consistent
+			// with the (unchanged) host value.
+			return prev;
+		}
+		// Keep the stripped WinCE-only bits on the window so a later
+		// GetWindowLongW(GWL_EXSTYLE) returns the value the app set (#46).
+		WceStoreCeExStyleBits(hWnd, static_cast<DWORD>(dwNewLong));
+		return prev | static_cast<LONG>(prevCeBits);
 	}
 	return SetWindowLongW(hWnd, nIndex, dwNewLong);
 }
@@ -1152,7 +1273,16 @@ HWND WINAPI GetWindow_WCECL(HWND hWnd, UINT uCmd)
 
 LONG WINAPI GetWindowLongW_WCECL(HWND hWnd, int nIndex)
 {
-	return GetWindowLongW(hWnd, nIndex);
+	LONG result = GetWindowLongW(hWnd, nIndex);
+	if (nIndex == GWL_EXSTYLE)
+	{
+		// Merge back the WinCE-only bits that were stripped when the style
+		// was written, so GWL_EXSTYLE round-trips like on WinCE (#46). For a
+		// window still being created on this thread nothing is recorded yet,
+		// so the pending creation-time bits are merged instead.
+		result |= static_cast<LONG>(WceGetVisibleCeExStyleBits(hWnd));
+	}
+	return result;
 }
 
 int WINAPI GetWindowTextLengthW_WCECL(HWND hWnd)
