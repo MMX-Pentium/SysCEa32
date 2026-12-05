@@ -4091,8 +4091,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
     },
     "COREDLL.dll!SystemParametersInfoW": {
-      "status": "PARTIAL",
-      "note": "SystemParametersInfoW_WCECL handles only four WinCE SPI actions (257/258/260/262) with hardcoded strings (lines 921-930) and forwards every other action, including other CE-specific queries, to desktop SystemParametersInfoW (line 934)."
+      "status": "IMPLEMENTED",
+      "note": "Handles WinCE SPI_GET/SET*IDLETIMEOUT (251-256) and configurable SPI_GETPLATFORMTYPE/OEMINFO/PLATFORMNAME/PLATFORMMANUFACTURER (257/258/260/262) via wcecl.ini and WCECL_* env vars (with Bytes/Chars buffer-unit option), and forwards standard SPI_* actions to Desktop SystemParametersInfoW. Verified on real device by issue57_device_cfg_test (8/8 cases)."
     },
     "COREDLL.dll!SystemTimeToFileTime": {
       "status": "IMPLEMENTED",

@@ -2,6 +2,7 @@
 
 #include "stdafx.h"
 #include "winuser_wcecl.h"
+#include "wce_device_config.h"
 #include <map>
 #include <assert.h>
 
@@ -898,16 +899,25 @@ BOOL WINAPI TransparentBlt_WCECL(
 		crTransparent);
 }
 
-static BOOL CopyWceSpiString(PVOID pvParam, UINT cbParam, LPCWSTR str)
+static BOOL CopyWceSpiString(PVOID pvParam, UINT uiParam, LPCWSTR str, WceSpiBufferUnit unit)
 {
-	if (!pvParam || cbParam < sizeof(WCHAR))
+	if (!pvParam)
+	{
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	if (!str)
+		str = L"";
+	size_t charCap = (unit == WceSpiBufferUnit::Chars)
+		? static_cast<size_t>(uiParam)
+		: (static_cast<size_t>(uiParam) / sizeof(WCHAR));
+	size_t neededChars = wcslen(str) + 1;
+	if (charCap < neededChars)
 	{
 		SetLastError(ERROR_INSUFFICIENT_BUFFER);
 		return FALSE;
 	}
-	size_t maxChars = cbParam / sizeof(WCHAR);
-	wcsncpy(reinterpret_cast<LPWSTR>(pvParam), str, maxChars - 1);
-	reinterpret_cast<LPWSTR>(pvParam)[maxChars - 1] = L'\0';
+	memcpy(pvParam, str, neededChars * sizeof(WCHAR));
 	return TRUE;
 }
 
@@ -917,17 +927,62 @@ BOOL WINAPI SystemParametersInfoW_WCECL(
 	PVOID pvParam,
 	UINT fWinIni)
 {
-	// WinCE-specific SPI_GET* platform queries (uiParam is buffer size in bytes).
+	// WinCE-specific SPI_GET/SET* platform & idle-timeout queries.
 	switch (uiAction)
 	{
+	case 251: // SPI_SETBATTERYIDLETIMEOUT
+		WceSetBatteryIdleTimeout(uiParam);
+		return TRUE;
+	case 252: // SPI_GETBATTERYIDLETIMEOUT
+		if (!pvParam)
+		{
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return FALSE;
+		}
+		*reinterpret_cast<DWORD*>(pvParam) = WceGetBatteryIdleTimeout();
+		return TRUE;
+	case 253: // SPI_SETEXTERNALIDLETIMEOUT
+		WceSetExternalIdleTimeout(uiParam);
+		return TRUE;
+	case 254: // SPI_GETEXTERNALIDLETIMEOUT
+		if (!pvParam)
+		{
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return FALSE;
+		}
+		*reinterpret_cast<DWORD*>(pvParam) = WceGetExternalIdleTimeout();
+		return TRUE;
+	case 255: // SPI_SETWAKEUPIDLETIMEOUT
+		WceSetWakeupIdleTimeout(uiParam);
+		return TRUE;
+	case 256: // SPI_GETWAKEUPIDLETIMEOUT
+		if (!pvParam)
+		{
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return FALSE;
+		}
+		*reinterpret_cast<DWORD*>(pvParam) = WceGetWakeupIdleTimeout();
+		return TRUE;
 	case 257: // SPI_GETPLATFORMTYPE
-		return CopyWceSpiString(pvParam, uiParam, L"PocketPC");
+	{
+		const WceDeviceStrings& cfg = WceGetDeviceStrings();
+		return CopyWceSpiString(pvParam, uiParam, cfg.platformType, cfg.platformTypeBufferUnit);
+	}
 	case 258: // SPI_GETOEMINFO
-		return CopyWceSpiString(pvParam, uiParam, L"WCECL-ARMNT");
+	{
+		const WceDeviceStrings& cfg = WceGetDeviceStrings();
+		return CopyWceSpiString(pvParam, uiParam, cfg.oemInfo, WceSpiBufferUnit::Bytes);
+	}
 	case 260: // SPI_GETPLATFORMNAME
-		return CopyWceSpiString(pvParam, uiParam, L"WindowsCE");
+	{
+		const WceDeviceStrings& cfg = WceGetDeviceStrings();
+		return CopyWceSpiString(pvParam, uiParam, cfg.platformName, WceSpiBufferUnit::Bytes);
+	}
 	case 262: // SPI_GETPLATFORMMANUFACTURER
-		return CopyWceSpiString(pvParam, uiParam, L"WCECL");
+	{
+		const WceDeviceStrings& cfg = WceGetDeviceStrings();
+		return CopyWceSpiString(pvParam, uiParam, cfg.platformManufacturer, WceSpiBufferUnit::Bytes);
+	}
 	default:
 		break;
 	}

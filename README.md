@@ -8,7 +8,7 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 
 | Output (`dist/`) | Description |
 |---|---|
-| `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`): A32 VEH emulation (`KDataStruct` / `SWP` / `MRC p15,0,Rd,c0,c0,0` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, VFS overlay (`WCECL_ROOT`), WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
+| `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`): A32 VEH emulation (`KDataStruct` / `SWP` / `MRC p15,0,Rd,c0,c0,0` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, VFS overlay (`WCECL_ROOT`), WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, configurable device info / idle timeout SPIs (`wcecl.ini` / `WCECL_*`), `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
 | `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (`CommandBar_*` on Desktop `ToolbarWindow32` + `SetMenu`, self-contained `DSA_*` / `DPA_*`, and standard Common Controls forwarding with A32 veneers). |
 | `aygshell.dll` | Native ARMNT Pocket PC / Windows Mobile shell UI shim (`@2..@232` WinCE ordinal table, `SHCreateMenuBar`, `SHInitDialog`, `SHLoadImageFile`/`SHLoadImageResource` via WIC for BMP/PNG/JPG/GIF). |
 | `gx.dll` | Native ARMNT Game API (GAPI) 16bpp RGB565 DIBSection framebuffer + keyboard mapping shim (including WinCE ARM `R0` struct-return ABI for `GXGetDisplayProperties` / `GXGetDefaultKeys` and `@1..@12` ordinals). |
@@ -88,6 +88,37 @@ Bundled WinCE DLLs are patched once and reused across launches via a two-layer i
 - `store\` caches each patched WinCE DLL and `pelauncher_stub.exe`, validated by source path, size, mtime, volume serial, and file index.
 - `apps\<appKey>\gen\<genKey>\` stages hardlinked per-application DLL sets when static WinCE DLL dependencies exist; runtime `LoadLibraryW` calls stage into a process-private `%TEMP%\WCECL_dyn_*` overlay.
 - Disable persistent caching with `--no-dll-cache` (or `WCECL_NO_DLL_CACHE=1`, or unchecking `Use DLL cache` in `pelauncher.exe`), or wipe cached entries via `Clear DLL Cache` / `--clear-dll-cache`.
+
+### Device Information Configuration (`wcecl.ini` / Environment Variables)
+
+`SystemParametersInfoW` exposes configurable WinCE device strings (`SPI_GETPLATFORMTYPE` `257`, `SPI_GETOEMINFO` `258`, `SPI_GETPLATFORMNAME` `260`, `SPI_GETPLATFORMMANUFACTURER` `262`) and per-process idle timeout values (`SPI_GET/SETBATTERYIDLETIMEOUT` `252`/`251`, `SPI_GET/SETEXTERNALIDLETIMEOUT` `254`/`253`, `SPI_GET/SETWAKEUPIDLETIMEOUT` `256`/`255`) without using the Windows Registry.
+
+Resolution precedence (key-by-key):
+1. Runtime `SPI_SET*IDLETIMEOUT` (`uiParam > 0`, process-local; `0` is ignored per WinCE spec)
+2. `WCECL_*` environment variables (`WCECL_PLATFORM_TYPE`, `WCECL_OEM_INFO`, `WCECL_PLATFORM_NAME`, `WCECL_PLATFORM_MANUFACTURER`, `WCECL_PLATFORM_TYPE_BUFFER_UNIT`, `WCECL_BATTERY_IDLE_TIMEOUT`, `WCECL_EXTERNAL_IDLE_TIMEOUT`, `WCECL_WAKEUP_IDLE_TIMEOUT`)
+3. INI search order (`[App:<ExeName>]` then `[Device]` within each file): `WCECL_CONFIG` > `<targetExeDir>\wcecl.ini` > `<launcherDir>\wcecl.ini` > `<WCECL_ROOT>\wcecl.ini`
+4. Built-in defaults (`PocketPC`, `WCECL-ARMNT`, `WindowsCE`, `WCECL`, `PlatformTypeBufferUnit=Bytes`, idle timeouts `0`)
+
+Example `wcecl.ini` (UTF-8 with/without BOM or UTF-16LE BOM, max 64 KiB):
+
+```ini
+[Device]
+PlatformType=PocketPC
+OemInfo=WCECL-ARMNT
+PlatformName=WindowsCE
+PlatformManufacturer=WCECL
+PlatformTypeBufferUnit=Bytes
+BatteryIdleTimeout=0
+ExternalIdleTimeout=0
+WakeupIdleTimeout=0
+
+[App:MyLegacyApp.exe]
+PlatformType=H/PC
+PlatformTypeBufferUnit=Chars
+BatteryIdleTimeout=300
+```
+
+> `PlatformTypeBufferUnit=Chars` switches `SPI_GETPLATFORMTYPE` (`257`) `uiParam` interpretation from byte count (default) to character count for apps that pass `_countof(buf)`.
 
 ### Checking WinCE PE Imports
 

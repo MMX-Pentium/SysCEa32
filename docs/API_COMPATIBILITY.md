@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 820 | 37 | 26 | 54 | 0 | 194 | 31 | 72.5% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 821 | 36 | 26 | 54 | 0 | 194 | 31 | 72.6% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 25 | 8 | 18 | 5 | 0 | 3 | 1 | 42.4% |
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 46 | 27 | 3 | 2 | 0 | 1 | 0 | 58.2% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 17 | 2 | 4 | 0 | 0 | 1 | 0 | 70.8% |
@@ -21,7 +21,7 @@
 | `ws2.dll` | `ws2.dll` | 79 | 0 | 64 | 1 | 0 | 6 | 0 | 8 | 0 | 81.0% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 31 | 0 | 0 | 2 | 0 | 2 | 0 | 88.6% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1059** | **76** | **51** | **70** | **0** | **209** | **33** | **72.3%** |
+| **Total** | **8 shims** | **1465** | **2** | **1060** | **75** | **51** | **70** | **0** | **209** | **33** | **72.4%** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (51)
 
@@ -121,7 +121,7 @@
 | `ws2.dll!WSCInstallProvider` | `AUTO` | `STUB_FAILURE` | - | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 | `ws2.dll!WSCUnInstallNameSpace` | `AUTO` | `STUB_FAILURE` | - | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (76)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (75)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -191,7 +191,6 @@
 | `COREDLL.dll!SetStdioPathW` | `@1150` | `PARTIAL` | #15 | GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15) |
 | `COREDLL.dll!SetWindowLongW` | `@258` | `PARTIAL` | #46 | GWL_EXSTYLE read/write conversion is asymmetric (#46) |
 | `COREDLL.dll!ShellExecuteEx` | `@480` | `PARTIAL` | - | ShellExecuteEx_WCECL passes a local copy to ::ShellExecuteExW but copies back only hInstApp and hProcess (lines 54-57), discarding other output fields such as hkeyClass. |
-| `COREDLL.dll!SystemParametersInfoW` | `@89` | `PARTIAL` | - | SystemParametersInfoW_WCECL handles only four WinCE SPI actions (257/258/260/262) with hardcoded strings (lines 921-930) and forwards every other action, including other CE-specific queries, to desktop SystemParametersInfoW (line 934). |
 | `COREDLL.dll!terminate` | `@1556` | `PARTIAL` | - | terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214). |
 | `COREDLL.dll!waveOutGetDevCaps` | `@380` | `PARTIAL` | - | Calls host waveOutGetDevCapsW first, then synthesizes fixed fallback WAVEOUTCAPSW fields with MMSYSERR_NOERROR on failure (mmsystem_wcecl.cpp:932-952). |
 | `COREDLL.dll!waveOutGetNumDevs` | `@379` | `PARTIAL` | - | waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963). |
