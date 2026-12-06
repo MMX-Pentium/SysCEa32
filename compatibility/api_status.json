@@ -1136,7 +1136,7 @@
     },
     "COREDLL.dll!AllKeys": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "AllKeys only writes g_allKeys, which no other provided code reads, and returns TRUE (phaseh_core_wcecl.cpp:562-566)."
     },
     "COREDLL.dll!AlphaBlend": {
@@ -1175,7 +1175,7 @@
     },
     "COREDLL.dll!BatteryNotifyOfTimeChange": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "BatteryNotifyOfTimeChange ignores both arguments and has an empty body (phaseh_core_wcecl.cpp:401-405)."
     },
     "COREDLL.dll!BeginDeferWindowPos": {
@@ -1200,7 +1200,7 @@
     },
     "COREDLL.dll!CacheSync": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "CacheSync_WCECL (lines 558-562) discards flags and always calls FlushInstructionCache for the whole current process, so flag-specific cache semantics are not implemented."
     },
     "COREDLL.dll!calloc": {
@@ -1215,7 +1215,7 @@
     },
     "COREDLL.dll!CeClearUserNotification": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250)."
     },
     "COREDLL.dll!CeCreateDatabase": {
@@ -1256,7 +1256,7 @@
     },
     "COREDLL.dll!CeEventHasOccurred": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "CeEventHasOccurred ignores lEvent and pwszEndOfCommandLine and always returns TRUE (phasef_core_wcecl.cpp:504-509)."
     },
     "COREDLL.dll!CeFindFirstDatabase": {
@@ -1295,12 +1295,12 @@
     },
     "COREDLL.dll!CeGetCurrentTrust": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "CeGetCurrentTrust_WCECL (lines 1019-1022) unconditionally returns the fixed value 2 (OEM_CERTIFY_TRUST) without querying trust."
     },
     "COREDLL.dll!CeGetFileNotificationInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 88,
       "note": "CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706)."
     },
     "COREDLL.dll!CeGetRandomSeed": {
@@ -1309,17 +1309,17 @@
     },
     "COREDLL.dll!CeGetThreadPriority": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "CeGetThreadPriority maps any host priority at or above TIME_CRITICAL to 248, so values set in the 0-247 range cannot round-trip (phasef_core_wcecl.cpp:334-346)."
     },
     "COREDLL.dll!CeGetUserNotificationPreferences": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 88,
       "note": "CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283)."
     },
     "COREDLL.dll!CeHandleAppNotifications": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271)."
     },
     "COREDLL.dll!ceil": {
@@ -1328,17 +1328,17 @@
     },
     "COREDLL.dll!CeLogData": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "CeLogData casts every argument to void and logs nothing (phasef_core_wcecl.cpp:511-523)."
     },
     "COREDLL.dll!CeLogReSync": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "CeLogReSync returns TRUE without performing any resynchronization (other.cpp:368-371)."
     },
     "COREDLL.dll!CeLogSetZones": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "CeLogSetZones has an empty body with only a '// wtf!?' comment, so no logging zones are configured (other.cpp:216-221)."
     },
     "COREDLL.dll!CeMountDBVol": {
@@ -1397,7 +1397,7 @@
     },
     "COREDLL.dll!CeRunAppAtTime": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261)."
     },
     "COREDLL.dll!CeSafeCopyMemory": {
@@ -1436,12 +1436,12 @@
     },
     "COREDLL.dll!CeSetThreadPriority": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "CeSetThreadPriority maps every WinCE priority from 0 through 247 to THREAD_PRIORITY_TIME_CRITICAL, collapsing 248 distinct levels (phasef_core_wcecl.cpp:316-332)."
     },
     "COREDLL.dll!CeSetUserNotification": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229)."
     },
     "COREDLL.dll!CeUnmountDBVol": {
@@ -1528,7 +1528,7 @@
     },
     "COREDLL.dll!CloseGestureInfoHandle": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!CloseHandle": {
@@ -1753,22 +1753,22 @@
     },
     "COREDLL.dll!CredDelete": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 86,
       "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
     },
     "COREDLL.dll!CredFree": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 86,
       "note": "Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer"
     },
     "COREDLL.dll!CredRead": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 86,
       "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
     },
     "COREDLL.dll!CredWrite": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 86,
       "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
     },
     "COREDLL.dll!CryptAcquireContextW": {
@@ -2509,7 +2509,7 @@
     },
     "COREDLL.dll!GetAnimateMessageInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetAPIAddress": {
@@ -2778,12 +2778,12 @@
     },
     "COREDLL.dll!GetGestureExtraArguments": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetGestureInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetGweApiSetTables": {
@@ -2794,7 +2794,7 @@
     },
     "COREDLL.dll!GetHeapSnapshot": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetIconInfo": {
@@ -2857,7 +2857,7 @@
     },
     "COREDLL.dll!GetMessageSource": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 84,
       "note": "GetMessageSource returns 0 unconditionally without inspecting any message source (other.cpp:363-366)."
     },
     "COREDLL.dll!GetMessageW": {
@@ -2882,7 +2882,7 @@
     },
     "COREDLL.dll!GetMouseMovePoints": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 84,
       "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
     },
     "COREDLL.dll!GetMsgQueueInfo": {
@@ -2939,7 +2939,7 @@
     },
     "COREDLL.dll!GetOwnerProcess": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "GetOwnerProcess returns GetCurrentProcess() unconditionally instead of resolving the current process's owner process (other.cpp:9-13)."
     },
     "COREDLL.dll!GetPaletteEntries": {
@@ -2982,7 +2982,7 @@
     },
     "COREDLL.dll!GetProcessIndexFromID": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "GetProcessIndexFromID ignores hProc and returns 0 unconditionally (other.cpp:373-377)."
     },
     "COREDLL.dll!GetProcessVersion": {
@@ -3034,7 +3034,7 @@
     },
     "COREDLL.dll!GetStoreInformation": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "GetStoreInformation_WCECL returns TRUE with hard-coded dwStoreSize=256 MiB and dwFreeSize=128 MiB when GetDiskFreeSpaceExW fails (lines 666-671) instead of returning the failure or real data."
     },
     "COREDLL.dll!GetStretchBltMode": {
@@ -3101,7 +3101,7 @@
     },
     "COREDLL.dll!GetSystemPowerStatusEx": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "GetSystemPowerStatusEx ignores fUpdate and fabricates backup-battery fields as high/100 percent instead of querying them (phaseh_core_wcecl.cpp:407-446)."
     },
     "COREDLL.dll!GetSystemTime": {
@@ -3226,7 +3226,7 @@
     },
     "COREDLL.dll!GetWindowAutoGesture": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetWindowDC": {
@@ -3353,7 +3353,7 @@
     },
     "COREDLL.dll!ImageList_CopyDitherImage": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 84,
       "note": "ImageList_CopyDitherImage is an empty void stub that voids all seven parameters and performs no copy or dither operation (commctrl_wcecl.cpp:225-241)."
     },
     "COREDLL.dll!ImageList_Create": {
@@ -3658,7 +3658,7 @@
     },
     "COREDLL.dll!ImmSetHotKey": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 84,
       "note": "ImmSetHotKey_WCECL casts all four arguments to void and unconditionally returns FALSE without registering any hotkey (imm_wcecl.cpp:38-45)."
     },
     "COREDLL.dll!ImmSetOpenStatus": {
@@ -3675,7 +3675,7 @@
     },
     "COREDLL.dll!ImmSIPanelState": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 84,
       "note": "ImmSIPanelState is a stub that discards dwCmd and pValue and unconditionally returns FALSE (imm_wcecl.cpp:31-36)."
     },
     "COREDLL.dll!ImmUnlockIMC": {
@@ -3762,7 +3762,7 @@
     },
     "COREDLL.dll!IsAPIReady": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "IsAPIReady_WCECL (lines 1000-1004) ignores hAPI and unconditionally returns TRUE."
     },
     "COREDLL.dll!IsBadCodePtr": {
@@ -3805,7 +3805,7 @@
     },
     "COREDLL.dll!IsProcessDying": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 84,
       "note": "IsProcessDying_WCECL (lines 1014-1017) ignores process state and unconditionally returns FALSE."
     },
     "COREDLL.dll!IsProcessorFeaturePresent": {
@@ -3852,7 +3852,7 @@
     },
     "COREDLL.dll!KernelIoControl": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 87,
       "note": "KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194)."
     },
     "COREDLL.dll!keybd_event": {
@@ -3889,7 +3889,7 @@
     },
     "COREDLL.dll!lineAddProvider": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!LineTo": {
@@ -4207,7 +4207,7 @@
     },
     "COREDLL.dll!PostKeybdMessage": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "PostKeybdMessage checks only one shift-state bit and posts synthetic WM_KEYDOWN/WM_KEYUP/WM_CHAR messages, ignoring most KeyStateFlags and WinCE shift-state semantics (phaseh_core_wcecl.cpp:448-485)."
     },
     "COREDLL.dll!PostMessageW": {
@@ -4280,12 +4280,12 @@
     },
     "COREDLL.dll!RasDial": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 86,
       "note": "RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172)."
     },
     "COREDLL.dll!RasEnumConnections": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 86,
       "note": "RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186)."
     },
     "COREDLL.dll!RasHangup": {
@@ -4389,7 +4389,7 @@
     },
     "COREDLL.dll!RegisterDefaultGestureHandler": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!RegisterHotKey": {
@@ -4579,7 +4579,7 @@
     },
     "COREDLL.dll!SetCleanRebootFlag": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "Logs debug trace and no-ops without rebooting host OS"
     },
     "COREDLL.dll!SetClipboardData": {
@@ -4608,12 +4608,12 @@
     },
     "COREDLL.dll!SetDaylightTime": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "SetDaylightTime only stores g_wceDst, which no other provided code reads, so no daylight-time adjustment occurs (phaseh_core_wcecl.cpp:381-384)."
     },
     "COREDLL.dll!SetDialogAutoScrollBar": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355)."
     },
     "COREDLL.dll!SetDIBColorTable": {
@@ -4670,7 +4670,7 @@
     },
     "COREDLL.dll!SetKMode": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 89,
       "note": "SetKMode_WCECL (lines 1008-1012) only swaps a process-global g_wceKMode flag and returns its previous value, without performing any real kernel-mode transition."
     },
     "COREDLL.dll!SetLastError": {
@@ -4767,7 +4767,7 @@
     },
     "COREDLL.dll!SetSystemPowerState": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS"
     },
     "COREDLL.dll!SetSystemTime": {
@@ -4812,7 +4812,7 @@
     },
     "COREDLL.dll!SetWindowAutoGesture": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!SetWindowLongW": {
@@ -4829,7 +4829,7 @@
     },
     "COREDLL.dll!SetWindowPosOnRotate": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 84,
       "note": "SetWindowPosOnRotate discards all six arguments and returns TRUE without repositioning the window (other.cpp:357-361)."
     },
     "COREDLL.dll!SetWindowRgn": {
@@ -4844,7 +4844,7 @@
     },
     "COREDLL.dll!SHAddToRecentDocs": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 84,
       "note": "SHAddToRecentDocs_WCECL (lines 515-520) ignores both uFlags and pv and deliberately performs no operation."
     },
     "COREDLL.dll!SHCreateShortcut": {
@@ -4895,7 +4895,7 @@
     },
     "COREDLL.dll!SHShowOutOfMemory": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "SHShowOutOfMemory ignores both arguments and only writes a debug string instead of showing the out-of-memory UI (phaseh_core_wcecl.cpp:374-379)."
     },
     "COREDLL.dll!sin": {
@@ -5362,7 +5362,7 @@
     },
     "COREDLL.dll!type_info": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!ungetc": {
@@ -5466,7 +5466,7 @@
     },
     "COREDLL.dll!WaitForAPIReady": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 89,
       "note": "WaitForAPIReady discards both arguments and always returns WAIT_OBJECT_0 (other.cpp:327-332)."
     },
     "COREDLL.dll!WaitForMultipleObjects": {
@@ -5543,7 +5543,7 @@
     },
     "COREDLL.dll!waveOutGetDevCaps": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "Calls host waveOutGetDevCapsW first, then synthesizes fixed fallback WAVEOUTCAPSW fields with MMSYSERR_NOERROR on failure (mmsystem_wcecl.cpp:932-952)."
     },
     "COREDLL.dll!waveOutGetErrorText": {
@@ -5556,7 +5556,7 @@
     },
     "COREDLL.dll!waveOutGetNumDevs": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963)."
     },
     "COREDLL.dll!waveOutGetPitch": {
@@ -5948,7 +5948,7 @@
     },
     "shcore.dll!PathIsRemovableDevice": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 84,
       "note": "PathIsRemovableDevice_WCE (lines 525-539) checks only hard-coded Storage Card prefixes and returns FALSE for all other device paths."
     },
     "shcore.dll!PathIsSameDevice": {
@@ -6201,7 +6201,7 @@
     },
     "winsock.dll!sethostname": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "winsock.dll!setsockopt": {
@@ -6238,7 +6238,7 @@
     },
     "winsock.dll!WsControl": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!__WSAFDIsSet": {
@@ -6375,7 +6375,7 @@
     },
     "ws2.dll!sethostname": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!setsockopt": {
@@ -6400,7 +6400,7 @@
     },
     "ws2.dll!WSAAsyncGetAddrInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!WSAAsyncGetHostByName": {
@@ -6541,27 +6541,27 @@
     },
     "ws2.dll!WSCDeinstallProvider": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!WSCEnumProtocols": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 85,
       "note": "WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified."
     },
     "ws2.dll!WSCInstallNameSpace": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!WSCInstallProvider": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!WSCUnInstallNameSpace": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 89,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     }
   }
