@@ -586,11 +586,16 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 		if (!g_noDllCache && !g_dllStoreDir.empty())
 		{
 			WceStoreEntry entry = { };
-			bool hit = false, notWce = false;
-			if (WceEnsureDllInStore(g_dllStoreDir, full, entry, hit, &notWce))
+			bool hit = false, notWce = false, unsupportedArch = false;
+			if (WceEnsureDllInStore(g_dllStoreDir, full, entry, hit, &notWce, &unsupportedArch))
 			{
 				item.storeFile = entry.storeFile;
 				info = entry.info;
+			}
+			else if (unsupportedArch)
+			{
+				states[key] = DynDllState::Failed;
+				return false;
 			}
 			else if (notWce)
 			{
@@ -602,8 +607,13 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 				states[key] = DynDllState::Failed;
 				return false;
 			}
-			else if (!WceReadAndTransformDll(full, item.bytes, info, &notWce))
+			else if (!WceReadAndTransformDll(full, item.bytes, info, &notWce, &unsupportedArch))
 			{
+				if (unsupportedArch)
+				{
+					states[key] = DynDllState::Failed;
+					return false;
+				}
 				if (notWce && !isRoot)
 				{
 					states[key] = DynDllState::Done;
@@ -615,9 +625,14 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 		}
 		else
 		{
-			bool notWce = false;
-			if (!WceReadAndTransformDll(full, item.bytes, info, &notWce))
+			bool notWce = false, unsupportedArch = false;
+			if (!WceReadAndTransformDll(full, item.bytes, info, &notWce, &unsupportedArch))
 			{
+				if (unsupportedArch)
+				{
+					states[key] = DynDllState::Failed;
+					return false;
+				}
 				if (notWce && !isRoot)
 				{
 					states[key] = DynDllState::Done;

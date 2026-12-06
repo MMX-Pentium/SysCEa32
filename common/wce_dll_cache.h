@@ -181,13 +181,14 @@ inline bool WceCacheReadFile(const std::wstring& path, std::vector<BYTE>& buf)
 }
 
 inline bool WceReadAndTransformDll(const std::wstring& path, std::vector<BYTE>& buf,
-    WcePeTransformInfo& info, bool* outNotWcePe = nullptr)
+    WcePeTransformInfo& info, bool* outNotWcePe = nullptr, bool* outUnsupportedArch = nullptr)
 {
     if (outNotWcePe) *outNotWcePe = false;
+    if (outUnsupportedArch) *outUnsupportedArch = false;
     if (!WceCacheReadFile(path, buf)) return false;
     if (WceTransformWinCeDllPe(buf, info)) return true;
-    if (outNotWcePe) *outNotWcePe = info.origMachine != 0x01C0 && info.origMachine != 0x01C2 &&
-        info.origSubsys != IMAGE_SUBSYSTEM_WINDOWS_CE_GUI;
+    if (outNotWcePe) *outNotWcePe = (info.status == WcePeTransformStatus::NotWcePe);
+    if (outUnsupportedArch) *outUnsupportedArch = (info.status == WcePeTransformStatus::UnsupportedMachine);
     return false;
 }
 
@@ -294,10 +295,12 @@ inline bool WceCacheValidateEntry(const std::wstring& dir, const std::wstring& s
 }
 
 inline bool WceCacheEnsureStoreFile(const std::wstring& storeRoot, const std::wstring& srcPath,
-    bool isStub, WceStoreEntry& entry, bool& hit, bool* notWce)
+    bool isStub, WceStoreEntry& entry, bool& hit, bool* outNotWcePe = nullptr,
+    bool* outUnsupportedArch = nullptr)
 {
     hit = false;
-    if (notWce) *notWce = false;
+    if (outNotWcePe) *outNotWcePe = false;
+    if (outUnsupportedArch) *outUnsupportedArch = false;
     entry = WceStoreEntry();
     HANDLE file = ::CreateFileW(srcPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -328,8 +331,9 @@ inline bool WceCacheEnsureStoreFile(const std::wstring& storeRoot, const std::ws
     WcePeTransformInfo info;
     if (!isStub && !WceTransformWinCeDllPe(bytes, info))
     {
-        if (notWce) *notWce = info.origMachine != 0x01C0 && info.origMachine != 0x01C2 &&
-            info.origSubsys != IMAGE_SUBSYSTEM_WINDOWS_CE_GUI;
+        if (outNotWcePe) *outNotWcePe = (info.status == WcePeTransformStatus::NotWcePe);
+        if (outUnsupportedArch) *outUnsupportedArch = (info.status == WcePeTransformStatus::UnsupportedMachine);
+        entry.info = info;
         return false;
     }
     if (!WceCacheEnsureDirRecursive(storeRoot)) return false;
@@ -366,9 +370,11 @@ inline bool WceCacheEnsureStoreFile(const std::wstring& storeRoot, const std::ws
 }
 
 inline bool WceEnsureDllInStore(const std::wstring& storeRoot, const std::wstring& srcPath,
-    WceStoreEntry& outEntry, bool& outCacheHit, bool* outNotWcePe = nullptr)
+    WceStoreEntry& outEntry, bool& outCacheHit, bool* outNotWcePe = nullptr,
+    bool* outUnsupportedArch = nullptr)
 {
-    return WceCacheEnsureStoreFile(storeRoot, srcPath, false, outEntry, outCacheHit, outNotWcePe);
+    return WceCacheEnsureStoreFile(storeRoot, srcPath, false, outEntry, outCacheHit,
+        outNotWcePe, outUnsupportedArch);
 }
 
 inline bool WceEnsureStubInStore(const std::wstring& storeRoot, const std::wstring& stubPath,

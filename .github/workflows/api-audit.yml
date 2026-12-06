@@ -43,5 +43,7 @@ jobs:
           rm -f "/tmp/${LLVM_MINGW_TARBALL}"
       - name: Build all ARMNT targets
         run: make -j4
+      - name: Run host PE unit tests
+        run: make test
       - name: Audit built DLL EATs and A32 entry veneers
         run: python3 scripts/api_audit.py --dist dist
