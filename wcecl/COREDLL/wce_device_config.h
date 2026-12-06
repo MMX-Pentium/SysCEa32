@@ -2,8 +2,8 @@
 
 #include <windows.h>
 
-// Issue #57: Configurable emulated WinCE device identification strings and
-// process-local idle timeout SPI values.
+// Issue #57 / #62: Configurable emulated WinCE device identification strings,
+// process-local idle timeout SPI values, and WinCE OS version info.
 //
 // Loader-lock constraint:
 //   Initialization via InitOnceExecuteOnce MUST use ONLY kernel32 environment,
@@ -11,8 +11,12 @@
 //   WCECL_LAUNCHER_EXE / WCECL_ROOT / LOCALAPPDATA set by pelauncher).
 //   It MUST NOT call InitWcePathsOnce(), GetModuleFileNameW(), GetModuleHandleW(),
 //   LoadLibrary*(), SHGetSpecialFolderPathW(), or any Registry API so that calling
-//   SystemParametersInfoW from inside a guest DLL's DllMain never triggers an
-//   AB-BA loader-lock inversion.
+//   SystemParametersInfoW or GetVersionExW from inside a guest DLL's DllMain never
+//   triggers an AB-BA loader-lock inversion.
+
+#ifndef VER_PLATFORM_WIN32_CE
+#define VER_PLATFORM_WIN32_CE 3
+#endif
 
 enum class WceSpiBufferUnit : unsigned int
 {
@@ -29,7 +33,17 @@ struct WceDeviceStrings
 	WceSpiBufferUnit platformTypeBufferUnit;
 };
 
+struct WceOsVersion
+{
+	DWORD majorVersion;
+	DWORD minorVersion;
+	DWORD buildNumber;
+	DWORD platformId;
+	const WCHAR* csdVersion;
+};
+
 const WceDeviceStrings& WceGetDeviceStrings();
+const WceOsVersion& WceGetOsVersion();
 
 DWORD WceGetBatteryIdleTimeout();
 DWORD WceGetExternalIdleTimeout();

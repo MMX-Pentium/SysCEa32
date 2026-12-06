@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "abi.getsysteminfo",
+      "fields": ["out"],
+      "reason": "Processor count, allocation granularity, and address-range fields vary across CE and ARMNT hardware profiles; ok checks page size and non-zero bounds."
+    },
+    {
+      "id": "ui.getdevicecaps_display",
+      "fields": ["out"],
+      "reason": "Display dimensions and DPI vary across devices; BITSPIXEL <= 24 and PLANES/TECHNOLOGY invariants are verified via ok."
+    },
+    {
+      "id": "mem.localalloc_zero",
+      "fields": ["ok", "ret"],
+      "reason": "PR #71 intentional zero-fill superset: WCECL zero-initializes LocalAlloc allocations for legacy CE app safety, whereas WinCE 6.0 may return reused heap blocks with stale bytes."
+    },
+    {
+      "id": "mem.heapalloc_zero",
+      "fields": ["ok", "ret"],
+      "reason": "PR #71 intentional zero-fill superset: WCECL zero-initializes HeapAlloc allocations for legacy CE app safety, whereas WinCE 6.0 may return reused heap blocks with stale bytes."
+    },
+    {
+      "id": "mem.malloc_realloc_zero",
+      "fields": ["ok", "ret"],
+      "reason": "PR #71 intentional zero-fill superset: WCECL zero-initializes malloc/realloc allocations for legacy CE app safety, whereas WinCE 6.0 may return reused heap blocks with stale bytes."
+    },
+    {
+      "id": "ui.createwindow_clipping",
+      "fields": ["ok", "ret"],
+      "reason": "PR #70 intentional clipping emulation: WCECL explicitly injects WS_CLIPCHILDREN|WS_CLIPSIBLINGS on desktop Windows to emulate WinCE GWES implicit clipping, which does not set those style bits in GWL_STYLE."
+    },
+    {
+      "id": "loader.gmh_null",
+      "fields": ["ok", "ret"],
+      "reason": "Intentional WCECL loader identity: WCECL returns the guest image base HINSTANCE (matching WinMain hInst), whereas WinCE 6.0 returns kernel pseudo-handle 0x42."
+    },
+    {
+      "id": "loader.gmh_self_name",
+      "fields": ["ok", "ret"],
+      "reason": "Intentional WCECL loader identity: WCECL resolves the guest EXE name to its image base HINSTANCE, whereas WinCE 6.0 returns NULL (ERROR_FILE_NOT_FOUND) for the EXE module name."
+    },
+    {
+      "id": "loader.loadstring_buf",
+      "fields": ["ok", "ret"],
+      "reason": "PR #68 intentional wcslen consistency: WCECL strips the rc -n trailing NUL from the returned length (14 vs 15 on WinCE 6.0); output string text still matches exactly."
+    },
+    {
+      "id": "ui.getdevicecaps_null",
+      "fields": ["ok", "ret"],
+      "reason": "Option 1 preserved Win32 semantics: desktop Win32/WCECL returns 0 for GetDeviceCaps(NULL, BITSPIXEL), whereas WinCE 6.0 returns display BPP (16); preserved unless an app breaks."
+    },
+    {
+      "id": "loader.gmf_trunc4",
+      "fields": ["ok", "ret", "err_after"],
+      "reason": "Option 1 preserved Win32/PR #69 semantics: desktop Win32/WCECL truncates and returns nSize (4) with ERROR_INSUFFICIENT_BUFFER (122), whereas WinCE 6.0 returns 0 with ERROR_INVALID_PARAMETER (87); preserved unless an app breaks."
+    },
+    {
+      "id": "loader.gmh_missing",
+      "fields": ["err_after"],
+      "reason": "Option 1 preserved Win32 semantics: desktop Win32/WCECL sets ERROR_MOD_NOT_FOUND (126) for missing GetModuleHandleW targets, whereas WinCE 6.0 sets ERROR_FILE_NOT_FOUND (2); preserved unless an app breaks."
+    },
+    {
+      "id": "fs.create_new_rw",
+      "fields": ["err_after"],
+      "reason": "WinCE 6.0 FATFS leaves ERROR_FILE_NOT_FOUND (2) on successful CreateFileW(CREATE_NEW) from its internal existence check, whereas WinCE RAM/ObjectStore (DEmu) and desktop Win32/WCECL leave 0; LastError is undefined on CREATE_NEW success."
+    },
+    {
+      "id": "str.formatmessage_system",
+      "fields": ["ok", "ret"],
+      "reason": "Minimal WinCE 6.0 ROMs (e.g. CarNav/DEmu) omit SYSGEN_FMTMSG system error text tables and return 0, whereas Desktop/WCECL returns localized system error text."
+    },
+    {
+      "id": "crt.wait_multiple_waitall",
+      "fields": ["ok", "ret", "err_after"],
+      "reason": "Intentional Win32 superset: WinCE 6.0 WaitForMultipleObjects does not support fWaitAll=TRUE (returns WAIT_FAILED with ERROR_INVALID_PARAMETER=87), whereas desktop Win32/WCECL supports fWaitAll=TRUE and returns WAIT_OBJECT_0."
+    },
+    {
+      "id": "mem.virtual_free_invalid",
+      "fields": ["err_after"],
+      "reason": "Preserved desktop Win32 error code: VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE on both, with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0; tracked as PARTIAL in api_status.json."
+    },
+    {
+      "id": "sync.semaphore_count_and_max",
+      "fields": ["err_after"],
+      "reason": "Preserved desktop Win32 error code: ReleaseSemaphore max-count overflow returns FALSE on both, with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0; tracked as PARTIAL in api_status.json."
+    }
+  ]
+}

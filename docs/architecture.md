@@ -16,7 +16,7 @@ flowchart TD
     PrePatch --> Stub["pelauncher_stub.exe (Suspended -> Target Image)"]
     Stub --> ARMNT["Windows 11 SysArm32 (ntdll + OS DLLs)"]
     ARMNT --> Shims["WCECL Native ARMNT Shims (A32 Veneers)"]
-    Shims --> Core["COREDLL.dll (VEH + VFS + SoftFloat + Win32/CRT)"]
+    Shims --> Core["COREDLL.dll (VEH + VFS + HKLM Reg + SoftFloat + Win32/CRT)"]
     Shims --> Subsys["commctrl / aygshell / gx / wceshc / ws2 / winsock / toolhelp"]
     ARMNT --> AppDLLs["Patched Bundled WinCE DLLs (.wce_tr DllMain)"]
     Core --> App["Target WinCE ARM Application"]
@@ -49,7 +49,7 @@ WinCE アプリや同梱 DLL が参照する OS 標準 DLL は、実 WinCE DLL�
 
 | 出力 (`dist/`) | 実装方針と主な機能 | 序数・衝突対策 |
 |---|---|---|
-| `COREDLL.dll` | Win32 API、UCRT（`_wfopen`/`_wfsopen` 含む全 CRT）、ARM ソフトフロート `@2000..@2053`、VEH（A32/KData/SWP/CP15/終了 PSL）、VFS、擬似ハンドル／スレッド優先度、`waveOut*` (WASAPI+Null)、暗号/MsgQueue/StrSafe 等を実装。 | WinCE SDK / `mingw_coredll.def` 準拠の厳密な序数公開。`std::nothrow` (`@1647`) 等は `DATA` 指定。 |
+| `COREDLL.dll` | Win32 API、UCRT（`_wfopen`/`_wfsopen` 含む全 CRT）、ARM ソフトフロート `@2000..@2053`、VEH（A32/KData/SWP/CP15/終了 PSL）、VFS、`HKLM` VirtualStore レジストリオーバーレイ、擬似ハンドル／スレッド優先度、`waveOut*` (WASAPI+Null)、暗号/MsgQueue/StrSafe 等を実装。 | WinCE SDK / `mingw_coredll.def` 準拠の厳密な序数公開。`std::nothrow` (`@1647`) 等は `DATA` 指定。 |
 | `commctrl.dll` | Desktop `ToolbarWindow32` + `SetMenu` 上に `CommandBar_*` を構築。`comctl32.dll` v5.82 互換の自己完結型 `DSA_*`/`DPA_*`（ソート・比較付き）を実装。 | `@4 CommandBar_Create` 等の確定序数と名前を公開。 |
 | `aygshell.dll` | `SHCreateMenuBar` / `SHInitDialog` / `SHDoneButton` / `SHFullScreen` / `SHSipInfo` 等に加え、`SHLoadImageFile` / `SHLoadImageResource` で BMP/PNG/JPG/GIF リソースを WIC 経由デコード。 | `@2..@232` の 56 序数を実 WinCE EAT 準拠で固定。名前のみのエクスポートは `@232` 以降に配置して自動採番衝突を回避。**`ole32.dll` は動的ロード（`LOAD_LIBRARY_SEARCH_SYSTEM32`）**し同梱 CE `ole32.dll` との混線を防止。 |
 | `gx.dll` | 16-bit `BI_BITFIELDS` (`RGB565`) DIBSection をフレームバッファとして確保し、`GXEndDraw` で `BitBlt` 転送。 | `@1..@12` を MS `gx.dll` 辞書順に統一し、C++ 装飾名と平文名の双方を公開。 |
@@ -180,6 +180,17 @@ PlatformType=H/PC
 PlatformTypeBufferUnit=Chars
 BatteryIdleTimeout=300
 ```
+
+### 4.5 レジストリオーバーレイ（HKLM VirtualStore / [winreg_wcecl.cpp](../wcecl/COREDLL/winreg_wcecl.cpp)）
+多くの WinCE アプリは管理者権限なしで `HKEY_LOCAL_MACHINE` (`HKLM`) へ設定を書き込みますが、Desktop Windows では通常 `ERROR_ACCESS_DENIED (5)` で拒否されます。これに対し `COREDLL.dll` は SysWOW64 の Registry Virtualization と同様の **`HKCU\Software\WCECL\VirtualStore\HKLM\<relPath>` オーバーレイ** を実装しています（[#72](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/72)）。
+
+- **仮想ハンドルテーブル**: `SRWLOCK`（`g_regLock`）で保護された `g_regTable` により、開かれた `HKLM` サブツリーごとに `VirtualRegEntry { nativeKey, virtKey, relPath, nativeWritable }` を保持し、以降のハンドル相対操作でも仮想パスを追跡します。
+- **11 個の `Reg*` エクスポートへの適用**:
+  - **作成・書込 (`RegCreateKeyExW` / `RegSetValueExW`)**: ネイティブ `HKLM` への作成・書込が `ERROR_ACCESS_DENIED` 等で失敗した場合、透過的に `HKCU\Software\WCECL\VirtualStore\HKLM` 側を作成・更新し、既存のネイティブ読取ハンドルも維持します。
+  - **開放・読取 (`RegOpenKeyExW` / `RegQueryValueExW`)**: VirtualStore 側を優先参照し、存在しない場合はネイティブ `HKLM` へフォールバックします。
+  - **列挙・情報取得 (`RegEnumKeyExW` / `RegEnumValueW` / `RegQueryInfoKeyW`)**: VirtualStore 側を優先しつつ、大文字・小文字を区別しない重複排除マージで VirtualStore とネイティブ `HKLM` の双方を統合して返します。
+  - **削除・フラッシュ・クローズ (`RegDeleteKeyW` / `RegDeleteValueW` / `RegFlushKey` / `RegCloseKey`)**: [phasef_core_wcecl.cpp](../wcecl/COREDLL/phasef_core_wcecl.cpp) の `RegFlushKey_WCECL`（`WceRegFlushKey`）を含め、保持中ハンドルのフラッシュおよびクリーンアップを一貫して扱います。
+- **現行スコープと制約**: 対象は `HKEY_LOCAL_MACHINE` 配下のみであり、`HKEY_CLASSES_ROOT` や `HKEY_CURRENT_USER` はホストへそのまま通します。また、非管理者での削除は VirtualStore 側のエントリのみを削除し、ネイティブ `HKLM` にのみ存在する既存キー／値を不可視化するホワイトアウト（トゥームストーン）は現時点では未実装です。
 
 ---
 

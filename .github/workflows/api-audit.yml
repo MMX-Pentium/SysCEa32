@@ -16,6 +16,12 @@ jobs:
           python-version: "3.12"
       - name: Audit .def, api_status.json, stub candidates, and report freshness
         run: python3 scripts/api_audit.py --stub-candidates --check-report
+      - name: Run Python differential comparator unit tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Validate CE 6.0 reference baselines
+        run: |
+          python3 scripts/ce_diff_compare.py --ref tests/ce_diff/baselines/navi_ce6.jsonl --target tests/ce_diff/baselines/navi_ce6.jsonl
+          python3 scripts/ce_diff_compare.py --ref tests/ce_diff/baselines/demu_ce6.jsonl --target tests/ce_diff/baselines/demu_ce6.jsonl
 
   build-and-eat-audit:
     runs-on: ubuntu-latest
@@ -47,3 +53,5 @@ jobs:
         run: make test
       - name: Audit built DLL EATs and A32 entry veneers
         run: python3 scripts/api_audit.py --dist dist
+      - name: Build WinCE ARMv4 differential probe and audit imports
+        run: python3 tests/ce_diff/build.py

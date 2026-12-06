@@ -25,6 +25,15 @@ WceDeviceStrings g_deviceStrings = {
 	WceSpiBufferUnit::Bytes,
 };
 
+std::wstring g_osCsdVersion;
+WceOsVersion g_osVersion = {
+	6,
+	0,
+	0,
+	VER_PLATFORM_WIN32_CE,
+	L"",
+};
+
 std::atomic<DWORD> g_batteryIdleTimeout{0};
 std::atomic<DWORD> g_externalIdleTimeout{0};
 std::atomic<DWORD> g_wakeupIdleTimeout{0};
@@ -171,6 +180,7 @@ bool ParseBufferUnit(const std::wstring& raw, WceSpiBufferUnit* outUnit, const W
 struct ParsedIniSections
 {
 	std::map<std::wstring, std::wstring> appSection;
+	std::map<std::wstring, std::wstring> versionSection;
 	std::map<std::wstring, std::wstring> deviceSection;
 };
 
@@ -274,7 +284,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		}
 	}
 
-	enum class ActiveSection { None, Device, App };
+	enum class ActiveSection { None, Device, Version, App };
 	ActiveSection active = ActiveSection::None;
 
 	size_t pos = 0;
@@ -302,6 +312,8 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 			std::wstring sec = ToLowerAscii(TrimAscii(trimmed.substr(1, trimmed.size() - 2)));
 			if (sec == L"device")
 				active = ActiveSection::Device;
+			else if (sec == L"version")
+				active = ActiveSection::Version;
 			else if (!appSectionNameLower.empty() && sec == appSectionNameLower)
 				active = ActiveSection::App;
 			else
@@ -322,7 +334,9 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 			continue;
 
 		std::map<std::wstring, std::wstring>& targetMap =
-			(active == ActiveSection::App) ? out->appSection : out->deviceSection;
+			(active == ActiveSection::App)
+				? out->appSection
+				: (active == ActiveSection::Version ? out->versionSection : out->deviceSection);
 		auto it = targetMap.find(key);
 		if (it != targetMap.end())
 		{
@@ -350,7 +364,8 @@ void ResolveKeyWithFallback(
 	const WCHAR* envName,
 	const WCHAR* iniKeyLower,
 	const std::vector<ParsedIniSections>& inis,
-	Fn&& tryApply)
+	Fn&& tryApply,
+	bool includeVersionSection = false)
 {
 	std::wstring envVal = GetEnvTrimmedW(envName);
 	if (!envVal.empty() && tryApply(envVal, envName))
@@ -361,6 +376,12 @@ void ResolveKeyWithFallback(
 		auto itApp = inis[i].appSection.find(iniKeyLower);
 		if (itApp != inis[i].appSection.end() && tryApply(itApp->second, L"INI[App]"))
 			return;
+		if (includeVersionSection)
+		{
+			auto itVer = inis[i].versionSection.find(iniKeyLower);
+			if (itVer != inis[i].versionSection.end() && tryApply(itVer->second, L"INI[Version]"))
+				return;
+		}
 		auto itDev = inis[i].deviceSection.find(iniKeyLower);
 		if (itDev != inis[i].deviceSection.end() && tryApply(itDev->second, L"INI[Device]"))
 			return;
@@ -369,6 +390,8 @@ void ResolveKeyWithFallback(
 
 BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 {
+	const DWORD savedErr = ::GetLastError();
+
 	g_platformType = L"PocketPC";
 	g_oemInfo = L"WCECL-ARMNT";
 	g_platformName = L"WindowsCE";
@@ -377,6 +400,10 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	DWORD batTimeout = 0;
 	DWORD extTimeout = 0;
 	DWORD wakeTimeout = 0;
+	DWORD osMajor = 6;
+	DWORD osMinor = 0;
+	DWORD osBuild = 0;
+	g_osCsdVersion.clear();
 
 	std::wstring targetExe = GetEnvTrimmedW(L"WCECL_TARGET_EXE");
 	std::wstring launcherExe = GetEnvTrimmedW(L"WCECL_LAUNCHER_EXE");
@@ -476,21 +503,47 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 			return ParseStrictUInt32(v, &wakeTimeout, src, L"WakeupIdleTimeout");
 		});
 
+	ResolveKeyWithFallback(L"WCECL_OS_MAJOR", L"osmajorversion", loadedInis,
+		[&osMajor](const std::wstring& v, const WCHAR* src) -> bool
+		{
+			return ParseStrictUInt32(v, &osMajor, src, L"OsMajorVersion");
+		},
+		true);
+	ResolveKeyWithFallback(L"WCECL_OS_MINOR", L"osminorversion", loadedInis,
+		[&osMinor](const std::wstring& v, const WCHAR* src) -> bool
+		{
+			return ParseStrictUInt32(v, &osMinor, src, L"OsMinorVersion");
+		},
+		true);
+	ResolveKeyWithFallback(L"WCECL_OS_BUILD", L"osbuildnumber", loadedInis,
+		[&osBuild](const std::wstring& v, const WCHAR* src) -> bool
+		{
+			return ParseStrictUInt32(v, &osBuild, src, L"OsBuildNumber");
+		},
+		true);
+	ResolveKeyWithFallback(L"WCECL_OS_CSD", L"oscsdversion", loadedInis, assignStr(g_osCsdVersion), true);
+
 	g_deviceStrings.platformType = g_platformType.c_str();
 	g_deviceStrings.oemInfo = g_oemInfo.c_str();
 	g_deviceStrings.platformName = g_platformName.c_str();
 	g_deviceStrings.platformManufacturer = g_platformManufacturer.c_str();
 	g_deviceStrings.platformTypeBufferUnit = bufUnit;
 
+	g_osVersion.majorVersion = osMajor;
+	g_osVersion.minorVersion = osMinor;
+	g_osVersion.buildNumber = osBuild;
+	g_osVersion.platformId = VER_PLATFORM_WIN32_CE;
+	g_osVersion.csdVersion = g_osCsdVersion.c_str();
+
 	g_batteryIdleTimeout.store(batTimeout, std::memory_order_relaxed);
 	g_externalIdleTimeout.store(extTimeout, std::memory_order_relaxed);
 	g_wakeupIdleTimeout.store(wakeTimeout, std::memory_order_relaxed);
 
-	WCHAR msg[512] = {};
+	WCHAR msg[640] = {};
 	swprintf_s(
 		msg,
 		_countof(msg),
-		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu)\n",
+		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu) os=%lu.%lu.%lu (pid=%lu, csd='%s')\n",
 		g_deviceStrings.platformType,
 		bufUnit == WceSpiBufferUnit::Chars ? L"Chars" : L"Bytes",
 		g_deviceStrings.oemInfo,
@@ -498,9 +551,15 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 		g_deviceStrings.platformManufacturer,
 		static_cast<unsigned long>(batTimeout),
 		static_cast<unsigned long>(extTimeout),
-		static_cast<unsigned long>(wakeTimeout));
+		static_cast<unsigned long>(wakeTimeout),
+		static_cast<unsigned long>(g_osVersion.majorVersion),
+		static_cast<unsigned long>(g_osVersion.minorVersion),
+		static_cast<unsigned long>(g_osVersion.buildNumber),
+		static_cast<unsigned long>(g_osVersion.platformId),
+		g_osVersion.csdVersion);
 	LogDeviceConfigMsg(msg);
 
+	::SetLastError(savedErr);
 	return TRUE;
 }
 
@@ -515,6 +574,12 @@ const WceDeviceStrings& WceGetDeviceStrings()
 {
 	EnsureDeviceConfigInit();
 	return g_deviceStrings;
+}
+
+const WceOsVersion& WceGetOsVersion()
+{
+	EnsureDeviceConfigInit();
+	return g_osVersion;
 }
 
 DWORD WceGetBatteryIdleTimeout()

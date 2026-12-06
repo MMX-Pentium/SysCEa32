@@ -484,6 +484,9 @@ def check_target(
                     entry = man_ords.get(sym.ordinal)
                 elif sym.name is not None:
                     entry = man_names.get(sym.name)
+                if entry and stats is not None:
+                    stats["shim_usage"][entry.key] = stats["shim_usage"].get(entry.key, 0) + 1
+                    stats["shim_usage_entries"][entry.key] = entry
                 if entry and (
                     entry.status in ("STUB_FAILURE", "STUB_SUCCESS", "PARTIAL")
                     or entry.disposition == "DEFERRED"
@@ -543,6 +546,13 @@ def main() -> int:
         action="store_true",
         help="Only print the aggregated summary (implies --summary)",
     )
+    parser.add_argument(
+        "--top-apis",
+        type=int,
+        default=0,
+        metavar="N",
+        help="Print top N most-used WCECL APIs and top N FORWARDED (direct NT forward) targets",
+    )
     parser.add_argument("targets", nargs="+", help="target .exe/.dll files or directories")
     args = parser.parse_args()
     if args.quiet:
@@ -550,7 +560,7 @@ def main() -> int:
 
     shim_exports = load_shim_exports(args.shim_dir) if args.shim_dir else None
     status_index = None
-    if args.status:
+    if args.status or args.top_apis > 0:
         repo_root = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
         catalog, status_errors = load_catalog(repo_root, args.status)
         if status_errors:
@@ -590,6 +600,8 @@ def main() -> int:
         "ext_syms": {},
         "shim_missing": {},
         "shim_risks": {},
+        "shim_usage": {},
+        "shim_usage_entries": {},
     }
 
     all_ok = True
@@ -643,6 +655,20 @@ def main() -> int:
                 print(f"  {dll}: {cnt} PE(s), {stats['ext_syms'][dll]} total import(s)")
         else:
             print("External (non-COREDLL) DLL dependencies: none")
+
+    if args.top_apis > 0 and stats["shim_usage"]:
+        n = args.top_apis
+        ranked = sorted(stats["shim_usage"].items(), key=lambda kv: (-kv[1], kv[0]))
+        print(f"\nTop {n} most-used WCECL shim APIs across {stats['total']} PE(s):")
+        for key, cnt in ranked[:n]:
+            e = stats["shim_usage_entries"][key]
+            print(f"  {cnt:3d} PE(s)  {key}  [{e.impl_kind}, {e.status}, {e.diff_status}]")
+        fwd = [(k, c) for k, c in ranked if stats["shim_usage_entries"][k].impl_kind == "FORWARDED"]
+        if fwd:
+            print(f"\nTop {n} most-used FORWARDED (direct NT forward) APIs:")
+            for key, cnt in fwd[:n]:
+                e = stats["shim_usage_entries"][key]
+                print(f"  {cnt:3d} PE(s)  {key}  [{e.impl_kind}, {e.status}, {e.diff_status}]")
 
     return 0 if all_ok else 1
 
