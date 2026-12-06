@@ -39,7 +39,8 @@ SHIM_BY_WINCE_LOWER["wceshc.dll"] = SHIM_BY_WINCE_DLL["shcore.dll"]
 
 VALID_STATUSES = ("IMPLEMENTED", "PARTIAL", "STUB_SUCCESS", "STUB_FAILURE", "MISSING", "UNKNOWN")
 VALID_DISPOSITIONS = ("ACTIVE", "DEFERRED", "OUT_OF_SCOPE", "INTERNAL")
-ALLOWED_ENTRY_KEYS = frozenset({"status", "disposition", "issue", "note"})
+VALID_DIFF_STATUSES = ("UNTESTED", "CE_MATCH", "CE_MISMATCH", "INTENTIONAL_DIFF")
+ALLOWED_ENTRY_KEYS = frozenset({"status", "disposition", "issue", "note", "diff_status", "ce_version"})
 
 # Armv7 A32 veneer emitted by scripts/gen_coredll_def.py:
 #   ldr r12, [pc, #0]  -> 0xE59FC000
@@ -73,6 +74,9 @@ class ResolvedApi:
     disposition: str
     issue: int | None
     note: str | None
+    impl_kind: str = "ADAPTED"
+    diff_status: str = "UNTESTED"
+    ce_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +219,14 @@ def load_status_file(path: str) -> tuple[dict[str, dict[str, Any]], list[str]]:
         if note is not None and (not isinstance(note, str) or not note.strip()):
             errors.append(f"{path} ({key}): 'note' must be a non-empty string")
 
+        diff_status = entry.get("diff_status")
+        if diff_status is not None and diff_status not in VALID_DIFF_STATUSES:
+            errors.append(f"{path} ({key}): invalid diff_status {diff_status!r}")
+
+        ce_version = entry.get("ce_version")
+        if ce_version is not None and (not isinstance(ce_version, str) or not ce_version.strip()):
+            errors.append(f"{path} ({key}): 'ce_version' must be a non-empty string")
+
         if status in ("STUB_SUCCESS", "STUB_FAILURE") and not (isinstance(note, str) and note.strip()):
             errors.append(f"{path} ({key}): {status} requires a non-empty 'note'")
         if disp == "DEFERRED" and not (isinstance(issue, int) and not isinstance(issue, bool) and issue >= 1):
@@ -265,12 +277,17 @@ def load_catalog(
                 disposition = ov.get("disposition", "ACTIVE")
                 issue = ov.get("issue")
                 note = ov.get("note")
+                diff_status = ov.get("diff_status", "UNTESTED")
+                ce_version = ov.get("ce_version")
             else:
                 status = "UNKNOWN"
                 disposition = "ACTIVE"
                 issue = None
                 note = None
+                diff_status = "UNTESTED"
+                ce_version = None
 
+            impl_kind = "FORWARDED" if de.symbol == de.name else "ADAPTED"
             catalog[spec.wince_dll].append(
                 ResolvedApi(
                     key=key,
@@ -284,6 +301,9 @@ def load_catalog(
                     disposition=disposition,
                     issue=issue,
                     note=note,
+                    impl_kind=impl_kind,
+                    diff_status=diff_status,
+                    ce_version=ce_version,
                 )
             )
 
@@ -313,6 +333,9 @@ def load_catalog(
                 disposition=ov.get("disposition", "ACTIVE"),
                 issue=ov.get("issue"),
                 note=ov.get("note"),
+                impl_kind="MISSING",
+                diff_status=ov.get("diff_status", "UNTESTED"),
+                ce_version=ov.get("ce_version"),
             )
         )
 

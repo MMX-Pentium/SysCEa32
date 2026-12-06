@@ -1075,7 +1075,14 @@ HANDLE StartStreamingFind(
 		NULL,
 		0);
 	if (hNative == INVALID_HANDLE_VALUE)
+	{
+		// WinCE FindFirstFileW/ExW reports ERROR_NO_MORE_FILES (18) when searching an
+		// existing directory yields 0 matches, whereas desktop returns ERROR_FILE_NOT_FOUND (2).
+		// Preserve ERROR_PATH_NOT_FOUND (3) and all other errors unchanged.
+		if (::GetLastError() == ERROR_FILE_NOT_FOUND)
+			::SetLastError(ERROR_NO_MORE_FILES);
 		return INVALID_HANDLE_VALUE;
+	}
 
 	while (true)
 	{
@@ -1089,7 +1096,7 @@ HANDLE StartStreamingFind(
 		{
 			DWORD err = ::GetLastError();
 			::FindClose(hNative);
-			::SetLastError(err == ERROR_NO_MORE_FILES ? ERROR_FILE_NOT_FOUND : err);
+			::SetLastError(err == ERROR_FILE_NOT_FOUND ? ERROR_NO_MORE_FILES : err);
 			return INVALID_HANDLE_VALUE;
 		}
 	}
@@ -1183,7 +1190,7 @@ HANDLE FinalizePreExpandedFind(
 
 	if (matched.empty())
 	{
-		::SetLastError(ERROR_FILE_NOT_FOUND);
+		::SetLastError(ERROR_NO_MORE_FILES);
 		return INVALID_HANDLE_VALUE;
 	}
 
@@ -1766,10 +1773,10 @@ HANDLE WceVfsFindFirstFileExW(
 			}
 
 			// If exact reserved mount (non-\Host\<Drive>) hasn't been materialized on disk yet,
-			// treat it as an empty existing directory -> ERROR_FILE_NOT_FOUND.
+			// treat it as an empty existing directory -> ERROR_NO_MORE_FILES.
 			if (parentRes.isMountPoint && !directMountRoot.empty() && !DirExistsW(parentRes.hostPath))
 			{
-				::SetLastError(ERROR_FILE_NOT_FOUND);
+				::SetLastError(ERROR_NO_MORE_FILES);
 				return INVALID_HANDLE_VALUE;
 			}
 

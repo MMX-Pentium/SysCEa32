@@ -307,6 +307,7 @@ test: tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/p
 	@mkdir -p $(BUILD_DIR)
 	$(HOST_CXX) -std=c++17 -O2 -Wall -Wextra -I$(PELAUNCHER_DIR) -Icommon tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp -o $(BUILD_DIR)/test_pe_image
 	./$(BUILD_DIR)/test_pe_image
+	$(PYTHON3) -m unittest discover -s tests -p 'test_*.py' -v
 
 clean:
 	rm -rf $(BUILD_DIR) $(OUT_DIR)

@@ -1,6 +1,7 @@
 // winbase_wcecl.cpp : wce/winbase.h functions
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
+#include "wce_device_config.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <bcrypt.h>
@@ -304,6 +305,8 @@ int WINAPI LoadStringW_WCECL(
 	LPWSTR lpBuffer,
 	int nBufferMax)
 {
+	const DWORD savedErr = ::GetLastError();
+
 	// Validate arguments and the handle before the host call:
 	// LdrFindResource dereferences the image base directly, so a bogus
 	// HINSTANCE would fault inside ::LoadStringW. The low 2 bits are
@@ -364,6 +367,10 @@ int WINAPI LoadStringW_WCECL(
 		uID, &len);
 	if (str)
 	{
+		// Restore caller's LastError so the failed desktop ::LoadStringW's
+		// ERROR_INVALID_PARAMETER (87) does not leak out on direct-pointer
+		// or buffered fallback success.
+		::SetLastError(savedErr);
 		if (lpBuffer == NULL)
 		{
 			// WinCE semantics CE apps rely on (e.g. ImgVuePT):
@@ -390,7 +397,11 @@ int WINAPI LoadStringW_WCECL(
 	}
 	HMODULE hSelf = ::GetModuleHandleW(NULL);
 	if (hInstance != NULL && hInstance != hSelf)
+	{
 		result = correctHostLength(::LoadStringW(hSelf, uID, lpBuffer, nBufferMax));
+		if (result > 0)
+			::SetLastError(savedErr);
+	}
 	return result;
 }
 
@@ -1560,7 +1571,10 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 	LPCWSTR lpProcName)
 {
 	if (!lpProcName)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
 		return NULL;
+	}
 	// WinCE frequently resolves DLL exports by ordinal via MAKEINTRESOURCEW(ord).
 	if (IS_INTRESOURCE(lpProcName))
 	{
@@ -1573,15 +1587,24 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 			swprintf_s(msg, _countof(msg), L"[WCE-GPA] NULL mod='%s' @%u\n",
 				modName, static_cast<unsigned>(reinterpret_cast<ULONG_PTR>(lpProcName) & 0xFFFFu));
 			::OutputDebugStringW(msg);
+			::SetLastError(ERROR_INVALID_PARAMETER);
+			return NULL;
 		}
 		return fp;
 	}
 
 	int needed = ::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, NULL, 0, NULL, NULL);
 	if (needed <= 0)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
 		return NULL;
+	}
 	std::string narrow(static_cast<size_t>(needed), '\0');
-	::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, &narrow[0], needed, NULL, NULL);
+	if (::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, &narrow[0], needed, NULL, NULL) <= 0)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return NULL;
+	}
 	FARPROC fp = ::GetProcAddress(hModule, narrow.c_str());
 	if (!fp)
 	{
@@ -1590,6 +1613,8 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 		WCHAR msg[384] = {};
 		swprintf_s(msg, _countof(msg), L"[WCE-GPA] NULL mod='%s' proc='%s'\n", modName, lpProcName);
 		::OutputDebugStringW(msg);
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return NULL;
 	}
 	return fp;
 }
@@ -1663,6 +1688,15 @@ DWORD WINAPI WaitForSingleObject_WCECL(
 	HANDLE hHandle,
 	DWORD dwMilliseconds)
 {
+	// On WinCE, GetCurrentProcess() is pseudo-handle 0x42, NOT (HANDLE)-1.
+	// Desktop ::WaitForSingleObject(INVALID_HANDLE_VALUE, ...) treats (HANDLE)-1
+	// as the current process pseudo-handle (returning WAIT_TIMEOUT or deadlocking
+	// on INFINITE) instead of failing with WAIT_FAILED / ERROR_INVALID_HANDLE.
+	if (hHandle == INVALID_HANDLE_VALUE)
+	{
+		::SetLastError(ERROR_INVALID_HANDLE);
+		return WAIT_FAILED;
+	}
 	auto result = ::WaitForSingleObject(NormalizeWceWaitHandle(hHandle), dwMilliseconds);
 	return result;
 }
@@ -2064,6 +2098,53 @@ HANDLE WINAPI GetProcessHeap_WCECL()
 int WINAPI HeapFree_WCECL(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem)
 {
 	return HeapFree(hHeap, dwFlags, lpMem);
+}
+
+// Issue #62: Return configurable WinCE OS version (default CE 6.0.0, platformId=3).
+extern "C" BOOL WINAPI GetVersionExW_WCECL(LPOSVERSIONINFOW lpVersionInfo)
+{
+	if (!lpVersionInfo)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	const DWORD structSize = lpVersionInfo->dwOSVersionInfoSize;
+	if (structSize != sizeof(OSVERSIONINFOW) && structSize != sizeof(OSVERSIONINFOEXW))
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+
+	const DWORD savedErr = ::GetLastError();
+	const WceOsVersion& ver = WceGetOsVersion();
+
+	lpVersionInfo->dwMajorVersion = ver.majorVersion;
+	lpVersionInfo->dwMinorVersion = ver.minorVersion;
+	lpVersionInfo->dwBuildNumber = ver.buildNumber;
+	lpVersionInfo->dwPlatformId = ver.platformId;
+
+	memset(lpVersionInfo->szCSDVersion, 0, sizeof(lpVersionInfo->szCSDVersion));
+	if (ver.csdVersion && ver.csdVersion[0] != L'\0')
+	{
+		constexpr size_t kMaxChars = _countof(lpVersionInfo->szCSDVersion) - 1;
+		size_t copyLen = wcsnlen(ver.csdVersion, kMaxChars);
+		if (copyLen > 0)
+			memcpy(lpVersionInfo->szCSDVersion, ver.csdVersion, copyLen * sizeof(WCHAR));
+		lpVersionInfo->szCSDVersion[copyLen] = L'\0';
+	}
+
+	if (structSize == sizeof(OSVERSIONINFOEXW))
+	{
+		LPOSVERSIONINFOEXW lpEx = reinterpret_cast<LPOSVERSIONINFOEXW>(lpVersionInfo);
+		lpEx->wServicePackMajor = 0;
+		lpEx->wServicePackMinor = 0;
+		lpEx->wSuiteMask = 0;
+		lpEx->wProductType = 0;
+		lpEx->wReserved = 0;
+	}
+
+	::SetLastError(savedErr);
+	return TRUE;
 }
 // Stubs
 

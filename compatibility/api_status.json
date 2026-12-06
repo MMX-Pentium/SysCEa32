@@ -2115,7 +2115,9 @@
     },
     "COREDLL.dll!FindClose": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)"
+      "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!FindCloseChangeNotification": {
       "status": "IMPLEMENTED",
@@ -2131,7 +2133,9 @@
     },
     "COREDLL.dll!FindFirstFileW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)"
+      "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!FindNextChangeNotification": {
       "status": "IMPLEMENTED",
@@ -2139,7 +2143,9 @@
     },
     "COREDLL.dll!FindNextFileW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)"
+      "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!FindResourceW": {
       "status": "IMPLEMENTED",
@@ -2633,11 +2639,15 @@
     },
     "COREDLL.dll!GetProcAddressA": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime"
+      "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetProcAddressW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetProcessHeap": {
       "status": "IMPLEMENTED",
@@ -2834,8 +2844,10 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
     },
     "COREDLL.dll!GetVersionExW": {
-      "status": "PARTIAL",
-      "note": "Direct .def forward to kernel32's GetVersionExW returns the host Windows version and platform ID 2 instead of WinCE's platform ID 3 and CE version/build fields."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device against WinCE 6.0 baseline by ce_diff_probe (sys.getversionexw / sys.getversionexw_ex); defaults to WinCE 6.0.0 with wcecl.ini override (#62)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetViewportExtEx": {
       "status": "IMPLEMENTED",
@@ -3503,7 +3515,9 @@
     },
     "COREDLL.dll!LoadStringW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion"
+      "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!LocalAlloc": {
       "status": "IMPLEMENTED",
@@ -3829,27 +3843,39 @@
     },
     "COREDLL.dll!RegCloseKey": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegCreateKeyExW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegDeleteKeyW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegDeleteValueW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegEnumKeyExW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegEnumValueW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegFlushKey": {
       "status": "IMPLEMENTED",
@@ -3877,19 +3903,27 @@
     },
     "COREDLL.dll!RegOpenKeyExW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegQueryInfoKeyW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_kernel_crypto_test/G04_Registry"
+      "note": "Verified on real device by api_compat_kernel_crypto_test/G04_Registry",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegQueryValueExW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!RegSetValueExW": {
       "status": "IMPLEMENTED",
-      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)"
+      "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
     },
     "COREDLL.dll!ReleaseCapture": {
       "status": "IMPLEMENTED",
