@@ -837,9 +837,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/RT64"
     },
     "COREDLL.dll!__strgtold12": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "__strgtold12_wcecl (lines 443-496) ignores mult12, decpt, and implicit_E, and writes only an 8-byte double into the 12-byte long-double buffer (lines 489-490)."
+      "status": "IMPLEMENTED",
+      "note": "Writes MSVC 12-byte _LDBL12 layout (+0/+2/+10; mult12/decpt/implicit_E unused); verified on real device by pr83_wce_test (T03, #80)"
     },
     "COREDLL.dll!__subd": {
       "status": "IMPLEMENTED",
@@ -969,9 +968,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!_ld12tod": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "_ld12tod_wcecl (lines 498-506) reads only the first 8 bytes as a double and always returns 0, so the WinCE 12-byte long-double representation is not actually converted."
+      "status": "IMPLEMENTED",
+      "note": "Converts MSVC 12-byte _LDBL12 (+0/+2/+10) with U_XT_12 sticky rounding and Inf/NaN/overflow; verified on real device by pr83_wce_test (T03, #80)"
     },
     "COREDLL.dll!_logb": {
       "status": "IMPLEMENTED",
@@ -1010,9 +1008,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!_setmode": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "_setmode returns 0x8000 (_O_BINARY) for any non-stdio descriptor without calling _setmode, so the requested mode is never applied (phaseh_core_wcecl.cpp:514-536)."
+      "status": "IMPLEMENTED",
+      "note": "Tracks Win32 HANDLE -> host CRT fd across _wfopen/_fileno/fclose/_fcloseall with safe untracked fallback; verified on real device by pr83_wce_test (T04, #80)"
     },
     "COREDLL.dll!_snprintf": {
       "status": "IMPLEMENTED",
@@ -3026,9 +3023,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetStdioPathW": {
-      "status": "PARTIAL",
-      "issue": 15,
-      "note": "GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15)"
+      "status": "IMPLEMENTED",
+      "note": "Resolves stdio handle via GetFinalPathNameByHandleW and WceHostToVfs with error/length checks; verified on real device by pr83_wce_test (T01, T02, #15)"
     },
     "COREDLL.dll!GetStockObject": {
       "status": "IMPLEMENTED",
@@ -4754,9 +4750,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
     },
     "COREDLL.dll!SetStdioPathW": {
-      "status": "PARTIAL",
-      "issue": 15,
-      "note": "GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15)"
+      "status": "IMPLEMENTED",
+      "note": "Resolves CE path via WceVfsResolve (including NUL passthrough) before _wfreopen; verified on real device by pr83_wce_test (T02, #15)"
     },
     "COREDLL.dll!SetStretchBltMode": {
       "status": "IMPLEMENTED",
@@ -4853,18 +4848,16 @@
       "note": "SHAddToRecentDocs_WCECL (lines 515-520) ignores both uFlags and pv and deliberately performs no operation."
     },
     "COREDLL.dll!SHCreateShortcut": {
-      "status": "STUB_FAILURE",
-      "issue": 80,
-      "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
+      "status": "IMPLEMENTED",
+      "note": "Writes WinCE <utf8_bytes>#<target> .lnk via WceVfsResolve; verified on real device by pr83_wce_test (T07, #80)"
     },
     "COREDLL.dll!Shell_NotifyIcon": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G08_TrayIcon"
     },
     "COREDLL.dll!ShellExecuteEx": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "ShellExecuteEx_WCECL passes a local copy to ::ShellExecuteExW but copies back only hInstApp and hProcess (lines 54-57), discarding other output fields such as hkeyClass."
+      "status": "IMPLEMENTED",
+      "note": "Validates cbSize and copies back all output fields while preserving caller lpFile/lpDirectory pointers; verified on real device by pr83_wce_test (T06, #80)"
     },
     "COREDLL.dll!SHGetFileInfo": {
       "status": "IMPLEMENTED",
@@ -5286,9 +5279,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!terminate": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214)."
+      "status": "IMPLEMENTED",
+      "note": "Calls abort() for abnormal termination; verified on real device by pr83_wce_test (T05, #80)"
     },
     "COREDLL.dll!TerminateProcess": {
       "status": "IMPLEMENTED",

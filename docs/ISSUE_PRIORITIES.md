@@ -1,6 +1,6 @@
 # オープン Issue 優先順位・予想難易度一覧
 
-本ドキュメントは、**2026-12-07 時点** でオープン中の全 **27 件** の GitHub Issue（`MMX-Pentium/WCECL-and-PELauncher-for-ARMNT`）について、互換性インパクト・修正コスト・設計リスクを踏まえた **優先順位** と **予想難易度** を整理した作業ガイドです。
+本ドキュメントは、**2026-12-07 時点** でオープン中の全 **24 件** の GitHub Issue（`MMX-Pentium/WCECL-and-PELauncher-for-ARMNT`）について、互換性インパクト・修正コスト・設計リスクを踏まえた **優先順位** と **予想難易度** を整理した作業ガイドです。
 
 ---
 
@@ -34,24 +34,21 @@
 
 ---
 
-## 3. `P2`（通常優先: 14 件・着手しやすい順／重要度考慮）
+## 3. `P2`（通常優先: 11 件・着手しやすい順／重要度考慮）
 
 | 順位 | Issue | 予想難易度 | 主な対象・理由 |
 |---:|---|---|---|
-| 1 | [#50](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/50) `gen_coredll_def.py が未解決シンボルを検証せず、mangled 名は最初の候補を無条件採用する` | **Lv.2（中低）** | ビルドスクリプト修正のみ。`api_audit.py` と組み合わせてリグレッションを CI で即検知でき、安全かつ効果が高い。 |
-| 2 | [#15](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/15) `GetStdioPathW が失敗時にも TRUE を返し、SetStdioPathW が VFS を経由しない` | **Lv.1（低）** | `wce_vfs.cpp` 経由のパス変換とエラー戻値修正で完結。OpenCode CLI (DeepSeek) 委任にも適する。 |
-| 3 | [#73](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/73) `差分プローブを非 COREDLL シム DLL へ拡張する` | **Lv.2〜3（中低〜中）** | `build.py` の複数 DLL インポート対応＋`commctrl` / `ws2` / `toolhelp` / `shcore` / `aygshell` / `gx` プローブ拡張。実 CE 6.0 差分基盤の横展開。 |
-| 4 | [#80](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/80) `WinCE 12 バイト long double 変換および CRT/シェル細部の互換性修正` | **Lv.2〜3（中低〜中）** | `__strgtold12`/`_ld12tod`/`_setmode`/`terminate`/`ShellExecuteEx`/`SHCreateShortcut`。1 件ずつ独立に修正・テスト可能。 |
-| 5 | [#42](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/42) `CreateWindowExW が枠なしトップレベルウィンドウへ WS_OVERLAPPEDWINDOW を強制付与しクライアント領域が縮む` | **Lv.3（中）** | 全 GUI アプリ共通経路のため、既存ゲーム・ツールバーアプリの表示崩れを起こさない回帰検証が重要。 |
-| 6 | [#35](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/35) `子プロセスの作業ディレクトリと PEB ProcessParameters がスタブのまま引き継がれる` | **Lv.3（中）** | `CreateProcessW_WCECL` と `pelauncher` 間の VFS カレントディレクトリ／パラメータ受け渡し設計。 |
-| 7 | [#77](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/77) `CommandBar / CommandBands および DPA の未実装・部分実装 API 群を補完する` | **Lv.3（中）** | `#33` と合わせて進めると効率的。`DPA_CreateEx` (`hheap`) や `CommandBar_InsertMenubar` (`iButton`) 等を含む。 |
-| 8 | [#78](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/78) `ダイアログのキャプション OK ボタン（WS_EX_CAPTIONOKBTN）および aygshell ダイアログ/SIP 補助 API の部分実装を補完する` | **Lv.3（中）** | `CreateDialogIndirectParamW` の OK ボタン生成＋`SHInitDialog` / `SHDoneButton` 等の Pocket PC UI 連携。 |
-| 9 | [#45](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/45) `GetOpenFileNameW/GetSaveFileNameW が OFN_ALLOWMULTISELECT とフック／テンプレートを黙って剥がす` | **Lv.3（中）** | コモンダイアログのマルチセレクト／WinCE カスタムフック互換。必要アプリが現れた際に効果大。 |
-| 10 | [#47](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/47) `aygshell の「成功を返す無実装スタブ」群で機能が黙って死ぬ` | **Lv.3（中）** | 18 API が対象。`DEFERRED` 分類可能な項目と実機能（ショートカット・タスク切替等）が必要な項目の切り分けを含む。 |
-| 11 | [#79](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/79) `GAPI (gx.dll) のディスプレイフラグ・入力フックおよび ExtEscape(GETRAWFRAMEBUFFER) 対応` | **Lv.3（中）** | フルスクリーン・キーフック・直接フレームバッファを使うゲーム／マルチメディア向け互換改善。 |
-| 12 | [#81](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/81) `COREDLL / SHCORE / WS2 の未分類部分実装・スタブ群の整理と方針決定` | **Lv.2〜3（中低〜中）** | 66 API が対象。初期の棚卸し・`DEFERRED` / `OUT_OF_SCOPE` 仕分け自体は Lv.2 だが、個別実装に踏み込むと領域により Lv.3。 |
-| 13 | [#74](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/74) `COREDLL オプトイン API トレーシング基盤を実装する` | **Lv.3〜4（中〜高）** | ARMv4 呼出規約・構造体ポインタダンプ・ローダーロック配慮と `wcecl.ini` 連動が必要。デバッグ効率を大きく引き上げる。 |
-| 14 | [#39](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/39) `_except_handler4_common と _XcptFilter が無条件 ContinueSearch のスタブで、ゲストのSEH/CRT例外変換が成立しない` | **Lv.4（高）** | `#66`（VEH 堅牢化）および MSVC ARM SEH コンテキスト・`__try/__except` との整合設計が必要。 |
+| 1 | [#73](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/73) `差分プローブを非 COREDLL シム DLL へ拡張する` | **Lv.2〜3（中低〜中）** | `build.py` の複数 DLL インポート対応＋`commctrl` / `ws2` / `toolhelp` / `shcore` / `aygshell` / `gx` プローブ拡張。実 CE 6.0 差分基盤の横展開。 |
+| 2 | [#42](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/42) `CreateWindowExW が枠なしトップレベルウィンドウへ WS_OVERLAPPEDWINDOW を強制付与しクライアント領域が縮む` | **Lv.3（中）** | 全 GUI アプリ共通経路のため、既存ゲーム・ツールバーアプリの表示崩れを起こさない回帰検証が重要。 |
+| 3 | [#35](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/35) `子プロセスの作業ディレクトリと PEB ProcessParameters がスタブのまま引き継がれる` | **Lv.3（中）** | `CreateProcessW_WCECL` と `pelauncher` 間の VFS カレントディレクトリ／パラメータ受け渡し設計。 |
+| 4 | [#77](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/77) `CommandBar / CommandBands および DPA の未実装・部分実装 API 群を補完する` | **Lv.3（中）** | `#33` と合わせて進めると効率的。`DPA_CreateEx` (`hheap`) や `CommandBar_InsertMenubar` (`iButton`) 等を含む。 |
+| 5 | [#78](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/78) `ダイアログのキャプション OK ボタン（WS_EX_CAPTIONOKBTN）および aygshell ダイアログ/SIP 補助 API の部分実装を補完する` | **Lv.3（中）** | `CreateDialogIndirectParamW` の OK ボタン生成＋`SHInitDialog` / `SHDoneButton` 等の Pocket PC UI 連携。 |
+| 6 | [#45](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/45) `GetOpenFileNameW/GetSaveFileNameW が OFN_ALLOWMULTISELECT とフック／テンプレートを黙って剥がす` | **Lv.3（中）** | コモンダイアログのマルチセレクト／WinCE カスタムフック互換。必要アプリが現れた際に効果大。 |
+| 7 | [#47](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/47) `aygshell の「成功を返す無実装スタブ」群で機能が黙って死ぬ` | **Lv.3（中）** | 18 API が対象。`DEFERRED` 分類可能な項目と実機能（ショートカット・タスク切替等）が必要な項目の切り分けを含む。 |
+| 8 | [#79](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/79) `GAPI (gx.dll) のディスプレイフラグ・入力フックおよび ExtEscape(GETRAWFRAMEBUFFER) 対応` | **Lv.3（中）** | フルスクリーン・キーフック・直接フレームバッファを使うゲーム／マルチメディア向け互換改善。 |
+| 9 | [#81](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/81) `COREDLL / SHCORE / WS2 の未分類部分実装・スタブ群の整理と方針決定` | **Lv.2〜3（中低〜中）** | 66 API が対象。初期の棚卸し・`DEFERRED` / `OUT_OF_SCOPE` 仕分け自体は Lv.2 だが、個別実装に踏み込むと領域により Lv.3。 |
+| 10 | [#74](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/74) `COREDLL オプトイン API トレーシング基盤を実装する` | **Lv.3〜4（中〜高）** | ARMv4 呼出規約・構造体ポインタダンプ・ローダーロック配慮と `wcecl.ini` 連動が必要。デバッグ効率を大きく引き上げる。 |
+| 11 | [#39](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/39) `_except_handler4_common と _XcptFilter が無条件 ContinueSearch のスタブで、ゲストのSEH/CRT例外変換が成立しない` | **Lv.4（高）** | `#66`（VEH 堅牢化）および MSVC ARM SEH コンテキスト・`__try/__except` との整合設計が必要。 |
 
 ---
 
@@ -80,7 +77,7 @@
 
 ## 6. 推奨着手順（実践ガイド）
 
-1. **まず低コスト・高効果で片付くもの（Quick Wins）**: `#50` → `#15` → `#81` のうち `DEFERRED`/`OUT_OF_SCOPE` 仕分け → `#73`（他シム DLL の差分プローブ追加）（`#76` 完了済み）
-2. **中核安定化・実アプリ互換強化**: `#33`（+ `#77` CommandBar 系）→ `#66`（→ `#39`）→ `#42` → `#35` → `#64` → `#11` → `#78` / `#80` / `#74`
+1. **まず低コスト・高効果で片付くもの（Quick Wins）**: `#81` のうち `DEFERRED`/`OUT_OF_SCOPE` 仕分け → `#73`（他シム DLL の差分プローブ追加）（`#50` / `#15` / `#76` / `#80` 完了済み）
+2. **中核安定化・実アプリ互換強化**: `#33`（+ `#77` CommandBar 系）→ `#66`（→ `#39`）→ `#42` → `#35` → `#64` → `#11` → `#78` / `#74`
 3. **実アプリ遭遇時・環境追加時のオンデマンド対応**: `#45`, `#47`, `#79`, `#75`, `#82`, `#5`
 4. **基盤完成後の長期研究**: `#58`, `#52`, `#51`, `#60`

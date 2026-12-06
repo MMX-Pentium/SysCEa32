@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1019 | 33 | 26 | 53 | 0 | 0 | 31 | 90.1% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1027 | 26 | 26 | 52 | 0 | 0 | 31 | 90.8% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
@@ -21,13 +21,13 @@
 | `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 0 | 91.1% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 0 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1273** | **72** | **51** | **69** | **0** | **0** | **33** | **86.9%** |
+| **Total** | **8 shims** | **1465** | **2** | **1281** | **65** | **51** | **68** | **0** | **0** | **33** | **87.4%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1131 | 814 | 317 | 226 | 12 | 0 | 893 |
+| `COREDLL.dll` | 1131 | 815 | 316 | 226 | 12 | 0 | 893 |
 | `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
 | `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
@@ -35,7 +35,7 @@
 | `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
-| **Total** | **1465** | **1141** | **324** | **226** | **12** | **0** | **1227** |
+| **Total** | **1465** | **1142** | **323** | **226** | **12** | **0** | **1227** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (51)
 
@@ -93,7 +93,7 @@
 | `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
-## Active Failure Stubs (`STUB_FAILURE`) (36)
+## Active Failure Stubs (`STUB_FAILURE`) (35)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -123,7 +123,6 @@
 | `COREDLL.dll!lineAddProvider` | `@375` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
 | `COREDLL.dll!RegisterDefaultGestureHandler` | `@2928` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
 | `COREDLL.dll!SetWindowAutoGesture` | `@2870` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!SHCreateShortcut` | `@484` | `STUB_FAILURE` | #80 | Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED |
 | `COREDLL.dll!type_info` | `@1580` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
 | `winsock.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 | `winsock.dll!WsControl` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
@@ -134,7 +133,7 @@
 | `ws2.dll!WSCInstallProvider` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 | `ws2.dll!WSCUnInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (72)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (65)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -173,9 +172,6 @@
 | `commctrl.dll!ListView_Init` | `@49` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `commctrl.dll!Tab_Init` | `@79` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `commctrl.dll!TV_Init` | `@63` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `COREDLL.dll!__strgtold12` | `@1089` | `PARTIAL` | #80 | __strgtold12_wcecl (lines 443-496) ignores mult12, decpt, and implicit_E, and writes only an 8-byte double into the 12-byte long-double buffer (lines 489-490). |
-| `COREDLL.dll!_ld12tod` | `@1087` | `PARTIAL` | #80 | _ld12tod_wcecl (lines 498-506) reads only the first 8 bytes as a double and always returns 0, so the WinCE 12-byte long-double representation is not actually converted. |
-| `COREDLL.dll!_setmode` | `@1187` | `PARTIAL` | #80 | _setmode returns 0x8000 (_O_BINARY) for any non-stdio descriptor without calling _setmode, so the requested mode is never applied (phaseh_core_wcecl.cpp:514-536). |
 | `COREDLL.dll!CacheSync` | `@1178` | `PARTIAL` | #81 | CacheSync_WCECL (lines 558-562) discards flags and always calls FlushInstructionCache for the whole current process, so flag-specific cache semantics are not implemented. |
 | `COREDLL.dll!CeGetThreadPriority` | `@622` | `PARTIAL` | #81 | CeGetThreadPriority maps any host priority at or above TIME_CRITICAL to 248, so values set in the 0-247 range cannot round-trip (phasef_core_wcecl.cpp:334-346). |
 | `COREDLL.dll!CeSetThreadPriority` | `@621` | `PARTIAL` | #81 | CeSetThreadPriority maps every WinCE priority from 0 through 247 to THREAD_PRIORITY_TIME_CRITICAL, collapsing 248 distinct levels (phasef_core_wcecl.cpp:316-332). |
@@ -189,7 +185,6 @@
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
 | `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
-| `COREDLL.dll!GetStdioPathW` | `@1149` | `PARTIAL` | #15 | GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15) |
 | `COREDLL.dll!GetStoreInformation` | `@323` | `PARTIAL` | #81 | GetStoreInformation_WCECL returns TRUE with hard-coded dwStoreSize=256 MiB and dwFreeSize=128 MiB when GetDiskFreeSpaceExW fails (lines 666-671) instead of returning the failure or real data. |
 | `COREDLL.dll!GetSystemPowerStatusEx` | `@715` | `PARTIAL` | #81 | GetSystemPowerStatusEx ignores fUpdate and fabricates backup-battery fields as high/100 percent instead of querying them (phaseh_core_wcecl.cpp:407-446). |
 | `COREDLL.dll!KernelIoControl` | `@557` | `PARTIAL` | #81 | KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194). |
@@ -199,9 +194,6 @@
 | `COREDLL.dll!ReadMsgQueue` | `@1530` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!ReleaseSemaphore` | `@1239` | `PARTIAL` | #82 | ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
 | `COREDLL.dll!SetKMode` | `@630` | `PARTIAL` | #81 | SetKMode_WCECL (lines 1008-1012) only swaps a process-global g_wceKMode flag and returns its previous value, without performing any real kernel-mode transition. |
-| `COREDLL.dll!SetStdioPathW` | `@1150` | `PARTIAL` | #15 | GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15) |
-| `COREDLL.dll!ShellExecuteEx` | `@480` | `PARTIAL` | #80 | ShellExecuteEx_WCECL passes a local copy to ::ShellExecuteExW but copies back only hInstApp and hProcess (lines 54-57), discarding other output fields such as hkeyClass. |
-| `COREDLL.dll!terminate` | `@1556` | `PARTIAL` | #80 | terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214). |
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
 | `COREDLL.dll!waveOutGetDevCaps` | `@380` | `PARTIAL` | #81 | Calls host waveOutGetDevCapsW first, then synthesizes fixed fallback WAVEOUTCAPSW fields with MMSYSERR_NOERROR on failure (mmsystem_wcecl.cpp:932-952). |
 | `COREDLL.dll!waveOutGetNumDevs` | `@379` | `PARTIAL` | #81 | waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963). |
