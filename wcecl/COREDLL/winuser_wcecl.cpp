@@ -684,10 +684,13 @@ static LRESULT CALLBACK ToolbarBitmapsSubclassProc(
 	{
 		RemovePropW(hWnd, kToolbarBitmapsProp);
 		SetWindowLongPtrW(hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
+		LRESULT result = CallWindowProcW(orig, hWnd, msg, wParam, lParam);
+		// Delete after comctl32's own destroy handling has run.
 		for (int i = 0; i < st->count; ++i)
 			DeleteObject(st->bitmaps[i]);
 		free(st->bitmaps);
 		free(st);
+		return result;
 	}
 	return CallWindowProcW(orig, hWnd, msg, wParam, lParam);
 }

@@ -63,12 +63,17 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
         {
             RemovePropW(hwnd, kPropName);
             SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
+        }
+        LRESULT result = CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+        if (st)
+        {
+            // Delete after comctl32's own destroy handling has run.
             for (int i = 0; i < st->bitmapCount; ++i)
                 DeleteObject(st->bitmaps[i]);
             free(st->bitmaps);
             free(st);
         }
-        return CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+        return result;
     }
 
     return CallWindowProcW(orig, hwnd, msg, wParam, lParam);
@@ -200,6 +205,19 @@ extern "C" int WINAPI CommandBar_AddBitmap_WCE(
         SendMessageW(hwndCB, TB_SETBITMAPSIZE, 0, MAKELPARAM(iImageWidth, iImageHeight));
     }
 
+    if (hInst == NULL ||
+        hInst == reinterpret_cast<HINSTANCE>(static_cast<INT_PTR>(-1)) ||
+        static_cast<UINT_PTR>(static_cast<DWORD>(idBitmap)) > 0xFFFF)
+    {
+        // hInst == NULL: idBitmap is a caller-owned HBITMAP.
+        // hInst == HINST_COMMCTRL: standard toolbar bitmaps.
+        // Pass both through as-is; no bitmap lifetime registration.
+        TBADDBITMAP tbab = { };
+        tbab.hInst = hInst;
+        tbab.nID = static_cast<UINT_PTR>(static_cast<DWORD>(idBitmap));
+        return static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
+    }
+
     // Load the bitmap ourselves and add it by handle. Passing the guest
     // hInst + resource ID to desktop comctl32 TB_ADDBITMAP crashes inside
     // comctl32 (it walks the manually mapped guest image as if it were a
@@ -218,11 +236,13 @@ extern "C" int WINAPI CommandBar_AddBitmap_WCE(
     tbab.hInst = NULL;
     tbab.nID = reinterpret_cast<UINT_PTR>(hbm);
     int idx = static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
-    if (idx < 0 || !st)
+    if (idx < 0)
     {
         DeleteObject(hbm);
         return idx;
     }
+    if (!st)
+        return idx; // leak hbm rather than blank the icons
     // comctl32 keeps referencing the bitmap handle; keep it alive until
     // WM_NCDESTROY (see WceCommandBarState::bitmaps).
     if (st->bitmapCount == st->bitmapCap)
