@@ -203,7 +203,7 @@ int fwscanf_wcecl(FILE* stream, const wchar_t* fmt, ...)
 }
 
 // --- C++ array allocation (@1456 operator new[], @1457 operator delete[]) ---
-void* new_array_WCECL(size_t size) { return ::malloc(size); }
+void* new_array_WCECL(size_t size) { return ::calloc(1, size ? size : 1); }
 void delete_array_WCECL(void* p) { ::free(p); }
 
 } // extern "C"

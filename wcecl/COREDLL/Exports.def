@@ -441,8 +441,8 @@ EXPORTS
     LocalSize @35
     HeapCreate @44
     HeapDestroy @45
-    HeapAlloc @46
-    HeapReAlloc @47
+    HeapAlloc = HeapAlloc_WCECL @46
+    HeapReAlloc = HeapReAlloc_WCECL @47
     HeapSize @48
     HeapValidate @51
     GetHeapSnapshot @52
@@ -707,7 +707,7 @@ EXPORTS
     log10 = log10_wcecl @1034
     longjmp = longjmp_wcecl @1036
     _ltow @1040
-    malloc @1041
+    malloc = malloc_WCECL @1041
     _memccpy @1042
     memcmp @1043
     memcpy @1044
@@ -720,7 +720,7 @@ EXPORTS
     pow = pow_wcecl @1051
     qsort @1052
     rand @1053
-    realloc @1054
+    realloc = realloc_WCECL @1054
     sqrt = sqrt_wcecl @1060
     srand @1061
     strchr @1064

@@ -21,6 +21,12 @@ struct WceCommandBarState
     BOOL hasButtons;
     BOOL hasMenubar;
     BOOL shown;
+    // Bitmaps added by handle via TB_ADDBITMAP: desktop comctl32 keeps
+    // referencing the handle, so they must stay alive until the toolbar
+    // is destroyed (deleting right after the add blanks the icons).
+    HBITMAP* bitmaps;
+    int bitmapCount;
+    int bitmapCap;
 };
 
 static const WCHAR kPropName[] = L"WCE_CMDBAR_STATE";
@@ -57,6 +63,9 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
         {
             RemovePropW(hwnd, kPropName);
             SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
+            for (int i = 0; i < st->bitmapCount; ++i)
+                DeleteObject(st->bitmaps[i]);
+            free(st->bitmaps);
             free(st);
         }
         return CallWindowProcW(orig, hwnd, msg, wParam, lParam);
@@ -191,21 +200,41 @@ extern "C" int WINAPI CommandBar_AddBitmap_WCE(
         SendMessageW(hwndCB, TB_SETBITMAPSIZE, 0, MAKELPARAM(iImageWidth, iImageHeight));
     }
 
+    // Load the bitmap ourselves and add it by handle. Passing the guest
+    // hInst + resource ID to desktop comctl32 TB_ADDBITMAP crashes inside
+    // comctl32 (it walks the manually mapped guest image as if it were a
+    // loaded module; PPAINT faulted reading past the image end), while
+    // loading on the same guest base works. LR_LOADMAP3DCOLORS maps the
+    // classic toolbar grays (192,192,192 etc.) to the current system 3D
+    // colors, as comctl32's own resource loading does; without it the
+    // background stays literal gray and no longer blends/masks correctly
+    // (ImgVuePT icons gained a gray box).
+    HBITMAP hbm = static_cast<HBITMAP>(LoadImageW(
+        hInst, MAKEINTRESOURCEW(idBitmap), IMAGE_BITMAP, 0, 0,
+        LR_LOADMAP3DCOLORS));
+    if (!hbm)
+        return -1;
     TBADDBITMAP tbab = { };
-    tbab.hInst = hInst;
-    tbab.nID = static_cast<UINT_PTR>(idBitmap);
+    tbab.hInst = NULL;
+    tbab.nID = reinterpret_cast<UINT_PTR>(hbm);
     int idx = static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
-    if (idx < 0)
+    if (idx < 0 || !st)
     {
-        // Fallback: load bitmap explicitly and add via hInst=NULL so apps don't abort on resource quirks.
-        HBITMAP hbm = LoadBitmapW(hInst, MAKEINTRESOURCEW(idBitmap));
-        if (hbm)
-        {
-            tbab.hInst = NULL;
-            tbab.nID = reinterpret_cast<UINT_PTR>(hbm);
-            idx = static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
-        }
+        DeleteObject(hbm);
+        return idx;
     }
+    // comctl32 keeps referencing the bitmap handle; keep it alive until
+    // WM_NCDESTROY (see WceCommandBarState::bitmaps).
+    if (st->bitmapCount == st->bitmapCap)
+    {
+        int cap = st->bitmapCap ? st->bitmapCap * 2 : 4;
+        HBITMAP* grown = static_cast<HBITMAP*>(realloc(st->bitmaps, cap * sizeof(HBITMAP)));
+        if (!grown)
+            return idx; // leak hbm rather than blank the icons
+        st->bitmaps = grown;
+        st->bitmapCap = cap;
+    }
+    st->bitmaps[st->bitmapCount++] = hbm;
     return idx;
 }
 

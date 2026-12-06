@@ -646,12 +646,88 @@ LONG WINAPI DispatchMessageW_WCECL(CONST MSG *lpMsg)
 	return result;
 }
 
+// CE toolbar messages that desktop comctl32 mishandles when a guest app
+// sends them to a ToolbarWindow32 it created directly (no CommandBar shim
+// subclass in between):
+// - TB_ADDTOOLTIPS (WM_USER + 81) is TB_INSERTMARKHITTEST on the desktop;
+//   swallow it like the CommandBar subclass does.
+// - TB_ADDBITMAP (WM_USER + 19) with a guest hInst + resource ID crashes
+//   inside comctl32, which walks the manually mapped guest image as if it
+//   were a loaded module. Load the bitmap here and pass it by handle.
+static bool IsToolbarWindow(HWND hWnd)
+{
+	WCHAR cls[32] = { };
+	return GetClassNameW(hWnd, cls, 32) != 0 &&
+		lstrcmpW(cls, L"ToolbarWindow32") == 0;
+}
+
+// Bitmaps added to a toolbar by handle (see TB_ADDBITMAP conversion in
+// SendMessageW_WCECL) stay referenced by comctl32, so they are kept alive
+// until the toolbar window is destroyed.
+struct WceToolbarBitmaps
+{
+	WNDPROC origProc;
+	HBITMAP* bitmaps;
+	int count;
+	int cap;
+};
+
+static const WCHAR kToolbarBitmapsProp[] = L"WCE_TB_BITMAPS";
+
+static LRESULT CALLBACK ToolbarBitmapsSubclassProc(
+	HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+	auto* st = reinterpret_cast<WceToolbarBitmaps*>(
+		GetPropW(hWnd, kToolbarBitmapsProp));
+	WNDPROC orig = st ? st->origProc : DefWindowProcW;
+	if (msg == WM_NCDESTROY && st)
+	{
+		RemovePropW(hWnd, kToolbarBitmapsProp);
+		SetWindowLongPtrW(hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
+		for (int i = 0; i < st->count; ++i)
+			DeleteObject(st->bitmaps[i]);
+		free(st->bitmaps);
+		free(st);
+	}
+	return CallWindowProcW(orig, hWnd, msg, wParam, lParam);
+}
+
+static void KeepToolbarBitmap(HWND hWnd, HBITMAP hbm)
+{
+	auto* st = reinterpret_cast<WceToolbarBitmaps*>(
+		GetPropW(hWnd, kToolbarBitmapsProp));
+	if (!st)
+	{
+		st = static_cast<WceToolbarBitmaps*>(calloc(1, sizeof(WceToolbarBitmaps)));
+		if (!st)
+			return; // leak hbm rather than blank the icons
+		st->origProc = reinterpret_cast<WNDPROC>(
+			GetWindowLongPtrW(hWnd, GWLP_WNDPROC));
+		SetPropW(hWnd, kToolbarBitmapsProp, reinterpret_cast<HANDLE>(st));
+		SetWindowLongPtrW(hWnd, GWLP_WNDPROC,
+			reinterpret_cast<LONG_PTR>(ToolbarBitmapsSubclassProc));
+	}
+	if (st->count == st->cap)
+	{
+		int cap = st->cap ? st->cap * 2 : 4;
+		auto* grown = static_cast<HBITMAP*>(
+			realloc(st->bitmaps, cap * sizeof(HBITMAP)));
+		if (!grown)
+			return; // leak hbm rather than blank the icons
+		st->bitmaps = grown;
+		st->cap = cap;
+	}
+	st->bitmaps[st->count++] = hbm;
+}
+
 BOOL WINAPI PostMessageW_WCECL(
 	HWND hWnd,
 	UINT Msg,
 	WPARAM wParam,
 	LPARAM lParam)
 {
+	if (Msg == WM_USER + 81 && IsToolbarWindow(hWnd))
+		return TRUE;
 	auto result = PostMessageW(hWnd, Msg, wParam, lParam);
 	return result;
 }
@@ -900,6 +976,35 @@ LRESULT WINAPI SendMessageW_WCECL(
 	WPARAM wParam,
 	LPARAM lParam)
 {
+	if (Msg == WM_USER + 81 && IsToolbarWindow(hWnd))
+		return TRUE;
+	if (Msg == WM_USER + 19 && lParam != 0 && IsToolbarWindow(hWnd))
+	{
+		// TBADDBITMAP { HINSTANCE hInst; UINT_PTR nID; }
+		struct TbAddBitmap { HINSTANCE hInst; UINT_PTR nID; };
+		auto* tbab = reinterpret_cast<TbAddBitmap*>(lParam);
+		if (tbab->hInst != NULL &&
+			tbab->hInst != reinterpret_cast<HINSTANCE>(static_cast<INT_PTR>(-1)) &&
+			tbab->nID <= 0xFFFF)
+		{
+			// LR_LOADMAP3DCOLORS: map classic toolbar grays to the
+			// current system 3D colors, like comctl32 resource loading.
+			HBITMAP hbm = static_cast<HBITMAP>(::LoadImageW(
+				tbab->hInst, MAKEINTRESOURCEW(static_cast<WORD>(tbab->nID)),
+				IMAGE_BITMAP, 0, 0, LR_LOADMAP3DCOLORS));
+			if (hbm)
+			{
+				TbAddBitmap byHandle = { NULL, reinterpret_cast<UINT_PTR>(hbm) };
+				auto result = SendMessageW(
+					hWnd, Msg, wParam, reinterpret_cast<LPARAM>(&byHandle));
+				if (result >= 0)
+					KeepToolbarBitmap(hWnd, hbm);
+				else
+					DeleteObject(hbm);
+				return result;
+			}
+		}
+	}
 	auto result = SendMessageW(hWnd, Msg, wParam, lParam);
 	return result;
 }

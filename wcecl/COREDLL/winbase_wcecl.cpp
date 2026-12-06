@@ -1156,7 +1156,8 @@ HLOCAL WINAPI LocalReAlloc_WCECL(
 {
 	// WinCE LocalAlloc blocks are always fixed pointers; desktop LocalReAlloc needs
 	// LMEM_MOVEABLE to relocate a fixed block and ignores unsupported WinCE flags.
-	UINT desktopFlags = fuFlags & (LMEM_MOVEABLE | LMEM_ZEROINIT);
+	// LMEM_ZEROINIT is forced so grown memory reads as zeros like CE heap pages.
+	UINT desktopFlags = (fuFlags & LMEM_MOVEABLE) | LMEM_ZEROINIT;
 	return ::LocalReAlloc(hMem, cbBytes, desktopFlags);
 }
 
@@ -1728,8 +1729,29 @@ HLOCAL WINAPI LocalAlloc_WCECL(
 	// WinCE has no moveable heap handles (LocalLock is a no-op macro); passing
 	// LMEM_MOVEABLE to desktop LocalAlloc returns a handle-table entry instead of
 	// a direct pointer and crashes WinCE code. Always allocate LMEM_FIXED.
-	UINT desktopFlags = fuFlags & LMEM_ZEROINIT;
-	return ::LocalAlloc(desktopFlags, cbBytes);
+	// LMEM_ZEROINIT is forced: CE heap pages start zero-filled and CE apps
+	// implicitly rely on zeroed allocations.
+	(void)fuFlags;
+	return ::LocalAlloc(LMEM_ZEROINIT, cbBytes);
+}
+
+// HEAP_ZERO_MEMORY is forced for the same CE zero-filled heap reason as
+// LocalAlloc above.
+LPVOID WINAPI HeapAlloc_WCECL(
+	HANDLE hHeap,
+	DWORD dwFlags,
+	SIZE_T dwBytes)
+{
+	return ::HeapAlloc(hHeap, dwFlags | HEAP_ZERO_MEMORY, dwBytes);
+}
+
+LPVOID WINAPI HeapReAlloc_WCECL(
+	HANDLE hHeap,
+	DWORD dwFlags,
+	LPVOID lpMem,
+	SIZE_T dwBytes)
+{
+	return ::HeapReAlloc(hHeap, dwFlags | HEAP_ZERO_MEMORY, lpMem, dwBytes);
 }
 
 static HMODULE LoadPatchedShadowDll(const std::wstring& shadowPath, HANDLE hFile, DWORD dwFlags, bool useEx)
