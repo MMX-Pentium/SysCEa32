@@ -1,6 +1,10 @@
 #include "stdafx.h"
+#include "stdio_wcecl.h"
+#include "wce_vfs.h"
 #include <assert.h>
 #include <io.h>
+#include <map>
+#include <string>
 
 static HANDLE ControlEvent = NULL;
 
@@ -273,20 +277,45 @@ BOOL WINAPI SetStdioPathW_WCECL(
 	DWORD id,
 	PWSTR pwszPath)
 {
-	if (!pwszPath)
+	if (!pwszPath || !pwszPath[0])
+	{
+		SetLastError(ERROR_INVALID_PARAMETER);
 		return FALSE;
+	}
+	FILE* stream;
+	const WCHAR* mode;
+	VfsIntent intent;
 	switch (id)
 	{
 	case 0:
-		return (_wfreopen(pwszPath, L"r", stdin) != NULL);
+		stream = stdin;
+		mode = L"r";
+		intent = VfsIntent::Read;
+		break;
 	case 1:
-		return (_wfreopen(pwszPath, L"w", stdout) != NULL);
+		stream = stdout;
+		mode = L"w";
+		intent = VfsIntent::Create;
+		break;
 	case 2:
-		return (_wfreopen(pwszPath, L"w", stderr) != NULL);
+		stream = stderr;
+		mode = L"w";
+		intent = VfsIntent::Create;
+		break;
 	default:
 		SetLastError(ERROR_INVALID_PARAMETER);
 		return FALSE;
 	}
+	VfsResult r = WceVfsResolve(pwszPath, intent);
+	if (r.win32Error != ERROR_SUCCESS)
+	{
+		SetLastError(r.win32Error);
+		return FALSE;
+	}
+	if (r.needMaterializeParents)
+		WceVfsMaterializeParents(r.hostPath);
+	const WCHAR* hostPath = r.hostPath.empty() ? pwszPath : r.hostPath.c_str();
+	return (_wfreopen(hostPath, mode, stream) != NULL);
 }
 
 BOOL WINAPI GetStdioPathW_WCECL(
@@ -294,15 +323,63 @@ BOOL WINAPI GetStdioPathW_WCECL(
 	PWSTR pwszBuf,
 	LPDWORD lpdwLen)
 {
-	/* TODO: test */
-	FILE* filePtr = _getstdfilex_WCECL(id);
-	HANDLE hFile = (HANDLE)_get_osfhandle(_fileno(filePtr));
-	if (GetFinalPathNameByHandleW(hFile, pwszBuf, *lpdwLen, 0) < *lpdwLen)
+	if (!lpdwLen || (!pwszBuf && *lpdwLen != 0))
 	{
-		return TRUE;
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
 	}
-
-	return FALSE;
+	FILE* filePtr = _getstdfilex_WCECL(id);
+	if (!filePtr)
+		return FALSE;
+	int fd = _fileno(filePtr);
+	if (fd < 0)
+	{
+		SetLastError(ERROR_INVALID_HANDLE);
+		return FALSE;
+	}
+	HANDLE hFile = (HANDLE)_get_osfhandle(fd);
+	if (hFile == INVALID_HANDLE_VALUE ||
+		reinterpret_cast<intptr_t>(hFile) == -2) // _NO_CONSOLE_FILENO
+	{
+		SetLastError(ERROR_INVALID_HANDLE);
+		return FALSE;
+	}
+	WCHAR hostBuf[MAX_PATH] = { };
+	DWORD got = GetFinalPathNameByHandleW(hFile, hostBuf, MAX_PATH, 0);
+	if (got == 0)
+		return FALSE;
+	std::wstring hostPath;
+	if (got < MAX_PATH)
+	{
+		hostPath.assign(hostBuf, got);
+	}
+	else
+	{
+		std::wstring big(got, L'\0');
+		DWORD got2 = GetFinalPathNameByHandleW(
+			hFile, &big[0], got, 0);
+		if (got2 == 0 || got2 >= got)
+			return FALSE;
+		big.resize(got2);
+		hostPath = big;
+	}
+	// Strip the extended-length prefix so the VFS reverse conversion
+	// sees a plain DOS path.
+	if (hostPath.rfind(L"\\\\?\\UNC\\", 0) == 0)
+		hostPath = L"\\\\" + hostPath.substr(8);
+	else if (hostPath.rfind(L"\\\\?\\", 0) == 0)
+		hostPath = hostPath.substr(4);
+	std::wstring cePath = WceHostToVfs(hostPath, false);
+	DWORD needed = static_cast<DWORD>(cePath.size()) + 1;
+	if (*lpdwLen < needed)
+	{
+		*lpdwLen = needed;
+		SetLastError(ERROR_INSUFFICIENT_BUFFER);
+		return FALSE;
+	}
+	memcpy(pwszBuf, cePath.c_str(), needed * sizeof(WCHAR));
+	*lpdwLen = needed - 1;
+	return TRUE;
 }
 
 static BOOL WceclTryGetStdHandle(FILE* file, PHANDLE handle)
@@ -410,4 +487,54 @@ HANDLE WceclTryGetOrAllocStdHandle(FILE* file)
 	}
 
 	return hFile;
+}
+// --- HANDLE -> host CRT fd tracking (for _setmode) ---
+static SRWLOCK g_stdioTrackLock = SRWLOCK_INIT;
+static std::map<HANDLE, int> g_stdioHandleToFd;
+
+void WceclTrackStdioFile(FILE* file)
+{
+	if (!file)
+		return;
+	int fd = _fileno(file);
+	if (fd < 0)
+		return;
+	HANDLE hFile = (HANDLE)_get_osfhandle(fd);
+	if (hFile == INVALID_HANDLE_VALUE ||
+		reinterpret_cast<intptr_t>(hFile) == -2)
+		return;
+	AcquireSRWLockExclusive(&g_stdioTrackLock);
+	g_stdioHandleToFd[hFile] = fd;
+	ReleaseSRWLockExclusive(&g_stdioTrackLock);
+}
+
+void WceclUntrackStdioFile(FILE* file)
+{
+	if (!file)
+		return;
+	int fd = _fileno(file);
+	if (fd < 0)
+		return;
+	HANDLE hFile = (HANDLE)_get_osfhandle(fd);
+	AcquireSRWLockExclusive(&g_stdioTrackLock);
+	g_stdioHandleToFd.erase(hFile);
+	ReleaseSRWLockExclusive(&g_stdioTrackLock);
+}
+
+void WceclClearStdioFileTracking()
+{
+	AcquireSRWLockExclusive(&g_stdioTrackLock);
+	g_stdioHandleToFd.clear();
+	ReleaseSRWLockExclusive(&g_stdioTrackLock);
+}
+
+BOOL WceclLookupStdioFd(HANDLE hFile, int* outFd)
+{
+	AcquireSRWLockShared(&g_stdioTrackLock);
+	auto it = g_stdioHandleToFd.find(hFile);
+	BOOL found = (it != g_stdioHandleToFd.end());
+	if (found && outFd)
+		*outFd = it->second;
+	ReleaseSRWLockShared(&g_stdioTrackLock);
+	return found;
 }

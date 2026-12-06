@@ -26,7 +26,7 @@ BOOL WINAPI SHGetSpecialFolderPath_WCECL(HWND hwndOwner, LPWSTR lpszPath, int nF
 
 BOOL WINAPI ShellExecuteEx_WCECL(LPSHELLEXECUTEINFO lpExecInfo)
 {
-	if (!lpExecInfo)
+	if (!lpExecInfo || lpExecInfo->cbSize < sizeof(SHELLEXECUTEINFOW))
 	{
 		SetLastError(ERROR_INVALID_PARAMETER);
 		return FALSE;
@@ -52,8 +52,14 @@ BOOL WINAPI ShellExecuteEx_WCECL(LPSHELLEXECUTEINFO lpExecInfo)
 		}
 	}
 	BOOL ok = ::ShellExecuteExW(&copy);
-	lpExecInfo->hInstApp = copy.hInstApp;
-	lpExecInfo->hProcess = copy.hProcess;
+	// Copy back all output fields (hInstApp, hProcess, hkeyClass, ...),
+	// but keep the caller's own lpFile/lpDirectory pointers: copy's
+	// point at the temporary VFS-resolved strings above.
+	LPCTSTR lpFile = lpExecInfo->lpFile;
+	LPCTSTR lpDirectory = lpExecInfo->lpDirectory;
+	*lpExecInfo = copy;
+	lpExecInfo->lpFile = lpFile;
+	lpExecInfo->lpDirectory = lpDirectory;
 	return ok;
 }
 
@@ -90,11 +96,58 @@ DWORD WINAPI SHGetFileInfo_WCECL(LPCTSTR pszPath, DWORD dwFileAttributes, SHFILE
 	return result;
 }
 
-// Stubs
 BOOL WINAPI SHCreateShortcut_WCECL(LPWSTR szShortcut, LPWSTR szTarget)
 {
-	(void)szShortcut;
-	(void)szTarget;
-	SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-	return FALSE;
+	if (!szShortcut || !szShortcut[0] || !szTarget || !szTarget[0])
+	{
+		SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	VfsResult r = WceVfsResolve(szShortcut, VfsIntent::Create);
+	if (r.win32Error != ERROR_SUCCESS)
+	{
+		SetLastError(r.win32Error);
+		return FALSE;
+	}
+	if (r.needMaterializeParents)
+		WceVfsMaterializeParents(r.hostPath);
+	const WCHAR* hostPath = r.hostPath.empty() ? szShortcut : r.hostPath.c_str();
+
+	// WinCE .lnk format: "<len>#<target>" as plain text, where <len> is
+	// the byte length of the target string as written. This matches the
+	// format SHGetShortcutTarget_WCECL parses.
+	int targetLen = WideCharToMultiByte(
+		CP_UTF8, 0, szTarget, -1, NULL, 0, NULL, NULL);
+	if (targetLen <= 0)
+		return FALSE;
+	std::string targetUtf8(static_cast<size_t>(targetLen), '\0');
+	WideCharToMultiByte(
+		CP_UTF8, 0, szTarget, -1, &targetUtf8[0], targetLen, NULL, NULL);
+	targetUtf8.resize(static_cast<size_t>(targetLen) - 1);
+
+	char header[32];
+	int headerLen = _snprintf_s(
+		header, sizeof(header), _TRUNCATE, "%zu#", targetUtf8.size());
+	if (headerLen < 0)
+		return FALSE;
+
+	HANDLE hFile = CreateFileW(
+		hostPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, NULL);
+	if (hFile == INVALID_HANDLE_VALUE)
+		return FALSE;
+	DWORD written = 0;
+	BOOL ok = WriteFile(hFile, header, static_cast<DWORD>(headerLen), &written, NULL) &&
+		written == static_cast<DWORD>(headerLen);
+	if (ok)
+	{
+		ok = WriteFile(
+			hFile, targetUtf8.data(),
+			static_cast<DWORD>(targetUtf8.size()), &written, NULL) &&
+			written == targetUtf8.size();
+	}
+	CloseHandle(hFile);
+	if (!ok)
+		DeleteFileW(hostPath);
+	return ok;
 }

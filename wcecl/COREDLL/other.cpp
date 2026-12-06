@@ -1,6 +1,7 @@
 // other.cpp : WinCE-specific kernel/CRT/UI helpers and silent compatibility stubs
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
+#include "stdio_wcecl.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <io.h>
@@ -239,7 +240,8 @@ DWORD WINAPI RasHangUp_WCECL(HRASCONN Arg1) // @343
 
 void terminate_WCECL()
 {
-	exit(0); // std::terminate should be used here
+	// std::terminate semantics: abnormal termination, not exit(0).
+	abort();
 }
 
 void CeLogSetZones(DWORD dwZoneUser,        // User-defined zones
@@ -258,6 +260,7 @@ void* _fileno_WCECL(FILE* file)
 	}
 
 	/* https://stackoverflow.com/a/3989842 */
+	WceclTrackStdioFile(file);
 	return (void*)_get_osfhandle(_fileno(file));
 }
 

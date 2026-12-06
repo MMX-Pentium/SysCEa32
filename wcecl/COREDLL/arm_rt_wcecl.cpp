@@ -439,6 +439,143 @@ extern "C" char* _fcvt_wcecl(uint64_t val, int count, int* dec, int* sign) { ret
 
 // --- WinCE CRT 12-byte long-double string conversion (@1087 / @1089) ---
 // Used by WinCE MSVC's statically linked atof() / _fltin2() in calc.exe.
+// MSVC _LDBL12 layout (cv.h): bytes 0..1 = U_XT_12 (low extension,
+// zero when converting from double), bytes 2..9 = 64-bit mantissa with
+// explicit integer bit, bytes 10..11 = U_EXP_12 (1 sign bit + 15-bit
+// exponent biased by 16383).
+
+static void DoubleToLd12(double val, void* pld12)
+{
+    unsigned char* out = static_cast<unsigned char*>(pld12);
+    memset(out, 0, 12);
+
+    uint64_t bits;
+    memcpy(&bits, &val, sizeof(bits));
+    const int sign = static_cast<int>(bits >> 63);
+    const int exp = static_cast<int>((bits >> 52) & 0x7FF);
+    const uint64_t frac = bits & 0x000FFFFFFFFFFFFFULL;
+
+    uint64_t mantissa;
+    uint16_t expSign;
+    if (exp == 0x7FF)
+    {
+        // Inf / NaN
+        expSign = static_cast<uint16_t>((sign << 15) | 0x7FFF);
+        mantissa = 0x8000000000000000ULL | (frac << 11);
+        if (frac != 0)
+            mantissa |= 0x4000000000000000ULL; // quiet NaN
+    }
+    else if (exp == 0 && frac == 0)
+    {
+        expSign = static_cast<uint16_t>(sign << 15);
+        mantissa = 0;
+    }
+    else
+    {
+        int e = exp;
+        uint64_t f = frac;
+        if (e == 0)
+        {
+            // Denormal double: normalize.
+            e = 1;
+            while ((f & 0x0010000000000000ULL) == 0)
+            {
+                f <<= 1;
+                --e;
+            }
+            f &= 0x000FFFFFFFFFFFFFULL;
+        }
+        expSign = static_cast<uint16_t>((sign << 15) | (e - 1023 + 16383));
+        mantissa = 0x8000000000000000ULL | (f << 11);
+    }
+    memcpy(out + 2, &mantissa, sizeof(mantissa));
+    memcpy(out + 10, &expSign, sizeof(expSign));
+}
+
+static double Ld12ToDouble(const void* pld12)
+{
+    const unsigned char* in = static_cast<const unsigned char*>(pld12);
+    uint16_t xt;
+    uint64_t mantissa;
+    uint16_t expSign;
+    memcpy(&xt, in, sizeof(xt));
+    memcpy(&mantissa, in + 2, sizeof(mantissa));
+    memcpy(&expSign, in + 10, sizeof(expSign));
+
+    const int sign = (expSign >> 15) & 1;
+    const int exp = expSign & 0x7FFF;
+
+    uint64_t bits;
+    if (exp == 0x7FFF)
+    {
+        bits = (static_cast<uint64_t>(sign) << 63) | 0x7FF0000000000000ULL |
+               ((mantissa >> 11) & 0x000FFFFFFFFFFFFFULL);
+        if ((mantissa & 0x7FFFFFFFFFFFFFFFULL) != 0 &&
+            (bits & 0x000FFFFFFFFFFFFFULL) == 0)
+            bits |= 0x0008000000000000ULL; // keep NaN quiet, not inf
+    }
+    else if (exp == 0 && mantissa == 0)
+    {
+        bits = static_cast<uint64_t>(sign) << 63;
+    }
+    else
+    {
+        int e = exp - 16383 + 1023;
+        uint64_t m = mantissa;
+        if (exp == 0)
+        {
+            // Denormal / pseudo-denormal extended: normalize.
+            e = 1 - 16383 + 1023;
+            while ((m & 0x8000000000000000ULL) == 0 && m != 0)
+            {
+                m <<= 1;
+                --e;
+            }
+        }
+        if (e >= 0x7FF)
+        {
+            bits = (static_cast<uint64_t>(sign) << 63) |
+                   0x7FF0000000000000ULL; // overflow to inf
+        }
+        else if (e <= 0)
+        {
+            // Underflow to denormal double or zero.
+            uint64_t f = m >> 11;
+            const int shift = 1 - e;
+            if (shift >= 64)
+                f = 0;
+            else
+                f >>= shift;
+            bits = (static_cast<uint64_t>(sign) << 63) | f;
+        }
+        else
+        {
+            // Round to nearest even on the discarded 11 bits, with
+            // U_XT_12 as sticky bits below them.
+            uint64_t f = (m >> 11) & 0x000FFFFFFFFFFFFFULL;
+            const uint64_t rem = m & 0x7FF;
+            if (rem > 0x400 ||
+                (rem == 0x400 && (xt != 0 || (f & 1) != 0)))
+            {
+                ++f;
+                if (f == 0x0010000000000000ULL)
+                {
+                    f = 0;
+                    ++e;
+                }
+            }
+            if (e >= 0x7FF)
+                bits = (static_cast<uint64_t>(sign) << 63) |
+                       0x7FF0000000000000ULL;
+            else
+                bits = (static_cast<uint64_t>(sign) << 63) |
+                       (static_cast<uint64_t>(e) << 52) | f;
+        }
+    }
+    double val;
+    memcpy(&val, &bits, sizeof(val));
+    return val;
+}
 
 extern "C" unsigned int __strgtold12_wcecl(
     void* pld12,
@@ -485,10 +622,7 @@ extern "C" unsigned int __strgtold12_wcecl(
     }
 
     if (pld12)
-    {
-        memset(pld12, 0, 12);
-        memcpy(pld12, &val, sizeof(val));
-    }
+        DoubleToLd12(val, pld12);
     if (p_end_ptr)
         *p_end_ptr = end;
 
@@ -499,7 +633,7 @@ extern "C" int _ld12tod_wcecl(const void* pld12, double* pd)
 {
     double val = 0.0;
     if (pld12)
-        memcpy(&val, pld12, sizeof(val));
+        val = Ld12ToDouble(pld12);
     if (pd)
         *pd = val;
     return 0; // INTRNCVT_OK
