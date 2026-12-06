@@ -66,6 +66,16 @@ def main() -> int:
         ".p2align 2\n",
     ]
     v_idx = 0
+    errors = []
+
+    def is_shim_target(name: str) -> bool:
+        # Targets that must be implemented by the shim objects themselves.
+        # Bare names without such a marker are intentional host forwards
+        # resolved from import libraries at link time.
+        return (
+            name.endswith(("_WCECL", "_WCE", "_wcecl"))
+            or name.startswith(("Wcecl", "wcecl_"))
+        )
 
     for line in lines:
         stripped = line.split(";")[0].strip()
@@ -85,10 +95,22 @@ def main() -> int:
 
         if lookup == "_alloca_probe":
             resolved = "__chkstk"
-        elif lookup not in exact_syms and lookup in mangled_map:
-            resolved = mangled_map[lookup][0]
+        elif lookup in exact_syms:
+            resolved = lookup
+        elif lookup in mangled_map:
+            candidates = sorted(set(mangled_map[lookup]))
+            if len(candidates) > 1:
+                errors.append(
+                    f"{exp_name}: ambiguous mangled candidates for "
+                    f"{lookup!r}: {', '.join(candidates)}"
+                )
+            resolved = candidates[0]
         else:
             resolved = lookup
+            if is_shim_target(lookup):
+                errors.append(
+                    f"{exp_name}: shim target {lookup!r} not found in objects"
+                )
 
         if args.a32_veneers and "DATA" not in rest_str.split():
             v_sym = f"__a32v_{v_idx}"
@@ -104,6 +126,11 @@ def main() -> int:
                 out_lines.append(f"    {exp_name} = {resolved}{ord_str}{rest_str}\n")
             else:
                 out_lines.append(line)
+
+    if errors:
+        for err in errors:
+            print(f"gen_coredll_def: error: {err}", file=sys.stderr)
+        return 1
 
     with open(args.out_def, "w", encoding="utf-8") as f:
         f.writelines(out_lines)

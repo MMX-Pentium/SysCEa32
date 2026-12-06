@@ -532,7 +532,9 @@ int __cdecl _setmode_WCECL(int fd, int mode)
         return -1;
     }
 
-    return 0x8000; // _O_BINARY
+    // Guest CRT file descriptors are host CRT descriptors (guest _open
+    // and friends are served by the host CRT), so delegate directly.
+    return ::_setmode(fd, mode);
 }
 
 char* __cdecl _strdup_WCECL(const char* s)

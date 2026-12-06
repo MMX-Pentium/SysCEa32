@@ -239,7 +239,8 @@ DWORD WINAPI RasHangUp_WCECL(HRASCONN Arg1) // @343
 
 void terminate_WCECL()
 {
-	exit(0); // std::terminate should be used here
+	// std::terminate semantics: abnormal termination, not exit(0).
+	abort();
 }
 
 void CeLogSetZones(DWORD dwZoneUser,        // User-defined zones
