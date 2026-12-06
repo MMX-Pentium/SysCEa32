@@ -128,13 +128,16 @@ static bool WceMappedRangeReadable(const BYTE* base, DWORD offset, DWORD size)
 	return true;
 }
 
-// Locate a string-table entry inside a PE image that is mapped in this
-// process but is not a host module. The PELauncher maps the WinCE guest
-// EXE manually, so the host resource APIs cannot see its resources and
-// ::LoadStringW with the guest's HINSTANCE always fails. Every offset is
-// bounds-checked (with overflow-safe comparisons) and every range read is
-// verified committed/readable first, so a bogus handle simply yields
-// nullptr instead of a fault.
+// Locate a string-table entry inside a PE image mapped in this process.
+// The PELauncher maps the WinCE guest EXE manually and rewrites
+// PEB->ImageBaseAddress to its base, so the host ::LoadStringW can read
+// the guest's resources in buffer modes -- but it neither implements the
+// WinCE LoadStringW(..., NULL, 0) pointer-return semantics nor strips
+// the rc -n terminator NUL from the counted length. This parser serves
+// the modes the host cannot. Every offset is bounds-checked (with
+// overflow-safe comparisons) and every range read is verified
+// committed/readable first, so a bogus handle simply yields nullptr
+// instead of a fault.
 static const WCHAR* WceFindStringInMappedImage(const BYTE* base, UINT uID, size_t* outLen)
 {
 	*outLen = 0;
@@ -301,51 +304,93 @@ int WINAPI LoadStringW_WCECL(
 	LPWSTR lpBuffer,
 	int nBufferMax)
 {
-	int result = ::LoadStringW(hInstance, uID, lpBuffer, nBufferMax);
-	if (result == 0)
+	// Validate arguments and the handle before the host call:
+	// LdrFindResource dereferences the image base directly, so a bogus
+	// HINSTANCE would fault inside ::LoadStringW. The low 2 bits are
+	// masked for datafile-mapping handles.
+	if ((lpBuffer == NULL && nBufferMax != 0) || nBufferMax < 0)
 	{
-		if ((lpBuffer == NULL && nBufferMax != 0) || nBufferMax < 0)
-		{
-			::SetLastError(ERROR_INVALID_PARAMETER);
-			return 0;
-		}
-		// The guest EXE's resources are invisible to the host (see
-		// WceFindStringInMappedImage): read the string table out of the
-		// mapped image. A NULL hInstance means the guest EXE itself.
-		HINSTANCE targetInst = hInstance ? hInstance : ::GetModuleHandleW(NULL);
-		size_t len = 0;
-		const WCHAR* str = WceFindStringInMappedImage(
-			reinterpret_cast<const BYTE*>(targetInst), uID, &len);
-		if (str)
-		{
-			if (lpBuffer == NULL)
-			{
-				// WinCE semantics CE apps rely on (e.g. ImgVuePT):
-				// LoadStringW(..., NULL, 0) returns a pointer to the
-				// string inside the resource section, used directly
-				// as an LPCWSTR. Return str as-is so that
-				// ((const WORD*)str)[-1] length reads keep working.
-				return (int)(INT_PTR)str;
-			}
-			if (nBufferMax == 0)
-			{
-				// Win32/MFC/ATL pointer-output mode:
-				// LoadStringW(h, id, (LPWSTR)&p, 0) writes the string
-				// pointer through lpBuffer and returns its length.
-				memcpy(lpBuffer, &str, sizeof(str));
-				return (int)len;
-			}
-			size_t copy = len;
-			if (copy > (size_t)(nBufferMax - 1))
-				copy = (size_t)(nBufferMax - 1);
-			memcpy(lpBuffer, str, copy * sizeof(WCHAR));
-			lpBuffer[copy] = L'\0';
-			return (int)copy;
-		}
-		HMODULE hSelf = ::GetModuleHandleW(NULL);
-		if (hInstance != NULL && hInstance != hSelf)
-			result = ::LoadStringW(hSelf, uID, lpBuffer, nBufferMax);
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return 0;
 	}
+	if (hInstance != NULL &&
+		!WceMappedRangeReadable(
+			reinterpret_cast<const BYTE*>((uintptr_t)hInstance & ~(uintptr_t)3),
+			0, sizeof(IMAGE_DOS_HEADER)))
+	{
+		::SetLastError(ERROR_INVALID_HANDLE);
+		return 0;
+	}
+
+	// The host can read the guest EXE's resources (PEB image base points
+	// at the guest), but it does not strip the rc -n terminator NUL from
+	// the counted length. Correct a host result to the effective length;
+	// a NUL-only empty slot then reports 0, as it must, instead of
+	// falling through to another image's string.
+	auto correctHostLength = [&](int hostResult) -> int
+	{
+		if (hostResult <= 0)
+			return hostResult;
+		// rc -n counts exactly one terminator NUL; strip at most one so
+		// this matches the parser's effective-length definition.
+		if (nBufferMax > 0)
+		{
+			if (lpBuffer[hostResult - 1] == L'\0')
+				--hostResult;
+		}
+		else if (lpBuffer != NULL)
+		{
+			// Pointer-output mode: lpBuffer received the string pointer.
+			const WCHAR* p = nullptr;
+			memcpy(&p, lpBuffer, sizeof(p));
+			if (p[hostResult - 1] == L'\0')
+				--hostResult;
+		}
+		return hostResult;
+	};
+
+	int result = ::LoadStringW(hInstance, uID, lpBuffer, nBufferMax);
+	if (result > 0)
+		return correctHostLength(result);
+
+	// Host failure: parse the mapped image directly (see
+	// WceFindStringInMappedImage). This is the path that serves the
+	// WinCE LoadStringW(..., NULL, 0) pointer-return semantics. A NULL
+	// hInstance means the guest EXE itself.
+	HINSTANCE targetInst = hInstance ? hInstance : ::GetModuleHandleW(NULL);
+	size_t len = 0;
+	const WCHAR* str = WceFindStringInMappedImage(
+		reinterpret_cast<const BYTE*>((uintptr_t)targetInst & ~(uintptr_t)3),
+		uID, &len);
+	if (str)
+	{
+		if (lpBuffer == NULL)
+		{
+			// WinCE semantics CE apps rely on (e.g. ImgVuePT):
+			// LoadStringW(..., NULL, 0) returns a pointer to the
+			// string inside the resource section, used directly
+			// as an LPCWSTR. Return str as-is so that
+			// ((const WORD*)str)[-1] length reads keep working.
+			return (int)(INT_PTR)str;
+		}
+		if (nBufferMax == 0)
+		{
+			// Win32/MFC/ATL pointer-output mode:
+			// LoadStringW(h, id, (LPWSTR)&p, 0) writes the string
+			// pointer through lpBuffer and returns its length.
+			memcpy(lpBuffer, &str, sizeof(str));
+			return (int)len;
+		}
+		size_t copy = len;
+		if (copy > (size_t)(nBufferMax - 1))
+			copy = (size_t)(nBufferMax - 1);
+		memcpy(lpBuffer, str, copy * sizeof(WCHAR));
+		lpBuffer[copy] = L'\0';
+		return (int)copy;
+	}
+	HMODULE hSelf = ::GetModuleHandleW(NULL);
+	if (hInstance != NULL && hInstance != hSelf)
+		result = correctHostLength(::LoadStringW(hSelf, uID, lpBuffer, nBufferMax));
 	return result;
 }
 
