@@ -656,7 +656,7 @@ HRGN WINAPI ExtCreateRegion_WCECL(
 void* __cdecl new_nothrow_WCECL(size_t sz, const void* nothrowTag)
 {
     (void)nothrowTag;
-    return ::malloc(sz);
+    return ::calloc(1, sz ? sz : 1);
 }
 
 extern const unsigned char wcecl_std_nothrow = 0;

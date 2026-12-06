@@ -41,10 +41,38 @@ BOOL WINAPI DeleteAndRenameFile_WCECL(LPCWSTR lpszDestFile, LPCWSTR lpszSourceFi
 		MOVEFILE_REPLACE_EXISTING);
 }
 
+// Freshly committed WinCE heap pages are zero-filled, so early allocations
+// in a CE process read as zeros even without explicit initialization. CE
+// apps implicitly rely on this (e.g. PPAINT reads an uninitialized tool-ID
+// field during WM_SIZE inside CreateWindowExW, before its constructor sets
+// it; on CE the field read as 0 and the wild array read stayed harmless,
+// while desktop malloc garbage crashes). Zero-fill guest allocations to
+// reproduce that behavior; this is stronger than CE (reused blocks are not
+// zeroed there), but no app can rely on garbage contents.
+void* malloc_WCECL(size_t size)
+{
+	return ::calloc(1, size ? size : 1);
+}
+
+void* realloc_WCECL(void* ptr, size_t size)
+{
+	if (!ptr)
+		return malloc_WCECL(size);
+	if (size == 0)
+	{
+		::free(ptr);
+		return NULL;
+	}
+	size_t oldSize = ::_msize(ptr);
+	void* p = ::realloc(ptr, size);
+	if (p && size > oldSize)
+		memset(static_cast<char*>(p) + oldSize, 0, size - oldSize);
+	return p;
+}
+
 void* new_WCECL(size_t size)
 {
-	void* p = ::malloc(size);
-	return p;
+	return malloc_WCECL(size);
 }
 
 void delete_WCECL(void* p) noexcept {
