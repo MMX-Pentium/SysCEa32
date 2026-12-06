@@ -4,6 +4,7 @@
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <bcrypt.h>
+#include <cstdint>
 #include <vector>
 
 static inline HANDLE NormalizeWceThreadHandle(HANDLE hThread)
@@ -81,19 +82,315 @@ BOOL WINAPI CeGenRandom_WCECL(DWORD dwLen, BYTE* pbBuffer)
 	return TRUE; // Success
 }
 
+// Verify that [base + offset, base + offset + size) is committed and
+// readable, walking region boundaries. Used before dereferencing any part
+// of a caller-supplied image base, so a bogus HINSTANCE yields a clean
+// failure instead of a fault.
+static bool WceMappedRangeReadable(const BYTE* base, DWORD offset, DWORD size)
+{
+	// All arithmetic in uintptr_t with overflow checks before each
+	// addition: on the 32-bit ARMNT address space, base + offset or
+	// start + size wrapping past the top would otherwise produce
+	// end < start and skip the validation loop entirely.
+	const uintptr_t baseAddr = reinterpret_cast<uintptr_t>(base);
+	if (offset > UINTPTR_MAX - baseAddr)
+		return false;
+	const uintptr_t start = baseAddr + offset;
+	if (size > UINTPTR_MAX - start)
+		return false;
+	const uintptr_t end = start + size;
+	uintptr_t cur = start;
+	while (cur < end)
+	{
+		MEMORY_BASIC_INFORMATION mbi = {};
+		if (::VirtualQuery(reinterpret_cast<const void*>(cur), &mbi, sizeof(mbi)) == 0 ||
+			mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) != 0)
+			return false;
+		const DWORD protect = mbi.Protect & 0xFF;
+		if (protect != PAGE_READONLY && protect != PAGE_READWRITE &&
+			protect != PAGE_WRITECOPY && protect != PAGE_EXECUTE_READ &&
+			protect != PAGE_EXECUTE_READWRITE && protect != PAGE_EXECUTE_WRITECOPY)
+			return false;
+		if (mbi.RegionSize == 0)
+			return false;
+		// Bytes this region covers from cur onward. Comparing against the
+		// remaining length (instead of computing a region-end pointer)
+		// keeps a region that runs to the top of the address space from
+		// wrapping; cur only advances within the validated range.
+		const uintptr_t regionBase = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+		if (regionBase > cur || cur - regionBase >= mbi.RegionSize)
+			return false;
+		const uintptr_t covered = mbi.RegionSize - (cur - regionBase);
+		if (covered >= end - cur)
+			return true;
+		cur += covered;
+	}
+	return true;
+}
+
+// Locate a string-table entry inside a PE image mapped in this process.
+// The PELauncher maps the WinCE guest EXE manually and rewrites
+// PEB->ImageBaseAddress to its base, so the host ::LoadStringW can read
+// the guest's resources in buffer modes -- but it neither implements the
+// WinCE LoadStringW(..., NULL, 0) pointer-return semantics nor strips
+// the rc -n terminator NUL from the counted length. This parser serves
+// the modes the host cannot. Every offset is bounds-checked (with
+// overflow-safe comparisons) and every range read is verified
+// committed/readable first, so a bogus handle simply yields nullptr
+// instead of a fault.
+static const WCHAR* WceFindStringInMappedImage(const BYTE* base, UINT uID, size_t* outLen)
+{
+	*outLen = 0;
+	if (!WceMappedRangeReadable(base, 0, sizeof(IMAGE_DOS_HEADER)))
+		return nullptr;
+	const IMAGE_DOS_HEADER* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+	if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || dos->e_lfanew > 0x1000)
+		return nullptr;
+	if (!WceMappedRangeReadable(base, (DWORD)dos->e_lfanew, sizeof(IMAGE_NT_HEADERS32)))
+		return nullptr;
+	const IMAGE_NT_HEADERS32* nt =
+		reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
+	if (nt->Signature != IMAGE_NT_SIGNATURE ||
+		nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC ||
+		nt->FileHeader.SizeOfOptionalHeader < sizeof(IMAGE_OPTIONAL_HEADER32) ||
+		nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_RESOURCE)
+		return nullptr;
+	const DWORD imageSize = nt->OptionalHeader.SizeOfImage;
+	const IMAGE_DATA_DIRECTORY& resDir =
+		nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
+	if (resDir.VirtualAddress == 0 || resDir.Size < sizeof(IMAGE_RESOURCE_DIRECTORY) ||
+		resDir.VirtualAddress > imageSize || resDir.Size > imageSize - resDir.VirtualAddress)
+		return nullptr;
+	if (!WceMappedRangeReadable(base, resDir.VirtualAddress, resDir.Size))
+		return nullptr;
+	const BYTE* resBase = base + resDir.VirtualAddress;
+	const DWORD resSize = resDir.Size;
+
+	// One directory level lookup by numeric ID (string-named entries are
+	// skipped). On success, outOffset is the entry offset with the
+	// DataIsDirectory bit masked off, and outIsDir reports that bit.
+	auto findEntry = [&](DWORD dirOffset, DWORD id, bool* outIsDir, DWORD* outOffset) -> bool
+	{
+		if (dirOffset > resSize ||
+			resSize - dirOffset < sizeof(IMAGE_RESOURCE_DIRECTORY))
+			return false;
+		const IMAGE_RESOURCE_DIRECTORY* dir =
+			reinterpret_cast<const IMAGE_RESOURCE_DIRECTORY*>(resBase + dirOffset);
+		const DWORD count = (DWORD)dir->NumberOfNamedEntries + dir->NumberOfIdEntries;
+		if (count > 0x1000 ||
+			count * sizeof(IMAGE_RESOURCE_DIRECTORY_ENTRY) >
+				resSize - dirOffset - sizeof(IMAGE_RESOURCE_DIRECTORY))
+			return false;
+		const IMAGE_RESOURCE_DIRECTORY_ENTRY* entries =
+			reinterpret_cast<const IMAGE_RESOURCE_DIRECTORY_ENTRY*>(dir + 1);
+		for (DWORD i = 0; i < count; ++i)
+		{
+			const DWORD nameDw = entries[i].Name;
+			if ((nameDw & IMAGE_RESOURCE_NAME_IS_STRING) == 0 &&
+				(nameDw & 0xFFFF) == id)
+			{
+				const DWORD offDw = entries[i].OffsetToData;
+				*outIsDir = (offDw & IMAGE_RESOURCE_DATA_IS_DIRECTORY) != 0;
+				*outOffset = offDw & 0x7FFFFFFF;
+				return true;
+			}
+		}
+		return false;
+	};
+
+	bool isDir = false;
+	DWORD blockDir = 0, langDir = 0;
+	// RT_STRING blocks hold 16 consecutive string IDs: block (uID / 16) + 1.
+	if (!findEntry(0, 6 /*RT_STRING*/, &isDir, &blockDir) || !isDir)
+		return nullptr;
+	if (!findEntry(blockDir, (uID >> 4) + 1, &isDir, &langDir) || !isDir)
+		return nullptr;
+
+	// Language level: the entries here point at data, not directories.
+	// Prefer the user default language, then the same primary language,
+	// then neutral, then the first entry (CE string tables normally carry
+	// a single language).
+	if (langDir > resSize ||
+		resSize - langDir < sizeof(IMAGE_RESOURCE_DIRECTORY))
+		return nullptr;
+	const IMAGE_RESOURCE_DIRECTORY* langDirPtr =
+		reinterpret_cast<const IMAGE_RESOURCE_DIRECTORY*>(resBase + langDir);
+	const DWORD langCount =
+		(DWORD)langDirPtr->NumberOfNamedEntries + langDirPtr->NumberOfIdEntries;
+	if (langCount == 0 || langCount > 0x1000 ||
+		langCount * sizeof(IMAGE_RESOURCE_DIRECTORY_ENTRY) >
+			resSize - langDir - sizeof(IMAGE_RESOURCE_DIRECTORY))
+		return nullptr;
+	const IMAGE_RESOURCE_DIRECTORY_ENTRY* langEntries =
+		reinterpret_cast<const IMAGE_RESOURCE_DIRECTORY_ENTRY*>(langDirPtr + 1);
+	const DWORD preferred = (DWORD)::GetUserDefaultLangID();
+	DWORD chosen = 0;
+	int chosenRank = 4;
+	for (DWORD i = 0; i < langCount; ++i)
+	{
+		const DWORD nameDw = langEntries[i].Name;
+		const DWORD offDw = langEntries[i].OffsetToData;
+		if ((nameDw & IMAGE_RESOURCE_NAME_IS_STRING) != 0 ||
+			(offDw & IMAGE_RESOURCE_DATA_IS_DIRECTORY) != 0)
+			continue;
+		const DWORD lang = nameDw & 0xFFFF;
+		int rank = 3;
+		if (lang == preferred)
+			rank = 0;
+		else if (PRIMARYLANGID(lang) == PRIMARYLANGID(preferred))
+			rank = 1;
+		else if (lang == 0)
+			rank = 2;
+		if (rank < chosenRank)
+		{
+			chosenRank = rank;
+			chosen = offDw & 0x7FFFFFFF;
+			if (rank == 0)
+				break;
+		}
+	}
+	if (chosenRank == 4)
+		return nullptr;
+	if (chosen > resSize ||
+		resSize - chosen < sizeof(IMAGE_RESOURCE_DATA_ENTRY))
+		return nullptr;
+	const IMAGE_RESOURCE_DATA_ENTRY* dataEntry =
+		reinterpret_cast<const IMAGE_RESOURCE_DATA_ENTRY*>(resBase + chosen);
+	if (dataEntry->OffsetToData > imageSize ||
+		dataEntry->Size > imageSize - dataEntry->OffsetToData ||
+		!WceMappedRangeReadable(base, dataEntry->OffsetToData, dataEntry->Size))
+		return nullptr;
+	const BYTE* block = base + dataEntry->OffsetToData;
+	const DWORD blockSize = dataEntry->Size;
+
+	// Each string in the block is a WORD character count followed by that
+	// many WCHARs (not NUL-terminated). Walk to the requested index.
+	const UINT index = uID & 0xF;
+	DWORD offset = 0;
+	for (UINT i = 0; i <= index; ++i)
+	{
+		if (offset > blockSize || blockSize - offset < sizeof(WORD))
+			return nullptr;
+		WORD chars = 0;
+		memcpy(&chars, block + offset, sizeof(WORD));
+		offset += sizeof(WORD);
+		if ((DWORD)chars * sizeof(WCHAR) > blockSize - offset)
+			return nullptr;
+		if (i == index)
+		{
+			// rc -n string tables (required by apps that use the
+			// LoadStringW(..., NULL, 0) pointer as a NUL-terminated
+			// string) count the terminating NUL in the WORD length; the
+			// effective length excludes it. A zero effective length is
+			// an undefined ID slot in the block: report not-found so
+			// the caller sees 0, not an empty string.
+			const WCHAR* str = reinterpret_cast<const WCHAR*>(block + offset);
+			size_t effective = chars;
+			if (effective != 0 && str[effective - 1] == L'\0')
+				--effective;
+			if (effective == 0)
+				return nullptr;
+			*outLen = effective;
+			return str;
+		}
+		offset += (DWORD)chars * sizeof(WCHAR);
+	}
+	return nullptr;
+}
+
 int WINAPI LoadStringW_WCECL(
 	HINSTANCE hInstance,
 	UINT uID,
 	LPWSTR lpBuffer,
 	int nBufferMax)
 {
-	int result = ::LoadStringW(hInstance, uID, lpBuffer, nBufferMax);
-	if (result == 0 && hInstance != NULL)
+	// Validate arguments and the handle before the host call:
+	// LdrFindResource dereferences the image base directly, so a bogus
+	// HINSTANCE would fault inside ::LoadStringW. The low 2 bits are
+	// masked for datafile-mapping handles.
+	if ((lpBuffer == NULL && nBufferMax != 0) || nBufferMax < 0)
 	{
-		HMODULE hSelf = ::GetModuleHandleW(NULL);
-		if (hInstance != hSelf)
-			result = ::LoadStringW(hSelf, uID, lpBuffer, nBufferMax);
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return 0;
 	}
+	if (hInstance != NULL &&
+		!WceMappedRangeReadable(
+			reinterpret_cast<const BYTE*>((uintptr_t)hInstance & ~(uintptr_t)3),
+			0, sizeof(IMAGE_DOS_HEADER)))
+	{
+		::SetLastError(ERROR_INVALID_HANDLE);
+		return 0;
+	}
+
+	// The host can read the guest EXE's resources (PEB image base points
+	// at the guest), but it does not strip the rc -n terminator NUL from
+	// the counted length. Correct a host result to the effective length;
+	// a NUL-only empty slot then reports 0, as it must, instead of
+	// falling through to another image's string.
+	auto correctHostLength = [&](int hostResult) -> int
+	{
+		if (hostResult <= 0)
+			return hostResult;
+		// rc -n counts exactly one terminator NUL; strip at most one so
+		// this matches the parser's effective-length definition.
+		if (nBufferMax > 0)
+		{
+			if (lpBuffer[hostResult - 1] == L'\0')
+				--hostResult;
+		}
+		else if (lpBuffer != NULL)
+		{
+			// Pointer-output mode: lpBuffer received the string pointer.
+			const WCHAR* p = nullptr;
+			memcpy(&p, lpBuffer, sizeof(p));
+			if (p[hostResult - 1] == L'\0')
+				--hostResult;
+		}
+		return hostResult;
+	};
+
+	int result = ::LoadStringW(hInstance, uID, lpBuffer, nBufferMax);
+	if (result > 0)
+		return correctHostLength(result);
+
+	// Host failure: parse the mapped image directly (see
+	// WceFindStringInMappedImage). This is the path that serves the
+	// WinCE LoadStringW(..., NULL, 0) pointer-return semantics. A NULL
+	// hInstance means the guest EXE itself.
+	HINSTANCE targetInst = hInstance ? hInstance : ::GetModuleHandleW(NULL);
+	size_t len = 0;
+	const WCHAR* str = WceFindStringInMappedImage(
+		reinterpret_cast<const BYTE*>((uintptr_t)targetInst & ~(uintptr_t)3),
+		uID, &len);
+	if (str)
+	{
+		if (lpBuffer == NULL)
+		{
+			// WinCE semantics CE apps rely on (e.g. ImgVuePT):
+			// LoadStringW(..., NULL, 0) returns a pointer to the
+			// string inside the resource section, used directly
+			// as an LPCWSTR. Return str as-is so that
+			// ((const WORD*)str)[-1] length reads keep working.
+			return (int)(INT_PTR)str;
+		}
+		if (nBufferMax == 0)
+		{
+			// Win32/MFC/ATL pointer-output mode:
+			// LoadStringW(h, id, (LPWSTR)&p, 0) writes the string
+			// pointer through lpBuffer and returns its length.
+			memcpy(lpBuffer, &str, sizeof(str));
+			return (int)len;
+		}
+		size_t copy = len;
+		if (copy > (size_t)(nBufferMax - 1))
+			copy = (size_t)(nBufferMax - 1);
+		memcpy(lpBuffer, str, copy * sizeof(WCHAR));
+		lpBuffer[copy] = L'\0';
+		return (int)copy;
+	}
+	HMODULE hSelf = ::GetModuleHandleW(NULL);
+	if (hInstance != NULL && hInstance != hSelf)
+		result = correctHostLength(::LoadStringW(hSelf, uID, lpBuffer, nBufferMax));
 	return result;
 }
 
