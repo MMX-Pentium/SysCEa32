@@ -70,4 +70,10 @@ void RunStrTimeTests(void);
 void RunResGdiWndTests(HINSTANCE hInst);
 void RunFileExtTests(void);
 
+/* Wave 3 probe groups */
+void RunWndMsgTests(HINSTANCE hInst);
+void RunGdiDrawTests(HINSTANCE hInst);
+void RunCrtAbiTests(void);
+void RunMenuCtlTests(HINSTANCE hInst);
+
 #endif

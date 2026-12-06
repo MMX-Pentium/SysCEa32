@@ -109,8 +109,20 @@ def find_stub_candidates(entries: list[ResolvedApi], repo_root: str, spec: ShimS
 
 
 def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
-    totals: dict[str, int] = {st: 0 for st in VALID_STATUSES}
-    totals.update({"wince_total": 0, "internal": 0, "deferred": 0, "out_of_scope": 0})
+    summary_keys = (
+        *VALID_STATUSES,
+        "wince_total",
+        "internal",
+        "deferred",
+        "out_of_scope",
+        "ADAPTED",
+        "FORWARDED",
+        "CE_MATCH",
+        "INTENTIONAL_DIFF",
+        "CE_MISMATCH",
+        "UNTESTED",
+    )
+    totals: dict[str, int] = {k: 0 for k in summary_keys}
     notable: dict[str, list[ResolvedApi]] = {
         "STUB_SUCCESS": [],
         "STUB_FAILURE": [],
@@ -120,8 +132,7 @@ def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
     rows: list[tuple[ShimSpec, dict[str, int]]] = []
 
     for spec in SHIM_SPECS:
-        row: dict[str, int] = {st: 0 for st in VALID_STATUSES}
-        row.update({"wince_total": 0, "internal": 0, "deferred": 0, "out_of_scope": 0})
+        row: dict[str, int] = {k: 0 for k in summary_keys}
         for entry in catalog[spec.wince_dll]:
             if entry.disposition == "INTERNAL":
                 row["internal"] += 1
@@ -131,6 +142,12 @@ def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
             totals["wince_total"] += 1
             row[entry.status] += 1
             totals[entry.status] += 1
+            if entry.impl_kind in row:
+                row[entry.impl_kind] += 1
+                totals[entry.impl_kind] += 1
+            if entry.diff_status in row:
+                row[entry.diff_status] += 1
+                totals[entry.diff_status] += 1
             if entry.disposition == "DEFERRED":
                 row["deferred"] += 1
                 totals["deferred"] += 1
@@ -175,6 +192,23 @@ def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
         f"| **Total** | **8 shims** | **{totals['wince_total']}** | **{totals['internal']}** | "
         f"**{totals['IMPLEMENTED']}** | **{totals['PARTIAL']}** | **{totals['STUB_SUCCESS']}** | "
         f"**{totals['STUB_FAILURE']}** | **{totals['MISSING']}** | **{totals['UNKNOWN']}** | **{totals['deferred']}** | **{tot_pct}** |"
+    )
+
+    lines.extend([
+        "",
+        "## Implementation Kind & Differential Verification Summary",
+        "",
+        "| WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+    for spec, r in rows:
+        lines.append(
+            f"| `{spec.wince_dll}` | {r['wince_total']} | {r['ADAPTED']} | {r['FORWARDED']} | "
+            f"{r['CE_MATCH']} | {r['INTENTIONAL_DIFF']} | {r['CE_MISMATCH']} | {r['UNTESTED']} |"
+        )
+    lines.append(
+        f"| **Total** | **{totals['wince_total']}** | **{totals['ADAPTED']}** | **{totals['FORWARDED']}** | "
+        f"**{totals['CE_MATCH']}** | **{totals['INTENTIONAL_DIFF']}** | **{totals['CE_MISMATCH']}** | **{totals['UNTESTED']}** |"
     )
 
     sections = (

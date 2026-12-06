@@ -23,6 +23,20 @@
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | **Total** | **8 shims** | **1465** | **2** | **1215** | **70** | **51** | **69** | **0** | **60** | **33** | **82.9%** |
 
+## Implementation Kind & Differential Verification Summary
+
+| WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `COREDLL.dll` | 1131 | 806 | 325 | 112 | 9 | 0 | 1010 |
+| `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
+| `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
+| `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
+| `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
+| `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
+| `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
+| `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
+| **Total** | **1465** | **1133** | **332** | **112** | **9** | **0** | **1344** |
+
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (51)
 
 | API | Ordinal | Status | Issue | Note |

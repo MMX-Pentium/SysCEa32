@@ -1114,6 +1114,10 @@ int WINAPI WceWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     if (GroupEnabled(L"str_time"))    RunStrTimeTests();
     if (GroupEnabled(L"res_gdi_wnd")) RunResGdiWndTests(inst);
     if (GroupEnabled(L"file_io_ext")) RunFileExtTests();
+    if (GroupEnabled(L"wnd_msg"))     RunWndMsgTests(inst);
+    if (GroupEnabled(L"gdi_draw"))    RunGdiDrawTests(inst);
+    if (GroupEnabled(L"crt_abi"))     RunCrtAbiTests();
+    if (GroupEnabled(L"menu_ctl"))    RunMenuCtlTests(inst);
     EmitSummaryFooter();
 
     CloseHandle(g_hJsonl);

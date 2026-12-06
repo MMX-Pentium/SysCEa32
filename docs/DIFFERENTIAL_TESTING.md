@@ -24,7 +24,7 @@ Outputs are generated in `tests/ce_diff/dist/` (and copied to `/home/mmxpen/proj
 3. Optional flags:
    - `--no-ui` / `-q`: suppress the completion `MessageBoxW`
    - `--profile <name>`: tag the `meta` record (e.g. `ce5_emul`, `wm65_emul`, `ce6_pna`)
-   - `--group <loader|fs|abi_sys|reg_ui>`: run only one probe group
+   - `--group <loader|fs|abi_sys|reg_ui|sync_thread|str_time|res_gdi_wnd|file_io_ext|wnd_msg|gdi_draw|crt_abi|menu_ctl>`: run only one probe group
    - `--out <path>`: override output JSONL path
 
 ## 3. Collect WCECL/ARMNT JSONL
@@ -48,6 +48,8 @@ python3 scripts/ce_diff_compare.py \
 ```
 
 Known hardware/device variations (such as CPU count or display DPI/dimensions) are explicitly tracked in `compatibility/diff_allowlist.json` so behavioral regressions (`MISMATCH`) remain separated from environment differences (`ALLOWED_DIFF`).
+
+Committed CE 6.0 reference logs live under `tests/ce_diff/baselines/` (`navi_ce6.jsonl` and `demu_ce6.jsonl`).
 
 ## 5. Prioritize targets from real CE apps
 

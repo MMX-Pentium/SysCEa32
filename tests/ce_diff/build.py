@@ -127,6 +127,10 @@ def main() -> None:
         "probe_str_time.c",
         "probe_res_gdi_wnd.c",
         "probe_file_ext.c",
+        "probe_wnd_msg.c",
+        "probe_gdi_draw.c",
+        "probe_crt_abi.c",
+        "probe_menu_ctl.c",
     ]
     probe_objs = [str(BUILD / (Path(s).stem + ".o")) for s in probe_srcs]
     run([CC, *CFLAGS, "-c", str(HERE / "a32_entry.S"), "-o", entry_obj])
