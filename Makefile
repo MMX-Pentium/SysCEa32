@@ -21,6 +21,7 @@ NM      ?= $(TOOLCHAIN_PREFIX)armv7-w64-mingw32-nm
 CXXFILT ?= $(TOOLCHAIN_PREFIX)llvm-cxxfilt
 WINDRES ?= $(TOOLCHAIN_PREFIX)armv7-w64-mingw32-windres
 PYTHON3 ?= python3
+HOST_CXX ?= g++
 
 BUILD_DIR := build
 OUT_DIR   ?= dist
@@ -36,11 +37,14 @@ PELAUNCHER_CXXFLAGS := -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -I
 PELAUNCHER_LIBS     := -lcomctl32 -lcomdlg32 -lshell32 -lntdll
 
 PELAUNCHER_CORE_SRCS := \
+	$(PELAUNCHER_DIR)/debug_trace.cpp \
 	$(PELAUNCHER_DIR)/loader.cpp \
 	$(PELAUNCHER_DIR)/logging.cpp \
+	$(PELAUNCHER_DIR)/pe_image.cpp \
 	$(PELAUNCHER_DIR)/pe_logging.cpp \
 	$(PELAUNCHER_DIR)/state.cpp \
-	$(PELAUNCHER_DIR)/util.cpp
+	$(PELAUNCHER_DIR)/util.cpp \
+	$(PELAUNCHER_DIR)/wce_staging.cpp
 PELAUNCHER_CORE_OBJS := $(patsubst $(PELAUNCHER_DIR)/%.cpp,$(PELAUNCHER_BUILD)/%.o,$(PELAUNCHER_CORE_SRCS))
 
 PELAUNCHER_UI_SRCS := \
@@ -132,7 +136,7 @@ TARGETS := \
 	$(OUT_DIR)/pelauncher.exe \
 	$(OUT_DIR)/pelauncher_cli.exe
 
-.PHONY: all clean
+.PHONY: all clean test
 
 all: $(TARGETS)
 
@@ -148,7 +152,10 @@ $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 	@mkdir -p $(PELAUNCHER_BUILD)
 	$(CXX) -c $(PELAUNCHER_CXXFLAGS) $< -o $@
 
-$(PELAUNCHER_BUILD)/loader.o: common/wce_pe_patcher.h common/wce_dll_cache.h
+$(PELAUNCHER_BUILD)/debug_trace.o: $(PELAUNCHER_DIR)/debug_trace.h common/wce_pe_patcher.h common/wce_dll_cache.h
+$(PELAUNCHER_BUILD)/pe_image.o: $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h
+$(PELAUNCHER_BUILD)/wce_staging.o: $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h
+$(PELAUNCHER_BUILD)/loader.o: $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/debug_trace.h $(PELAUNCHER_DIR)/wce_staging.h common/wce_pe_patcher.h common/wce_dll_cache.h
 
 $(PELAUNCHER_RES): $(PELAUNCHER_DIR)/pelauncher.rc $(PELAUNCHER_DIR)/resource.h \
 		$(PELAUNCHER_DIR)/pelauncher.ico $(PELAUNCHER_DIR)/small.ico
@@ -295,6 +302,11 @@ $(SHCORE_VENEERS_O): $(SHCORE_DEF)
 $(OUT_DIR)/wceshc.dll: $(SHCORE_OBJ) $(SHCORE_VENEERS_O) $(SHCORE_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(SHCORE_OBJ) $(SHCORE_VENEERS_O) $(SHCORE_DEF) -o $@ $(SHCORE_LIBS)
+
+test: tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h
+	@mkdir -p $(BUILD_DIR)
+	$(HOST_CXX) -std=c++17 -O2 -Wall -Wextra -I$(PELAUNCHER_DIR) -Icommon tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp -o $(BUILD_DIR)/test_pe_image
+	./$(BUILD_DIR)/test_pe_image
 
 clean:
 	rm -rf $(BUILD_DIR) $(OUT_DIR)

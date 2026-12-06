@@ -1,12 +1,41 @@
 #pragma once
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "wce_pe_portable_types.h"
+#endif
 #include <vector>
 #include <string>
 #include <cstring>
 #include <cwctype>
 
+enum class WcePeTransformStatus
+{
+    Transformed = 0,
+    NotWcePe,
+    UnsupportedMachine,
+    InvalidPe
+};
+
+inline bool WcePeIsArmMachine(WORD machine)
+{
+    return machine == 0x01C0 || machine == 0x01C2 || machine == 0x01C4;
+}
+
+inline bool WcePeIsTransformableWinCe(WORD machine, WORD subsys)
+{
+    return machine == 0x01C0 || machine == 0x01C2 ||
+        (machine == 0x01C4 && subsys == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI);
+}
+
+inline bool WcePeIsUnsupportedWinCeArch(WORD machine, WORD subsys)
+{
+    return subsys == IMAGE_SUBSYSTEM_WINDOWS_CE_GUI && !WcePeIsArmMachine(machine);
+}
+
 struct WcePeTransformInfo
 {
+    WcePeTransformStatus status = WcePeTransformStatus::NotWcePe;
     WORD origMachine = 0;
     WORD origSubsys = 0;
     int trampMode = 0;
@@ -49,13 +78,28 @@ inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& o
         static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS32) > buf.size())
         return false;
     auto* nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
         return false;
     outInfo.origMachine = nt->FileHeader.Machine;
-    outInfo.origSubsys = nt->OptionalHeader.Subsystem;
-    if (outInfo.origMachine != 0x01C0 && outInfo.origMachine != 0x01C2 &&
-        outInfo.origSubsys != IMAGE_SUBSYSTEM_WINDOWS_CE_GUI)
+    if (nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC)
+    {
+        outInfo.status = WcePeTransformStatus::NotWcePe;
         return false;
+    }
+    if (nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+        return false;
+    outInfo.origSubsys = nt->OptionalHeader.Subsystem;
+    if (WcePeIsUnsupportedWinCeArch(outInfo.origMachine, outInfo.origSubsys))
+    {
+        outInfo.status = WcePeTransformStatus::UnsupportedMachine;
+        return false;
+    }
+    if (!WcePeIsTransformableWinCe(outInfo.origMachine, outInfo.origSubsys))
+    {
+        outInfo.status = WcePeTransformStatus::NotWcePe;
+        return false;
+    }
+    outInfo.status = WcePeTransformStatus::InvalidPe;
     const WORD numSecs = nt->FileHeader.NumberOfSections;
     const size_t secOff = static_cast<size_t>(dos->e_lfanew) + sizeof(DWORD) +
         sizeof(IMAGE_FILE_HEADER) + nt->FileHeader.SizeOfOptionalHeader;
@@ -368,5 +412,7 @@ inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& o
         }
     }
 
-    return !origEntryRva || (origEntryRva & 1u) || trampMode != 0;
+    const bool ok = !origEntryRva || (origEntryRva & 1u) || trampMode != 0;
+    outInfo.status = ok ? WcePeTransformStatus::Transformed : WcePeTransformStatus::InvalidPe;
+    return ok;
 }
