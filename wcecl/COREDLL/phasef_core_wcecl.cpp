@@ -276,9 +276,10 @@ BOOL WINAPI FlushViewOfFile_WCECL(LPCVOID lpBaseAddress, SIZE_T dwNumberOfBytesT
     return ::FlushViewOfFile(lpBaseAddress, dwNumberOfBytesToFlush);
 }
 
+LONG WceRegFlushKey(HKEY hKey);
 LONG WINAPI RegFlushKey_WCECL(HKEY hKey)
 {
-    return ::RegFlushKey(hKey);
+    return WceRegFlushKey(hKey);
 }
 
 BOOL WINAPI RemoveFontResourceW_WCECL(LPCWSTR lpFileName)

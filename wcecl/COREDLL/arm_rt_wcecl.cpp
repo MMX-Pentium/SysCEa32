@@ -537,8 +537,13 @@ extern "C" BOOL WINAPI QueryPerformanceFrequency_WCECL(LARGE_INTEGER* lpFrequenc
 // WinCE GetProcAddressA takes an ANSI procedure name.
 extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcName)
 {
-    FARPROC fp = GetProcAddress(hModule, lpProcName);
-    if (!fp && lpProcName)
+    if (!lpProcName)
+    {
+        ::SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+    FARPROC fp = ::GetProcAddress(hModule, lpProcName);
+    if (!fp)
     {
         WCHAR modName[MAX_PATH] = {};
         if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
@@ -550,6 +555,8 @@ extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcNa
             swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' proc='%hs'\n",
                 modName, lpProcName);
         ::OutputDebugStringW(msg);
+        ::SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
     }
     return fp;
 }

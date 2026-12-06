@@ -553,9 +553,9 @@ EXPORTS
     waveInGetID @411
     waveInMessage @412
     waveInOpen @413
-    RegDeleteKeyW @457
-    RegDeleteValueW @458
-    RegEnumKeyExW @460
+    RegDeleteKeyW = RegDeleteKeyW_WCECL @457
+    RegDeleteValueW = RegDeleteValueW_WCECL @458
+    RegEnumKeyExW = RegEnumKeyExW_WCECL @460
     GetOpenFileNameW = GetOpenFileNameW_WCECL @488
     GetSaveFileNameW = GetSaveFileNameW_WCECL @489
     SuspendThread = SuspendThread_WCECL @499
@@ -592,7 +592,7 @@ EXPORTS
     SetActiveWindow @703
     GetActiveWindow @706
     GetCapture @707
-    GetVersionExW @717
+    GetVersionExW = GetVersionExW_WCECL @717
     CreateCursor @722
     CreateIconIndirect @723
     DestroyCursor @724
