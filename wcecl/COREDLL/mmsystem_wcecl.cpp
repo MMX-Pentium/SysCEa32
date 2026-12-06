@@ -97,6 +97,7 @@ struct WceSoftWaveOut
 	HANDLE hWakeEvent;
 	HANDLE hThread;
 	DWORD threadId;
+	UINT deviceId;
 	BOOL workerDeletes;
 	DWORD_PTR dwCallback;
 	DWORD_PTR dwInstance;
@@ -1028,6 +1029,7 @@ MMRESULT WINAPI waveOutOpen_WCECL(
 	dev->closing = FALSE;
 	dev->resetPending = FALSE;
 	dev->frontOffset = 0;
+	dev->deviceId = (uDeviceID == WAVE_MAPPER) ? 0u : uDeviceID;
 	dev->threadId = 0;
 	dev->workerDeletes = FALSE;
 	dev->hThread = CreateThread(NULL, 0, SoftWaveOutThreadProc, dev, 0, &dev->threadId);
@@ -1369,4 +1371,69 @@ MMRESULT WINAPI waveOutGetPosition_WCECL(HWAVEOUT hwo, LPMMTIME pmmt, UINT cbmmt
 		}
 	}
 	return mr;
+}
+
+MMRESULT WINAPI waveOutBreakLoop_WCECL(HWAVEOUT hwo)
+{
+	if (FindSoftWaveOut(hwo))
+		return MMSYSERR_NOERROR;
+	return ::waveOutBreakLoop(hwo);
+}
+
+MMRESULT WINAPI waveOutGetID_WCECL(HWAVEOUT hwo, LPUINT puDeviceID)
+{
+	WceSoftWaveOut* dev = FindSoftWaveOut(hwo);
+	if (dev)
+	{
+		if (!puDeviceID)
+			return MMSYSERR_INVALPARAM;
+		*puDeviceID = dev->deviceId;
+		return MMSYSERR_NOERROR;
+	}
+	return ::waveOutGetID(hwo, puDeviceID);
+}
+
+MMRESULT WINAPI waveOutGetPitch_WCECL(HWAVEOUT hwo, LPDWORD pdwPitch)
+{
+	if (FindSoftWaveOut(hwo))
+	{
+		if (!pdwPitch)
+			return MMSYSERR_INVALPARAM;
+		*pdwPitch = 0x00010000u;
+		return MMSYSERR_NOTSUPPORTED;
+	}
+	return ::waveOutGetPitch(hwo, pdwPitch);
+}
+
+MMRESULT WINAPI waveOutSetPitch_WCECL(HWAVEOUT hwo, DWORD dwPitch)
+{
+	if (FindSoftWaveOut(hwo))
+		return MMSYSERR_NOTSUPPORTED;
+	return ::waveOutSetPitch(hwo, dwPitch);
+}
+
+MMRESULT WINAPI waveOutGetPlaybackRate_WCECL(HWAVEOUT hwo, LPDWORD pdwRate)
+{
+	if (FindSoftWaveOut(hwo))
+	{
+		if (!pdwRate)
+			return MMSYSERR_INVALPARAM;
+		*pdwRate = 0x00010000u;
+		return MMSYSERR_NOTSUPPORTED;
+	}
+	return ::waveOutGetPlaybackRate(hwo, pdwRate);
+}
+
+MMRESULT WINAPI waveOutSetPlaybackRate_WCECL(HWAVEOUT hwo, DWORD dwRate)
+{
+	if (FindSoftWaveOut(hwo))
+		return MMSYSERR_NOTSUPPORTED;
+	return ::waveOutSetPlaybackRate(hwo, dwRate);
+}
+
+MMRESULT WINAPI waveOutMessage_WCECL(HWAVEOUT hwo, UINT uMsg, DWORD_PTR dw1, DWORD_PTR dw2)
+{
+	if (FindSoftWaveOut(hwo))
+		return MMSYSERR_NOTSUPPORTED;
+	return ::waveOutMessage(hwo, uMsg, dw1, dw2);
 }

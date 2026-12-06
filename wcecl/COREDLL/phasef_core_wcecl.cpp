@@ -282,6 +282,12 @@ LONG WINAPI RegFlushKey_WCECL(HKEY hKey)
     return WceRegFlushKey(hKey);
 }
 
+int WINAPI AddFontResourceW_WCECL(LPCWSTR lpFileName)
+{
+    std::wstring translated = WceTranslatePath(lpFileName);
+    return ::AddFontResourceW(translated.empty() ? lpFileName : translated.c_str());
+}
+
 BOOL WINAPI RemoveFontResourceW_WCECL(LPCWSTR lpFileName)
 {
     std::wstring translated = WceTranslatePath(lpFileName);

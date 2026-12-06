@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 959 | 33 | 26 | 53 | 0 | 60 | 31 | 84.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1019 | 33 | 26 | 53 | 0 | 0 | 31 | 90.1% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
@@ -21,13 +21,13 @@
 | `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 0 | 91.1% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 0 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1213** | **72** | **51** | **69** | **0** | **60** | **33** | **82.8%** |
+| **Total** | **8 shims** | **1465** | **2** | **1273** | **72** | **51** | **69** | **0** | **0** | **33** | **86.9%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1131 | 806 | 325 | 226 | 12 | 0 | 893 |
+| `COREDLL.dll` | 1131 | 814 | 317 | 226 | 12 | 0 | 893 |
 | `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
 | `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
@@ -35,7 +35,7 @@
 | `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
-| **Total** | **1465** | **1133** | **332** | **226** | **12** | **0** | **1227** |
+| **Total** | **1465** | **1141** | **324** | **226** | **12** | **0** | **1227** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (51)
 

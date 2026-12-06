@@ -621,6 +621,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CppOperators"
     },
+    "COREDLL.dll!?_Xlen@std@@YAXXZ": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_StdXlen, #76)"
+    },
+    "COREDLL.dll!?_Xran@std@@YAXXZ": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_StdXran, #76)"
+    },
     "COREDLL.dll!?nothrow@std@@3Unothrow_t@1@B": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
@@ -760,6 +768,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/RT64"
     },
+    "COREDLL.dll!__report_gsfailure": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_ReportGsFailure, #76)"
+    },
     "COREDLL.dll!__rt_sdiv": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G01_ARM_SoftFloat_RT)"
@@ -873,6 +885,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!_CxxThrowException": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_CxxThrowException, #76)"
+    },
     "COREDLL.dll!_ecvt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -984,6 +1000,10 @@
     "COREDLL.dll!_nextafter": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
+    },
+    "COREDLL.dll!_purecall": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_Purecall, #76)"
     },
     "COREDLL.dll!_scalb": {
       "status": "IMPLEMENTED",
@@ -1108,6 +1128,10 @@
     "COREDLL.dll!acos": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
+    },
+    "COREDLL.dll!AddFontResourceW": {
+      "status": "IMPLEMENTED",
+      "note": "Translates WinCE path via WceTranslatePath; verified on real device by api_compat_issue76_test (G4_FontResourceVfsMissing, #76)"
     },
     "COREDLL.dll!AdjustWindowRectEx": {
       "status": "IMPLEMENTED",
@@ -1435,6 +1459,10 @@
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
     },
+    "COREDLL.dll!ChangeDisplaySettingsEx": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
     "COREDLL.dll!CharLowerBuffW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
@@ -1478,6 +1506,10 @@
     "COREDLL.dll!ChildWindowFromPoint": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!ClearCommError": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
     },
     "COREDLL.dll!clearerr": {
       "status": "IMPLEMENTED",
@@ -1842,6 +1874,18 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G06_CryptoKeys"
     },
+    "COREDLL.dll!CryptSetProviderExW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_CryptSet, #76)"
+    },
+    "COREDLL.dll!CryptSetProviderW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_CryptSet, #76)"
+    },
+    "COREDLL.dll!CryptSetProvParam": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_CryptSet, #76)"
+    },
     "COREDLL.dll!CryptSignHashW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G07_CryptoProvidersSign"
@@ -2113,6 +2157,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!EmptyClipboard": {
+      "status": "IMPLEMENTED",
+      "note": "Verified round-trip on real device by api_compat_issue76_test (G4_Clipboard, #76)"
+    },
+    "COREDLL.dll!EnableEUDC": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
     "COREDLL.dll!EnableMenuItem": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus",
@@ -2134,6 +2186,14 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!EndDoc": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
+    "COREDLL.dll!EndPage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
     },
     "COREDLL.dll!EndPaint": {
       "status": "IMPLEMENTED",
@@ -2200,6 +2260,10 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!ExitThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_ExitThread, #76)"
     },
     "COREDLL.dll!exp": {
       "status": "IMPLEMENTED",
@@ -2402,6 +2466,10 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!FreeLibraryAndExitThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_FreeLibraryAndExitThread, #76)"
+    },
     "COREDLL.dll!frexp": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -2544,6 +2612,26 @@
     "COREDLL.dll!GetCommandLineW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G02_ProcessSync"
+    },
+    "COREDLL.dll!GetCommMask": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommModemStatus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommProperties": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommState": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommTimeouts": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
     },
     "COREDLL.dll!GetCPInfo": {
       "status": "IMPLEMENTED",
@@ -3990,6 +4078,10 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!MessageBeep": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G2_MessageBeep, #76)"
+    },
     "COREDLL.dll!MessageBoxW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G02_MessageBoxes"
@@ -4178,6 +4270,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime"
     },
+    "COREDLL.dll!RaiseException": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_RaiseException, G5_RaiseException_NonCont, #76)"
+    },
     "COREDLL.dll!rand": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTNumbers"
@@ -4195,6 +4291,14 @@
       "status": "STUB_SUCCESS",
       "issue": 81,
       "note": "RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186)."
+    },
+    "COREDLL.dll!RasHangup": {
+      "status": "IMPLEMENTED",
+      "note": "Forwards HRASCONN to RasHangUpW; verified on real device by api_compat_issue76_test (G6_RasHangupBoth, #76)"
+    },
+    "COREDLL.dll!RasHangUp": {
+      "status": "IMPLEMENTED",
+      "note": "Forwards HRASCONN to RasHangUpW; verified on real device by api_compat_issue76_test (G6_RasHangupBoth, #76)"
     },
     "COREDLL.dll!ReadFile": {
       "status": "IMPLEMENTED",
@@ -4353,6 +4457,10 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!RemoveFontResourceW": {
+      "status": "IMPLEMENTED",
+      "note": "Translates WinCE path via WceTranslatePath; verified on real device by api_compat_issue76_test (G4_FontResourceVfsMissing, #76)"
+    },
     "COREDLL.dll!RemoveMenu": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus",
@@ -4429,6 +4537,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
     },
+    "COREDLL.dll!SetAbortProc": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
     "COREDLL.dll!SetActiveWindow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
@@ -4473,6 +4585,22 @@
       "status": "STUB_SUCCESS",
       "issue": 81,
       "note": "Logs debug trace and no-ops without rebooting host OS"
+    },
+    "COREDLL.dll!SetClipboardData": {
+      "status": "IMPLEMENTED",
+      "note": "Verified round-trip on real device by api_compat_issue76_test (G4_Clipboard, #76)"
+    },
+    "COREDLL.dll!SetCommMask": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!SetCommState": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!SetCommTimeouts": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
     },
     "COREDLL.dll!SetCursor": {
       "status": "IMPLEMENTED",
@@ -4559,6 +4687,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!SetLocaleInfoW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
+    "COREDLL.dll!SetLocalTime": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
     "COREDLL.dll!SetMenuItemInfoW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
@@ -4626,6 +4762,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/OffscreenGDI"
     },
+    "COREDLL.dll!SetSysColors": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
     "COREDLL.dll!SetSystemMemoryDivision": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B04_Memory_Division"
@@ -4634,6 +4774,10 @@
       "status": "STUB_SUCCESS",
       "issue": 81,
       "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS"
+    },
+    "COREDLL.dll!SetSystemTime": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
     },
     "COREDLL.dll!SetTextAlign": {
       "status": "IMPLEMENTED",
@@ -4806,6 +4950,14 @@
     "COREDLL.dll!sscanf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
+    },
+    "COREDLL.dll!StartDocW": {
+      "status": "IMPLEMENTED",
+      "note": "Forwards DOCINFOW to host StartDocW (lpszOutput not VFS-translated); verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
+    "COREDLL.dll!StartPage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
     },
     "COREDLL.dll!strcat": {
       "status": "IMPLEMENTED",
@@ -5138,9 +5290,21 @@
       "issue": 80,
       "note": "terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214)."
     },
+    "COREDLL.dll!TerminateProcess": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_TerminateProcess, #76)"
+    },
+    "COREDLL.dll!TerminateThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_TerminateThread, #76)"
+    },
     "COREDLL.dll!THCreateSnapshot": {
       "status": "IMPLEMENTED",
       "note": "Masks WinCE-specific snapshot flags, delegates to CreateToolhelp32Snapshot (returning NULL on failure), and returns a handle consumable by toolhelp.dll enumeration APIs. Verified on real device by pr63_coredll_test (P63_03_THCreateSnapshot)."
+    },
+    "COREDLL.dll!ThreadExceptionExit": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_ThreadExceptionExit, #76)"
     },
     "COREDLL.dll!TlsCall": {
       "status": "IMPLEMENTED",
@@ -5304,6 +5468,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
     },
+    "COREDLL.dll!WaitCommEvent": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
     "COREDLL.dll!WaitForAPIReady": {
       "status": "STUB_SUCCESS",
       "issue": 81,
@@ -5321,13 +5489,61 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!waveInAddBuffer": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInClose": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
     "COREDLL.dll!waveInGetDevCaps": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
     },
+    "COREDLL.dll!waveInGetID": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
     "COREDLL.dll!waveInGetNumDevs": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!waveInGetPosition": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInMessage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInOpen": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInPrepareHeader": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInReset": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInStart": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInStop": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInUnprepareHeader": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveOutBreakLoop": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutClose": {
       "status": "IMPLEMENTED",
@@ -5342,10 +5558,22 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
     },
+    "COREDLL.dll!waveOutGetID": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
+    },
     "COREDLL.dll!waveOutGetNumDevs": {
       "status": "PARTIAL",
       "issue": 81,
       "note": "waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963)."
+    },
+    "COREDLL.dll!waveOutGetPitch": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
+    },
+    "COREDLL.dll!waveOutGetPlaybackRate": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutGetPosition": {
       "status": "IMPLEMENTED",
@@ -5354,6 +5582,10 @@
     "COREDLL.dll!waveOutGetVolume": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutMessage": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutOpen": {
       "status": "IMPLEMENTED",
@@ -5374,6 +5606,14 @@
     "COREDLL.dll!waveOutRestart": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutSetPitch": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
+    },
+    "COREDLL.dll!waveOutSetPlaybackRate": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutSetVolume": {
       "status": "IMPLEMENTED",
