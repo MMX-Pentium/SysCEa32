@@ -4,6 +4,7 @@
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <bcrypt.h>
+#include <cstdint>
 #include <vector>
 
 static inline HANDLE NormalizeWceThreadHandle(HANDLE hThread)
@@ -87,24 +88,42 @@ BOOL WINAPI CeGenRandom_WCECL(DWORD dwLen, BYTE* pbBuffer)
 // failure instead of a fault.
 static bool WceMappedRangeReadable(const BYTE* base, DWORD offset, DWORD size)
 {
-	const BYTE* p = base + offset;
-	const BYTE* const end = p + size;
-	while (p < end)
+	// All arithmetic in uintptr_t with overflow checks before each
+	// addition: on the 32-bit ARMNT address space, base + offset or
+	// start + size wrapping past the top would otherwise produce
+	// end < start and skip the validation loop entirely.
+	const uintptr_t baseAddr = reinterpret_cast<uintptr_t>(base);
+	if (offset > UINTPTR_MAX - baseAddr)
+		return false;
+	const uintptr_t start = baseAddr + offset;
+	if (size > UINTPTR_MAX - start)
+		return false;
+	const uintptr_t end = start + size;
+	uintptr_t cur = start;
+	while (cur < end)
 	{
 		MEMORY_BASIC_INFORMATION mbi = {};
-		if (::VirtualQuery(p, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT ||
-			(mbi.Protect & PAGE_GUARD) != 0)
+		if (::VirtualQuery(reinterpret_cast<const void*>(cur), &mbi, sizeof(mbi)) == 0 ||
+			mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) != 0)
 			return false;
 		const DWORD protect = mbi.Protect & 0xFF;
 		if (protect != PAGE_READONLY && protect != PAGE_READWRITE &&
 			protect != PAGE_WRITECOPY && protect != PAGE_EXECUTE_READ &&
 			protect != PAGE_EXECUTE_READWRITE && protect != PAGE_EXECUTE_WRITECOPY)
 			return false;
-		const BYTE* regionEnd =
-			reinterpret_cast<const BYTE*>(mbi.BaseAddress) + mbi.RegionSize;
-		if (regionEnd <= p)
+		if (mbi.RegionSize == 0)
 			return false;
-		p = regionEnd;
+		// Bytes this region covers from cur onward. Comparing against the
+		// remaining length (instead of computing a region-end pointer)
+		// keeps a region that runs to the top of the address space from
+		// wrapping; cur only advances within the validated range.
+		const uintptr_t regionBase = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+		if (regionBase > cur || cur - regionBase >= mbi.RegionSize)
+			return false;
+		const uintptr_t covered = mbi.RegionSize - (cur - regionBase);
+		if (covered >= end - cur)
+			return true;
+		cur += covered;
 	}
 	return true;
 }
@@ -256,8 +275,20 @@ static const WCHAR* WceFindStringInMappedImage(const BYTE* base, UINT uID, size_
 			return nullptr;
 		if (i == index)
 		{
-			*outLen = chars;
-			return reinterpret_cast<const WCHAR*>(block + offset);
+			// rc -n string tables (required by apps that use the
+			// LoadStringW(..., NULL, 0) pointer as a NUL-terminated
+			// string) count the terminating NUL in the WORD length; the
+			// effective length excludes it. A zero effective length is
+			// an undefined ID slot in the block: report not-found so
+			// the caller sees 0, not an empty string.
+			const WCHAR* str = reinterpret_cast<const WCHAR*>(block + offset);
+			size_t effective = chars;
+			if (effective != 0 && str[effective - 1] == L'\0')
+				--effective;
+			if (effective == 0)
+				return nullptr;
+			*outLen = effective;
+			return str;
 		}
 		offset += (DWORD)chars * sizeof(WCHAR);
 	}
@@ -271,24 +302,39 @@ int WINAPI LoadStringW_WCECL(
 	int nBufferMax)
 {
 	int result = ::LoadStringW(hInstance, uID, lpBuffer, nBufferMax);
-	if (result == 0 && hInstance != NULL)
+	if (result == 0)
 	{
+		if ((lpBuffer == NULL && nBufferMax != 0) || nBufferMax < 0)
+		{
+			::SetLastError(ERROR_INVALID_PARAMETER);
+			return 0;
+		}
 		// The guest EXE's resources are invisible to the host (see
 		// WceFindStringInMappedImage): read the string table out of the
-		// mapped image. This also provides the WinCE semantics CE apps
-		// rely on (e.g. ImgVuePT): with no buffer, LoadStringW returns a
-		// pointer to the string inside the resource section, which the
-		// caller uses directly as an LPCWSTR.
+		// mapped image. A NULL hInstance means the guest EXE itself.
+		HINSTANCE targetInst = hInstance ? hInstance : ::GetModuleHandleW(NULL);
 		size_t len = 0;
 		const WCHAR* str = WceFindStringInMappedImage(
-			reinterpret_cast<const BYTE*>(hInstance), uID, &len);
-		if (str && (lpBuffer == NULL || nBufferMax == 0))
+			reinterpret_cast<const BYTE*>(targetInst), uID, &len);
+		if (str)
 		{
-			static const WCHAR emptyString[] = L"";
-			return (int)(INT_PTR)(len != 0 ? str : emptyString);
-		}
-		if (str && nBufferMax > 0)
-		{
+			if (lpBuffer == NULL)
+			{
+				// WinCE semantics CE apps rely on (e.g. ImgVuePT):
+				// LoadStringW(..., NULL, 0) returns a pointer to the
+				// string inside the resource section, used directly
+				// as an LPCWSTR. Return str as-is so that
+				// ((const WORD*)str)[-1] length reads keep working.
+				return (int)(INT_PTR)str;
+			}
+			if (nBufferMax == 0)
+			{
+				// Win32/MFC/ATL pointer-output mode:
+				// LoadStringW(h, id, (LPWSTR)&p, 0) writes the string
+				// pointer through lpBuffer and returns its length.
+				memcpy(lpBuffer, &str, sizeof(str));
+				return (int)len;
+			}
 			size_t copy = len;
 			if (copy > (size_t)(nBufferMax - 1))
 				copy = (size_t)(nBufferMax - 1);
@@ -297,7 +343,7 @@ int WINAPI LoadStringW_WCECL(
 			return (int)copy;
 		}
 		HMODULE hSelf = ::GetModuleHandleW(NULL);
-		if (hInstance != hSelf)
+		if (hInstance != NULL && hInstance != hSelf)
 			result = ::LoadStringW(hSelf, uID, lpBuffer, nBufferMax);
 	}
 	return result;
