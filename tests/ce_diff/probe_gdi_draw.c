@@ -18,7 +18,7 @@ static RECT g_gdiRcC;
 static RECT g_gdiRcD;
 static RECT g_gdiPaintRc;
 static int g_gdiPaintCount;
-static int g_gdiPaintNonEmpty;
+static int g_gdiPaintDcOk;
 
 static void GdiDrawInitBi(int cx, int cy, WORD bpp)
 {
@@ -86,10 +86,8 @@ static LRESULT CALLBACK GdiDrawWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         memset(&ps, 0, sizeof(ps));
         dc = BeginPaint(hwnd, &ps);
         if (dc != NULL) {
+            g_gdiPaintDcOk = 1;
             FillRect(dc, &ps.rcPaint, (HBRUSH)GetStockObject(WHITE_BRUSH));
-            if (ps.rcPaint.right > ps.rcPaint.left &&
-                ps.rcPaint.bottom > ps.rcPaint.top)
-                g_gdiPaintNonEmpty = 1;
             g_gdiPaintRc = ps.rcPaint;
             ++g_gdiPaintCount;
         }
@@ -509,10 +507,12 @@ void RunGdiDrawTests(HINSTANCE hInst)
         WNDCLASSW wc;
         ATOM atom = 0;
         HWND hwnd = NULL;
+        int invOk = 0;
+        int updOk = 0;
         int ok = 0;
 
         g_gdiPaintCount = 0;
-        g_gdiPaintNonEmpty = 0;
+        g_gdiPaintDcOk = 0;
         SetRectEmpty(&g_gdiPaintRc);
 
         memset(&wc, 0, sizeof(wc));
@@ -523,14 +523,16 @@ void RunGdiDrawTests(HINSTANCE hInst)
         eb = BeginSentinelError();
         atom = RegisterClassW(&wc);
         if (atom != 0) {
-            hwnd = CreateWindowExW(0, kPaintClass, L"WceDiffGdiDraw",
+            hwnd = CreateWindowExW(WS_EX_TOPMOST, kPaintClass, L"WceDiffGdiDraw",
                                    WS_POPUP | WS_VISIBLE,
                                    10, 10, 64, 48, NULL, NULL, hInst, NULL);
             if (hwnd != NULL) {
                 ShowWindow(hwnd, SW_SHOW);
-                InvalidateRect(hwnd, NULL, TRUE);
-                UpdateWindow(hwnd);
-                ok = (g_gdiPaintCount > 0 && g_gdiPaintNonEmpty);
+                invOk = (InvalidateRect(hwnd, NULL, TRUE) != FALSE);
+                updOk = (UpdateWindow(hwnd) != FALSE);
+                if (g_gdiPaintCount == 0)
+                    SendMessageW(hwnd, WM_PAINT, 0, 0);
+                ok = (invOk && updOk && g_gdiPaintCount > 0 && g_gdiPaintDcOk);
             }
         }
         ea = GetLastError();

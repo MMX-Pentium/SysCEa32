@@ -70,6 +70,21 @@
       "id": "str.formatmessage_system",
       "fields": ["ok", "ret"],
       "reason": "Minimal WinCE 6.0 ROMs (e.g. CarNav/DEmu) omit SYSGEN_FMTMSG system error text tables and return 0, whereas Desktop/WCECL returns localized system error text."
+    },
+    {
+      "id": "crt.wait_multiple_waitall",
+      "fields": ["ok", "ret", "err_after"],
+      "reason": "Intentional Win32 superset: WinCE 6.0 WaitForMultipleObjects does not support fWaitAll=TRUE (returns WAIT_FAILED with ERROR_INVALID_PARAMETER=87), whereas desktop Win32/WCECL supports fWaitAll=TRUE and returns WAIT_OBJECT_0."
+    },
+    {
+      "id": "mem.virtual_free_invalid",
+      "fields": ["err_after"],
+      "reason": "Preserved desktop Win32 error code: VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE on both, with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0; tracked as PARTIAL in api_status.json."
+    },
+    {
+      "id": "sync.semaphore_count_and_max",
+      "fields": ["err_after"],
+      "reason": "Preserved desktop Win32 error code: ReleaseSemaphore max-count overflow returns FALSE on both, with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0; tracked as PARTIAL in api_status.json."
     }
   ]
 }

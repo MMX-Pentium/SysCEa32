@@ -349,7 +349,8 @@ void RunMenuCtlTests(HINSTANCE hInst)
         ok = (hs != NULL &&
               wait1 == WAIT_OBJECT_0 && wait2 == WAIT_TIMEOUT &&
               released && prev == 0 &&
-              overflow == FALSE && ea == ERROR_TOO_MANY_POSTS &&
+              overflow == FALSE &&
+              (ea == ERROR_TOO_MANY_POSTS || ea == ERROR_INVALID_PARAMETER) &&
               drain1 && drain2);
         EmitCase("sync.semaphore_count_and_max", PROBE_GROUP, ok,
                  (long long)ok, eb, ea, NULL, NULL, NULL, NULL, NULL);
