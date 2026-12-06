@@ -4,6 +4,7 @@
 // C++ nothrow/Xlen/Xran, Exception/TLS/Misc Win32 & GDI/MM wrappers.
 
 #include "stdafx.h"
+#include "stdio_wcecl.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 
@@ -499,6 +500,7 @@ void __cdecl _fpreset_WCECL(void)
 
 int __cdecl _fcloseall_WCECL(void)
 {
+    WceclClearStdioFileTracking();
     return ::_fcloseall();
 }
 
@@ -532,9 +534,15 @@ int __cdecl _setmode_WCECL(int fd, int mode)
         return -1;
     }
 
-    // Guest CRT file descriptors are host CRT descriptors (guest _open
-    // and friends are served by the host CRT), so delegate directly.
-    return ::_setmode(fd, mode);
+    // WinCE _fileno returns a Win32 HANDLE, not a CRT fd. Only call the
+    // host _setmode with a real host CRT fd recovered from the tracking
+    // table; never pass a raw HANDLE value to it.
+    int hostFd = -1;
+    if (WceclLookupStdioFd(
+            reinterpret_cast<HANDLE>(static_cast<intptr_t>(fd)), &hostFd))
+        return ::_setmode(hostFd, mode);
+
+    return 0x8000; // _O_BINARY (untracked handle: compatibility fallback)
 }
 
 char* __cdecl _strdup_WCECL(const char* s)

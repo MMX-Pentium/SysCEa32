@@ -114,8 +114,8 @@ BOOL WINAPI SHCreateShortcut_WCECL(LPWSTR szShortcut, LPWSTR szTarget)
 	const WCHAR* hostPath = r.hostPath.empty() ? szShortcut : r.hostPath.c_str();
 
 	// WinCE .lnk format: "<len>#<target>" as plain text, where <len> is
-	// the character count of the target string. This matches the format
-	// SHGetShortcutTarget_WCECL parses.
+	// the byte length of the target string as written. This matches the
+	// format SHGetShortcutTarget_WCECL parses.
 	int targetLen = WideCharToMultiByte(
 		CP_UTF8, 0, szTarget, -1, NULL, 0, NULL, NULL);
 	if (targetLen <= 0)
@@ -127,8 +127,7 @@ BOOL WINAPI SHCreateShortcut_WCECL(LPWSTR szShortcut, LPWSTR szTarget)
 
 	char header[32];
 	int headerLen = _snprintf_s(
-		header, sizeof(header), _TRUNCATE, "%zu#",
-		static_cast<size_t>(wcslen(szTarget)));
+		header, sizeof(header), _TRUNCATE, "%zu#", targetUtf8.size());
 	if (headerLen < 0)
 		return FALSE;
 

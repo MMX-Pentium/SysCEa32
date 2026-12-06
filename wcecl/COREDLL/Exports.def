@@ -730,7 +730,7 @@ EXPORTS
     _ld12tod = _ld12tod_wcecl @1087
     __strgtold12 = __strgtold12_wcecl @1089
     _purecall @1092
-    fclose @1118
+    fclose = fclose_wcecl @1118
     fread @1120
     fflush @1122
     feof @1125

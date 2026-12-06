@@ -1,6 +1,7 @@
 // other.cpp : WinCE-specific kernel/CRT/UI helpers and silent compatibility stubs
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
+#include "stdio_wcecl.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <io.h>
@@ -259,6 +260,7 @@ void* _fileno_WCECL(FILE* file)
 	}
 
 	/* https://stackoverflow.com/a/3989842 */
+	WceclTrackStdioFile(file);
 	return (void*)_get_osfhandle(_fileno(file));
 }
 

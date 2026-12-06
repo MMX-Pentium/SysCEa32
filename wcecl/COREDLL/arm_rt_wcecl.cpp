@@ -439,9 +439,10 @@ extern "C" char* _fcvt_wcecl(uint64_t val, int count, int* dec, int* sign) { ret
 
 // --- WinCE CRT 12-byte long-double string conversion (@1087 / @1089) ---
 // Used by WinCE MSVC's statically linked atof() / _fltin2() in calc.exe.
-// LDBL12 is the x87-style 80-bit extended format (1 sign bit, 15-bit
-// exponent biased by 16383, 64-bit mantissa with explicit integer bit)
-// stored little-endian in the first 10 bytes; the last 2 bytes are zero.
+// MSVC _LDBL12 layout (cv.h): bytes 0..1 = U_XT_12 (low extension,
+// zero when converting from double), bytes 2..9 = 64-bit mantissa with
+// explicit integer bit, bytes 10..11 = U_EXP_12 (1 sign bit + 15-bit
+// exponent biased by 16383).
 
 static void DoubleToLd12(double val, void* pld12)
 {
@@ -487,17 +488,19 @@ static void DoubleToLd12(double val, void* pld12)
         expSign = static_cast<uint16_t>((sign << 15) | (e - 1023 + 16383));
         mantissa = 0x8000000000000000ULL | (f << 11);
     }
-    memcpy(out, &mantissa, sizeof(mantissa));
-    memcpy(out + 8, &expSign, sizeof(expSign));
+    memcpy(out + 2, &mantissa, sizeof(mantissa));
+    memcpy(out + 10, &expSign, sizeof(expSign));
 }
 
 static double Ld12ToDouble(const void* pld12)
 {
     const unsigned char* in = static_cast<const unsigned char*>(pld12);
+    uint16_t xt;
     uint64_t mantissa;
     uint16_t expSign;
-    memcpy(&mantissa, in, sizeof(mantissa));
-    memcpy(&expSign, in + 8, sizeof(expSign));
+    memcpy(&xt, in, sizeof(xt));
+    memcpy(&mantissa, in + 2, sizeof(mantissa));
+    memcpy(&expSign, in + 10, sizeof(expSign));
 
     const int sign = (expSign >> 15) & 1;
     const int exp = expSign & 0x7FFF;
@@ -547,10 +550,12 @@ static double Ld12ToDouble(const void* pld12)
         }
         else
         {
-            // Round to nearest even on the discarded 11 bits.
+            // Round to nearest even on the discarded 11 bits, with
+            // U_XT_12 as sticky bits below them.
             uint64_t f = (m >> 11) & 0x000FFFFFFFFFFFFFULL;
             const uint64_t rem = m & 0x7FF;
-            if (rem > 0x400 || (rem == 0x400 && (f & 1) != 0))
+            if (rem > 0x400 ||
+                (rem == 0x400 && (xt != 0 || (f & 1) != 0)))
             {
                 ++f;
                 if (f == 0x0010000000000000ULL)

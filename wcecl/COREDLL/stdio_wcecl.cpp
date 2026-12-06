@@ -1,7 +1,9 @@
 #include "stdafx.h"
+#include "stdio_wcecl.h"
 #include "wce_vfs.h"
 #include <assert.h>
 #include <io.h>
+#include <map>
 #include <string>
 
 static HANDLE ControlEvent = NULL;
@@ -336,7 +338,8 @@ BOOL WINAPI GetStdioPathW_WCECL(
 		return FALSE;
 	}
 	HANDLE hFile = (HANDLE)_get_osfhandle(fd);
-	if (hFile == INVALID_HANDLE_VALUE)
+	if (hFile == INVALID_HANDLE_VALUE ||
+		reinterpret_cast<intptr_t>(hFile) == -2) // _NO_CONSOLE_FILENO
 	{
 		SetLastError(ERROR_INVALID_HANDLE);
 		return FALSE;
@@ -484,4 +487,54 @@ HANDLE WceclTryGetOrAllocStdHandle(FILE* file)
 	}
 
 	return hFile;
+}
+// --- HANDLE -> host CRT fd tracking (for _setmode) ---
+static SRWLOCK g_stdioTrackLock = SRWLOCK_INIT;
+static std::map<HANDLE, int> g_stdioHandleToFd;
+
+void WceclTrackStdioFile(FILE* file)
+{
+	if (!file)
+		return;
+	int fd = _fileno(file);
+	if (fd < 0)
+		return;
+	HANDLE hFile = (HANDLE)_get_osfhandle(fd);
+	if (hFile == INVALID_HANDLE_VALUE ||
+		reinterpret_cast<intptr_t>(hFile) == -2)
+		return;
+	AcquireSRWLockExclusive(&g_stdioTrackLock);
+	g_stdioHandleToFd[hFile] = fd;
+	ReleaseSRWLockExclusive(&g_stdioTrackLock);
+}
+
+void WceclUntrackStdioFile(FILE* file)
+{
+	if (!file)
+		return;
+	int fd = _fileno(file);
+	if (fd < 0)
+		return;
+	HANDLE hFile = (HANDLE)_get_osfhandle(fd);
+	AcquireSRWLockExclusive(&g_stdioTrackLock);
+	g_stdioHandleToFd.erase(hFile);
+	ReleaseSRWLockExclusive(&g_stdioTrackLock);
+}
+
+void WceclClearStdioFileTracking()
+{
+	AcquireSRWLockExclusive(&g_stdioTrackLock);
+	g_stdioHandleToFd.clear();
+	ReleaseSRWLockExclusive(&g_stdioTrackLock);
+}
+
+BOOL WceclLookupStdioFd(HANDLE hFile, int* outFd)
+{
+	AcquireSRWLockShared(&g_stdioTrackLock);
+	auto it = g_stdioHandleToFd.find(hFile);
+	BOOL found = (it != g_stdioHandleToFd.end());
+	if (found && outFd)
+		*outFd = it->second;
+	ReleaseSRWLockShared(&g_stdioTrackLock);
+	return found;
 }

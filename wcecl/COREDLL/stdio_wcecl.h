@@ -30,3 +30,11 @@ BOOL WceclConsoleIoControl(
 	LPOVERLAPPED lpOverlapped);
 
 HANDLE WceclTryGetOrAllocStdHandle(FILE* file);
+
+// WinCE _fileno returns a Win32 HANDLE, not a CRT fd. Track the
+// HANDLE -> host CRT fd mapping for files opened through the shim so
+// _setmode can reach the real descriptor.
+void WceclTrackStdioFile(FILE* file);
+void WceclUntrackStdioFile(FILE* file);
+void WceclClearStdioFileTracking();
+BOOL WceclLookupStdioFd(HANDLE hFile, int* outFd);

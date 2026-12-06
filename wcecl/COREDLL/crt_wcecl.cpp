@@ -4,6 +4,7 @@
 // ANSI/wide string, conversion, stdio, and C++ array allocation routines.
 
 #include "stdafx.h"
+#include "stdio_wcecl.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <ctype.h>
@@ -94,7 +95,15 @@ FILE* _wfopen_wcecl(const wchar_t* path, const wchar_t* mode)
         errno = EACCES;
         return NULL;
     }
-    return _wfopen(r.hostPath.empty() ? path : r.hostPath.c_str(), mode);
+    FILE* result = _wfopen(r.hostPath.empty() ? path : r.hostPath.c_str(), mode);
+    WceclTrackStdioFile(result);
+    return result;
+}
+
+int fclose_wcecl(FILE* stream)
+{
+    WceclUntrackStdioFile(stream);
+    return fclose(stream);
 }
 
 FILE* fopen_wcecl(const char* path, const char* mode)
