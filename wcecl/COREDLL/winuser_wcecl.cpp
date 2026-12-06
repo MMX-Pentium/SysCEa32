@@ -320,6 +320,14 @@ HWND WINAPI CreateWindowExW_WCECL(
 	DWORD ex = CeWsExToWin(dwExStyle);
 	DWORD style = CeWsToWin(dwStyle);
 
+	// WinCE GWES always clips child and sibling windows out of a window's
+	// drawing, so CE apps do not set WS_CLIPCHILDREN/WS_CLIPSIBLINGS. On the
+	// desktop, a parent without WS_CLIPCHILDREN erases its background over
+	// its children (e.g. ImgVuePT's main window painting over the command
+	// bar strip, leaving toolbar icons invisible until hover repaints them).
+	// Force both styles to reproduce the CE clipping semantics.
+	style |= WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+
 	// WinCE top-level windows often omit WS_CAPTION/WS_SYSMENU/WS_THICKFRAME (passing e.g. WS_VISIBLE
 	// with CW_USEDEFAULT). Give them a standard desktop overlapped frame so they have a title bar,
 	// close button, non-zero default size, and can host SetMenu() menu bars.
