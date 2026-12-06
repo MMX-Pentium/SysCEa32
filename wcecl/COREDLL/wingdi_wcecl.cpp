@@ -85,6 +85,15 @@ COLORREF WINAPI SetPixel_WCECL(HDC hdc, int x, int y, COLORREF color)
 int WINAPI GetDeviceCaps_WCECL(HDC hdc, int nIndex)
 {
 	auto result = ::GetDeviceCaps(hdc, nIndex);
+	// WinCE displays never reported more than 24 bits per pixel, and CE
+	// software rejects deeper values outright: imgdcmp2's
+	// DecompressImageIndirect accepts only iBitDepth 2/4/8/16/24 and
+	// fails with E_INVALIDARG for the host's 32, which ImgVuePT passes
+	// straight from GetDeviceCaps(BITSPIXEL). Cap the reported depth
+	// for display DCs; memory DCs keep reporting their selected
+	// bitmap's true depth.
+	if (nIndex == BITSPIXEL && result > 24 && ::GetObjectType(hdc) == OBJ_DC)
+		result = 24;
 	return result;
 }
 
