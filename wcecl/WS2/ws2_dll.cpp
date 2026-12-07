@@ -491,4 +491,49 @@ int WINAPI WSCUnInstallNameSpace_WCE(LPGUID lpProviderId)
     return SOCKET_ERROR;
 }
 
+int WINAPI WPUCompleteOverlappedRequest_WCE(
+    SOCKET s,
+    LPWSAOVERLAPPED lpOverlapped,
+    DWORD dwError,
+    DWORD cbTransferred,
+    LPINT lpErrno)
+{
+    (void)s; (void)lpOverlapped; (void)dwError; (void)cbTransferred;
+    if (lpErrno) *lpErrno = WSAEOPNOTSUPP;
+    return SOCKET_ERROR;
+}
+
+DWORD WINAPI WSAControl_WCE(
+    DWORD proto,
+    DWORD action,
+    LPVOID pReqInfo,
+    LPDWORD pcbReqInfoLen,
+    LPVOID pRespInfo,
+    LPDWORD pcbRespInfoLen)
+{
+    (void)proto; (void)action; (void)pReqInfo; (void)pcbReqInfoLen; (void)pRespInfo; (void)pcbRespInfoLen;
+    return WSAEOPNOTSUPP;
+}
+
+int WINAPI WSANSPIoctl_WCE(
+    HANDLE hLookup,
+    DWORD dwControlCode,
+    LPVOID lpvInBuffer,
+    DWORD cbInBuffer,
+    LPVOID lpvOutBuffer,
+    DWORD cbOutBuffer,
+    LPDWORD lpcbBytesReturned,
+    LPWSACOMPLETION lpCompletion)
+{
+    return ::WSANSPIoctl(
+        hLookup,
+        dwControlCode,
+        lpvInBuffer,
+        cbInBuffer,
+        lpvOutBuffer,
+        cbOutBuffer,
+        lpcbBytesReturned,
+        lpCompletion);
+}
+
 } // extern "C"

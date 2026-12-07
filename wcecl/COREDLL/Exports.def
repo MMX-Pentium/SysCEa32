@@ -99,7 +99,7 @@ EXPORTS
     QueryPerformanceCounter = QueryPerformanceCounter_WCECL @538
     QueryPerformanceFrequency = QueryPerformanceFrequency_WCECL @539
     UnregisterHotKey = UnregisterHotKey_WCECL @836
-    CacheSync = CacheSync_WCECL @1178
+    CacheSync = CacheSync_WCECL @577
     GetProcAddressA = GetProcAddressA_WCECL @1230
     __rt_sdiv64by64 = __rt_sdiv64by64_wcecl @2000
     __rt_srem64by64 = __rt_srem64by64_wcecl @2001

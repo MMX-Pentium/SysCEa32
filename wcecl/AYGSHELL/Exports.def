@@ -54,11 +54,9 @@ EXPORTS
     SHNotificationAdd = SHNotificationAdd_WCE @155
     SHNotificationUpdate = SHNotificationUpdate_WCE @156
     SHNotificationRemove = SHNotificationRemove_WCE @157
+    SHNotificationGetData = SHNotificationGetData_WCE @173
+    SHNavigateBack = SHNavigateBack_WCE @183
     SHFindMenuBar = SHFindMenuBar_WCE @188
     SHSetInputContext = SHSetInputContext_WCE @231
     SHGetInputContext = SHGetInputContext_WCE @232
-
-    ; Named-only extras (placed after @232 to avoid auto-ordinal collisions)
-    ExitWindowsEx = ExitWindowsEx_WCE
-    SHNavigateBack = SHNavigateBack_WCE
-    SHNotificationGetData = SHNotificationGetData_WCE
+    ExitWindowsEx = ExitWindowsEx_WCE @2011

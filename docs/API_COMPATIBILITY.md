@@ -18,10 +18,10 @@
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 79 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
-| `ws2.dll` | `ws2.dll` | 79 | 0 | 74 | 0 | 0 | 5 | 0 | 0 | 5 | 93.7% |
+| `ws2.dll` | `ws2.dll` | 82 | 0 | 74 | 1 | 0 | 7 | 0 | 0 | 7 | 90.2% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
-| `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1341** | **26** | **43** | **55** | **0** | **0** | **59** | **91.5%** |
+| `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 13 | 1 | 0 | 0 | 0 | 0 | 0 | 92.9% |
+| **Total** | **8 shims** | **1469** | **2** | **1341** | **28** | **43** | **57** | **0** | **0** | **61** | **91.3%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -29,15 +29,15 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | WinCE DLL | Ref Exports | Matched | Missing Exports | Missing Ordinals | Ordinal Mismatches | Surface % |
 |---|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1875 | 1115 | 759 | 0 | 1 | 59.5% |
-| `aygshell.dll` | 429 | 56 | 370 | 3 | 0 | 13.8% |
-| `commctrl.dll` | 102 | 59 | 23 | 7 | 13 | 77.5% |
+| `COREDLL.dll` | 1875 | 1116 | 759 | 0 | 0 | 59.5% |
+| `aygshell.dll` | 429 | 59 | 370 | 0 | 0 | 13.8% |
+| `commctrl.dll` | 102 | 78 | 24 | 0 | 0 | 76.5% |
 | `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
 | `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
-| `ws2.dll` | 82 | 0 | 3 | 79 | 0 | 96.3% |
-| `winsock.dll` | 33 | 0 | 0 | 4 | 29 | 100.0% |
-| `toolhelp.dll` | 14 | 0 | 1 | 13 | 0 | 92.9% |
-| **Total** | **2578** | **1273** | **1156** | **106** | **43** | **55.2%** |
+| `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
+| `winsock.dll` | 33 | 33 | 0 | 0 | 0 | 100.0% |
+| `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 100.0% |
+| **Total** | **2578** | **1425** | **1153** | **0** | **0** | **55.3%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -48,10 +48,10 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
 | `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
-| `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
+| `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
-| `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
-| **Total** | **1465** | **1145** | **320** | **226** | **12** | **0** | **1227** |
+| `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 0 | 14 |
+| **Total** | **1469** | **1149** | **320** | **226** | **12** | **0** | **1231** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (28)
 
@@ -68,7 +68,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHHandleWMSettingChange` | `@83` | `STUB_SUCCESS` | #78 | SHHandleWMSettingChange_WCE (lines 1212-1219) ignores hwnd, wParam and lParam and returns TRUE once cbSize is valid, performing no setting-change handling. |
 | `aygshell.dll!SHHdrGrpSepLineDraw` | `@76` | `STUB_SUCCESS` | #78 | SHHdrGrpSepLineDraw_WCE (lines 1316-1323) discards every argument and returns TRUE without drawing any separator line. |
 | `aygshell.dll!SHInputDialog` | `@39` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `aygshell.dll!SHNavigateBack` | `AUTO` | `STUB_SUCCESS` | #78 | SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation. |
+| `aygshell.dll!SHNavigateBack` | `@183` | `STUB_SUCCESS` | #78 | SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation. |
 | `aygshell.dll!SHNotificationAdd` | `@155` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNotificationRemove` | `@157` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNotificationUpdate` | `@156` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
@@ -90,10 +90,10 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
-| `aygshell.dll!ExitWindowsEx` | `AUTO` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
+| `aygshell.dll!ExitWindowsEx` | `@2011` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHGetAutoRunPath` | `@90` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHGetInputContext` | `@232` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
-| `aygshell.dll!SHNotificationGetData` | `AUTO` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
+| `aygshell.dll!SHNotificationGetData` | `@173` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `COREDLL.dll!__CxxFrameHandler` | `@1550` | `STUB_FAILURE` | #39 | __CxxFrameHandler discards all four arguments and always returns ExceptionContinueSearch without handling the exception (phaseh_core_wcecl.cpp:613-624). |
 | `COREDLL.dll!_except_handler4_common` | `@87` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
@@ -103,7 +103,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (27)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -132,8 +132,10 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
+| `toolhelp.dll!DllMain` | `@3` | `PARTIAL` | #92 | CE6 ROM @3 entry-point export wrapper returning TRUE; pending ARMNT device verification before IMPLEMENTED promotion |
+| `ws2.dll!WSANSPIoctl` | `@26` | `PARTIAL` | #92 | Direct forward to host ws2_32!WSANSPIoctl (CE6 ROM @26); pending ARMNT device verification before IMPLEMENTED promotion |
 
-## Deferred Roadmap APIs (`DEFERRED`) (59)
+## Deferred Roadmap APIs (`DEFERRED`) (61)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -189,10 +191,12 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!VirtualCopy` | `@560` | `STUB_FAILURE` | #51 | Always fails with ERROR_ACCESS_DENIED (physical memory mapping out of user-mode scope) |
 | `COREDLL.dll!WaitForAPIReady` | `@2562` | `STUB_SUCCESS` | #51 | Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
 | `shcore.dll!PathIsDatabase` | `@9` | `STUB_FAILURE` | #52 | Always returns FALSE because CEDB object store is unimplemented |
-| `winsock.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
-| `winsock.dll!WsControl` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCDeinstallProvider` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCInstallProvider` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCUnInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `winsock.dll!sethostname` | `@30` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
+| `winsock.dll!WsControl` | `@5` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!sethostname` | `@79` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WPUCompleteOverlappedRequest` | `@1` | `STUB_FAILURE` | #51 | Winsock SPI provider upcall not applicable on ARMNT host; sets *lpErrno=WSAEOPNOTSUPP and returns SOCKET_ERROR |
+| `ws2.dll!WSAControl` | `@11` | `STUB_FAILURE` | #51 | WinCE internal Winsock stack ioctl not supported on desktop Winsock2; returns WSAEOPNOTSUPP |
+| `ws2.dll!WSCDeinstallProvider` | `@41` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCInstallNameSpace` | `@43` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCInstallProvider` | `@44` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCUnInstallNameSpace` | `@45` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |

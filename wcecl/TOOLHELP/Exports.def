@@ -1,16 +1,17 @@
 LIBRARY toolhelp
 
 EXPORTS
-    CloseToolhelp32Snapshot = CloseToolhelp32Snapshot_WCE
-    CreateToolhelp32Snapshot = CreateToolhelp32Snapshot_WCE
-    Heap32First = Heap32First_WCE
-    Heap32ListFirst = Heap32ListFirst_WCE
-    Heap32ListNext = Heap32ListNext_WCE
-    Heap32Next = Heap32Next_WCE
-    Module32First = Module32First_WCE
-    Module32Next = Module32Next_WCE
-    Process32First = Process32First_WCE
-    Process32Next = Process32Next_WCE
-    Thread32First = Thread32First_WCE
-    Thread32Next = Thread32Next_WCE
-    Toolhelp32ReadProcessMemory = Toolhelp32ReadProcessMemory_WCE
+    CloseToolhelp32Snapshot = CloseToolhelp32Snapshot_WCE @1
+    CreateToolhelp32Snapshot = CreateToolhelp32Snapshot_WCE @2
+    DllMain = DllMain_WCE @3
+    Heap32First = Heap32First_WCE @4
+    Heap32ListFirst = Heap32ListFirst_WCE @5
+    Heap32ListNext = Heap32ListNext_WCE @6
+    Heap32Next = Heap32Next_WCE @7
+    Module32First = Module32First_WCE @8
+    Module32Next = Module32Next_WCE @9
+    Process32First = Process32First_WCE @10
+    Process32Next = Process32Next_WCE @11
+    Thread32First = Thread32First_WCE @12
+    Thread32Next = Thread32Next_WCE @13
+    Toolhelp32ReadProcessMemory = Toolhelp32ReadProcessMemory_WCE @14
