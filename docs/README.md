@@ -10,6 +10,7 @@ Windows 11 on ARM (**SysArm32 / ARMNT**) 上で、未改変の **Windows CE ARM 
 | [全体設計アーキテクチャ](architecture.md) | 全体構成、`dist/` 配下の 8 つのネイティブ ARMNT シム DLL + 3 つのローダー実行ファイル、ABI／セマンティクス変換ブリッジ、仮想ファイルシステム（VFS）、`HKLM` VirtualStore レジストリオーバーレイ、DLL 探索・`shcore.dll` 衝突回避・2 層永続 DLL キャッシュ、デバイス情報設定（`wcecl.ini` / 環境変数）、ビルド・静的検証パイプラインを解説します。 |
 | [API 互換性レポート (自動生成)](API_COMPATIBILITY.md) | `wcecl/*/*.def` と [`compatibility/api_status.json`](../compatibility/api_status.json) から自動生成された対応状態・実装方式・差分検証状況・スタブ・延期一覧です。 |
 | [Windows CE 差分テストガイド](DIFFERENTIAL_TESTING.md) | 実 Windows CE（実機 / Device Emulator）と ARMNT + WCECL で同一バイナリを実行し、挙動差分を JSONL 比較する手順を解説します。 |
+| [実 Windows CE DLL 持ち込み（BYOD）ガイド](BYOD_WINCE_DLLS.md) | シムなしでそのまま動作する実 WinCE DLL（`commdlg.dll`, `mmtimer.dll`, `msasn1.dll`, `imgdecmp.dll` 等）の配置方法と、WCECL シムが必要な DLL との切り分け方針を解説します。 |
 | [オープン Issue 優先順位・予想難易度一覧](ISSUE_PRIORITIES.md) | 全オープン Issue の優先度（`P1`〜`P3`・長期課題）、5 段階の予想難易度、および推奨着手順をまとめています。 |
 
 ## 対象範囲と開発方針

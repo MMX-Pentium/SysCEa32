@@ -445,17 +445,7 @@ HANDLE WINAPI THCreateSnapshot_WCECL(DWORD dwFlags, DWORD th32ProcessID)
 }
 
 // Silent compatibility stubs for WinCE-only gesture/internal APIs (no popup dialogs)
-StubSilent(RegisterDefaultGestureHandler_WCECL);
-StubSilent(CloseGestureInfoHandle_WCECL);
-StubSilent(GetGestureExtraArguments_WCECL);
-StubSilent(GetGestureInfo_WCECL);
-StubSilent(CloseGestureInfoHandle);
 StubSilent(Gesture);
-StubSilent(GetGestureExtraArguments);
-StubSilent(RegisterDefaultGestureHandler);
-StubSilent(GetAnimateMessageInfo);
-StubSilent(GetWindowAutoGesture);
-StubSilent(SetWindowAutoGesture);
 StubSilent(GetHeapSnapshot);
 StubSilent(__GetUserKData);
 StubSilent(GetAPIAddress);

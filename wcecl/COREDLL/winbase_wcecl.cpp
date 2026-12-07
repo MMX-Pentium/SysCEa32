@@ -1403,16 +1403,6 @@ static LPCWSTR ExtractModuleBaseName(LPCWSTR path)
 	return base;
 }
 
-static bool IsBuiltInOrShcoreShim(LPCWSTR name)
-{
-	if (!name || !name[0])
-		return false;
-	if (WceIsBuiltInShimDll(name))
-		return true;
-	LPCWSTR base = ExtractModuleBaseName(name);
-	return (_wcsicmp(base, L"shcore.dll") == 0 || _wcsicmp(base, L"shcore") == 0);
-}
-
 static HMODULE LoadBuiltInShimDll(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags, bool useEx)
 {
 	std::wstring targetShimBase = WceNormalizeBuiltInShimName(lpLibFileName);
@@ -1452,8 +1442,8 @@ HMODULE WINAPI GetModuleHandleW_WCECL(LPCWSTR lpModuleName)
 	LPCWSTR base = ExtractModuleBaseName(lpModuleName);
 
 	// 1. Built-in WCECL ARMNT runtime shims always resolve by canonical basename
-	//    (mapping shcore / shcore.dll -> wceshc.dll so Desktop SHCore.dll is never matched).
-	if (IsBuiltInOrShcoreShim(lpModuleName))
+	//    (redirecting colliding WinCE names to WCECL shim names).
+	if (WceIsBuiltInShimDll(lpModuleName))
 	{
 		std::wstring shimBase = WceNormalizeBuiltInShimName(lpModuleName);
 		return ::GetModuleHandleW(shimBase.c_str());
@@ -1809,10 +1799,9 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 	if (!lpLibFileName || !lpLibFileName[0])
 		return NULL;
 
-	// 1. Never shadow built-in WCECL ARMNT runtime shims (COREDLL, commctrl, aygshell,
-	//    gx, ws2, winsock, toolhelp, wceshc/shcore) with stale or WinCE copies located in
-	//    <targetDir> or <WCECL_ROOT>\Windows, and never load Desktop SysArm32\SHCore.dll.
-	if (IsBuiltInOrShcoreShim(lpLibFileName))
+	// 1. Resolve built-in WCECL ARMNT runtime shims from the shim directory,
+	//    protecting them from bundled WinCE copies and colliding Desktop DLLs.
+	if (WceIsBuiltInShimDll(lpLibFileName))
 		return LoadBuiltInShimDll(lpLibFileName, NULL, 0, false);
 
 	// 2. If a bundled WinCE ARMv4/ARMv4I DLL exists at the resolved path, patch it into
@@ -1898,7 +1887,7 @@ extern "C" HMODULE WINAPI LoadLibraryExW_WCECL(LPCWSTR lpLibFileName, HANDLE hFi
 	}
 
 	// Executable DLL load: apply the same built-in shim guard and WinCE PE shadow patcher as LoadLibraryW.
-	if (IsBuiltInOrShcoreShim(lpLibFileName))
+	if (WceIsBuiltInShimDll(lpLibFileName))
 		return LoadBuiltInShimDll(lpLibFileName, hFile, dwFlags, true);
 
 	std::wstring resolved = WceResolveExistingFile(lpLibFileName, L".dll");

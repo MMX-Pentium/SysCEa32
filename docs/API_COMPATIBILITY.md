@@ -13,31 +13,68 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1044 | 17 | 21 | 49 | 0 | 0 | 50 | 92.3% |
-| `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
-| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
+| `COREDLL.dll` | `COREDLL.dll` | 1890 | 2 | 1263 | 16 | 22 | 589 | 0 | 0 | 597 | 66.8% |
+| `aygshell.dll` | `aygshell.dll` | 429 | 0 | 47 | 8 | 18 | 356 | 0 | 0 | 352 | 11.0% |
+| `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
-| `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 5 | 91.1% |
+| `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
-| `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1299** | **55** | **46** | **65** | **0** | **0** | **59** | **88.7%** |
+| `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| `iphlpapi.dll` | `wceiphlp.dll` | 63 | 0 | 63 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| `wininet.dll` | `wceinet.dll` | 167 | 0 | 166 | 0 | 0 | 1 | 0 | 0 | 1 | 99.4% |
+| `ceshell.dll` | `ceshell.dll` | 86 | 0 | 66 | 0 | 0 | 20 | 0 | 0 | 20 | 76.7% |
+| `cellcore.dll` | `cellcore.dll` | 101 | 0 | 0 | 0 | 0 | 101 | 0 | 0 | 101 | 0.0% |
+| `shlwapi.dll` | `wceshlw.dll` | 172 | 0 | 172 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| **Total** | **8 shims** | **3483** | **2** | **2334** | **26** | **45** | **1078** | **0** | **0** | **1082** | **67.0%** |
+
+## Reference Export Coverage (vs WinCE Reference Manifests)
+
+Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compatibility/reference_exports/README.md) (mingw-w64 `libce` + CE 6.0 ARM ROM EAT + CeGCC). Run `python3 scripts/api_audit.py --check-reference` for details.
+
+| WinCE DLL | Ref Exports | Matched | Missing Exports | Missing Ordinals | Ordinal Mismatches | Surface % |
+|---|---:|---:|---:|---:|---:|---:|
+| `COREDLL.dll` | 1875 | 1875 | 0 | 0 | 0 | 100.0% |
+| `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 100.0% |
+| `commctrl.dll` | 102 | 102 | 0 | 0 | 0 | 100.0% |
+| `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
+| `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
+| `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
+| `winsock.dll` | 33 | 33 | 0 | 0 | 0 | 100.0% |
+| `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 100.0% |
+| `iphlpapi.dll` | 63 | 63 | 0 | 0 | 0 | 100.0% |
+| `wininet.dll` | 167 | 167 | 0 | 0 | 0 | 100.0% |
+| `ceshell.dll` | 86 | 86 | 0 | 0 | 0 | 100.0% |
+| `cellcore.dll` | 101 | 101 | 0 | 0 | 0 | 100.0% |
+| `shlwapi.dll` | 172 | 172 | 0 | 0 | 0 | 100.0% |
+| `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 100.0% |
+| `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 100.0% |
+| **Total** | **3439** | **3439** | **0** | **0** | **0** | **100.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1131 | 815 | 316 | 226 | 12 | 0 | 893 |
-| `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
-| `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
+| `COREDLL.dll` | 1890 | 1577 | 313 | 226 | 12 | 0 | 1652 |
+| `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 0 | 429 |
+| `commctrl.dll` | 103 | 96 | 7 | 0 | 0 | 0 | 103 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
 | `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
-| `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
+| `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
-| `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
-| **Total** | **1465** | **1142** | **323** | **226** | **12** | **0** | **1227** |
+| `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 0 | 14 |
+| `iphlpapi.dll` | 63 | 62 | 1 | 0 | 0 | 0 | 63 |
+| `wininet.dll` | 167 | 167 | 0 | 0 | 0 | 0 | 167 |
+| `ceshell.dll` | 86 | 86 | 0 | 0 | 0 | 0 | 86 |
+| `cellcore.dll` | 101 | 0 | 101 | 0 | 0 | 0 | 101 |
+| `shlwapi.dll` | 172 | 172 | 0 | 0 | 0 | 0 | 172 |
+| `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
+| `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
+| **Total** | **3483** | **3061** | **422** | **226** | **12** | **0** | **3245** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (31)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -52,55 +89,44 @@
 | `aygshell.dll!SHHandleWMSettingChange` | `@83` | `STUB_SUCCESS` | #78 | SHHandleWMSettingChange_WCE (lines 1212-1219) ignores hwnd, wParam and lParam and returns TRUE once cbSize is valid, performing no setting-change handling. |
 | `aygshell.dll!SHHdrGrpSepLineDraw` | `@76` | `STUB_SUCCESS` | #78 | SHHdrGrpSepLineDraw_WCE (lines 1316-1323) discards every argument and returns TRUE without drawing any separator line. |
 | `aygshell.dll!SHInputDialog` | `@39` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `aygshell.dll!SHNavigateBack` | `AUTO` | `STUB_SUCCESS` | #78 | SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation. |
+| `aygshell.dll!SHNavigateBack` | `@183` | `STUB_SUCCESS` | #78 | SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation. |
 | `aygshell.dll!SHNotificationAdd` | `@155` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNotificationRemove` | `@157` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNotificationUpdate` | `@156` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHRecognizeGesture` | `@40` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSetInputContext` | `@231` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSipPreference` | `@21` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `commctrl.dll!CommandBands_AddBands` | `@37` | `STUB_SUCCESS` | #77 | CommandBands_AddBands_WCE (lines 391-398) discards all arguments and returns TRUE without creating any bands. |
-| `commctrl.dll!CommandBands_GetCommandBar` | `@38` | `STUB_SUCCESS` | #77 | CommandBands_GetCommandBar_WCE (lines 400-404) discards uBand and returns hwndCmdBands itself as a dummy handle. |
-| `commctrl.dll!CommandBar_GetItemWindow` | `@11` | `STUB_SUCCESS` | #77 | CommandBar_GetItemWindow_WCE (lines 332-336) discards iButton and returns hwndCB itself instead of an item window. |
+| `commctrl.dll!DoReaderMode` | `AUTO` | `STUB_SUCCESS` | #94 | Interactive auto-scroll reader mode safe no-op |
 | `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #88 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
 | `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #88 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
 | `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #88 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
 | `COREDLL.dll!CeSetUserNotification` | `@473` | `STUB_SUCCESS` | #88 | CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229). |
 | `COREDLL.dll!RasEnumConnections` | `@353` | `STUB_SUCCESS` | #86 | RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186). |
+| `COREDLL.dll!RectangleAnimation` | `@294` | `STUB_SUCCESS` | #93 | Visual zoom-rect animation no-op returning TRUE on ARMNT host |
 | `COREDLL.dll!SetDialogAutoScrollBar` | `@2705` | `STUB_SUCCESS` | #88 | SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355). |
 | `gx.dll!?GXCloseInput@@YAHXZ` | `@3` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!?GXOpenInput@@YAHXZ` | `@9` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 | `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
-## Active Failure Stubs (`STUB_FAILURE`) (22)
+## Active Failure Stubs (`STUB_FAILURE`) (12)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
-| `aygshell.dll!ExitWindowsEx` | `AUTO` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
+| `aygshell.dll!ExitWindowsEx` | `@2011` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHGetAutoRunPath` | `@90` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHGetInputContext` | `@232` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
-| `aygshell.dll!SHNotificationGetData` | `AUTO` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
-| `commctrl.dll!CommandBands_GetRestoreInformation` | `@41` | `STUB_FAILURE` | #77 | CommandBands_GetRestoreInformation_WCE (lines 418-424) discards all arguments and returns FALSE without filling restore information. |
-| `commctrl.dll!IsCommandBarMessage` | `@13` | `STUB_FAILURE` | #77 | IsCommandBarMessage_WCE (lines 353-358) discards both arguments and always returns FALSE. |
+| `aygshell.dll!SHNotificationGetData` | `@173` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `COREDLL.dll!__CxxFrameHandler` | `@1550` | `STUB_FAILURE` | #39 | __CxxFrameHandler discards all four arguments and always returns ExceptionContinueSearch without handling the exception (phaseh_core_wcecl.cpp:613-624). |
 | `COREDLL.dll!_except_handler4_common` | `@87` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!CeGetFileNotificationInfo` | `@1798` | `STUB_FAILURE` | #88 | CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706). |
 | `COREDLL.dll!CeGetUserNotificationPreferences` | `@478` | `STUB_FAILURE` | #88 | CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283). |
-| `COREDLL.dll!CloseGestureInfoHandle` | `@2924` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
 | `COREDLL.dll!CredDelete` | `@1881` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
-| `COREDLL.dll!GetAnimateMessageInfo` | `@2871` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetGestureExtraArguments` | `@2926` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetGestureInfo` | `@2925` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetWindowAutoGesture` | `@2869` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!RegisterDefaultGestureHandler` | `@2928` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!SetWindowAutoGesture` | `@2870` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `ws2.dll!WSAAsyncGetAddrInfo` | `AUTO` | `STUB_FAILURE` | #85 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (54)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -112,39 +138,11 @@
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
-| `commctrl.dll!CommandBands_AddAdornments` | `@39` | `PARTIAL` | #77 | CommandBands_AddAdornments_WCE (lines 406-411) discards hInst and prbbi and just calls CommandBar_AddAdornments_WCE. |
-| `commctrl.dll!CommandBands_Create` | `@36` | `PARTIAL` | #77 | CommandBands_Create_WCE (lines 379-389) discards dwStyles and himl and merely delegates to CommandBar_Create_WCE. |
-| `commctrl.dll!CommandBar_AddAdornments` | `@10` | `PARTIAL` | #77 | CommandBar_AddAdornments_WCE (lines 317-330) discards dwFlags and dwReserved and only shows or auto-sizes the toolbar when buttons exist. |
-| `commctrl.dll!CommandBar_DrawMenuBar` | `@43` | `PARTIAL` | #77 | CommandBar_DrawMenuBar_WCE (lines 360-366) discards iButton and redraws only the parent's native menu bar. |
-| `commctrl.dll!CommandBar_GetMenu` | `@9` | `PARTIAL` | #77 | CommandBar_GetMenu_WCE (lines 307-315) discards iButton and always returns the single stored menu or the parent's menu. |
-| `commctrl.dll!CommandBar_InsertComboBox` | `@6` | `PARTIAL` | #33 | Ignores iButton index instead of embedding control at requested toolbar position (#33) |
-| `commctrl.dll!CommandBar_InsertControl` | `@7` | `PARTIAL` | #33 | Ignores iButton index instead of embedding control at requested toolbar position (#33) |
-| `commctrl.dll!CommandBar_InsertMenubar` | `@8` | `PARTIAL` | #77 | CommandBar_InsertMenubar_WCE (lines 264-277) discards iButton and attaches the loaded HMENU as the parent's native menu, so insertion-position semantics are not implemented. |
-| `commctrl.dll!DPA_Grow` | `@54` | `PARTIAL` | #77 | DPA_Grow_WCE (lines 785-800) reallocates to cp and never updates d->grow, so it does not implement DPA_Grow's growth-increment semantics. |
-| `commctrl.dll!Header_Init` | `@34` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitAnimateClass` | `@64` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitCapEdit` | `@65` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitDateClasses` | `@66` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitLabelEditClass` | `@67` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitProgressClass` | `@68` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitReBarClass` | `@69` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitSBEdit` | `@70` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitStatusClass` | `@71` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitToolbarClass` | `@75` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitToolTipsClass` | `@74` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitTrackBar` | `@76` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitTTButton` | `@72` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitTTStatic` | `@73` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitUpDownClass` | `@77` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!ListView_Init` | `@49` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!Tab_Init` | `@79` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!TV_Init` | `@63` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
 | `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
-| `COREDLL.dll!DPA_CreateEx` | `@1838` | `PARTIAL` | #77 | DPA_CreateEx_WCECL (lines 295-299) explicitly discards hheap via (void)hheap and delegates to DPA_Create_WCECL, so allocations always use the CRT heap instead of the caller-specified heap. |
 | `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
@@ -157,68 +155,1090 @@
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
-| `ws2.dll!WSCEnumProtocols` | `AUTO` | `PARTIAL` | #85 | WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified. |
 
-## Deferred Roadmap APIs (`DEFERRED`) (59)
+## Deferred Roadmap APIs (`DEFERRED`) (1082)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
+| `aygshell.dll!ActiveSyncStart` | `@372` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ActiveSyncStop` | `@373` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ADChgTaskList` | `AUTO` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ADChgTrustedSrcList` | `AUTO` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!AddMRUData` | `@325` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!AddMRUStringA` | `@319` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!AddMRUStringW` | `@320` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ADRegisterCallback` | `AUTO` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ADTaskInfo` | `AUTO` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!AMIgnoreMetricChanges` | `@2010` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!AssociateNoteWithCall` | `@143` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!CalendarNewAppointment` | `@2044` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!CheckPhoneFeatureLevel` | `@366` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ClearAppHWND` | `@273` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ClearFontManager` | `@146` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ComboBoxEditSubProc` | `@46` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ComboEditAutoComplete` | `@29` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ComboSubProc` | `@45` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!ContactsNewContact` | `@2045` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!CreateBackgroundSpec` | `@166` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!CreateFontVariant` | `@255` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!CreateImageCache` | `@190` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!CreateMRUListA` | `@316` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!CreateMRUListW` | `@317` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!Dbg_DumpGUID` | `@247` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!Dbg_DumpMenu` | `@246` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!Dbg_MaskToMneStr` | `@248` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DelMRUString` | `@315` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DisplayNotRunnableAppDialog` | `@237` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DMProcessConfigXML` | `@2021` | `STUB_FAILURE` | #51 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!DoEditContextMenu` | `@226` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DPI_ExtractIconEx` | `@330` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DPI_LoadImageFile` | `@311` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DPI_LoadLibraryRes` | `@310` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DrawAlignedIcon` | `@191` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!DrawFocusRectColor` | `@139` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!EditSubProc` | `@44` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!EnumMRUListA` | `@323` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!EnumMRUListW` | `@324` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmCommitRights` | `@360` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmCreateFile` | `@351` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmCreateForwardableContent` | `@352` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmDeleteFile` | `@361` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmGetMetric` | `@358` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmHandleError` | `@356` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmIsDRM` | `@350` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmNotifyDisable` | `@354` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmNotifyEnable` | `@353` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmRenewRights` | `@357` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmShowLicenseInfo` | `@355` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmStoreContent` | `@362` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmVerifyRights` | `@359` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FileDrmVerifyRightsEx` | `@386` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FindMRUData` | `@326` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FindMRUStringA` | `@321` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FindMRUStringW` | `@322` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FreeMRUList` | `@318` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!FreeRegisteredAppInfo` | `@13` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetAppHWND` | `@272` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetAppMetric` | `@148` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetMenuItemCountEM` | `@249` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetMenuItemIDEM` | `@250` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetMenuStateEM` | `@251` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetNextSpan` | `@271` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetOpenFileNameEx` | `@2042` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetProtocol` | `@137` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetRegisteredAppInfo` | `@11` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!GetStandardFont` | `@145` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!HIDPI_ImageList_LoadImage` | `@286` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!HIDPI_ImageList_ReplaceIcon` | `@287` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!HomeHideOwnedWindows` | `@279` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!InitializeKH` | `@260` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!InsertMenuItemEM` | `@252` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IsFullScreenWindow` | `@92` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IsModulePreWinCE421` | `@347` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IsPhoneAppWindow` | `@5` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IsSANMessage` | `@62` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IsScreenRotationSupported` | `@363` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IUnknown_GetObjectOfPDP` | `@259` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IUnknown_Set` | `@257` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!IUnknown_SetOwner` | `@258` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!LFHeightForPoint` | `@70` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!LoadStringEtcOver` | `@241` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!LoadStringEtcOverNoCache` | `@391` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!MinPowerOff` | `@63` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!NotifyAppsOnEvent` | `@180` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!OnDefTalkButton` | `@380` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!OnSettingChange` | `@147` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!PathFindNextComponent` | `@160` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!PhoneGetCallProperties` | `@107` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!PhoneGetCallPropertyBag` | `@106` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!PopulateAndLaunchDialer` | `@381` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!PopulateComboWithMRU` | `@327` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!PopulateMenuWithMRU` | `@328` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!QueryPolicy` | `@364` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegisterBackgroundControl` | `@2009` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!RegistryBatchNotification` | `@343` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryCloseNotification` | `@341` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryDeleteValue` | `@423` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryGetDWORD` | `@333` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryGetString` | `@334` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryNotifyApp` | `@338` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryNotifyCallback` | `@344` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryNotifyMsgQueue` | `@340` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryNotifyWindow` | `@339` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistrySetDWORD` | `@335` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistrySetString` | `@336` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryStopNotification` | `@342` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegistryTestExchangeDWORD` | `@337` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegOpenKeyEM` | `@253` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!RegQueryValueEM` | `@254` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SetDialogAutoScrollBar` | `@301` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SetForegroundApp` | `@274` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SetKeyHoldableKH` | `@262` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SetRegisteredAppInfo` | `@12` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SetWindowPosOnRotate` | `@296` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimateListviewOpen` | `@158` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimateRects` | `@117` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimationSequenceFree` | `@376` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimationSequenceHalt` | `@379` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimationSequenceHandleTimer` | `@378` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimationSequenceInit` | `@375` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimationSequenceIsAnimating` | `@68` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAnimationSequenceLaunch` | `@377` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHAppendAutorunPath` | `@349` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHBorderPolyline` | `@289` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHBorderRectangle` | `@288` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCameraCapture` | `@392` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCheckForContextMenu` | `@48` | `STUB_FAILURE` | #51 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHCHGetCOLORREF` | `@2032` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCHSetColorFromAttribute` | `@2033` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCHSetColorFromString` | `@2034` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCleanMenu` | `@270` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHClearStartedBit` | `@86` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCopyBitmap` | `@223` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCopyIcon` | `@306` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCreateBannerDisplay` | `@2007` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHCreateCOleWindow` | `@164` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHCreateContextMenu` | `@41` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHCreateMainWindow` | `@43` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `aygshell.dll!SHCreateNewItem` | `@108` | `STUB_FAILURE` | #52 | Always returns E_NOTIMPL |
+| `aygshell.dll!SHDeleteTodayWallpaper` | `@329` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDialogAutoClose` | `@276` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDocManagerCreate` | `@109` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHDocManagerDestroy` | `@112` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHDocManagerQuery` | `@111` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHDocManagerRegister` | `@110` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHDrawBranding` | `@233` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawClippedText` | `@234` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawGradientBubbleTitle` | `@189` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawIcon` | `@384` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawIconColor` | `@385` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawIconEx` | `@383` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawMultipleGradient` | `@370` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawMultipleGradientBackground` | `@368` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHDrawTextOverImage` | `@331` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!Shell_MergeMenus` | `@263` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!Shell_UnMergeMenus` | `@264` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEnableEditMenu` | `@49` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEnableRadio` | `@192` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEnableSoftkey` | `@332` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEndProfileObj` | `@81` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEnumFiles` | `@2013` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEnumFolders` | `@2020` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEnumPropSheetHandlers` | `@98` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHEscapeAccelerators` | `@203` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHEscapeBubbleHtml` | `@201` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFadeImage` | `@168` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFindForegroundMenuBar` | `@132` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFindMenuBarInternal` | `@283` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFindPreviousInstance` | `@209` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFindPreviousInstanceEx` | `@212` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFixMenuIndex` | `@266` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFontMgrCreate` | `@71` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHFontMgrDestroy` | `@73` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHFontMgrManageFonts` | `@72` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHForceBaseStateEx` | `@99` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHFreeContextMenuExtensions` | `@102` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHFreeScanners` | `@120` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHGetBitmapLogPixels` | `@285` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetCarrierBranding` | `@225` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetCarrierBrandingFlag` | `@224` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetDeviceStateInfo` | `@2023` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetDisplayRotation` | `@299` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetDPISpecificRegKey` | `@292` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetEmergencyCallList` | `@128` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHGetFontHeight` | `@218` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetGradientColor` | `@369` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetKOBits` | `@133` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetLandscapeRotationSettings` | `@305` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetLastActiveWindow` | `@213` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetLegacySupportWindow` | `@345` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetLocaleInfo` | `@242` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetMenuItemData` | `@267` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetMessageBoxIcon` | `@167` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetMetric` | `@281` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetNavBarItemRect` | `@172` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetPowerOnTime` | `@163` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetPresetMessage` | `@153` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetSaveFileName` | `@2043` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetScreenOrientation` | `@282` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetShellWindow` | `@278` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetSimToolkitMenu` | `@204` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetSoundFileList` | `@2014` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetStartMRU` | `@2004` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHGetStyleBkColor` | `@177` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetStyleColor` | `@178` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetStyleFont` | `@179` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetSystemDefaultLCID` | `@217` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetTimeFormat` | `@144` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetUiInfo` | `@219` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGetUIMetrics` | `@312` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGradientDeInit` | `@221` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGradientDraw` | `@222` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGradientInit` | `@220` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHGUIDFromStringW` | `@256` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHHandleHotkey` | `@182` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHIdleTimerReset` | `@2006` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHImeGetClearMessage` | `@2037` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHImeOnKeyPress` | `@2035` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHImeSetCustomInputIcons` | `@2039` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHImeSetModeIcon` | `@2038` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHImListPopup` | `@8` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHInitDialerClass` | `@348` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHInitPresetMessages` | `@149` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHInsertPresetMessage` | `@181` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHInvokeContextMenuCommand` | `@101` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHIsLocked` | `@123` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHIsPreOzoneUpdate` | `@295` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHKeyToVerb` | `@193` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLoadContextMenuExtensions` | `@100` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHLoadFileContextMenuExtensions` | `@230` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLoadFontFromResource` | `@313` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLoadHelperObject` | `@367` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLoadMenuExtensions` | `@228` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLoadSKFromReg` | `@216` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLock` | `@121` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLucyGetTestMode` | `@244` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHLucySendMsg` | `@243` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHMakeCall` | `@138` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHMakeValidFilename` | `@235` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHMapCallerPtrArray` | `@280` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNewProfileObj` | `@80` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNotifyAppsOnCallConnect` | `@208` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNotifyAppsOnCarkit` | `@210` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNotifyAppsOnDock` | `@165` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNotifyAppsOnHeadset` | `@195` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNotifyAppsOnIncomingCall` | `@214` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHNotifyAppsOnSpeakerPhone` | `@211` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHOnFullScreenAppActivate` | `@135` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHOnMissedCallCountChange` | `@238` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHOnPluginDataChange` | `@2008` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHOnSAN_NOTIFY` | `@269` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHOnVoiceMailCountChange` | `@227` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHOriginalClassNameFromATL` | `@202` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHPaintBubbleFrame` | `@162` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHPolyline` | `@294` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHPopulatePresetMessageMenu` | `@152` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHPreProcessLogFont` | `@175` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHProcessVerb` | `@194` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHQueryMenuExtensions` | `@229` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRCMLDialogProc` | `@297` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRectangle` | `@293` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRefreshStartMenu` | `@2022` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRegGetHKCUDWValue` | `@304` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRegGetHLMDWValue` | `@215` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRegSetValueEx` | `@176` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHReleaseLegacySupportWindow` | `@346` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHReleasePresetMessages` | `@150` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHResizeDialogProc` | `@245` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRunCpl` | `@50` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHRunFontManager` | `@82` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHRunPresetMessagesEdit` | `@151` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHRunSafeApplet` | `@239` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSameWindowProcesses` | `@174` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSavePWWarning` | `@95` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHScanBuffer` | `@118` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHScanFile` | `@119` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHSendShellMessage` | `@277` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetAsWatermark` | `@169` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetBack` | `@184` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetBubbleRegion` | `@161` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetDisplayRotation` | `@298` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetKOBits` | `@134` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetMenuItemData` | `@268` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetPresetMessage` | `@154` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetSimToolkitMenu` | `@170` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetSoftKey` | `@1003` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSetStretchMode` | `@300` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHShowContextMenu` | `@67` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SHShowSimToolkitUI` | `@2018` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHShowSoftKeys` | `@1004` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSignalDone` | `@79` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSipMightBlockUI` | `@314` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSkipDialogInitialFocus` | `@308` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSoundManGetDisplayName` | `@207` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSoundManGetDisplayNameList` | `@205` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSoundManGetFileName` | `@206` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStartAndBlock` | `@93` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStartIfNeeded` | `@85` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStartMRUHookProc` | `@2005` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStartProfile` | `@87` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStretchBitmap` | `@284` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStretchBltBitmap` | `@290` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStretchBltBitmapEx` | `@291` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHStretchIcon` | `@307` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHSubclassWindow` | `@275` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHTextBox` | `@105` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHToolkitQueryShell` | `@171` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHTranslateQwertyToPhone` | `@394` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHTurnScreenOn` | `@1000` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHUnEscapeAccelerators` | `@240` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHUnlock` | `@122` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHUpdateBaseHue` | `@382` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHUpdateSysColors` | `@371` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHVerifyBackgroundImageRights` | `@374` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHVerifyEventSoundRights` | `@393` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHVoiceTagDelete` | `@2003` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHVoiceTagPlayback` | `@2002` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHVoiceTagRecognize` | `@2001` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHVoiceTagTrain` | `@2000` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SHWriteLockState` | `@124` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SKDrawGradientBackgroundEx` | `@365` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SndGetSound` | `@390` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SndGetSoundDirectoriesList` | `@387` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SndGetSoundFileList` | `@388` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SndSetSound` | `@389` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!SndSetSoundI` | `@395` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!STHStreamBackgroundSpec` | `@2012` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_ColorChange` | `@2030` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_Create` | `@2024` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_Destroy` | `@2025` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_Draw` | `@2028` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_GetBlinkRequirements` | `@2031` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_GetWidth` | `@2027` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_LoadIconCache` | `@2029` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_SetAppType` | `@2026` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!SystemStatusDisplay_SetCustomInputIcons` | `@2040` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!TranslateMessageKH` | `@261` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!TZFindClose` | `@199` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!TZFindNext` | `@197` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!TZFindOpen` | `@196` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!TZGetData` | `@198` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!UIHGetTextToStruct` | `@1005` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!UIHLimitTextControls` | `@1007` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!UIHSetHWNDToStruct` | `@1008` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!UIHSetTextFromStruct` | `@1006` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!VerifyFileTrust` | `@2019` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!VerifyTrust` | `@236` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!Vibrate` | `@2015` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `aygshell.dll!VibrateGetDeviceCaps` | `@2017` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `aygshell.dll!VibrateStop` | `@2016` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `cellcore.dll!CfgUtilCreateCharacteristic` | `@162` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!CfgUtilCreateParm` | `@163` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrApiReadyEvent` | `@129` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrConnectionStatus` | `@121` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrEnumDestinations` | `@125` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrEstablishConnection` | `@120` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrEstablishConnectionSync` | `@130` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrMapConRef` | `@133` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrMapURL` | `@128` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrProviderMessage` | `@124` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrQueryDetailedStatus` | `@131` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrRegisterForStatusChangeNotification` | `@132` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrRegisterScheduledConnection` | `@126` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrReleaseConnection` | `@122` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrSetConnectionPriority` | `@123` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrUnregisterScheduledConnection` | `@127` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ExecuteDialString` | `@160` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!IsAlwaysOnConnection` | `@190` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!IsSuspendResumeConnection` | `@191` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallBarringCaps` | `@40` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallBarringState` | `@41` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallWaitingCaps` | `@42` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallWaitingState` | `@43` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentAddressID` | `@70` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentHSCSDStatus` | `@44` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentOperator` | `@45` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentSystemType` | `@75` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetEquipmentState` | `@46` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetGeneralInfo` | `@47` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetGPRSClass` | `@48` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetHSCSDCaps` | `@49` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetHSCSDState` | `@50` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetMuteState` | `@51` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetNumberCalls` | `@52` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetOperatorStatus` | `@53` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetRadioPresence` | `@54` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetRegisterStatus` | `@55` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetSendCallerIDState` | `@56` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetUSSD` | `@57` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineManageCalls` | `@100` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineRegister` | `@58` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSendUSSD` | `@59` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCallBarringPassword` | `@60` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCallBarringState` | `@61` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCallWaitingState` | `@62` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCurrentAddressID` | `@71` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetEquipmentState` | `@63` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetGPRSClass` | `@64` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetHSCSDState` | `@65` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetMuteState` | `@66` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetPreferredOperator` | `@67` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetSendCallerIDState` | `@68` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineUnregister` | `@69` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SetRadioState` | `@150` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimChangeLockingPassword` | `@12` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimDeinitialize` | `@2` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimDeleteMessage` | `@16` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimDeletePhonebookEntry` | `@7` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetDevCaps` | `@3` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetIMSI` | `@21` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetLockingStatus` | `@10` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetPhonebookStatus` | `@5` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetPhoneLockedState` | `@8` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetRecordInfo` | `@19` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetSmsStorageStatus` | `@13` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimInitialize` | `@1` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadMessage` | `@14` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadPhonebookEntry` | `@4` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadRecord` | `@17` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadRILMessage` | `@20` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimSetLockingStatus` | `@11` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimUnlockPhone` | `@9` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimWriteMessage` | `@15` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimWritePhonebookEntry` | `@6` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimWriteRecord` | `@18` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!tapiRequestMakeCallW` | `@110` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ValidateAPIPermission` | `@161` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHChangeTagName` | `@177` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHChangeTagNameEx` | `@189` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHCreateChildElement` | `@184` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHDeleteAttributesWithExclusions` | `@180` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHDeleteNodeFromDoc` | `@179` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHDeleteNodeListFromDoc` | `@178` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetBooleanAttributeVal` | `@167` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetBstrVarFromAttr` | `@164` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetCLSIDAttributeVal` | `@175` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetCOLORREFAttributeVal` | `@171` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetCommaSeperatedIntAttributeVal` | `@169` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetElementText` | `@172` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetIDValueList` | `@176` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetIntAttributeVal` | `@166` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetOwnerDoc` | `@183` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetParentPosition` | `@187` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetRectAttributeVal` | `@170` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetSearchElementText` | `@173` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetStringAttributeVal` | `@165` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetTranslatedAttributeVal` | `@168` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHInsertChildNodeByPosition` | `@186` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHPrintNode` | `@188` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHSetTextAttribute` | `@185` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHSkipXMLProlog` | `@174` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `ceshell.dll!DllCanUnloadNow` | `AUTO` | `STUB_FAILURE` | #52 | COM in-proc server unload stub; returns S_FALSE |
+| `ceshell.dll!DllGetClassObject` | `AUTO` | `STUB_FAILURE` | #52 | COM shell class factory not implemented; returns CLASS_E_CLASSNOTAVAILABLE |
+| `ceshell.dll!DoDragDrop` | `@6` | `STUB_FAILURE` | #52 | WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL |
+| `ceshell.dll!Host_CheckStack` | `@57` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_Exec` | `@59` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_FindBigDaddy` | `@54` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns NULL |
+| `ceshell.dll!Host_MaxWindow` | `@55` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_MessageBox` | `@58` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns 0 |
+| `ceshell.dll!Host_OpenPositionDB` | `@56` | `STUB_FAILURE` | #52 | Private WinCE explorer CEDB position database not ported; returns NULL |
+| `ceshell.dll!Host_ShortcutGetArgs` | `@60` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns NULL |
+| `ceshell.dll!Host_ShortcutRemoveArgs` | `@61` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_ShowFileError` | `@53` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!RegisterDragDrop` | `@7` | `STUB_FAILURE` | #52 | WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL |
+| `ceshell.dll!RevokeDragDrop` | `@8` | `STUB_FAILURE` | #52 | WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL |
+| `ceshell.dll!SHBindToParent` | `AUTO` | `STUB_FAILURE` | #52 | WinCE IShellFolder binding not implemented; returns E_NOTIMPL |
+| `ceshell.dll!SHBrowseForFolder` | `AUTO` | `STUB_FAILURE` | #52 | WinCE folder browser dialog stub; returns NULL |
+| `ceshell.dll!SHGetCEString` | `@77` | `STUB_FAILURE` | #52 | WinCE shell resource string table lookup not ported; returns E_NOTIMPL |
+| `ceshell.dll!SHGetDesktopFolder` | `@9` | `STUB_FAILURE` | #52 | WinCE IShellFolder desktop namespace not implemented; returns E_NOTIMPL |
+| `ceshell.dll!SHSetSystemEUDCFont` | `@5` | `STUB_FAILURE` | #52 | WinCE EUDC system font configuration not supported on Desktop; returns FALSE |
+| `ceshell.dll!SHUnpackDirID` | `@78` | `STUB_FAILURE` | #52 | WinCE shell DirID unpacking not ported; returns E_NOTIMPL |
+| `commctrl.dll!SHSetSystemMetrics` | `@83` | `STUB_FAILURE` | #51 | WinCE shell metric override not supported on desktop ARMNT; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED |
+| `COREDLL.dll!??0exception@std@@QAA@ABV01@@Z` | `@1572` | `STUB_FAILURE` | #52 | WinCE MSVC runtime C++ constructor placeholder returning this (Phase 4 #95) |
+| `COREDLL.dll!??0exception@std@@QAA@PBD@Z` | `@1571` | `STUB_FAILURE` | #52 | WinCE MSVC runtime C++ constructor placeholder returning this (Phase 4 #95) |
+| `COREDLL.dll!??0exception@std@@QAA@XZ` | `@1570` | `STUB_FAILURE` | #52 | WinCE MSVC runtime C++ constructor placeholder returning this (Phase 4 #95) |
+| `COREDLL.dll!??0type_info@@AAA@ABV0@@Z` | `@1568` | `STUB_FAILURE` | #52 | WinCE MSVC runtime C++ constructor placeholder returning this (Phase 4 #95) |
+| `COREDLL.dll!??1exception@std@@UAA@XZ` | `@1574` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??1type_info@@UAA@XZ` | `@1562` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??3@YAXPAXABUnothrow_t@std@@@Z` | `@1662` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??4exception@std@@QAAAAV01@ABV01@@Z` | `@1573` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??4type_info@@AAAAAV0@ABV0@@Z` | `@1569` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??8type_info@@QBAHABV0@@Z` | `@1563` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??9type_info@@QBAHABV0@@Z` | `@1564` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??_7exception@std@@6B@` | `@1579` | `STUB_FAILURE` | #52 | WinCE MSVC std::exception vftable DATA export placeholder (Phase 4 #95) |
+| `COREDLL.dll!??_L@YAXPAXIHP6AX0@Z1@Z` | `@1576` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??_M@YAXPAXIHP6AX0@Z@Z` | `@1578` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??_N@YAXPAXIHP6AX0@Z1@Z` | `@1577` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??_U@YAPAXIABUnothrow_t@std@@@Z` | `@1661` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!??_V@YAXPAXABUnothrow_t@std@@@Z` | `@1663` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?_Nomemory@std@@YAXXZ` | `@1660` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?before@type_info@@QBAHABV1@@Z` | `@1565` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?name@type_info@@QBAPBDXZ` | `@1566` | `STUB_FAILURE` | #52 | WinCE MSVC runtime type_info/exception string stub returning empty string (Phase 4 #95) |
+| `COREDLL.dll!?raw_name@type_info@@QBAPBDXZ` | `@1567` | `STUB_FAILURE` | #52 | WinCE MSVC runtime type_info/exception string stub returning empty string (Phase 4 #95) |
+| `COREDLL.dll!?set_terminate@std@@YAP6AXXZP6AXXZ@Z` | `@1552` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?set_unexpected@std@@YAP6AXXZP6AXXZ@Z` | `@1553` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?uncaught_exception@std@@YA_NXZ` | `@1967` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?unexpected@std@@YAXXZ` | `@1557` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!?what@exception@std@@UBAPBDXZ` | `@1575` | `STUB_FAILURE` | #52 | WinCE MSVC runtime type_info/exception string stub returning empty string (Phase 4 #95) |
 | `COREDLL.dll!__GetUserKData` | `@2528` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
+| `COREDLL.dll!__rt_sdiv10` | `@2006` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!__RTCastToVoid` | `@1559` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!__RTDynamicCast` | `@1561` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!__RTtypeid` | `@1560` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!__set_inconsistency` | `@1555` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_atodbl` | `@996` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_atoflt` | `@997` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_cabs` | `@998` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_fltused` | `@1093` | `STUB_FAILURE` | #51 | MSVC floating-point linkage marker DATA export (Phase 4 #95) |
+| `COREDLL.dll!_fpieee_flt` | `@1016` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_inconsistency` | `@1558` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_InitStdioLib` | `@1151` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_ld12tof` | `@1088` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_query_new_handler` | `@1618` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_query_new_mode` | `@1649` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_set_new_handler` | `@1650` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!_set_new_mode` | `@1648` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AccessibilitySoundSentryEvent` | `@1540` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!ActivateDevice` | `@1179` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ActivateDeviceEx` | `@1494` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ActivateService` | `@1508` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AddEventAccess` | `@558` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AddTrackedItem` | `@578` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AdvertiseInterface` | `@1687` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!AFS_CloseAllFileHandles` | `@655` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_CreateDirectoryW` | `@644` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_CreateFileW` | `@648` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_DeleteFileW` | `@649` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_FindFirstChangeNotificationW` | `@1685` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_FindFirstFileW` | `@651` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_FsIoControlW` | `@1966` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_GetDiskFreeSpace` | `@656` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_GetFileAttributesW` | `@646` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_MoveFileW` | `@650` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_NotifyMountedFS` | `@657` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_PrestoChangoFileName` | `@654` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_RegisterFileSystemFunction` | `@652` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_RemoveDirectoryW` | `@645` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_SetFileAttributesW` | `@647` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AFS_Unmount` | `@643` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!AllKeys` | `@1453` | `STUB_SUCCESS` | #52 | Only updates an unused WCE flag; forwarding the hardware-key enable request to desktop Windows is non-applicable, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!AllocPhysMem` | `@1486` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!AttachDebugger` | `@157` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AttachHdstub` | `@1955` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AttachOsAxsT0` | `@1956` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AttachOsAxsT1` | `@1982` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!AudioUpdateFromRegistry` | `@376` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!BackupEventLogW` | `@1972` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!BatteryDrvrGetLevels` | `@297` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!BatteryDrvrSupportsChangeNotification` | `@298` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!BatteryGetLifeTimeInfo` | `@713` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!BatteryNotifyOfTimeChange` | `@714` | `STUB_SUCCESS` | #51 | Empty no-op; a WinCE battery/clock notification has no safe desktop equivalent, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!BinaryCompress` | `@593` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!BinaryDecompress` | `@594` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CaptureDumpFileOnDevice` | `@1960` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeAddDatabaseProps` | `@1892` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeAddSyncPartner` | `@1893` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeAttachCustomTrackingData` | `@1894` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeBeginSyncSession` | `@1895` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeBeginTransaction` | `@1896` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeCertVerify` | `@2509` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeChangeDatabaseLCID` | `@340` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeClearReplChangeBitsEx` | `@328` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeCreateDatabase` | `@315` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeCreateDatabaseEx` | `@1190` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeCreateDatabaseEx2` | `@1468` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeCreateDatabaseWithProps` | `@1897` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeCreateSession` | `@1898` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeDeleteDatabase` | `@318` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteDatabaseEx` | `@1193` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteRecord` | `@320` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeEndSyncSession` | `@1899` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeEndTransaction` | `@1900` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeEnumDBVolumes` | `@1165` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeEventHasOccurred` | `@479` | `STUB_SUCCESS` | #51 | Ignores the event and returns TRUE; WinCE system events have no safe desktop forwarding path, so the safe success stub is retained (audited in #89). |
+| `COREDLL.dll!CeFindCloseRegChange` | `@1952` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeFindFirstDatabase` | `@313` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindFirstDatabaseEx` | `@1196` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeFindFirstRegChange` | `@1950` | `STUB_FAILURE` | #52 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeFindNextChangedRecord` | `@1901` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeFindNextDatabase` | `@314` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindNextDatabaseEx` | `@1189` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeFindNextRegChange` | `@1951` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeFlushDBVol` | `@1217` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeFreeNotification` | `@1226` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeFsIoControlW` | `@1965` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CeGetChangedRecordCnt` | `@1902` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetChangedRecords` | `@1903` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeGetCurrentTrust` | `@1357` | `STUB_SUCCESS` | #51 | Returns a fixed WCE trust level; desktop process trust is unrelated and forwarding could misrepresent security state, so the safe constant is retained (audited in #89). |
+| `COREDLL.dll!CeGetCustomTrackingData` | `@1904` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetDatabaseProps` | `@1905` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetDatabaseSession` | `@1906` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetDBInformationByHandle` | `@1473` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetModuleInfo` | `@1994` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetNotificationThreadId` | `@1823` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetProcessTrust` | `@2510` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetPropChangeInfo` | `@1907` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetRecordChangeInfo` | `@1908` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetReplChangeBitsEx` | `@326` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetReplChangeMask` | `@324` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetReplOtherBitsEx` | `@329` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetThreadQuantum` | `@1245` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeGetUserNotification` | `@1354` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetUserNotificationHandles` | `@1353` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetVolumeInfoW` | `@1978` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeLogData` | `@1451` | `STUB_SUCCESS` | #51 | Discards the event and logs nothing; forwarding guest events to a host logger could leak data and CeLog is unavailable, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!CeLogGetZones` | `@1681` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!CeLogReSync` | `@1467` | `STUB_SUCCESS` | #51 | Returns TRUE without touching any host log; the WinCE CeLog subsystem is unavailable on desktop, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!CeLogSetZones` | `@1452` | `STUB_SUCCESS` | #51 | Empty no-op; WinCE CeLog zones have no desktop equivalent, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!CeMapArgumentArray` | `@1446` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeMarkRecord` | `@1909` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeModuleJit` | `@53` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeMountDBVol` | `@1164` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeMountDBVolEx` | `@1910` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeOidGetInfo` | `@312` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOidGetInfoEx` | `@1195` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOidGetInfoEx2` | `@1472` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOpenDatabase` | `@317` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOpenDatabaseEx` | `@1192` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOpenDatabaseEx2` | `@1469` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeOpenDatabaseInSession` | `@1911` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeOpenFileHandle` | `@2511` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeOpenStream` | `@1912` | `STUB_FAILURE` | #52 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CePurgeTrackingData` | `@1913` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CePurgeTrackingGenerations` | `@1914` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeReadRecordProps` | `@321` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeReadRecordPropsEx` | `@1194` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeRegGetInfo` | `@2505` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRegGetNotificationInfo` | `@2506` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRegisterFileSystemNotification` | `@331` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRegisterReplNotification` | `@332` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeRegTestSetValueW` | `@2504` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRemoveDatabaseProps` | `@1915` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRemoveDatabaseTracking` | `@1916` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRemoveFontResource` | `@894` | `STUB_FAILURE` | #52 | WinCE CEOID-based font removal not applicable on desktop GDI; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED |
+| `COREDLL.dll!CeRemoveSyncPartner` | `@1917` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeResyncFilesys` | `@1425` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeRunAppAtEvent` | `@476` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeSeekDatabase` | `@319` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSeekDatabaseEx` | `@1470` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSetDatabaseInfo` | `@316` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSetDatabaseInfoEx` | `@1191` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSetDatabaseInfoEx2` | `@1471` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeSetExtendedPdata` | `@1455` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeSetPowerOnEvent` | `@1688` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CeSetProcessVersion` | `@1775` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeSetReplChangeBitsEx` | `@327` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeSetReplChangeMask` | `@325` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeSetReplOtherBitsEx` | `@330` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeSetSessionOption` | `@1918` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeSetThreadQuantum` | `@1244` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CeSetUserNotificationEx` | `@1352` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeStreamRead` | `@1919` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeStreamSaveChanges` | `@1920` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeStreamSeek` | `@1921` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeStreamSetSize` | `@1922` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeStreamWrite` | `@1923` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeTrackDatabase` | `@1924` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CeTrackProperty` | `@1925` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeUnmountDBVol` | `@1197` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeVirtualSharedAlloc` | `@1812` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CeWriteRecordProps` | `@322` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeZeroPointer` | `@1781` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CheckPassword` | `@182` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!ClearEventLogW` | `@1818` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CloseAllDeviceHandles` | `AUTO` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CloseAllFileHandles` | `@242` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CloseAllServiceHandles` | `@1511` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CloseEventLog` | `@1971` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CloseProcOE` | `@589` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ComThreadBaseFunc` | `@1240` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ConnectDebugger` | `@633` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ConnectHdstub` | `@1953` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ConnectOsAxsT0` | `@1954` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ConnectOsAxsT1` | `@1983` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateAPIHandle` | `@636` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CreateAPISet` | `@559` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CreateBitmapFromPointer` | `@946` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateCrit` | `@616` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateDeviceHandle` | `@245` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateEnrollmentConfigDialog` | `@1976` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateLocaleView` | `@1466` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateServiceHandle` | `@1512` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!CreateStaticMapping` | `@1539` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CredUpdate` | `@1880` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DBCanonicalize` | `@233` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DDKReg_GetIsrInfo` | `@1669` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DDKReg_GetPciInfo` | `@1670` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DDKReg_GetWindowInfo` | `@1668` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeactivateDevice` | `@1180` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DebugNotify` | `@642` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DecompressBinaryBlock` | `@1776` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DefaultImcGet` | `@1218` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DefaultImeWndGet` | `@1219` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DeleteStaticMapping` | `@1826` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DeleteTrackedItem` | `@579` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DeregisterAFS` | `@335` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeregisterAFSName` | `@339` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeregisterDevice` | `@236` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeregisterEventSource` | `@1821` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DeregisterService` | `@1510` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DevicePowerNotify` | `@1588` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DisableCaretSystemWide` | `@666` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DumpFileSystemHeap` | `@341` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!DumpKCallProfile` | `@510` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnableCaretSystemWide` | `@667` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnableHardwareKeyboard` | `@825` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnumDateFormatsW` | `@208` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnumDeviceInterfaces` | `@1874` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnumDevices` | `@124` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnumDisplayDevices` | `@1778` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnumPnpIds` | `@123` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!EnumServices` | `@1517` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!FileSystemPowerFunction` | `@241` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!FilterTrackedItem` | `@585` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!FindFirstDevice` | `@1872` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!FindNextDevice` | `@1873` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ForcePageout` | `@540` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ForcePixelDoubling` | `@1829` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!FreeIntChainHandler` | `@1476` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!FreePhysMem` | `@1487` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!GetAPIAddress` | `@32` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
+| `COREDLL.dll!GetCallerProcessIndex` | `@641` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetCallStackSnapshot` | `@1760` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetCRTFlags` | `@1228` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetCRTStorageEx` | `@1227` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetDeviceByIndex` | `@1236` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetDeviceHandleFromContext` | `@1961` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!GetDeviceInformationByDeviceHandle` | `@1870` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!GetDeviceInformationByFileHandle` | `@1871` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetDeviceKeys` | `@125` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetDevicePower` | `@1679` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!GetDeviceUniqueID` | `@1993` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetForegroundInfo` | `@1224` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetFSHeapInfo` | `@603` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!GetGweApiSetTables` | `@1867` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
 | `COREDLL.dll!GetHeapSnapshot` | `@52` | `STUB_FAILURE` | #51 | Rejects instead of exposing host heap internals; WinCE heap snapshots have no desktop equivalent, so the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!GetKeyboardStatus` | `@827` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetKPhys` | `@581` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetMessageQueueReadyTimeStamp` | `@1477` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetNlsTables` | `@1886` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!GetOwnerProcess` | `@606` | `STUB_SUCCESS` | #51 | Returns the current process as a safe placeholder; resolving the real WinCE owner process has no desktop equivalent, so the stub is retained (audited in #89). |
+| `COREDLL.dll!GetPasswordActive` | `@239` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!GetPasswordStatus` | `@1538` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetPrivateCallbacks` | `AUTO` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetProcAddrBits` | `@602` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetProcessIDFromIndex` | `@1727` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!GetProcessIndexFromID` | `@640` | `STUB_SUCCESS` | #51 | Ignores the handle and returns 0; the WinCE process index has no desktop equivalent, so the safe constant is retained (audited in #89). |
+| `COREDLL.dll!GetProcFromPtr` | `@600` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetProcName` | `@624` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetRomFileBytes` | `@576` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetRomFileInfo` | `@575` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetServiceByIndex` | `@1513` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetServiceHandle` | `@1518` | `STUB_FAILURE` | #51 | WinCE services.exe API (#91 Opera Mini); no services.exe host on ARMNT, returns safe failure (INVALID_HANDLE_VALUE / FALSE) |
+| `COREDLL.dll!GetSystemPowerState` | `@1581` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GetThreadCallStack` | `@1811` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GiveKPhys` | `@582` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GwesPowerDown` | `@1722` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!GwesPowerOffSystem` | `@296` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!GwesPowerUp` | `@1723` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmActivateLayout` | `@1979` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmEnableIME` | `@1541` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmGetKeyboardLayout` | `@1769` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmGetUIClassName` | `@1223` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmProcessKey` | `@1220` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmSendNotification` | `@1980` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmSetActiveContext` | `@806` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmSetImeWndIMC` | `@1222` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ImmTranslateMessage` | `@1221` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!InitLocale` | `@8` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!InputDebugCharW` | `@595` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!InterruptDisable` | `@629` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptDone` | `@628` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptInitialize` | `@627` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptMask` | `@1797` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!IsAPIReady` | `@30` | `STUB_SUCCESS` | #51 | Always returns TRUE; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
+| `COREDLL.dll!IsEncryptionPermitted` | `@613` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!IsExiting` | `@159` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!IsForcePixelDoubling` | `@1830` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!IsPrimaryThread` | `@610` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!IsSystemFile` | `@1680` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!KernelLibIoControl` | `@1489` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!KernExtractIcons` | `@574` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!KeybdGetDeviceInfo` | `@828` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!KeybdInitStates` | `@829` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!KeybdVKeyToUnicode` | `@830` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!KillAllOtherThreads` | `@605` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!LASSReloadConfig` | `@1828` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!LeaveCritSec` | `@597` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!lineAccept` | `@1246` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
 | `COREDLL.dll!lineAddProvider` | `@375` | `STUB_FAILURE` | #52 | Rejects because the proprietary WinCE TAPI provider model is unavailable on desktop Windows; the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!lineAddToConference` | `@1247` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineAnswer` | `@1248` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineBlindTransfer` | `@1249` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineClose` | `@358` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineCompleteTransfer` | `@1250` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineConfigDialogEdit` | `@374` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineDeallocateCall` | `@359` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineDevSpecific` | `@1251` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineDial` | `@1252` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineDrop` | `@360` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineForward` | `@1253` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGenerateDigits` | `@1254` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGenerateTone` | `@1255` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetAddressCaps` | `@1256` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetAddressID` | `@1257` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetAddressStatus` | `@1258` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetAppPriority` | `@1259` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetCallInfo` | `@1260` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetCallStatus` | `@1261` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetConfRelatedCalls` | `@1262` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetDevCaps` | `@361` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetDevConfig` | `@362` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetIcon` | `@1263` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetID` | `@372` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetLineDevStatus` | `@1264` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetMessage` | `@1265` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetNewCalls` | `@1266` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetNumRings` | `@1267` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetProviderList` | `@1268` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetStatusMessages` | `@1269` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineGetTranslateCaps` | `@363` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineHandoff` | `@1270` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineHold` | `@1271` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineInitialize` | `@364` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineInitializeEx` | `@1272` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineMakeCall` | `@365` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineMonitorDigits` | `@1273` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineMonitorMedia` | `@1274` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineNegotiateAPIVersion` | `@366` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineNegotiateExtVersion` | `@1275` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineOpen` | `@367` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!linePickup` | `@1276` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!linePrepareAddToConference` | `@1277` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineRedirect` | `@1278` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineReleaseUserUserInfo` | `@1279` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineRemoveFromConference` | `@1280` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSendUserUserInfo` | `@1281` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetAppPriority` | `@1282` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetCallParams` | `@1283` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetCallPrivilege` | `@1284` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetCurrentLocation` | `@1168` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetDevConfig` | `@368` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetMediaMode` | `@1285` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetNumRings` | `@1286` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetStatusMessages` | `@369` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetTerminal` | `@1287` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetTollList` | `@1288` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetupConference` | `@1289` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineSetupTransfer` | `@1290` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineShutdown` | `@370` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSwapHold` | `@1291` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineTranslateAddress` | `@371` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineTranslateDialog` | `@373` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!lineUnhold` | `@1292` | `STUB_FAILURE` | #51 | WinCE TAPI line* API unavailable on ARMNT; returns LINEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!LoadAnimatedCursor` | `@1493` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!LoadDriver` | `@626` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!LoadFSD` | `@237` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!LoadFSDEx` | `@1421` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!LoadIntChainHandler` | `@1475` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!LoadKernelLibrary` | `@1671` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!LockEventLog` | `@1973` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!LockPages` | `@1161` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!MainThreadBaseFunc` | `@14` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!NKTerminateThread` | `@623` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!NKvDbgPrintfW` | `@568` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!NLedGetDeviceInfo` | `@839` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!NLedSetDevice` | `@840` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!NotifyForceCleanboot` | `@513` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!NotifyWinUserSystem` | `@716` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!OpenDeviceKey` | `@1396` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!OpenEventLogW` | `@1970` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!OtherThreadsRunning` | `@604` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PageOutModule` | `@1780` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegClearUserNotification` | `@468` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegCreateDatabase` | `@304` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegDeleteDatabase` | `@307` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegDeleteRecord` | `@309` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegFindFirstDatabase` | `@302` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegFindNextDatabase` | `@303` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegGetUserNotificationPreferences` | `@472` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegHandleAppNotifications` | `@471` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegOidGetInfo` | `@301` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegOpenDatabase` | `@306` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegReadRecordProps` | `@310` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegRemoveFontResource` | `@899` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegRunAppAtEvent` | `@470` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegRunAppAtTime` | `@469` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegSeekDatabase` | `@308` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegSetDatabaseInfo` | `@305` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegSetUserNotification` | `@467` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PegWriteRecordProps` | `@311` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PerformCallBack4` | `@1448` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!phoneClose` | `@1293` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneConfigDialog` | `@1294` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneDevSpecific` | `@1295` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetDevCaps` | `@1296` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneGetGain` | `@1297` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetHookSwitch` | `@1298` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetIcon` | `@1299` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetID` | `@1300` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetMessage` | `@1301` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneGetRing` | `@1302` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetStatus` | `@1303` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetStatusMessages` | `@1304` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneGetVolume` | `@1305` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneInitializeEx` | `@1306` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneNegotiateAPIVersion` | `@1307` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneNegotiateExtVersion` | `@1308` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneOpen` | `@1309` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneSetGain` | `@1310` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneSetHookSwitch` | `@1311` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneSetRing` | `@1312` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneSetStatusMessages` | `@1313` | `STUB_FAILURE` | #51 | WinCE TAPI phone* API unavailable on ARMNT; returns PHONEERR_OPERATIONUNAVAIL (Phase 4 #95) |
+| `COREDLL.dll!phoneSetVolume` | `@1314` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneShutdown` | `@1315` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!PowerOffSystem` | `@617` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!PowerPolicyNotify` | `@1764` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PPSHRestart` | `@638` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!PrintTrackedItem` | `@580` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ProcessDetachAllDLLs` | `@572` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ProfileCaptureStatus` | `@1800` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ProfileStart` | `@82` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ProfileStartEx` | `@1801` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ProfileStop` | `@83` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ProfileSyscall` | `@569` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!PSLNotify` | `@7` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!QASetWindowsJournalHook` | `@821` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!QAUnhookWindowsJournalHook` | `@822` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!QueryAPISetID` | `@490` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RasDeleteEntry` | `@351` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasDevConfigDialogEditW` | `@1465` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasEnumDevicesW` | `@1424` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasEnumEntries` | `@345` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetConnectStatus` | `@354` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetDispPhoneNumW` | `@1464` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasGetEapConnectionData` | `@1675` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetEapUserData` | `@1673` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasGetEntryDevConfig` | `@355` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasGetEntryDialParams` | `@346` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasGetEntryProperties` | `@348` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetLinkStatistics` | `@1463` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasGetProjectionInfoW` | `@1458` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasIOControl` | `@357` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasRenameEntry` | `@352` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasSetEapConnectionData` | `@1676` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasSetEapUserData` | `@1674` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasSetEntryDevConfig` | `@356` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasSetEntryDialParams` | `@347` | `STUB_FAILURE` | #51 | WinCE RAS dial-up API unavailable on ARMNT; returns ERROR_NOT_SUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!RasSetEntryProperties` | `@349` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasValidateEntryName` | `@350` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!ReadEventLogRaw` | `@1975` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ReadRegistryFromOEM` | `@1153` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RefreshKernelAlarm` | `@587` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegCopyFile` | `@465` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterAFSEx` | `@1490` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterAFSName` | `@338` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterAPISet` | `@635` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterDbgZones` | `@546` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegisterDesktop` | `@1507` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterDevice` | `@235` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterEventSourceW` | `@1820` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegisterPowerRelationship` | `@1609` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegisterService` | `@1509` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegisterSIPanel` | `@293` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterTaskBar` | `@892` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterTaskBarEx` | `@1506` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegisterTrackedItem` | `@584` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegOpenProcessKey` | `@1542` | `STUB_FAILURE` | #51 | WinCE CE-only status API unavailable on ARMNT; returns ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegReplaceKey` | `@1479` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RegRestoreFile` | `@466` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!ReinitLocale` | `@1799` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ReleasePowerRelationship` | `@1610` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ReleasePowerRequirement` | `@1584` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ReportEventW` | `@1819` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ReportFault` | `@1964` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RequestBluetoothNotifications` | `@1995` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!RequestDeviceNotifications` | `@1504` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RequestPowerNotifications` | `@1585` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ResourceCreateList` | `@1612` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ResourceDestroyList` | `@1835` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ResourceMarkAsShareable` | `@1834` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ResourceRelease` | `@1614` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ResourceRequest` | `@1613` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ResourceRequestEx` | `@1833` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ServiceAddPort` | `@1515` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ServiceClosePort` | `@1759` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ServiceIoControl` | `@1514` | `STUB_FAILURE` | #51 | WinCE services.exe API (#91 Opera Mini); no services.exe host on ARMNT, returns safe failure (INVALID_HANDLE_VALUE / FALSE) |
+| `COREDLL.dll!ServiceUnbindPorts` | `@1516` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!set_new_handler` | `@1619` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetACP` | `@189` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!SetCleanRebootFlag` | `@615` | `STUB_SUCCESS` | #51 | No-op that never sets a host reboot policy; forwarding the WinCE clean-reboot flag to desktop Windows is unsafe, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!SetCurrentUser` | `@1501` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!SetDaylightTime` | `@547` | `STUB_SUCCESS` | #51 | Only updates an unused WCE counter and never changes host timezone or DST; forwarding WinCE DST state to desktop Windows is unsafe, so the no-op is retained (audited in #89). |
+| `COREDLL.dll!SetDbgZone` | `@618` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetDevicePower` | `@1678` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetExceptionHandler` | `@583` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetGwesOOMEvent` | `@590` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetGwesPowerHandler` | `@632` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetHandleOwner` | `@625` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetHardwareWatch` | `@634` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetInterruptEvent` | `@158` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetKernelAlarm` | `@586` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!SetKMode` | `@630` | `PARTIAL` | #51 | Only toggles a local flag and cannot enter WinCE kernel mode; forwarding would require host kernel privileges, so the non-privileged partial stub is retained (audited in #89). |
+| `COREDLL.dll!SetLowestScheduledPriority` | `@609` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetObjectOwner` | `@984` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetOEMCP` | `@190` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetOOMEvent` | `@1462` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetPassword` | `@238` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!SetPasswordActive` | `@240` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!SetPasswordStatus` | `@1537` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetPowerOffHandler` | `@631` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetPowerRequirement` | `@1583` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetSystemDefaultLCID` | `@214` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!SetSystemPowerState` | `@1582` | `STUB_SUCCESS` | #51 | Returns ERROR_SUCCESS without suspending or rebooting the host OS; forwarding WinCE power-state requests to desktop Windows is unsafe, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!SetTimeZoneBias` | `@614` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetUserData` | `@1502` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetUserDefaultUILanguage` | `@1319` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SetWDevicePowerHandler` | `AUTO` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SHCreateExplorerInstance` | `@1163` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ShellModalEnd` | `@712` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ShowStartupWindow` | `@1810` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!SHShowOutOfMemory` | `@486` | `STUB_SUCCESS` | #52 | Only emits a debug trace instead of showing UI; the proprietary WinCE shell OOM dialog is non-applicable on desktop, so the no-op is retained (audited in #89). |
+| `COREDLL.dll!SignalStarted` | `@639` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SipEnumIM` | `@1174` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipGetCurrentIM` | `@1175` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipGetInfo` | `@1172` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipRegisterNotification` | `@1170` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipSetCurrentIM` | `@1176` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipSetDefaultRect` | `@1214` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipSetInfo` | `@1173` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SipShowIM` | `@1171` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!SipStatus` | `@1169` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!StopBluetoothNotifications` | `@1996` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!StopDeviceNotifications` | `@1505` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!StopPowerNotifications` | `@1586` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!StringCompress` | `@591` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!StringDecompress` | `@592` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SystemMemoryLow` | `@720` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!SystemStarted` | `AUTO` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!TakeCritSec` | `@596` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!THGrow` | `@512` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ThreadAttachAllDLLs` | `AUTO` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ThreadBaseFunc` | `@13` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!ThreadDetachAllDLLs` | `AUTO` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!TouchCalibrate` | `@877` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!TurnOffProfiling` | `@620` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!TurnOnProfiling` | `@619` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!type_info` | `@1580` | `STUB_FAILURE` | #52 | Rejects because the proprietary WinCE RTTI/type_info ABI has no safe desktop forwarding path; the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!U_rclose` | `@567` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!U_rlseek` | `@566` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!U_ropen` | `@563` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!U_rread` | `@564` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!U_rwrite` | `@565` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!UnLockEventLog` | `@1974` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!UnlockPages` | `@1162` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!UnregisterFunc1` | `@1156` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!UpdateNLSInfo` | `@1447` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!UpdateNLSInfoEx` | `@1796` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!VerifyAPIHandle` | `@637` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!VerifyUser` | `@1827` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!VirtualCopy` | `@560` | `STUB_FAILURE` | #51 | Always fails with ERROR_ACCESS_DENIED (physical memory mapping out of user-mode scope) |
+| `COREDLL.dll!VirtualSetAttributes` | `@1724` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!WaitForAPIReady` | `@2562` | `STUB_SUCCESS` | #51 | Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
+| `COREDLL.dll!waveInGetProperty` | `@1815` | `STUB_FAILURE` | #51 | WinCE wave property API unsupported on desktop winmm; returns MMSYSERR_NOTSUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!waveInSetProperty` | `@1816` | `STUB_FAILURE` | #51 | WinCE wave property API unsupported on desktop winmm; returns MMSYSERR_NOTSUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!waveOutGetProperty` | `@1813` | `STUB_FAILURE` | #51 | WinCE wave property API unsupported on desktop winmm; returns MMSYSERR_NOTSUPPORTED (Phase 4 #95) |
+| `COREDLL.dll!waveOutSetProperty` | `@1814` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!WriteDebugLED` | `@1155` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
+| `COREDLL.dll!WriteRegistryToOEM` | `@1154` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `shcore.dll!PathIsDatabase` | `@9` | `STUB_FAILURE` | #52 | Always returns FALSE because CEDB object store is unimplemented |
-| `winsock.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
-| `winsock.dll!WsControl` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCDeinstallProvider` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCInstallProvider` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
-| `ws2.dll!WSCUnInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `wininet.dll!IsProfilesEnabled` | `@112` | `STUB_FAILURE` | #97 | WinCE-only Internet Explorer profile check; returns FALSE |
+| `winsock.dll!sethostname` | `@30` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
+| `winsock.dll!WsControl` | `@5` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!sethostname` | `@79` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WPUCompleteOverlappedRequest` | `@1` | `STUB_FAILURE` | #51 | Winsock SPI provider upcall not applicable on ARMNT host; sets *lpErrno=WSAEOPNOTSUPP and returns SOCKET_ERROR |
+| `ws2.dll!WSAControl` | `@11` | `STUB_FAILURE` | #51 | WinCE internal Winsock stack ioctl not supported on desktop Winsock2; returns WSAEOPNOTSUPP |
+| `ws2.dll!WSCDeinstallProvider` | `@41` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCInstallNameSpace` | `@43` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCInstallProvider` | `@44` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCUnInstallNameSpace` | `@45` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |

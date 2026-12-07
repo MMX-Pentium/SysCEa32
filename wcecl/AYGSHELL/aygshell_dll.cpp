@@ -1441,4 +1441,253 @@ BOOL WINAPI SHChangeNotifyRegister_WCE(HWND h, void* p) { (void)h; (void)p; retu
 BOOL WINAPI SHChangeNotifyDeregister_WCE(HWND h) { (void)h; return TRUE; }
 void WINAPI SHChangeNotifyFree_WCE(void* p) { if (p) LocalFree(p); }
 
+// Subclassing helper: WinCE signature-compatible wrapper around
+// SetWindowLong(GWLP_WNDPROC). Returns the previous window procedure.
+WNDPROC WINAPI SubClassThisWindow_WCE(HWND hwnd, WNDPROC newProc)
+{
+    if (!hwnd || !newProc) return NULL;
+    return reinterpret_cast<WNDPROC>(
+        ::SetWindowLongW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(newProc)));
+}
+
+// Standard Pocket PC / WinCE feature level reported by aygshell.
+DWORD WINAPI SHGetDeviceFeatureLevel_WCE(void)
+{
+    return 1u;
+}
+
+// Pocket PC had a soft-key context menu helper; no desktop equivalent, and
+// callers treat FALSE as "no context menu handling needed".
+BOOL WINAPI SHCheckForContextMenu_WCE(HWND hwnd, LPARAM lParam, BOOL fShowMenu)
+{
+    (void)hwnd; (void)lParam; (void)fShowMenu;
+    return FALSE;
+}
+
+// The WinCE font manager services are provided by GWES on device only.
+HANDLE WINAPI SHFontMgrCreate_WCE(LPVOID pInfo)
+{
+    (void)pInfo;
+    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+    return NULL;
+}
+
+HRESULT WINAPI SHFontMgrManageFonts_WCE(HANDLE hMgr, DWORD dwOp, LPVOID pData)
+{
+    (void)hMgr; (void)dwOp; (void)pData;
+    return E_NOTIMPL;
+}
+
+BOOL WINAPI SHFontMgrDestroy_WCE(HANDLE hMgr)
+{
+    (void)hMgr;
+    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+    return FALSE;
+}
+
+// WinCE loads a formatted (skinned) image; the desktop shim ignores the
+// formatting flags and falls back to the plain image loader.
+HBITMAP WINAPI SHLoadFormattedImageFile_WCE(LPCWSTR szFileName, UINT uiFlags)
+{
+    (void)uiFlags;
+    if (!szFileName || !szFileName[0])
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+    return SHLoadImageFile_WCE(szFileName);
+}
+
+// Shell context-menu extension hosting is not available off-device.
+HRESULT WINAPI SHLoadContextMenuExtensions_WCE(IUnknown* punkOwner, LPCWSTR pszContext,
+                                               LPCWSTR pszClass, HMENU hmenu, UINT idCmdFirst,
+                                               UINT idCmdLast, HANDLE* phCMExtensions)
+{
+    (void)punkOwner; (void)pszContext; (void)pszClass; (void)hmenu;
+    (void)idCmdFirst; (void)idCmdLast;
+    if (phCMExtensions) *phCMExtensions = NULL;
+    return E_NOTIMPL;
+}
+
+HRESULT WINAPI SHInvokeContextMenuCommand_WCE(HWND hwndOwner, UINT idCmd, HANDLE hCMExtensions)
+{
+    (void)hwndOwner; (void)idCmd; (void)hCMExtensions;
+    return E_NOTIMPL;
+}
+
+HRESULT WINAPI SHFreeContextMenuExtensions_WCE(HANDLE hCMExtensions)
+{
+    (void)hCMExtensions;
+    return E_NOTIMPL;
+}
+
+// Device-provisioning XML processing requires the WinCE DM service.
+HRESULT WINAPI DMProcessConfigXML_WCE(LPCWSTR pszWXMLin, DWORD dwFlags, LPWSTR* ppszwXMLout)
+{
+    (void)pszWXMLin; (void)dwFlags;
+    if (ppszwXMLout) *ppszwXMLout = NULL;
+    return E_NOTIMPL;
+}
+
+// --- Practical WinCE aygshell UI / helper APIs ---
+
+HANDLE WINAPI Shell_HeapCreate_WCE(DWORD flOptions, SIZE_T dwInit, SIZE_T dwMax)
+{
+    return ::HeapCreate(flOptions, dwInit, dwMax);
+}
+
+// Reads a REG_SZ value and returns a LocalAlloc(LMEM_FIXED) copy. hKey may be
+// opened over pszSubKey, or used as-is when pszSubKey is NULL. On any failure
+// the result is NULL (and the caller's last error is preserved by the API).
+LPWSTR WINAPI Shell_RegAllocString_WCE(HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue)
+{
+    HKEY key = hKey;
+    HKEY opened = NULL;
+    if (pszSubKey)
+    {
+        if (RegOpenKeyExW(hKey, pszSubKey, 0, KEY_QUERY_VALUE, &opened) != ERROR_SUCCESS)
+            return NULL;
+        key = opened;
+    }
+
+    LPWSTR result = NULL;
+    DWORD type = 0;
+    DWORD cb = 0;
+    if (RegQueryValueExW(key, pszValue, NULL, &type, NULL, &cb) == ERROR_SUCCESS &&
+        (type == REG_SZ || type == REG_EXPAND_SZ) && cb > 0)
+    {
+        LPWSTR buffer = static_cast<LPWSTR>(LocalAlloc(LMEM_FIXED, cb + sizeof(WCHAR)));
+        if (buffer)
+        {
+            DWORD got = cb;
+            if (RegQueryValueExW(key, pszValue, NULL, &type,
+                                 reinterpret_cast<LPBYTE>(buffer), &got) == ERROR_SUCCESS)
+            {
+                buffer[got / sizeof(WCHAR)] = L'\0';
+                result = buffer;
+            }
+            else
+            {
+                LocalFree(buffer);
+            }
+        }
+    }
+
+    if (opened)
+        RegCloseKey(opened);
+    return result;
+}
+
+BOOL WINAPI PathIsPrefix_WCE(LPCWSTR pszPrefix, LPCWSTR pszPath)
+{
+    return ::PathIsPrefixW(pszPrefix, pszPath);
+}
+
+BOOL WINAPI SHFillRectClr_WCE(HDC hdc, LPCRECT prc, COLORREF clr)
+{
+    if (!hdc || !prc)
+        return FALSE;
+    HBRUSH brush = ::CreateSolidBrush(clr);
+    if (!brush)
+        return FALSE;
+    int filled = ::FillRect(hdc, prc, brush);
+    ::DeleteObject(brush);
+    return filled != 0;
+}
+
+BOOL WINAPI SHColorDisplay_WCE(void)
+{
+    HDC hdc = ::GetDC(NULL);
+    int bpp = hdc ? ::GetDeviceCaps(hdc, BITSPIXEL) : 32;
+    if (hdc)
+        ::ReleaseDC(NULL, hdc);
+    return bpp > 1;
+}
+
+DWORD WINAPI SHSetWindowBits_WCE(HWND hwnd, int which, DWORD dwBits, DWORD dwValue)
+{
+    if (!hwnd)
+        return 0;
+    DWORD current = static_cast<DWORD>(::GetWindowLongW(hwnd, which));
+    DWORD updated = (current & ~dwBits) | (dwValue & dwBits);
+    ::SetWindowLongW(hwnd, which, static_cast<LONG>(updated));
+    return current;
+}
+
+HMENU WINAPI SHMenuBar_GetMenu_WCE(HWND hwndMB, UINT uID)
+{
+    (void)uID;
+    return reinterpret_cast<HMENU>(::SendMessageW(hwndMB, SHCMBM_GETMENU, 0, 0));
+}
+
+BOOL WINAPI SHDrawUnderlineColor_WCE(HDC hdc, int x, int y, int cx, COLORREF clr)
+{
+    if (!hdc || cx <= 0)
+        return FALSE;
+    HPEN pen = ::CreatePen(PS_SOLID, 1, clr);
+    if (!pen)
+        return FALSE;
+    HGDIOBJ oldPen = ::SelectObject(hdc, pen);
+    ::MoveToEx(hdc, x, y, NULL);
+    ::LineTo(hdc, x + cx, y);
+    ::SelectObject(hdc, oldPen);
+    ::DeleteObject(pen);
+    return TRUE;
+}
+
+BOOL WINAPI SHDrawUnderline_WCE(HDC hdc, int x, int y, int cx)
+{
+    return SHDrawUnderlineColor_WCE(hdc, x, y, cx, ::GetSysColor(COLOR_WINDOWTEXT));
+}
+
+BOOL WINAPI SHBoldFontAllowed_WCE(void)
+{
+    return TRUE;
+}
+
+BOOL WINAPI SHInvalidateScreen_WCE(void)
+{
+    return ::InvalidateRect(NULL, NULL, TRUE);
+}
+
+BOOL WINAPI SHSetForegroundLastActivePopup_WCE(HWND hwnd)
+{
+    if (!hwnd)
+        return FALSE;
+    HWND popup = ::GetLastActivePopup(hwnd);
+    return ::SetForegroundWindow(popup ? popup : hwnd);
+}
+
+HMENU WINAPI SHLoadMenuPopup_WCE(HINSTANCE hInst, UINT idMenu)
+{
+    HMENU menu = ::LoadMenuW(hInst, MAKEINTRESOURCEW(idMenu));
+    if (!menu)
+        return NULL;
+    HMENU sub = ::GetSubMenu(menu, 0);
+    if (!sub)
+        ::DestroyMenu(menu);
+    return sub;
+}
+
+BOOL WINAPI SHIsPreRapierApp_WCE(HWND hwnd)
+{
+    (void)hwnd;
+    return FALSE;
+}
+
+int WINAPI SHBox_WCE(HWND hwnd, LPCWSTR pszText, LPCWSTR pszCaption, UINT uType)
+{
+    return ::MessageBoxW(hwnd, pszText, pszCaption, uType);
+}
+
+int WINAPI SHBoxEx_WCE(HWND hwnd, LPCWSTR pszText, LPCWSTR pszCaption, UINT uType,
+                       DWORD dwReserved)
+{
+    (void)dwReserved;
+    return ::MessageBoxW(hwnd, pszText, pszCaption, uType);
+}
+
+
+#include "phase4_deferred_aygshell.inc"
+
 } // extern "C"

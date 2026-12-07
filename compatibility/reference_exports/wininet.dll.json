@@ -1,0 +1,1864 @@
+{
+  "schema_version": 1,
+  "wince_dll": "wininet.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "wininet.def",
+      "sha256": "faebd2984a01084c9d560bbdfc72c608ea4ee00803e7b7576d90dd5939e6c623",
+      "entry_count": 166
+    },
+    {
+      "id": "ce6-arm-rom",
+      "kind": "pe",
+      "filename": "wininet.dll",
+      "sha256": "feb76cda861020d9161d663dd67e9718c4a9901d82193c746bf95350602b2d69",
+      "entry_count": 166
+    },
+    {
+      "id": "cegcc",
+      "kind": "ar",
+      "filename": "libwininet.a",
+      "sha256": "fe2eaa82260cfaafdb42439f0bdd25f6b5030fd65e56bef36d36a7dbfd7966f8",
+      "entry_count": 167
+    }
+  ],
+  "exports": [
+    {
+      "name": "IsProfilesEnabled",
+      "ordinal": 112,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CommitUrlCacheEntryA",
+      "ordinal": 113,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CommitUrlCacheEntryW",
+      "ordinal": 114,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateUrlCacheEntryA",
+      "ordinal": 115,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateUrlCacheEntryW",
+      "ordinal": 116,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateUrlCacheGroup",
+      "ordinal": 117,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteUrlCacheEntry",
+      "ordinal": 118,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteUrlCacheEntryA",
+      "ordinal": 119,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteUrlCacheEntryW",
+      "ordinal": 120,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteUrlCacheGroup",
+      "ordinal": 121,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindCloseUrlCache",
+      "ordinal": 122,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindFirstUrlCacheEntryA",
+      "ordinal": 123,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindFirstUrlCacheEntryExA",
+      "ordinal": 124,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindFirstUrlCacheEntryExW",
+      "ordinal": 125,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindFirstUrlCacheEntryW",
+      "ordinal": 126,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindFirstUrlCacheGroup",
+      "ordinal": 127,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindNextUrlCacheEntryA",
+      "ordinal": 128,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindNextUrlCacheEntryExA",
+      "ordinal": 129,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindNextUrlCacheEntryExW",
+      "ordinal": 130,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindNextUrlCacheEntryW",
+      "ordinal": 131,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FindNextUrlCacheGroup",
+      "ordinal": 132,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FreeUrlCacheSpaceA",
+      "ordinal": 133,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FreeUrlCacheSpaceW",
+      "ordinal": 134,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpCommandA",
+      "ordinal": 135,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpCommandW",
+      "ordinal": 136,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpCreateDirectoryA",
+      "ordinal": 137,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpCreateDirectoryW",
+      "ordinal": 138,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpDeleteFileA",
+      "ordinal": 139,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpDeleteFileW",
+      "ordinal": 140,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpFindFirstFileA",
+      "ordinal": 141,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpFindFirstFileW",
+      "ordinal": 142,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpGetCurrentDirectoryA",
+      "ordinal": 143,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpGetCurrentDirectoryW",
+      "ordinal": 144,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpGetFileA",
+      "ordinal": 145,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpGetFileEx",
+      "ordinal": 146,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpGetFileSize",
+      "ordinal": 147,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpGetFileW",
+      "ordinal": 148,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpOpenFileA",
+      "ordinal": 149,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpOpenFileW",
+      "ordinal": 150,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpPutFileA",
+      "ordinal": 151,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpPutFileEx",
+      "ordinal": 152,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpPutFileW",
+      "ordinal": 153,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpRemoveDirectoryA",
+      "ordinal": 154,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpRemoveDirectoryW",
+      "ordinal": 155,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpRenameFileA",
+      "ordinal": 156,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpRenameFileW",
+      "ordinal": 157,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpSetCurrentDirectoryA",
+      "ordinal": 158,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FtpSetCurrentDirectoryW",
+      "ordinal": 159,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheConfigInfoA",
+      "ordinal": 160,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheConfigInfoW",
+      "ordinal": 161,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheEntryInfoA",
+      "ordinal": 162,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheEntryInfoExA",
+      "ordinal": 163,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheEntryInfoExW",
+      "ordinal": 164,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheEntryInfoW",
+      "ordinal": 165,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheGroupAttributeA",
+      "ordinal": 166,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheGroupAttributeW",
+      "ordinal": 167,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUrlCacheHeaderData",
+      "ordinal": 168,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpAddRequestHeadersA",
+      "ordinal": 169,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpAddRequestHeadersW",
+      "ordinal": 170,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpEndRequestA",
+      "ordinal": 171,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpEndRequestW",
+      "ordinal": 172,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpOpenRequestA",
+      "ordinal": 173,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpOpenRequestW",
+      "ordinal": 174,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpQueryInfoA",
+      "ordinal": 175,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpQueryInfoW",
+      "ordinal": 176,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpSendRequestA",
+      "ordinal": 177,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpSendRequestExA",
+      "ordinal": 178,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpSendRequestExW",
+      "ordinal": 179,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "HttpSendRequestW",
+      "ordinal": 180,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IncrementUrlCacheHeaderData",
+      "ordinal": 181,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetAttemptConnect",
+      "ordinal": 182,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCanonicalizeUrlA",
+      "ordinal": 183,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCanonicalizeUrlW",
+      "ordinal": 184,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCheckConnectionA",
+      "ordinal": 185,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCheckConnectionW",
+      "ordinal": 186,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCloseHandle",
+      "ordinal": 187,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCombineUrlA",
+      "ordinal": 188,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCombineUrlW",
+      "ordinal": 189,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetConfirmZoneCrossingW",
+      "ordinal": 190,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetConnectA",
+      "ordinal": 191,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetConnectW",
+      "ordinal": 192,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCrackUrlA",
+      "ordinal": 193,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCrackUrlW",
+      "ordinal": 194,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCreateUrlA",
+      "ordinal": 195,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetCreateUrlW",
+      "ordinal": 196,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetErrorDlg",
+      "ordinal": 197,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetFindNextFileA",
+      "ordinal": 198,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetFindNextFileW",
+      "ordinal": 199,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetCertByURL",
+      "ordinal": 200,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetCertByURLA",
+      "ordinal": 201,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetConnectedState",
+      "ordinal": 202,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetConnectedStateEx",
+      "ordinal": 203,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetConnectedStateExA",
+      "ordinal": 204,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetConnectedStateExW",
+      "ordinal": 205,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetCookieA",
+      "ordinal": 206,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetCookieW",
+      "ordinal": 207,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetLastResponseInfoA",
+      "ordinal": 208,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGetLastResponseInfoW",
+      "ordinal": 209,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGoOnline",
+      "ordinal": 210,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGoOnlineA",
+      "ordinal": 211,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetGoOnlineW",
+      "ordinal": 212,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetLockRequestFile",
+      "ordinal": 213,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetOpenA",
+      "ordinal": 214,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetOpenUrlA",
+      "ordinal": 215,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetOpenUrlW",
+      "ordinal": 216,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetOpenW",
+      "ordinal": 217,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetQueryDataAvailable",
+      "ordinal": 218,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetQueryOptionA",
+      "ordinal": 219,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetQueryOptionW",
+      "ordinal": 220,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetReadFile",
+      "ordinal": 221,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetReadFileExA",
+      "ordinal": 222,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetReadFileExW",
+      "ordinal": 223,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetCookieA",
+      "ordinal": 224,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetCookieExA",
+      "ordinal": 225,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetCookieExW",
+      "ordinal": 226,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetCookieW",
+      "ordinal": 227,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetFilePointer",
+      "ordinal": 228,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetOptionA",
+      "ordinal": 229,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetOptionExA",
+      "ordinal": 230,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetOptionExW",
+      "ordinal": 231,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetOptionW",
+      "ordinal": 232,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetStatusCallback",
+      "ordinal": 233,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetStatusCallbackA",
+      "ordinal": 234,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetSetStatusCallbackW",
+      "ordinal": 235,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetShowSecurityInfoByURL",
+      "ordinal": 236,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetShowSecurityInfoByURLW",
+      "ordinal": 237,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetTimeFromSystemTime",
+      "ordinal": 238,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetTimeFromSystemTimeA",
+      "ordinal": 239,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetTimeFromSystemTimeW",
+      "ordinal": 240,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetTimeToSystemTime",
+      "ordinal": 241,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetTimeToSystemTimeA",
+      "ordinal": 242,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetTimeToSystemTimeW",
+      "ordinal": 243,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetUnlockRequestFile",
+      "ordinal": 244,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetWriteFile",
+      "ordinal": 245,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetWriteFileExA",
+      "ordinal": 246,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "InternetWriteFileExW",
+      "ordinal": 247,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IsHostInProxyBypassList",
+      "ordinal": 248,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IsUrlCacheEntryExpiredA",
+      "ordinal": 249,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IsUrlCacheEntryExpiredW",
+      "ordinal": 250,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "LoadUrlCacheContent",
+      "ordinal": 251,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ReadUrlCacheEntryStream",
+      "ordinal": 252,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RegisterUrlCacheNotification",
+      "ordinal": 253,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ResumeSuspendedDownload",
+      "ordinal": 254,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RetrieveUrlCacheEntryFileA",
+      "ordinal": 255,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RetrieveUrlCacheEntryFileW",
+      "ordinal": 256,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RetrieveUrlCacheEntryStreamA",
+      "ordinal": 257,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RetrieveUrlCacheEntryStreamW",
+      "ordinal": 258,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheConfigInfoA",
+      "ordinal": 259,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheConfigInfoW",
+      "ordinal": 260,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheEntryGroup",
+      "ordinal": 261,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheEntryGroupA",
+      "ordinal": 262,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheEntryGroupW",
+      "ordinal": 263,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheEntryInfoA",
+      "ordinal": 264,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheEntryInfoW",
+      "ordinal": 265,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheGroupAttributeA",
+      "ordinal": 266,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheGroupAttributeW",
+      "ordinal": 267,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetUrlCacheHeaderData",
+      "ordinal": 268,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ShowClientAuthCerts",
+      "ordinal": 269,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ShowSecurityInfo",
+      "ordinal": 270,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ShowX509EncodedCertificate",
+      "ordinal": 271,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UnlockUrlCacheEntryFile",
+      "ordinal": 272,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UnlockUrlCacheEntryFileA",
+      "ordinal": 273,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UnlockUrlCacheEntryFileW",
+      "ordinal": 274,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UnlockUrlCacheEntryStream",
+      "ordinal": 275,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UpdateUrlCacheContentPath",
+      "ordinal": 276,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UrlZonesDetach",
+      "ordinal": 277,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ParseX509EncodedCertificateForListBoxEntry",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc"
+      ]
+    }
+  ]
+}

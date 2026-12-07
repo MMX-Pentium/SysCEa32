@@ -1,0 +1,68 @@
+LIBRARY wceiphlp.dll
+
+EXPORTS
+    AddIPAddress = AddIPAddress_WCE @1
+    AllocateAndGetIfTableFromStack = AllocateAndGetIfTableFromStack_WCE @2
+    AllocateAndGetIpAddrTableFromStack = AllocateAndGetIpAddrTableFromStack_WCE @3
+    CreateIpForwardEntry = CreateIpForwardEntry_WCE @4
+    CreateIpNetEntry = CreateIpNetEntry_WCE @5
+    CreateProxyArpEntry = CreateProxyArpEntry_WCE @6
+    DeleteIPAddress = DeleteIPAddress_WCE @7
+    DeleteIpForwardEntry = DeleteIpForwardEntry_WCE @8
+    DeleteIpNetEntry = DeleteIpNetEntry_WCE @9
+    DeleteProxyArpEntry = DeleteProxyArpEntry_WCE @10
+    EnableRouter = EnableRouter_WCE @11
+    FlushIpNetTable = FlushIpNetTable_WCE @12
+    GetAdapterIndex = GetAdapterIndex_WCE @13
+    GetAdapterOrderMap = GetAdapterOrderMap_WCE @14
+    GetAdaptersAddresses = GetAdaptersAddresses_WCE @15
+    GetAdaptersInfo = GetAdaptersInfo_WCE @16
+    GetBestInterface = GetBestInterface_WCE @17
+    GetBestInterfaceEx = GetBestInterfaceEx_WCE @18
+    GetBestRoute = GetBestRoute_WCE @19
+    GetFriendlyIfIndex = GetFriendlyIfIndex_WCE @20
+    GetIcmpStatistics = GetIcmpStatistics_WCE @21
+    GetIcmpStatisticsEx = GetIcmpStatisticsEx_WCE @22
+    GetIfEntry = GetIfEntry_WCE @23
+    GetIfTable = GetIfTable_WCE @24
+    GetInterfaceInfo = GetInterfaceInfo_WCE @25
+    GetIpAddrTable = GetIpAddrTable_WCE @26
+    GetIpForwardTable = GetIpForwardTable_WCE @27
+    GetIpNetTable = GetIpNetTable_WCE @28
+    GetIpStatistics = GetIpStatistics_WCE @29
+    GetIpStatisticsEx = GetIpStatisticsEx_WCE @30
+    GetNetworkParams = GetNetworkParams_WCE @31
+    GetNumberOfInterfaces = GetNumberOfInterfaces_WCE @32
+    GetPerAdapterInfo = GetPerAdapterInfo_WCE @33
+    GetRTTAndHopCount = GetRTTAndHopCount_WCE @34
+    GetTcpStatistics = GetTcpStatistics_WCE @35
+    GetTcpStatisticsEx = GetTcpStatisticsEx_WCE @36
+    GetTcpTable = GetTcpTable_WCE @37
+    GetUdpStatistics = GetUdpStatistics_WCE @38
+    GetUdpStatisticsEx = GetUdpStatisticsEx_WCE @39
+    GetUdpTable = GetUdpTable_WCE @40
+    GetUniDirectionalAdapterInfo = GetUniDirectionalAdapterInfo_WCE @41
+    Icmp6CreateFile = Icmp6CreateFile_WCE @42
+    Icmp6ParseReplies = Icmp6ParseReplies_WCE @43
+    Icmp6SendEcho2 = Icmp6SendEcho2_WCE @44
+    IcmpCloseHandle = IcmpCloseHandle_WCE @45
+    IcmpCreateFile = IcmpCreateFile_WCE @46
+    IcmpParseReplies = IcmpParseReplies_WCE @47
+    IcmpSendEcho = IcmpSendEcho_WCE @48
+    IcmpSendEcho2 = IcmpSendEcho2_WCE @49
+    IpReleaseAddress = IpReleaseAddress_WCE @50
+    IpRenewAddress = IpRenewAddress_WCE @51
+    IsLocalAddress = IsLocalAddress_WCE @52
+    NotifyAddrChange = NotifyAddrChange_WCE @53
+    NotifyRouteChange = NotifyRouteChange_WCE @54
+    SendARP = SendARP_WCE @55
+    SetIfEntry = SetIfEntry_WCE @56
+    SetIpForwardEntry = SetIpForwardEntry_WCE @57
+    SetIpNetEntry = SetIpNetEntry_WCE @58
+    SetIpStatistics = SetIpStatistics_WCE @59
+    SetIpTTL = SetIpTTL_WCE @60
+    SetTcpEntry = SetTcpEntry_WCE @61
+    UnenableRouter = UnenableRouter_WCE @62
+
+    ; Unnumbered WinCE process attach entry point
+    DllEntry

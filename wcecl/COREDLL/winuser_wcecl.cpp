@@ -1583,12 +1583,3 @@ BOOL WINAPI SendNotifyMessageW_WCECL(
 {
 	return SendNotifyMessageW(hWnd, uMessage, wParam, lParam);
 }
-
-// Stubs
-BOOL WINAPI GetGestureInfo(HGESTUREINFO hGestureInfo, PGESTUREINFO pGestureInfo)
-{
-	(void)hGestureInfo;
-	(void)pGestureInfo;
-	SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-	return FALSE;
-}

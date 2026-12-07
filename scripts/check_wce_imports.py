@@ -25,9 +25,11 @@ if SCRIPT_DIR not in sys.path:
 from wce_compat import (  # noqa: E402
     SHIM_BY_WINCE_LOWER,
     SHIM_SPECS,
+    ReferenceManifest,
     ResolvedApi,
     build_lookup_index,
     load_catalog,
+    load_reference_manifests,
     read_pe_exports_and_veneers,
 )
 
@@ -339,6 +341,30 @@ def _format_status_flag(entry: ResolvedApi) -> str:
     return f"{entry.key} ({', '.join(parts)})"
 
 
+def _detect_upx_sections(pe: PEImage) -> bool:
+    for sec in pe.sections:
+        nm = sec.name.strip().upper()
+        if nm in ("UPX0", "UPX1", "UPX2", ".UPX0", ".UPX1", ".UPX2"):
+            return True
+    return False
+
+
+def _ref_ordinal_label(
+    ref_manifests: dict[str, ReferenceManifest] | None,
+    wince_dll: str,
+    ordinal: int,
+) -> str:
+    if not ref_manifests:
+        return ""
+    manifest = ref_manifests.get(wince_dll)
+    if manifest is None:
+        return ""
+    rexp = manifest.by_ordinal.get(ordinal)
+    if rexp is None or not rexp.name:
+        return ""
+    return f" ({rexp.name})"
+
+
 def check_target(
     pe: PEImage,
     coredll_names: set[str],
@@ -347,12 +373,19 @@ def check_target(
     quiet: bool = False,
     shim_exports: dict[str, tuple[set[str], dict[int, str], str]] | None = None,
     status_index: dict[str, tuple[dict[str, ResolvedApi], dict[int, ResolvedApi]]] | None = None,
+    ref_manifests: dict[str, ReferenceManifest] | None = None,
 ) -> bool:
+    is_upx = _detect_upx_sections(pe)
+    if stats is not None and is_upx:
+        stats["upx_packed"] = stats.get("upx_packed", 0) + 1
+
     if not quiet:
         print(f"== {pe.path} ==")
         print(f"Machine: {describe_machine(pe.machine)}")
         print(f"Subsystem: {describe_subsystem(pe.subsystem)}")
         print(f"ImageBase: 0x{pe.image_base:08X}")
+        if is_upx:
+            print("Packed: UPX detected (static IAT reflects unpacker stub; unpack before full import audit)")
 
         bit0 = pe.entry_rva & 1
         mode = "Thumb" if bit0 else "A32"
@@ -443,7 +476,8 @@ def check_target(
                 f"missing names={len(missing_names)}"
             )
             for ordinal in sorted(set(missing_ordinals)):
-                print(f"  missing ordinal: {ordinal}")
+                ref_note = _ref_ordinal_label(ref_manifests, "COREDLL.dll", ordinal)
+                print(f"  missing ordinal: {ordinal}{ref_note}")
             for name in sorted(set(missing_names)):
                 print(f"  missing name: {name}")
             if not missing_ordinals and not missing_names:
@@ -472,10 +506,15 @@ def check_target(
                     elif sym.name is not None:
                         resolved = sym.name in names
                 if not resolved:
-                    msg = f"{desc.dll} -> {shim_dll_name}: missing {label}"
+                    ref_note = (
+                        _ref_ordinal_label(ref_manifests, spec.wince_dll, sym.ordinal)
+                        if sym.ordinal is not None
+                        else ""
+                    )
+                    msg = f"{desc.dll} -> {shim_dll_name}: missing {label}{ref_note}"
                     shim_missing.append(msg)
                     if stats is not None:
-                        key = f"{spec.wince_dll}!{label}"
+                        key = f"{spec.wince_dll}!{label}{ref_note}"
                         stats["shim_missing"][key] = stats["shim_missing"].get(key, 0) + 1
                     continue
 
@@ -537,6 +576,10 @@ def main() -> int:
         help="Path to compatibility/api_status.json to flag imported stubs/partial/deferred APIs",
     )
     parser.add_argument(
+        "--reference-dir",
+        help="Optional directory of WinCE reference export JSONs (default: compatibility/reference_exports if present)",
+    )
+    parser.add_argument(
         "--summary",
         action="store_true",
         help="Print aggregated missing COREDLL ordinals and external DLL counts across all targets",
@@ -558,16 +601,17 @@ def main() -> int:
     if args.quiet:
         args.summary = True
 
+    repo_root = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
     shim_exports = load_shim_exports(args.shim_dir) if args.shim_dir else None
     status_index = None
     if args.status or args.top_apis > 0:
-        repo_root = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
         catalog, status_errors = load_catalog(repo_root, args.status)
         if status_errors:
             for err in status_errors:
                 print(f"error: {err}", file=sys.stderr)
             return 2
         status_index = build_lookup_index(catalog)
+    ref_manifests, _ref_errors = load_reference_manifests(repo_root, args.reference_dir)
 
     coredll_path = args.coredll
     if args.shim_dir and args.coredll == "COREDLL.dll":
@@ -594,6 +638,7 @@ def main() -> int:
     stats: dict = {
         "total": 0,
         "ok": 0,
+        "upx_packed": 0,
         "missing_ord": {},
         "missing_name": {},
         "ext_dlls": {},
@@ -622,6 +667,7 @@ def main() -> int:
                 quiet=args.quiet,
                 shim_exports=shim_exports,
                 status_index=status_index,
+                ref_manifests=ref_manifests or None,
             ):
                 all_ok = False
         except (PEError, struct.error) as exc:
@@ -630,11 +676,13 @@ def main() -> int:
             all_ok = False
 
     if args.summary:
-        print(f"=== Summary: {stats['ok']}/{stats['total']} PE(s) resolved all COREDLL imports ===")
+        upx_note = f" ({stats['upx_packed']} UPX-packed)" if stats.get("upx_packed") else ""
+        print(f"=== Summary: {stats['ok']}/{stats['total']} PE(s) resolved all COREDLL imports{upx_note} ===")
         if stats["missing_ord"]:
             print("Missing COREDLL ordinals (count of PEs):")
             for ordinal, cnt in sorted(stats["missing_ord"].items(), key=lambda kv: (-kv[1], kv[0])):
-                print(f"  @{ordinal}: {cnt} PE(s)")
+                ref_note = _ref_ordinal_label(ref_manifests or None, "COREDLL.dll", ordinal)
+                print(f"  @{ordinal}{ref_note}: {cnt} PE(s)")
         else:
             print("Missing COREDLL ordinals: none")
         if stats["missing_name"]:

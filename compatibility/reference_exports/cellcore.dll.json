@@ -1,0 +1,1026 @@
+{
+  "schema_version": 1,
+  "wince_dll": "cellcore.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "CellCore.def",
+      "sha256": "103ed7db36e945887f6e9ce2bf12f7204eec8d36deb55eb2958d8907461b6708",
+      "entry_count": 101
+    },
+    {
+      "id": "cegcc",
+      "kind": "ar",
+      "filename": "libCellCore.a",
+      "sha256": "e7df1922f6b7e66d668134fb8acc730e97258fc0a82229b8fff5de5f76d505cc",
+      "entry_count": 67
+    }
+  ],
+  "exports": [
+    {
+      "name": "SimInitialize",
+      "ordinal": 1,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimDeinitialize",
+      "ordinal": 2,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimGetDevCaps",
+      "ordinal": 3,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimReadPhonebookEntry",
+      "ordinal": 4,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimGetPhonebookStatus",
+      "ordinal": 5,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimWritePhonebookEntry",
+      "ordinal": 6,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimDeletePhonebookEntry",
+      "ordinal": 7,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimGetPhoneLockedState",
+      "ordinal": 8,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimUnlockPhone",
+      "ordinal": 9,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimGetLockingStatus",
+      "ordinal": 10,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimSetLockingStatus",
+      "ordinal": 11,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimChangeLockingPassword",
+      "ordinal": 12,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimGetSmsStorageStatus",
+      "ordinal": 13,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimReadMessage",
+      "ordinal": 14,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimWriteMessage",
+      "ordinal": 15,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimDeleteMessage",
+      "ordinal": 16,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimReadRecord",
+      "ordinal": 17,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimWriteRecord",
+      "ordinal": 18,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimGetRecordInfo",
+      "ordinal": 19,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SimReadRILMessage",
+      "ordinal": 20,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SimReadRILMessage@@YAJPAXKKPAUrilmessageinfo_tag@@@Z"
+    },
+    {
+      "name": "SimGetIMSI",
+      "ordinal": 21,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SimGetIMSI@@YAJPAXPAGPAK@Z"
+    },
+    {
+      "name": "lineGetCallBarringCaps",
+      "ordinal": 40,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCallBarringState",
+      "ordinal": 41,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCallWaitingCaps",
+      "ordinal": 42,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCallWaitingState",
+      "ordinal": 43,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCurrentHSCSDStatus",
+      "ordinal": 44,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCurrentOperator",
+      "ordinal": 45,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetEquipmentState",
+      "ordinal": 46,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetGeneralInfo",
+      "ordinal": 47,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetGPRSClass",
+      "ordinal": 48,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetHSCSDCaps",
+      "ordinal": 49,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetHSCSDState",
+      "ordinal": 50,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetMuteState",
+      "ordinal": 51,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetNumberCalls",
+      "ordinal": 52,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetOperatorStatus",
+      "ordinal": 53,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetRadioPresence",
+      "ordinal": 54,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetRegisterStatus",
+      "ordinal": 55,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetSendCallerIDState",
+      "ordinal": 56,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetUSSD",
+      "ordinal": 57,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineRegister",
+      "ordinal": 58,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSendUSSD",
+      "ordinal": 59,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetCallBarringPassword",
+      "ordinal": 60,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetCallBarringState",
+      "ordinal": 61,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetCallWaitingState",
+      "ordinal": 62,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetEquipmentState",
+      "ordinal": 63,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetGPRSClass",
+      "ordinal": 64,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetHSCSDState",
+      "ordinal": 65,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetMuteState",
+      "ordinal": 66,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetPreferredOperator",
+      "ordinal": 67,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetSendCallerIDState",
+      "ordinal": 68,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineUnregister",
+      "ordinal": 69,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCurrentAddressID",
+      "ordinal": 70,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineSetCurrentAddressID",
+      "ordinal": 71,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineGetCurrentSystemType",
+      "ordinal": 75,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "lineManageCalls",
+      "ordinal": 100,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "tapiRequestMakeCallW",
+      "ordinal": 110,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrEstablishConnection",
+      "ordinal": 120,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrConnectionStatus",
+      "ordinal": 121,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrReleaseConnection",
+      "ordinal": 122,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrSetConnectionPriority",
+      "ordinal": 123,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrProviderMessage",
+      "ordinal": 124,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrEnumDestinations",
+      "ordinal": 125,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrRegisterScheduledConnection",
+      "ordinal": 126,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrUnregisterScheduledConnection",
+      "ordinal": 127,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrMapURL",
+      "ordinal": 128,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrApiReadyEvent",
+      "ordinal": 129,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrEstablishConnectionSync",
+      "ordinal": 130,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ConnMgrQueryDetailedStatus",
+      "ordinal": 131,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ConnMgrRegisterForStatusChangeNotification",
+      "ordinal": 132,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ConnMgrMapConRef",
+      "ordinal": 133,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SetRadioState",
+      "ordinal": 150,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ExecuteDialString",
+      "ordinal": 160,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ValidateAPIPermission",
+      "ordinal": 161,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CfgUtilCreateCharacteristic",
+      "ordinal": 162,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CfgUtilCreateParm",
+      "ordinal": 163,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "XMLHGetBstrVarFromAttr",
+      "ordinal": 164,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetBstrVarFromAttr@@YAJPAUIXMLDOMNode@@PBGPAUtagVARIANT@@@Z"
+    },
+    {
+      "name": "XMLHGetStringAttributeVal",
+      "ordinal": 165,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetStringAttributeVal@@YAJPAUIXMLDOMNode@@PBG1PAGI@Z"
+    },
+    {
+      "name": "XMLHGetIntAttributeVal",
+      "ordinal": 166,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetIntAttributeVal@@YAJPAUIXMLDOMNode@@PBGHPAH@Z"
+    },
+    {
+      "name": "XMLHGetBooleanAttributeVal",
+      "ordinal": 167,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetBooleanAttributeVal@@YAJPAUIXMLDOMNode@@PBGHPAH@Z"
+    },
+    {
+      "name": "XMLHGetTranslatedAttributeVal",
+      "ordinal": 168,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetTranslatedAttributeVal@@YAJPAUIXMLDOMNode@@PBGKPAKZZ"
+    },
+    {
+      "name": "XMLHGetCommaSeperatedIntAttributeVal",
+      "ordinal": 169,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetCommaSeperatedIntAttributeVal@@YAJPAUIXMLDOMNode@@PBGHZZ"
+    },
+    {
+      "name": "XMLHGetRectAttributeVal",
+      "ordinal": 170,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetRectAttributeVal@@YAJPAUIXMLDOMNode@@PBGPBUtagRECT@@PAU2@@Z"
+    },
+    {
+      "name": "XMLHGetCOLORREFAttributeVal",
+      "ordinal": 171,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetCOLORREFAttributeVal@@YAJPAUIXMLDOMNode@@PBGKPAKHPAH@Z"
+    },
+    {
+      "name": "XMLHGetElementText",
+      "ordinal": 172,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetElementText@@YAJPAUIXMLDOMNode@@PBGPAGI@Z"
+    },
+    {
+      "name": "XMLHGetSearchElementText",
+      "ordinal": 173,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetSearchElementText@@YAJPAUIXMLDOMNode@@PBG1PAGI@Z"
+    },
+    {
+      "name": "XMLHSkipXMLProlog",
+      "ordinal": 174,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHSkipXMLProlog@@YAJPAGPAPAG@Z"
+    },
+    {
+      "name": "XMLHGetCLSIDAttributeVal",
+      "ordinal": 175,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetCLSIDAttributeVal@@YAJPAUIXMLDOMNode@@PBGPAU_GUID@@@Z"
+    },
+    {
+      "name": "XMLHGetIDValueList",
+      "ordinal": 176,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetIDValueList@@YAJPAUIXMLDOMNodeList@@QBUNameIDMapElem@@HP6AJPAUIXMLDOMNode@@PAX@ZPAPAH5PAH@Z"
+    },
+    {
+      "name": "XMLHChangeTagName",
+      "ordinal": 177,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHChangeTagName@@YAJPAUIXMLDOMElement@@PBGPAPAUIXMLDOMNode@@@Z"
+    },
+    {
+      "name": "XMLHDeleteNodeListFromDoc",
+      "ordinal": 178,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHDeleteNodeListFromDoc@@YAJPAUIXMLDOMNodeList@@@Z"
+    },
+    {
+      "name": "XMLHDeleteNodeFromDoc",
+      "ordinal": 179,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHDeleteNodeFromDoc@@YAJPAUIXMLDOMNode@@@Z"
+    },
+    {
+      "name": "XMLHDeleteAttributesWithExclusions",
+      "ordinal": 180,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHDeleteAttributesWithExclusions@@YAJPAUIXMLDOMNode@@IZZ"
+    },
+    {
+      "name": "XMLHGetOwnerDoc",
+      "ordinal": 183,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetOwnerDoc@@YAJPAUIXMLDOMNode@@PAPAUIXMLDOMDocument@@@Z"
+    },
+    {
+      "name": "XMLHCreateChildElement",
+      "ordinal": 184,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHCreateChildElement@@YAJPAUIXMLDOMNode@@PBGPAUIXMLDOMDocument@@PAPAUIXMLDOMElement@@@Z"
+    },
+    {
+      "name": "XMLHSetTextAttribute",
+      "ordinal": 185,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHSetTextAttribute@@YAJPAUIXMLDOMElement@@PBG1@Z"
+    },
+    {
+      "name": "XMLHInsertChildNodeByPosition",
+      "ordinal": 186,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHInsertChildNodeByPosition@@YAJPAUIXMLDOMNode@@0JPAPAU1@@Z"
+    },
+    {
+      "name": "XMLHGetParentPosition",
+      "ordinal": 187,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHGetParentPosition@@YAJPAUIXMLDOMNode@@PAJ@Z"
+    },
+    {
+      "name": "XMLHPrintNode",
+      "ordinal": 188,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHPrintNode@@YAJPAUIXMLDOMNode@@H@Z"
+    },
+    {
+      "name": "XMLHChangeTagNameEx",
+      "ordinal": 189,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?XMLHChangeTagNameEx@@YAJPAUIXMLDOMElement@@PBGPAPAUIXMLDOMNode@@PAPAU1@@Z"
+    },
+    {
+      "name": "IsAlwaysOnConnection",
+      "ordinal": 190,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?IsAlwaysOnConnection@@YAHPBGH@Z"
+    },
+    {
+      "name": "IsSuspendResumeConnection",
+      "ordinal": 191,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?IsSuspendResumeConnection@@YAHPBGH@Z"
+    }
+  ]
+}

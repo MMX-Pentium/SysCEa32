@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "wince_dll": "gx.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "gx.def",
+      "sha256": "ed0b336d3c8734c069761ac73ebba6c48bd42658b2aca37b6ce71c334643c7ce",
+      "entry_count": 12,
+      "origin": "https://github.com/mingw-w64/mingw-w64 (v5.x mingw-w64-crt/libce/gx.def, ZPL-2.1)"
+    }
+  ],
+  "exports": [
+    {
+      "name": "?GXBeginDraw@@YAPAXXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXCloseDisplay@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXCloseInput@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXEndDraw@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXGetDefaultKeys@@YA?AUGXKeyList@@H@Z",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXGetDisplayProperties@@YA?AUGXDisplayProperties@@XZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXIsDisplayDRAMBuffer@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXOpenDisplay@@YAHPAUHWND__@@K@Z",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXOpenInput@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXResume@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXSetViewport@@YAHKKKK@Z",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "?GXSuspend@@YAHXZ",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    }
+  ]
+}

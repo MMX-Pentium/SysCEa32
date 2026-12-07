@@ -105,7 +105,7 @@ WS2_VENEERS_O      := $(BUILD_DIR)/ws2_a32_veneers.o
 WINSOCK_DEF        := $(BUILD_DIR)/winsock_armnt.def
 WINSOCK_VENEERS_S  := $(BUILD_DIR)/winsock_a32_veneers.S
 WINSOCK_VENEERS_O  := $(BUILD_DIR)/winsock_a32_veneers.o
-WS2_LIBS           := -lkernel32 -lws2_32
+WS2_LIBS           := -lkernel32 -lws2_32 -luser32
 
 TOOLHELP_DIR       := wcecl/TOOLHELP
 TOOLHELP_BUILD     := $(BUILD_DIR)/toolhelp_obj
@@ -123,6 +123,62 @@ SHCORE_VENEERS_S   := $(BUILD_DIR)/wceshc_a32_veneers.S
 SHCORE_VENEERS_O   := $(BUILD_DIR)/wceshc_a32_veneers.o
 SHCORE_LIBS        := -lkernel32 -luser32 -lgdi32 -ladvapi32
 
+IPHLPAPI_DIR       := wcecl/IPHLPAPI
+IPHLPAPI_BUILD     := $(BUILD_DIR)/iphlpapi_obj
+IPHLPAPI_OBJ       := $(IPHLPAPI_BUILD)/iphlpapi_dll.o
+IPHLPAPI_DEF       := $(BUILD_DIR)/wceiphlp_armnt.def
+IPHLPAPI_VENEERS_S := $(BUILD_DIR)/wceiphlp_a32_veneers.S
+IPHLPAPI_VENEERS_O := $(BUILD_DIR)/wceiphlp_a32_veneers.o
+IPHLPAPI_LIBS      := -lkernel32
+
+WININET_DIR        := wcecl/WININET
+WININET_BUILD      := $(BUILD_DIR)/wininet_obj
+WININET_OBJ        := $(WININET_BUILD)/wininet_dll.o
+WININET_DEF        := $(BUILD_DIR)/wceinet_armnt.def
+WININET_VENEERS_S  := $(BUILD_DIR)/wceinet_a32_veneers.S
+WININET_VENEERS_O  := $(BUILD_DIR)/wceinet_a32_veneers.o
+WININET_LIBS       := -lkernel32
+
+CESHELL_DIR        := wcecl/CESHELL
+CESHELL_BUILD      := $(BUILD_DIR)/ceshell_obj
+CESHELL_OBJ        := $(CESHELL_BUILD)/ceshell_dll.o
+CESHELL_DEF        := $(BUILD_DIR)/ceshell_armnt.def
+CESHELL_VENEERS_S  := $(BUILD_DIR)/ceshell_a32_veneers.S
+CESHELL_VENEERS_O  := $(BUILD_DIR)/ceshell_a32_veneers.o
+CESHELL_LIBS       := -lkernel32 -luser32 -lgdi32 -ladvapi32
+
+CELLCORE_DIR       := wcecl/CELLCORE
+CELLCORE_BUILD     := $(BUILD_DIR)/cellcore_obj
+CELLCORE_OBJ       := $(CELLCORE_BUILD)/cellcore_dll.o
+CELLCORE_DEF       := $(BUILD_DIR)/cellcore_armnt.def
+CELLCORE_VENEERS_S := $(BUILD_DIR)/cellcore_a32_veneers.S
+CELLCORE_VENEERS_O := $(BUILD_DIR)/cellcore_a32_veneers.o
+CELLCORE_LIBS      := -lkernel32
+
+SHLWAPI_DIR        := wcecl/SHLWAPI
+SHLWAPI_BUILD      := $(BUILD_DIR)/shlwapi_obj
+SHLWAPI_OBJ        := $(SHLWAPI_BUILD)/shlwapi_dll.o
+SHLWAPI_DEF        := $(BUILD_DIR)/wceshlw_armnt.def
+SHLWAPI_VENEERS_S  := $(BUILD_DIR)/wceshlw_a32_veneers.S
+SHLWAPI_VENEERS_O  := $(BUILD_DIR)/wceshlw_a32_veneers.o
+SHLWAPI_LIBS       := -lkernel32
+
+OLE32_DIR          := wcecl/OLE32
+OLE32_BUILD        := $(BUILD_DIR)/ole32_obj
+OLE32_OBJ          := $(OLE32_BUILD)/ole32_dll.o
+OLE32_DEF          := $(BUILD_DIR)/wce32_armnt.def
+OLE32_VENEERS_S    := $(BUILD_DIR)/wce32_a32_veneers.S
+OLE32_VENEERS_O    := $(BUILD_DIR)/wce32_a32_veneers.o
+OLE32_LIBS         := -lkernel32
+
+OLEAUT32_DIR       := wcecl/OLEAUT32
+OLEAUT32_BUILD     := $(BUILD_DIR)/oleaut32_obj
+OLEAUT32_OBJ       := $(OLEAUT32_BUILD)/oleaut32_dll.o
+OLEAUT32_DEF       := $(BUILD_DIR)/wceoleau_armnt.def
+OLEAUT32_VENEERS_S := $(BUILD_DIR)/wceoleau_a32_veneers.S
+OLEAUT32_VENEERS_O := $(BUILD_DIR)/wceoleau_a32_veneers.o
+OLEAUT32_LIBS      := -lkernel32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
@@ -132,6 +188,13 @@ TARGETS := \
 	$(OUT_DIR)/winsock.dll \
 	$(OUT_DIR)/toolhelp.dll \
 	$(OUT_DIR)/wceshc.dll \
+	$(OUT_DIR)/wceiphlp.dll \
+	$(OUT_DIR)/wceinet.dll \
+	$(OUT_DIR)/ceshell.dll \
+	$(OUT_DIR)/cellcore.dll \
+	$(OUT_DIR)/wceshlw.dll \
+	$(OUT_DIR)/wce32.dll \
+	$(OUT_DIR)/wceoleau.dll \
 	$(OUT_DIR)/pelauncher_stub.exe \
 	$(OUT_DIR)/pelauncher.exe \
 	$(OUT_DIR)/pelauncher_cli.exe
@@ -207,7 +270,7 @@ $(OUT_DIR)/commctrl.dll: $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF)
 	$(CXX) -shared -static $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF) -o $@ $(COMMCTRL_LIBS)
 
 # --- aygshell.dll ---
-$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp
+$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp $(AYGSHELL_DIR)/phase4_deferred_aygshell.inc
 	@mkdir -p $(AYGSHELL_BUILD)
 	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
 
@@ -302,6 +365,125 @@ $(SHCORE_VENEERS_O): $(SHCORE_DEF)
 $(OUT_DIR)/wceshc.dll: $(SHCORE_OBJ) $(SHCORE_VENEERS_O) $(SHCORE_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(SHCORE_OBJ) $(SHCORE_VENEERS_O) $(SHCORE_DEF) -o $@ $(SHCORE_LIBS)
+
+# --- wceiphlp.dll (WinCE iphlpapi.dll shim) ---
+$(IPHLPAPI_OBJ): $(IPHLPAPI_DIR)/iphlpapi_dll.cpp
+	@mkdir -p $(IPHLPAPI_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(IPHLPAPI_DEF): $(IPHLPAPI_DIR)/Exports.def $(IPHLPAPI_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(IPHLPAPI_VENEERS_S) \
+		$(NM) $(CXXFILT) $(IPHLPAPI_DIR)/Exports.def $(IPHLPAPI_DEF) $(IPHLPAPI_OBJ)
+
+$(IPHLPAPI_VENEERS_O): $(IPHLPAPI_DEF)
+	$(CXX) -c $(IPHLPAPI_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceiphlp.dll: $(IPHLPAPI_OBJ) $(IPHLPAPI_VENEERS_O) $(IPHLPAPI_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(IPHLPAPI_OBJ) $(IPHLPAPI_VENEERS_O) $(IPHLPAPI_DEF) -o $@ $(IPHLPAPI_LIBS)
+
+# --- wceinet.dll (WinCE wininet.dll shim) ---
+$(WININET_OBJ): $(WININET_DIR)/wininet_dll.cpp
+	@mkdir -p $(WININET_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(WININET_DEF): $(WININET_DIR)/Exports.def $(WININET_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(WININET_VENEERS_S) \
+		$(NM) $(CXXFILT) $(WININET_DIR)/Exports.def $(WININET_DEF) $(WININET_OBJ)
+
+$(WININET_VENEERS_O): $(WININET_DEF)
+	$(CXX) -c $(WININET_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceinet.dll: $(WININET_OBJ) $(WININET_VENEERS_O) $(WININET_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(WININET_OBJ) $(WININET_VENEERS_O) $(WININET_DEF) -o $@ $(WININET_LIBS)
+
+# --- ceshell.dll ---
+$(CESHELL_OBJ): $(CESHELL_DIR)/ceshell_dll.cpp
+	@mkdir -p $(CESHELL_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(CESHELL_DEF): $(CESHELL_DIR)/Exports.def $(CESHELL_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(CESHELL_VENEERS_S) \
+		$(NM) $(CXXFILT) $(CESHELL_DIR)/Exports.def $(CESHELL_DEF) $(CESHELL_OBJ)
+
+$(CESHELL_VENEERS_O): $(CESHELL_DEF)
+	$(CXX) -c $(CESHELL_VENEERS_S) -o $@
+
+$(OUT_DIR)/ceshell.dll: $(CESHELL_OBJ) $(CESHELL_VENEERS_O) $(CESHELL_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(CESHELL_OBJ) $(CESHELL_VENEERS_O) $(CESHELL_DEF) -o $@ $(CESHELL_LIBS)
+
+# --- cellcore.dll ---
+$(CELLCORE_OBJ): $(CELLCORE_DIR)/cellcore_dll.cpp
+	@mkdir -p $(CELLCORE_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(CELLCORE_DEF): $(CELLCORE_DIR)/Exports.def $(CELLCORE_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(CELLCORE_VENEERS_S) \
+		$(NM) $(CXXFILT) $(CELLCORE_DIR)/Exports.def $(CELLCORE_DEF) $(CELLCORE_OBJ)
+
+$(CELLCORE_VENEERS_O): $(CELLCORE_DEF)
+	$(CXX) -c $(CELLCORE_VENEERS_S) -o $@
+
+$(OUT_DIR)/cellcore.dll: $(CELLCORE_OBJ) $(CELLCORE_VENEERS_O) $(CELLCORE_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(CELLCORE_OBJ) $(CELLCORE_VENEERS_O) $(CELLCORE_DEF) -o $@ $(CELLCORE_LIBS)
+
+# --- wceshlw.dll (WinCE shlwapi.dll shim) ---
+$(SHLWAPI_OBJ): $(SHLWAPI_DIR)/shlwapi_dll.cpp
+	@mkdir -p $(SHLWAPI_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(SHLWAPI_DEF): $(SHLWAPI_DIR)/Exports.def $(SHLWAPI_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(SHLWAPI_VENEERS_S) \
+		$(NM) $(CXXFILT) $(SHLWAPI_DIR)/Exports.def $(SHLWAPI_DEF) $(SHLWAPI_OBJ)
+
+$(SHLWAPI_VENEERS_O): $(SHLWAPI_DEF)
+	$(CXX) -c $(SHLWAPI_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceshlw.dll: $(SHLWAPI_OBJ) $(SHLWAPI_VENEERS_O) $(SHLWAPI_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(SHLWAPI_OBJ) $(SHLWAPI_VENEERS_O) $(SHLWAPI_DEF) -o $@ $(SHLWAPI_LIBS)
+
+# --- wce32.dll (WinCE ole32.dll shim) ---
+$(OLE32_OBJ): $(OLE32_DIR)/ole32_dll.cpp
+	@mkdir -p $(OLE32_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(OLE32_DEF): $(OLE32_DIR)/Exports.def $(OLE32_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(OLE32_VENEERS_S) \
+		$(NM) $(CXXFILT) $(OLE32_DIR)/Exports.def $(OLE32_DEF) $(OLE32_OBJ)
+
+$(OLE32_VENEERS_O): $(OLE32_DEF)
+	$(CXX) -c $(OLE32_VENEERS_S) -o $@
+
+$(OUT_DIR)/wce32.dll: $(OLE32_OBJ) $(OLE32_VENEERS_O) $(OLE32_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(OLE32_OBJ) $(OLE32_VENEERS_O) $(OLE32_DEF) -o $@ $(OLE32_LIBS)
+
+# --- wceoleau.dll (WinCE oleaut32.dll shim) ---
+$(OLEAUT32_OBJ): $(OLEAUT32_DIR)/oleaut32_dll.cpp
+	@mkdir -p $(OLEAUT32_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(OLEAUT32_DEF): $(OLEAUT32_DIR)/Exports.def $(OLEAUT32_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(OLEAUT32_VENEERS_S) \
+		$(NM) $(CXXFILT) $(OLEAUT32_DIR)/Exports.def $(OLEAUT32_DEF) $(OLEAUT32_OBJ)
+
+$(OLEAUT32_VENEERS_O): $(OLEAUT32_DEF)
+	$(CXX) -c $(OLEAUT32_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceoleau.dll: $(OLEAUT32_OBJ) $(OLEAUT32_VENEERS_O) $(OLEAUT32_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(OLEAUT32_OBJ) $(OLEAUT32_VENEERS_O) $(OLEAUT32_DEF) -o $@ $(OLEAUT32_LIBS)
 
 test: tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h
 	@mkdir -p $(BUILD_DIR)

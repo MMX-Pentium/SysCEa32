@@ -204,7 +204,7 @@ static void TestDllTransformSkipsDesktopNonWce()
     }
 }
 
-// Helper: populate .rdata (RVA 0x2000, fileOff 0x400) with 3 import descriptors:
+// Helper: populate .rdata (RVA 0x2000, fileOff 0x400) with 4 import descriptors:
 //   0: "shcore.dll" (name at 0x2100) + UPX-style empty IAT at 0x2200 seeded from ILT at 0x2180 (2 thunks)
 //      plus sentinel 0xDEADBEEF immediately after the 2 IAT slots at 0x2208
 //   1: "COREDLL.dll" (built-in shim, excluded from directImports)
@@ -338,6 +338,146 @@ static void TestExeParseFlattenAndPatch()
     }
 }
 
+static void TestBuiltInShimImportRewrites()
+{
+    const struct { const char* source; const char* expected; bool builtIn; } cases[] = {
+        { "shcore.dll", "wceshc.dll", true },
+        { "shcore", "wceshc", true },
+        { "iphlpapi.dll", "wceiphlp.dll", true },
+        { "iphlpapi", "wceiphlp", true },
+        { "wininet.dll", "wceinet.dll", true },
+        { "wininet", "wceinet", true },
+        { "IpHlPaPi.DlL", "wceiphlp.dll", true },
+        { "IPHLPAPI", "wceiphlp", true },
+        { "WiNiNeT.DlL", "wceinet.dll", true },
+        { "WININET", "wceinet", true },
+        { "wceiphlp.dll", "wceiphlp.dll", true },
+        { "wceiphlp", "wceiphlp", true },
+        { "wceinet.dll", "wceinet.dll", true },
+        { "wceinet", "wceinet", true },
+        { "ceshell.dll", "ceshell.dll", true },
+        { "CESHELL", "CESHELL", true },
+        { "cellcore.dll", "cellcore.dll", true },
+        { "CELLCORE", "CELLCORE", true },
+        { "shlwapi.dll", "wceshlw.dll", true },
+        { "shlwapi", "wceshlw", true },
+        { "ShLwApi.DlL", "wceshlw.dll", true },
+        { "SHLWAPI", "wceshlw", true },
+        { "wceshlw.dll", "wceshlw.dll", true },
+        { "wceshlw", "wceshlw", true },
+        { "ole32.dll", "wce32.dll", true },
+        { "ole32", "wce32", true },
+        { "Ole32.DlL", "wce32.dll", true },
+        { "OLE32", "wce32", true },
+        { "wce32.dll", "wce32.dll", true },
+        { "wce32", "wce32", true },
+        { "oleaut32.dll", "wceoleau.dll", true },
+        { "oleaut32", "wceoleau", true },
+        { "OleAut32.DlL", "wceoleau.dll", true },
+        { "OLEAUT32", "wceoleau", true },
+        { "wceoleau.dll", "wceoleau.dll", true },
+        { "wceoleau", "wceoleau", true },
+        { "iphlpapi.dll.extra", "iphlpapi.dll.extra", false },
+        { "wininet2.dll", "wininet2.dll", false },
+        { "ole32x.dll", "ole32x.dll", false },
+        { "shlwapi2.dll", "shlwapi2.dll", false },
+        { "oleaut32x.dll", "oleaut32x.dll", false }
+    };
+
+    for (const auto& test : cases)
+    {
+        for (bool isDll : { true, false })
+        {
+            SynthPeOptions opt;
+            opt.entryRva = 0x1001u;
+            if (isDll) opt.characteristics |= IMAGE_FILE_DLL;
+            std::vector<BYTE> buf = BuildSyntheticPe32(opt);
+            auto* nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(buf.data() + 0x40);
+            nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT] =
+                { 0x2000u, 2 * sizeof(IMAGE_IMPORT_DESCRIPTOR) };
+            auto* desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(buf.data() + 0x400u);
+            desc->Name = 0x2100u;
+            const size_t length = std::strlen(test.source);
+            std::memcpy(buf.data() + 0x500u, test.source, length + 1);
+            buf[0x4FFu] = buf[0x501u + length] = 0xA5;
+
+            std::vector<std::wstring> imports;
+            LoadedPeImage img;
+            const BYTE* name = nullptr;
+            if (isDll)
+            {
+                WcePeTransformInfo info;
+                const size_t fileSize = buf.size();
+                CHECK(WceTransformWinCeDllPe(buf, info));
+                CHECK(buf.size() == fileSize);
+                imports = info.directImports;
+                name = buf.data() + 0x500u;
+                desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(buf.data() + 0x400u);
+            }
+            else
+            {
+                // Exercise the host-testable EXE loading path used by the launcher.
+                int err = 0;
+                CHECK(ParseAndFlattenPeImage(buf.data(), buf.size(), true, img, PeLogFn(), err));
+                CHECK(err == 0);
+                auto* memNt = reinterpret_cast<IMAGE_NT_HEADERS32*>(img.image.data() + img.e_lfanew);
+                CHECK(PatchWcePe32Image(memNt, img.image.data(), img.sizeOfImage));
+                CHECK(WceCollectImportsFromImage(img.image.data(), img.sizeOfImage,
+                    &memNt->OptionalHeader, imports));
+                name = img.image.data() + 0x2100u;
+                desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(img.image.data() + 0x2000u);
+            }
+            CHECK(desc->Name == 0x2100u);
+            CHECK(std::memcmp(name, test.expected, length + 1) == 0);
+            CHECK(name[-1] == 0xA5);
+            CHECK(name[length + 1] == 0xA5);
+            CHECK(imports.size() == (test.builtIn ? 0u : 1u));
+            if (!test.builtIn && !imports.empty())
+                CHECK(imports[0] == std::wstring(test.source, test.source + length));
+        }
+    }
+}
+
+static void TestBuiltInShimNames()
+{
+    const struct { const wchar_t* name; const wchar_t* canonical; } redirects[] = {
+        { L"shcore", L"wceshc.dll" },
+        { L"wceshc", L"wceshc.dll" },
+        { L"iphlpapi", L"wceiphlp.dll" },
+        { L"wceiphlp", L"wceiphlp.dll" },
+        { L"wininet", L"wceinet.dll" },
+        { L"wceinet", L"wceinet.dll" },
+        { L"shlwapi", L"wceshlw.dll" },
+        { L"wceshlw", L"wceshlw.dll" },
+        { L"ole32", L"wce32.dll" },
+        { L"wce32", L"wce32.dll" },
+        { L"oleaut32", L"wceoleau.dll" },
+        { L"wceoleau", L"wceoleau.dll" }
+    };
+    for (const auto& redirect : redirects)
+        for (const wchar_t* ext : { L"", L".dll", L".DLL" })
+        {
+            std::wstring name = std::wstring(redirect.name) + ext;
+            for (wchar_t& c : name) c = towupper(c);
+            CHECK(WcePeIsBuiltInShim(name));
+            const wchar_t* canonical = WcePeRedirectShimName(name);
+            CHECK(canonical && std::wstring(canonical) == redirect.canonical);
+        }
+    for (const wchar_t* name : { L"ceshell", L"CESHELL.DLL", L"cellcore", L"CELLCORE.DLL" })
+        CHECK(WcePeIsBuiltInShim(name));
+    for (const wchar_t* name : { L"", L"iphlpapi.dll.extra", L"wininet2.dll", L"ceshell.exe",
+        L"ole32x.dll", L"shlwapi2.dll", L"oleaut32x.dll" })
+    {
+        CHECK(!WcePeIsBuiltInShim(name));
+        CHECK(!WcePeRedirectShimName(name));
+    }
+
+    // A matching prefix without a terminator inside the available bytes is unchanged.
+    char bounded[] = "iphlpapi.dllX";
+    CHECK(!WcePeRewriteImportDllName(bounded, 12));
+    CHECK(std::strcmp(bounded, "iphlpapi.dllX") == 0);
+}
+
 static WORD EncodeThumbMovHw1Test(bool movt, WORD imm16)
 {
     return (WORD)((movt ? 0xF2C0u : 0xF240u) | (((imm16 >> 11) & 1u) << 10) | ((imm16 >> 12) & 0xFu));
@@ -422,6 +562,8 @@ int main()
     TestDllTransformSkipsDesktopNonWce();
     TestDllUpxIatAndShcoreRewrite();
     TestExeParseFlattenAndPatch();
+    TestBuiltInShimImportRewrites();
+    TestBuiltInShimNames();
     TestBaseRelocations();
 
     std::printf("test_pe_image: %d checks, %d failures\n", g_checks, g_failures);

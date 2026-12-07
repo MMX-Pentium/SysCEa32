@@ -28,14 +28,21 @@ SHIM_SPECS: tuple[ShimSpec, ...] = (
     ShimSpec("ws2.dll", "ws2.dll", "wcecl/WS2/ws2_Exports.def", "wcecl/WS2"),
     ShimSpec("winsock.dll", "winsock.dll", "wcecl/WS2/winsock_Exports.def", "wcecl/WS2"),
     ShimSpec("toolhelp.dll", "toolhelp.dll", "wcecl/TOOLHELP/Exports.def", "wcecl/TOOLHELP"),
+    ShimSpec("iphlpapi.dll", "wceiphlp.dll", "wcecl/IPHLPAPI/Exports.def", "wcecl/IPHLPAPI"),
+    ShimSpec("wininet.dll", "wceinet.dll", "wcecl/WININET/Exports.def", "wcecl/WININET"),
+    ShimSpec("ceshell.dll", "ceshell.dll", "wcecl/CESHELL/Exports.def", "wcecl/CESHELL"),
+    ShimSpec("cellcore.dll", "cellcore.dll", "wcecl/CELLCORE/Exports.def", "wcecl/CELLCORE"),
+    ShimSpec("shlwapi.dll", "wceshlw.dll", "wcecl/SHLWAPI/Exports.def", "wcecl/SHLWAPI"),
+    ShimSpec("ole32.dll", "wce32.dll", "wcecl/OLE32/Exports.def", "wcecl/OLE32"),
+    ShimSpec("oleaut32.dll", "wceoleau.dll", "wcecl/OLEAUT32/Exports.def", "wcecl/OLEAUT32"),
 )
 
 SHIM_BY_WINCE_DLL: dict[str, ShimSpec] = {spec.wince_dll: spec for spec in SHIM_SPECS}
 SHIM_BY_WINCE_LOWER: dict[str, ShimSpec] = {spec.wince_dll.lower(): spec for spec in SHIM_SPECS}
 for _spec in SHIM_SPECS:
     SHIM_BY_WINCE_LOWER[os.path.splitext(_spec.wince_dll)[0].lower()] = _spec
-SHIM_BY_WINCE_LOWER["wceshc"] = SHIM_BY_WINCE_DLL["shcore.dll"]
-SHIM_BY_WINCE_LOWER["wceshc.dll"] = SHIM_BY_WINCE_DLL["shcore.dll"]
+    SHIM_BY_WINCE_LOWER[_spec.shim_dll.lower()] = _spec
+    SHIM_BY_WINCE_LOWER[os.path.splitext(_spec.shim_dll)[0].lower()] = _spec
 
 VALID_STATUSES = ("IMPLEMENTED", "PARTIAL", "STUB_SUCCESS", "STUB_FAILURE", "MISSING", "UNKNOWN")
 VALID_DISPOSITIONS = ("ACTIVE", "DEFERRED", "OUT_OF_SCOPE", "INTERNAL")
@@ -461,3 +468,170 @@ def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry]
             by_name[name] = entry
 
     return by_name, by_ordinal
+
+
+@dataclass(frozen=True)
+class ReferenceExport:
+    name: str | None
+    raw_name: str | None
+    ordinal: int | None
+    ordinal_kind: str  # "FIXED", "ROM", "NONE"
+    noname: bool
+    sources: tuple[str, ...]
+    alt_ordinals: dict[str, int]
+
+
+@dataclass(frozen=True)
+class ReferenceManifest:
+    wince_dll: str
+    sources: tuple[dict[str, Any], ...]
+    exports: tuple[ReferenceExport, ...]
+    by_ordinal: dict[int, ReferenceExport]
+    by_name: dict[str, ReferenceExport]
+
+
+@dataclass
+class ReferenceAuditResult:
+    wince_dll: str
+    ref_total: int
+    matched: int
+    missing_exports: list[ReferenceExport]
+    missing_ordinals: list[tuple[ReferenceExport, ResolvedApi]]
+    ordinal_mismatches: list[tuple[ReferenceExport, ResolvedApi]]
+    alias_matches: list[tuple[ReferenceExport, ResolvedApi]]
+
+
+def load_reference_manifests(
+    repo_root: str,
+    ref_dir: str | None = None,
+) -> tuple[dict[str, ReferenceManifest], list[str]]:
+    """Load WinCE reference export manifests from compatibility/reference_exports/*.json."""
+    resolved_dir = ref_dir or os.path.join(repo_root, "compatibility", "reference_exports")
+    if not os.path.isdir(resolved_dir):
+        return {}, []
+
+    manifests: dict[str, ReferenceManifest] = {}
+    errors: list[str] = []
+    for spec in SHIM_SPECS:
+        path = os.path.join(resolved_dir, f"{spec.wince_dll}.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"failed loading reference manifest {path}: {exc}")
+            continue
+
+        if not isinstance(doc, dict) or doc.get("schema_version") != 1:
+            errors.append(f"{path}: invalid or unsupported schema_version")
+            continue
+        if doc.get("wince_dll") != spec.wince_dll:
+            errors.append(f"{path}: wince_dll={doc.get('wince_dll')!r}, expected {spec.wince_dll!r}")
+            continue
+
+        raw_exports = doc.get("exports")
+        if not isinstance(raw_exports, list):
+            errors.append(f"{path}: 'exports' must be a list")
+            continue
+
+        exports: list[ReferenceExport] = []
+        by_ord: dict[int, ReferenceExport] = {}
+        by_name: dict[str, ReferenceExport] = {}
+        for item in raw_exports:
+            if not isinstance(item, dict):
+                errors.append(f"{path}: export item must be an object")
+                continue
+            name = item.get("name")
+            raw_name = item.get("raw_name") or name
+            ordinal = item.get("ordinal")
+            ord_kind = item.get("ordinal_kind", "NONE")
+            noname = bool(item.get("noname", False))
+            sources = tuple(item.get("sources") or ())
+            alt_ords = dict(item.get("alt_ordinals") or {})
+            rexp = ReferenceExport(
+                name=name,
+                raw_name=raw_name,
+                ordinal=ordinal,
+                ordinal_kind=ord_kind,
+                noname=noname,
+                sources=sources,
+                alt_ordinals=alt_ords,
+            )
+            exports.append(rexp)
+            if ordinal is not None:
+                if ordinal in by_ord:
+                    errors.append(f"{path}: duplicate reference ordinal @{ordinal}")
+                by_ord[ordinal] = rexp
+            if name:
+                by_name[name] = rexp
+            if raw_name and raw_name != name:
+                by_name[raw_name] = rexp
+
+        manifests[spec.wince_dll] = ReferenceManifest(
+            wince_dll=spec.wince_dll,
+            sources=tuple(doc.get("sources") or ()),
+            exports=tuple(exports),
+            by_ordinal=by_ord,
+            by_name=by_name,
+        )
+
+    return manifests, errors
+
+
+def audit_catalog_against_reference(
+    entries: list[ResolvedApi],
+    manifest: ReferenceManifest,
+) -> ReferenceAuditResult:
+    """Compare one shim's WCECL catalog against its WinCE reference export manifest."""
+    by_name: dict[str, ResolvedApi] = {}
+    by_ord: dict[int, ResolvedApi] = {}
+    for entry in entries:
+        if entry.disposition == "INTERNAL" or entry.status == "MISSING":
+            continue
+        if entry.name:
+            by_name[entry.name] = entry
+        if entry.ordinal_mode == "FIXED" and entry.ordinal is not None:
+            by_ord[entry.ordinal] = entry
+
+    matched = 0
+    missing_exports: list[ReferenceExport] = []
+    missing_ordinals: list[tuple[ReferenceExport, ResolvedApi]] = []
+    ordinal_mismatches: list[tuple[ReferenceExport, ResolvedApi]] = []
+    alias_matches: list[tuple[ReferenceExport, ResolvedApi]] = []
+
+    for rexp in manifest.exports:
+        found = None
+        if rexp.name and rexp.name in by_name:
+            found = by_name[rexp.name]
+        elif rexp.raw_name and rexp.raw_name in by_name:
+            found = by_name[rexp.raw_name]
+
+        if found is not None:
+            if rexp.ordinal is not None:
+                if found.ordinal_mode != "FIXED" or found.ordinal is None:
+                    missing_ordinals.append((rexp, found))
+                elif found.ordinal == rexp.ordinal or found.ordinal in rexp.alt_ordinals.values():
+                    matched += 1
+                else:
+                    ordinal_mismatches.append((rexp, found))
+            else:
+                matched += 1
+            continue
+
+        if rexp.ordinal is not None and rexp.ordinal in by_ord:
+            matched += 1
+            alias_matches.append((rexp, by_ord[rexp.ordinal]))
+            continue
+
+        missing_exports.append(rexp)
+
+    return ReferenceAuditResult(
+        wince_dll=manifest.wince_dll,
+        ref_total=len(manifest.exports),
+        matched=matched,
+        missing_exports=missing_exports,
+        missing_ordinals=missing_ordinals,
+        ordinal_mismatches=ordinal_mismatches,
+        alias_matches=alias_matches,
+    )

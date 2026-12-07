@@ -1,0 +1,1128 @@
+{
+  "schema_version": 1,
+  "wince_dll": "commctrl.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "commctrl.def",
+      "sha256": "897d8a30a7fbd74d189eb50cd63a839adb534289376b72aee1de9d2d90bfa22b",
+      "entry_count": 86,
+      "origin": "https://github.com/mingw-w64/mingw-w64 (v5.x mingw-w64-crt/libce/commctrl.def, ZPL-2.1)"
+    },
+    {
+      "id": "wince6-arm-rom",
+      "kind": "pe",
+      "filename": "commctrl.dll",
+      "sha256": "8c2bd14d248e1f0d469513411b61d1f6524c56fe2aa2d8a3afd088a05a68a00c",
+      "entry_count": 77,
+      "origin": "Windows CE 6.0 ARM ROM EAT metadata (commctrl.dll)"
+    },
+    {
+      "id": "cegcc-ce",
+      "kind": "ar",
+      "filename": "libcommctrl.a",
+      "sha256": "5f67dfeeeeb4731b946b206d2f5339ea33cd61d43e079a809a71d1407a7b4ed6",
+      "entry_count": 83,
+      "origin": "arm-mingw32ce libcommctrl.a"
+    }
+  ],
+  "exports": [
+    {
+      "name": "InitCommonControls",
+      "ordinal": 1,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "InitCommonControlsEx",
+      "ordinal": 2,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_Create",
+      "ordinal": 3,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_Show",
+      "ordinal": 4,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_AddBitmap",
+      "ordinal": 5,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_InsertComboBox",
+      "ordinal": 6,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_InsertControl",
+      "ordinal": 7,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_InsertMenubar",
+      "ordinal": 8,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_GetMenu",
+      "ordinal": 9,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_AddAdornments",
+      "ordinal": 10,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_GetItemWindow",
+      "ordinal": 11,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_Height",
+      "ordinal": 12,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "IsCommandBarMessage",
+      "ordinal": 13,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreateUpDownControl",
+      "ordinal": 14,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreateToolbar",
+      "ordinal": 15,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?CreateToolbar@@YAPAUHWND__@@PAU1@KIHPAUHINSTANCE__@@IPBU_TBBUTTON@@H@Z"
+    },
+    {
+      "name": "CreateToolbarEx",
+      "ordinal": 16,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreateStatusWindowW",
+      "ordinal": 17,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "PropertySheetW",
+      "ordinal": 18,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreatePropertySheetPageW",
+      "ordinal": 19,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DestroyPropertySheetPage",
+      "ordinal": 20,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DrawStatusTextW",
+      "ordinal": 21,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DrawStatusTextW@@YAXPAUHDC__@@PBUtagRECT@@PBGI@Z"
+    },
+    {
+      "name": "InvertRect",
+      "ordinal": 22,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DSA_Create",
+      "ordinal": 23,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_Create@@YAPAU_DSA@@HH@Z"
+    },
+    {
+      "name": "DSA_Destroy",
+      "ordinal": 24,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_Destroy@@YAHPAU_DSA@@@Z"
+    },
+    {
+      "name": "DSA_GetItem",
+      "ordinal": 25,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_GetItem@@YAHPAU_DSA@@HPAX@Z"
+    },
+    {
+      "name": "DSA_GetItemPtr",
+      "ordinal": 26,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_GetItemPtr@@YAPAXPAU_DSA@@H@Z"
+    },
+    {
+      "name": "DSA_InsertItem",
+      "ordinal": 27,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_InsertItem@@YAHPAU_DSA@@HPAX@Z"
+    },
+    {
+      "name": "DSA_SetItem",
+      "ordinal": 28,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_SetItem@@YAHPAU_DSA@@HPAX@Z"
+    },
+    {
+      "name": "DSA_DeleteItem",
+      "ordinal": 29,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_DeleteItem@@YAHPAU_DSA@@H@Z"
+    },
+    {
+      "name": "DSA_DeleteAllItems",
+      "ordinal": 30,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_DeleteAllItems@@YAHPAU_DSA@@@Z"
+    },
+    {
+      "name": "DPA_Destroy",
+      "ordinal": 31,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_Destroy@@YAHPAU_DPA@@@Z"
+    },
+    {
+      "name": "DPA_GetPtr",
+      "ordinal": 32,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_GetPtr@@YAPAXPAU_DPA@@H@Z"
+    },
+    {
+      "name": "Str_SetPtrW",
+      "ordinal": 33,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Header_Init",
+      "ordinal": 34,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ],
+      "raw_name": "?Header_Init@@YAHPAUHINSTANCE__@@@Z"
+    },
+    {
+      "name": "CenterWindow",
+      "ordinal": 35,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBands_Create",
+      "ordinal": 36,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBands_AddBands",
+      "ordinal": 37,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBands_GetCommandBar",
+      "ordinal": 38,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBands_AddAdornments",
+      "ordinal": 39,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBands_Show",
+      "ordinal": 40,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBands_GetRestoreInformation",
+      "ordinal": 41,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_InsertMenubarEx",
+      "ordinal": 42,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_DrawMenuBar",
+      "ordinal": 43,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CommandBar_AlignAdornments",
+      "ordinal": 44,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "DSA_Search",
+      "ordinal": 45,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_Search@@YAHPAU_DSA@@PAXHP6AH11J@ZJI@Z"
+    },
+    {
+      "name": "DSA_Clone",
+      "ordinal": 46,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_Clone@@YAPAU_DSA@@PAU1@0@Z"
+    },
+    {
+      "name": "DSA_DestroyCallback",
+      "ordinal": 47,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_DestroyCallback@@YAXPAU_DSA@@P6AHPAX1@Z1@Z"
+    },
+    {
+      "name": "DSA_EnumCallback",
+      "ordinal": 48,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_EnumCallback@@YAXPAU_DSA@@P6AHPAX1@Z1@Z"
+    },
+    {
+      "name": "ListView_Init",
+      "ordinal": 49,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ],
+      "raw_name": "?ListView_Init@@YAHPAUHINSTANCE__@@@Z"
+    },
+    {
+      "name": "DPA_Create",
+      "ordinal": 50,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_Create@@YAPAU_DPA@@H@Z"
+    },
+    {
+      "name": "DPA_InsertPtr",
+      "ordinal": 51,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_InsertPtr@@YAHPAU_DPA@@HPAX@Z"
+    },
+    {
+      "name": "DPA_Sort",
+      "ordinal": 52,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_Sort@@YAHPAU_DPA@@P6AHPAX1J@ZJ@Z"
+    },
+    {
+      "name": "DPA_SetPtr",
+      "ordinal": 53,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_SetPtr@@YAHPAU_DPA@@HPAX@Z"
+    },
+    {
+      "name": "DPA_Grow",
+      "ordinal": 54,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_Grow@@YAHPAU_DPA@@H@Z"
+    },
+    {
+      "name": "IsCapEditAvailable",
+      "ordinal": 55,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DPA_DestroyCallback",
+      "ordinal": 56,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_DestroyCallback@@YAXPAU_DPA@@P6AHPAX1@Z1@Z"
+    },
+    {
+      "name": "DSA_Sort",
+      "ordinal": 57,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_Sort@@YAHPAU_DSA@@P6AHPAX1J@ZJ@Z"
+    },
+    {
+      "name": "DSA_SetRange",
+      "ordinal": 58,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DSA_SetRange@@YAHPAU_DSA@@HHPAX@Z"
+    },
+    {
+      "name": "DPA_Search",
+      "ordinal": 59,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_Search@@YAHPAU_DPA@@PAXHP6AH11J@ZJI@Z"
+    },
+    {
+      "name": "DPA_DeletePtr",
+      "ordinal": 60,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_DeletePtr@@YAPAXPAU_DPA@@H@Z"
+    },
+    {
+      "name": "DPA_DeleteAllPtrs",
+      "ordinal": 61,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_DeleteAllPtrs@@YAHPAU_DPA@@@Z"
+    },
+    {
+      "name": "DPA_GetPtrIndex",
+      "ordinal": 62,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ],
+      "raw_name": "?DPA_GetPtrIndex@@YAHPAU_DPA@@PAX@Z"
+    },
+    {
+      "name": "TV_Init",
+      "ordinal": 63,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ],
+      "raw_name": "?TV_Init@@YAHPAUHINSTANCE__@@@Z"
+    },
+    {
+      "name": "InitCapEdit",
+      "ordinal": 64,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitDateClasses",
+      "ordinal": 65,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitProgressClass",
+      "ordinal": 66,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitReBarClass",
+      "ordinal": 67,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitSBEdit",
+      "ordinal": 68,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitStatusClass",
+      "ordinal": 69,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitTTButton",
+      "ordinal": 70,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitTTStatic",
+      "ordinal": 71,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitToolTipsClass",
+      "ordinal": 72,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitToolbarClass",
+      "ordinal": 73,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitTrackBar",
+      "ordinal": 74,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "InitUpDownClass",
+      "ordinal": 75,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "ListView_SetItemSpacing",
+      "ordinal": 76,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHGetSysColor",
+      "ordinal": 77,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHGetSystemMetrics",
+      "ordinal": 78,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHDrawGradient",
+      "ordinal": 79,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHCreateDefaultGradient",
+      "ordinal": 80,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHDrawText",
+      "ordinal": 81,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHSetSysColors",
+      "ordinal": 82,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "SHSetSystemMetrics",
+      "ordinal": 83,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "AddMRUData",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "AddMRUStringA",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "AddMRUStringW",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreateMRUListA",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreateMRUListW",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DelMRUString",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DoReaderMode",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "EnumMRUListA",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "EnumMRUListW",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "FindMRUData",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "FindMRUStringA",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "FindMRUStringW",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "FreeMRUList",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "InitBoxSelectClass",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "InitLabelEditClass",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "PopulateComboWithMRU",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "PopulateMenuWithMRU",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "StrToIntW",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Tab_Init",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "wince6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "wince6-arm-rom": 77
+      }
+    }
+  ]
+}

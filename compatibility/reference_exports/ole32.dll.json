@@ -1,0 +1,479 @@
+{
+  "schema_version": 1,
+  "wince_dll": "ole32.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "ole32.def",
+      "sha256": "bef80a4d59501fd320ff7b07e1f1eeb32a7520d558fd9f149be510bffc1edfc2",
+      "entry_count": 41
+    },
+    {
+      "id": "ce6-arm-rom",
+      "kind": "pe",
+      "filename": "ole32.dll",
+      "sha256": "d038d4a776d170503494ba8fbe2f57eb79ef18c8533a930f56d9e724aad6b4d4",
+      "entry_count": 40
+    },
+    {
+      "id": "cegcc",
+      "kind": "ar",
+      "filename": "libole32.a",
+      "sha256": "67b9989c35769f9380f6d7dfeb3a92af7dbb7e33f3b8a52fdfd22f29ad8dcbdd",
+      "entry_count": 41
+    }
+  ],
+  "exports": [
+    {
+      "name": "CLSIDFromProgID",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CLSIDFromString",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoCreateInstance",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoFreeLibrary",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoFreeUnusedLibraries",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoFreeUnusedLibrariesEx",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoGetClassObject",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoInitializeEx",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoLoadLibrary",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoSetState",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoTaskMemAlloc",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoTaskMemFree",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoTaskMemRealloc",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoTaskMemSize",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoUninitialize",
+      "ordinal": 15,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateBindCtx",
+      "ordinal": 16,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateOleAdviseHolder",
+      "ordinal": 17,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateStreamOnHGlobal",
+      "ordinal": 18,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetClassFile",
+      "ordinal": 19,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetHGlobalFromStream",
+      "ordinal": 20,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleCreate",
+      "ordinal": 21,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleDraw",
+      "ordinal": 22,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleIsRunning",
+      "ordinal": 23,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleRun",
+      "ordinal": 24,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleSave",
+      "ordinal": 25,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleSetContainedObject",
+      "ordinal": 26,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OleSetMenuDescriptor",
+      "ordinal": 27,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ProgIDFromCLSID",
+      "ordinal": 28,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ReadClassStg",
+      "ordinal": 29,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ReadClassStm",
+      "ordinal": 30,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ReleaseStgMedium",
+      "ordinal": 31,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StgCreateDocfile",
+      "ordinal": 32,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StgCreateDocfileOnILockBytes",
+      "ordinal": 33,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StgOpenStorage",
+      "ordinal": 34,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StgOpenStorageOnILockBytes",
+      "ordinal": 35,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StringFromCLSID",
+      "ordinal": 36,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StringFromGUID2",
+      "ordinal": 37,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "StringFromIID",
+      "ordinal": 38,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "WriteClassStg",
+      "ordinal": 39,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "WriteClassStm",
+      "ordinal": 40,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CoCreateGuid",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    }
+  ]
+}

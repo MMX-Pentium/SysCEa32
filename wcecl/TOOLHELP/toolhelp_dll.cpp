@@ -64,6 +64,14 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
     return TRUE;
 }
 
+extern "C" BOOL WINAPI DllMain_WCE(HMODULE hModule, DWORD reason, LPVOID reserved)
+{
+    (void)hModule;
+    (void)reason;
+    (void)reserved;
+    return TRUE;
+}
+
 // The guest process is really the PELauncher stub host process, so host
 // Toolhelp reports the stub's exe name for it. PELauncher propagates the
 // real target via the WCECL_TARGET_EXE environment variable (the same

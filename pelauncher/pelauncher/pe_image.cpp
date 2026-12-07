@@ -597,32 +597,7 @@ BOOL PatchWcePe32Image(IMAGE_NT_HEADERS32* nt,
         boundDir->Size = 0;
     }
 
-    // Rewrite WinCE shcore[.dll] import descriptors in-place to wceshc[.dll]
-    // so Desktop SysArm32\SHCore.dll never collides with WinCE shcore.dll ordinals.
-    auto rewriteShcoreNameInPlace = [&](BYTE* basePtr, SIZE_T maxSize, DWORD nameRva) -> int
-    {
-        if (!nameRva || nameRva >= maxSize)
-            return 0;
-        char* p = reinterpret_cast<char*>(basePtr + nameRva);
-        SIZE_T avail = maxSize - nameRva;
-        SIZE_T len = 0;
-        while (len < avail && p[len] != '\0' && len < 32)
-            ++len;
-        if (len >= avail)
-            return 0;
-        if (len == 10 && _strnicmp(p, "shcore.dll", 10) == 0)
-        {
-            memcpy(p, "wceshc.dll", 10);
-            return 1;
-        }
-        if (len == 6 && _strnicmp(p, "shcore", 6) == 0)
-        {
-            memcpy(p, "wceshc", 6);
-            return 2;
-        }
-        return 0;
-    };
-
+    // Redirect colliding WinCE imports to equal-length WCECL shim names.
     const IMAGE_DATA_DIRECTORY& impDir = oh->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     if (impDir.VirtualAddress && impDir.Size)
     {
@@ -634,11 +609,13 @@ BOOL PatchWcePe32Image(IMAGE_NT_HEADERS32* nt,
             if (!desc->OriginalFirstThunk && !desc->TimeDateStamp &&
                 !desc->ForwarderChain && !desc->Name && !desc->FirstThunk)
                 break;
-            int rw = rewriteShcoreNameInPlace(localImage, localImageSize, desc->Name);
-            if (rw == 1)
-                PeLogf(log, L"WinCE PE patch: import shcore.dll -> wceshc.dll");
-            else if (rw == 2)
-                PeLogf(log, L"WinCE PE patch: import shcore -> wceshc");
+            if (desc->Name && desc->Name < localImageSize)
+            {
+                char* name = reinterpret_cast<char*>(localImage + desc->Name);
+                if (const char* original = WcePeRewriteImportDllName(name, localImageSize - desc->Name))
+                    PeLogf(log, L"WinCE PE patch: import %.*hs -> %hs",
+                        static_cast<int>(strlen(name)), original, name);
+            }
             if (desc->OriginalFirstThunk != 0)
             {
                 desc->TimeDateStamp = 0;

@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "wince_dll": "shcore.dll",
+  "sources": [
+    {
+      "id": "wince6-arm-rom",
+      "kind": "pe",
+      "filename": "shcore.dll",
+      "sha256": "21ed65334c7fb5c62351a184e6870187209f144c6dc270a6a27d05a5bffaab43",
+      "entry_count": 31,
+      "origin": "Windows CE 6.0 ARM ROM EAT metadata (shcore.dll)"
+    }
+  ],
+  "exports": [
+    {
+      "name": "PathCompactPathW",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathCompactSlashes",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFileExistsW",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFindExtensionW",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFindFileNameW",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFindRootDevice",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathGetArgsW",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathGetAssociation",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsDatabase",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsDirectoryW",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsExe",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsExtension",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsGUID",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsLink",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsRemovableDevice",
+      "ordinal": 15,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsSameDevice",
+      "ordinal": 16,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsURLW",
+      "ordinal": 17,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsValidFileName",
+      "ordinal": 18,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsValidPath",
+      "ordinal": 19,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathMakePrettyW",
+      "ordinal": 20,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathMakeUniqueName",
+      "ordinal": 21,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathMakeUniqueNameEx",
+      "ordinal": 22,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathMatchSpecW",
+      "ordinal": 23,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveArgsW",
+      "ordinal": 24,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveBlanksW",
+      "ordinal": 25,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveExtensionW",
+      "ordinal": 26,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveFileSpecW",
+      "ordinal": 27,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveQuotes",
+      "ordinal": 28,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveQuotesAndArgs",
+      "ordinal": 29,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveTrailingSlashes",
+      "ordinal": 30,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathStripPathW",
+      "ordinal": 31,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom"
+      ]
+    }
+  ]
+}

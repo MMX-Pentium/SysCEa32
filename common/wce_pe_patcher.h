@@ -42,14 +42,63 @@ struct WcePeTransformInfo
     std::vector<std::wstring> directImports;
 };
 
+struct WcePeShimRedirect
+{
+    const char* importName;
+    const char* shimName;
+    const wchar_t* wideImportName;
+    const wchar_t* wideShimName;
+};
+
+static constexpr WcePeShimRedirect WCE_PE_SHIM_REDIRECTS[] = {
+    { "shcore.dll", "wceshc.dll", L"shcore.dll", L"wceshc.dll" },
+    { "iphlpapi.dll", "wceiphlp.dll", L"iphlpapi.dll", L"wceiphlp.dll" },
+    { "wininet.dll", "wceinet.dll", L"wininet.dll", L"wceinet.dll" },
+    { "shlwapi.dll", "wceshlw.dll", L"shlwapi.dll", L"wceshlw.dll" },
+    { "ole32.dll", "wce32.dll", L"ole32.dll", L"wce32.dll" },
+    { "oleaut32.dll", "wceoleau.dll", L"oleaut32.dll", L"wceoleau.dll" }
+};
+
+// Equal-length replacements preserve import RVAs, the terminator and adjacent data.
+// Return the matched source name for logging (truncate it for extensionless imports).
+inline const char* WcePeRewriteImportDllName(char* name, size_t available)
+{
+    for (const auto& redirect : WCE_PE_SHIM_REDIRECTS)
+    {
+        const size_t fullLength = strlen(redirect.importName);
+        for (size_t length : { fullLength, fullLength - 4 })
+            if (length < available && name[length] == '\0' &&
+                _strnicmp(name, redirect.importName, length) == 0)
+            {
+                memcpy(name, redirect.shimName, length);
+                return redirect.importName;
+            }
+    }
+    return nullptr;
+}
+
+// Accept original and shim basenames, with or without .dll, in any case.
+inline const wchar_t* WcePeRedirectShimName(std::wstring name)
+{
+    if (name.find(L'.') == std::wstring::npos) name += L".dll";
+    for (const auto& redirect : WCE_PE_SHIM_REDIRECTS)
+    {
+        if (_wcsicmp(name.c_str(), redirect.wideImportName) == 0 ||
+            _wcsicmp(name.c_str(), redirect.wideShimName) == 0)
+            return redirect.wideShimName;
+    }
+    return nullptr;
+}
+
 inline bool WcePeIsBuiltInShim(std::wstring name)
 {
+    if (WcePeRedirectShimName(name)) return true;
     for (wchar_t& c : name) c = towlower(c);
     if (name.size() >= 4 && name.substr(name.size() - 4) == L".dll")
         name.resize(name.size() - 4);
     return name == L"coredll" || name == L"commctrl" || name == L"aygshell" ||
         name == L"gx" || name == L"ws2" || name == L"winsock" ||
-        name == L"toolhelp" || name == L"wceshc" || name == L"shcore";
+        name == L"toolhelp" || name == L"ceshell" || name == L"cellcore";
 }
 
 inline bool WcePeRvaToOffset(const IMAGE_SECTION_HEADER* secs, WORD count,
@@ -144,17 +193,9 @@ inline bool WceTransformWinCeDllPe(std::vector<BYTE>& buf, WcePeTransformInfo& o
                 while (nameOff + len < buf.size() && len < 255 && buf[nameOff + len]) ++len;
                 if (len && nameOff + len < buf.size() && !buf[nameOff + len])
                 {
-                    std::string name(reinterpret_cast<char*>(buf.data() + nameOff), len);
-                    if (_stricmp(name.c_str(), "shcore.dll") == 0)
-                    {
-                        memcpy(buf.data() + nameOff, "wceshc.dll", 10);
-                        name = "wceshc.dll";
-                    }
-                    else if (_stricmp(name.c_str(), "shcore") == 0)
-                    {
-                        memcpy(buf.data() + nameOff, "wceshc", 6);
-                        name = "wceshc";
-                    }
+                    char* importName = reinterpret_cast<char*>(buf.data() + nameOff);
+                    WcePeRewriteImportDllName(importName, len + 1);
+                    std::string name(importName, len);
                     std::wstring wide;
                     for (unsigned char c : name) wide.push_back(c);
                     if (!WcePeIsBuiltInShim(wide))

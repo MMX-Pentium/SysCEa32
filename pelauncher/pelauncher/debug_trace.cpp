@@ -373,8 +373,8 @@ static void DiagnoseMissingImports(
             for (char c : dllA)
                 dllW.push_back(static_cast<WCHAR>(static_cast<unsigned char>(c)));
             std::wstring dllKey = WceCacheToLowerW(dllW);
-            if (dllKey == L"shcore" || dllKey == L"shcore.dll")
-                dllKey = L"wceshc.dll";
+            if (const wchar_t* shimName = WcePeRedirectShimName(dllKey))
+                dllKey = shimName;
             else if (dllKey.find(L'.') == std::wstring::npos &&
                      exportsByDll.find(dllKey) == exportsByDll.end())
                 dllKey += L".dll";

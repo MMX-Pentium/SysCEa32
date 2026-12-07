@@ -1,0 +1,1563 @@
+{
+  "schema_version": 1,
+  "wince_dll": "shlwapi.dll",
+  "sources": [
+    {
+      "id": "ce6-arm-rom",
+      "kind": "pe",
+      "filename": "shlwapi.dll",
+      "sha256": "216db7b524d032d5e333e2ac7bfe2b8165bf6e48d9cca3bfc6eaacf4ce37a7f2",
+      "entry_count": 172
+    }
+  ],
+  "exports": [
+    {
+      "name": "ParseURLA",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "ParseURLW",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathAddBackslashW",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathCanonicalizeW",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathCombineW",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathCommonPrefixW",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathCreateFromUrlA",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathCreateFromUrlW",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFileExistsA",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFileExistsW",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFindExtensionA",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFindExtensionW",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegisterDefaultAcceptHeaders",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathFindFileNameW",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "GetAcceptLanguagesW",
+      "ordinal": 15,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathGetArgsW",
+      "ordinal": 16,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsUNCServerA",
+      "ordinal": 17,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsUNCW",
+      "ordinal": 18,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathIsURLW",
+      "ordinal": 19,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathQuoteSpacesW",
+      "ordinal": 20,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveArgsW",
+      "ordinal": 21,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveBackslashA",
+      "ordinal": 22,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveBackslashW",
+      "ordinal": 23,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHStringFromGUIDW",
+      "ordinal": 24,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveExtensionW",
+      "ordinal": 25,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveFileSpecA",
+      "ordinal": 26,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRemoveFileSpecW",
+      "ordinal": 27,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathRenameExtensionW",
+      "ordinal": 28,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IsCharSpaceW",
+      "ordinal": 29,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IsCharBlankW",
+      "ordinal": 30,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathUndecorateW",
+      "ordinal": 31,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IsCharCntrlW",
+      "ordinal": 32,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IsCharDigitW",
+      "ordinal": 33,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IsCharXDigitW",
+      "ordinal": 34,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PathUnquoteSpacesW",
+      "ordinal": 35,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegCreateKeyExA",
+      "ordinal": 36,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegDeleteKeyA",
+      "ordinal": 37,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegDeleteValueA",
+      "ordinal": 38,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegEnumKeyA",
+      "ordinal": 39,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegEnumKeyExA",
+      "ordinal": 40,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegEnumKeyW",
+      "ordinal": 41,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegEnumValueA",
+      "ordinal": 42,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegOpenKeyExA",
+      "ordinal": 43,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegQueryValueA",
+      "ordinal": 44,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegQueryValueExA",
+      "ordinal": 45,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegSetValueExA",
+      "ordinal": 46,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHDeleteValueW",
+      "ordinal": 47,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHGetInverseCMAP",
+      "ordinal": 48,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHGetValueA",
+      "ordinal": 49,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHGetValueW",
+      "ordinal": 50,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHQueryValueExA",
+      "ordinal": 51,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHQueryValueExW",
+      "ordinal": 52,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHRegGetUSValueW",
+      "ordinal": 53,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHRegOpenUSKeyW",
+      "ordinal": 54,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSetValueA",
+      "ordinal": 55,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSetValueW",
+      "ordinal": 56,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSkipJunction",
+      "ordinal": 57,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHStrDupW",
+      "ordinal": 58,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCatBuffA",
+      "ordinal": 59,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCatBuffW",
+      "ordinal": 60,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCatW",
+      "ordinal": 61,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrChrA",
+      "ordinal": 62,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrChrIW",
+      "ordinal": 63,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrChrW",
+      "ordinal": 64,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpIW",
+      "ordinal": 65,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNA",
+      "ordinal": 66,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNIA",
+      "ordinal": 67,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNIW",
+      "ordinal": 68,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNW",
+      "ordinal": 69,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpW",
+      "ordinal": 70,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCpyNW",
+      "ordinal": 71,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCpyW",
+      "ordinal": 72,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrDupA",
+      "ordinal": 73,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrDupW",
+      "ordinal": 74,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrFormatByteSizeW",
+      "ordinal": 75,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrFromTimeIntervalW",
+      "ordinal": 76,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrNCatA",
+      "ordinal": 77,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrPBrkW",
+      "ordinal": 78,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrRChrA",
+      "ordinal": 79,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrRChrW",
+      "ordinal": 80,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrRetToBufW",
+      "ordinal": 81,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrStrA",
+      "ordinal": 82,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrStrIA",
+      "ordinal": 83,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrStrIW",
+      "ordinal": 84,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrStrW",
+      "ordinal": 85,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrToIntA",
+      "ordinal": 86,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrToIntW",
+      "ordinal": 87,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrTrimW",
+      "ordinal": 88,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "TermPalette",
+      "ordinal": 89,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlApplySchemeW",
+      "ordinal": 90,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCanonicalizeA",
+      "ordinal": 91,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCanonicalizeW",
+      "ordinal": 92,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCombineA",
+      "ordinal": 93,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCombineW",
+      "ordinal": 94,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCompareW",
+      "ordinal": 95,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCreateFromPathW",
+      "ordinal": 96,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlEscapeW",
+      "ordinal": 97,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlGetLocationA",
+      "ordinal": 98,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlGetLocationW",
+      "ordinal": 99,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlGetPartW",
+      "ordinal": 100,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlIsNoHistoryW",
+      "ordinal": 101,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlIsOpaqueW",
+      "ordinal": 102,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlIsW",
+      "ordinal": 103,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlUnescapeA",
+      "ordinal": 104,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlUnescapeW",
+      "ordinal": 105,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "wnsprintfA",
+      "ordinal": 106,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "wnsprintfW",
+      "ordinal": 107,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "wvnsprintfA",
+      "ordinal": 108,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNCA",
+      "ordinal": 151,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNICA",
+      "ordinal": 153,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpNICW",
+      "ordinal": 154,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpCA",
+      "ordinal": 155,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpCW",
+      "ordinal": 156,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "StrCmpICW",
+      "ordinal": 158,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_QueryStatus",
+      "ordinal": 163,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_Exec",
+      "ordinal": 164,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSetParentHwnd",
+      "ordinal": 167,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "ConnectToConnectionPoint",
+      "ordinal": 168,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_AtomicRelease",
+      "ordinal": 169,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHIsSameObject",
+      "ordinal": 171,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_GetWindow",
+      "ordinal": 172,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_SetOwner",
+      "ordinal": 173,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_SetSite",
+      "ordinal": 174,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_GetClassID",
+      "ordinal": 175,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_QueryService",
+      "ordinal": 176,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHPropagateMessage",
+      "ordinal": 178,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IStream_Read",
+      "ordinal": 184,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSimulateDrop",
+      "ordinal": 186,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_TranslateAcceleratorOCS",
+      "ordinal": 188,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_OnFocusOCS",
+      "ordinal": 189,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSearchMapInt",
+      "ordinal": 198,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_Set",
+      "ordinal": 199,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHIsChildOrSelf",
+      "ordinal": 204,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IStream_Write",
+      "ordinal": 212,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHAnsiToUnicode",
+      "ordinal": 215,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHAnsiToUnicodeCP",
+      "ordinal": 216,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHUnicodeToAnsi",
+      "ordinal": 217,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHUnicodeToAnsiCP",
+      "ordinal": 218,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "QISearch",
+      "ordinal": 219,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHSetDefaultDialogFont",
+      "ordinal": 220,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHRemoveDefaultDialogFont",
+      "ordinal": 221,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "ZoneCheckUrlExW",
+      "ordinal": 231,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "ZoneCheckHost",
+      "ordinal": 234,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHRegisterClassW",
+      "ordinal": 237,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHUnregisterClassesW",
+      "ordinal": 239,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHDefWindowProc",
+      "ordinal": 240,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHRestrictionLookup",
+      "ordinal": 266,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "GUIDFromStringA",
+      "ordinal": 269,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "GUIDFromStringW",
+      "ordinal": 270,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "WhichPlatform",
+      "ordinal": 276,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHPackDispParamsV",
+      "ordinal": 281,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHPackDispParams",
+      "ordinal": 282,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IConnectionPoint_InvokeWithCancel",
+      "ordinal": 283,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IConnectionPoint_SimpleInvoke",
+      "ordinal": 284,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_CPContainerInvokeParam",
+      "ordinal": 286,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_CPContainerOnChanged",
+      "ordinal": 287,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "MIME_GetExtensionW",
+      "ordinal": 331,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHGetPathFromIDListWrapW",
+      "ordinal": 334,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHInterlockedCompareExchange",
+      "ordinal": 342,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHUnicodeToUnicode",
+      "ordinal": 346,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "IUnknown_EnableModless",
+      "ordinal": 355,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "CreateAllAccessSecurityAttributes",
+      "ordinal": 356,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "MLLoadLibraryW",
+      "ordinal": 378,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "ZoneComputePaneSize",
+      "ordinal": 382,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "ZoneConfigureW",
+      "ordinal": 383,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHRestrictedMessageBox",
+      "ordinal": 384,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHChangeNotifyWrap",
+      "ordinal": 394,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "MLBuildResURLW",
+      "ordinal": 406,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "MLFreeLibrary",
+      "ordinal": 418,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlFixupW",
+      "ordinal": 462,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHGetObjectCompatFlags",
+      "ordinal": 476,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "UrlCrackW",
+      "ordinal": 480,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    }
+  ]
+}
