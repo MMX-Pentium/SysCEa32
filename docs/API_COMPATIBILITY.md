@@ -15,13 +15,13 @@
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1051 | 17 | 21 | 42 | 0 | 0 | 50 | 92.9% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
-| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
+| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 55 | 21 | 2 | 1 | 0 | 0 | 0 | 69.6% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 79 | 0 | 74 | 0 | 0 | 5 | 0 | 0 | 5 | 93.7% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1308** | **54** | **46** | **57** | **0** | **0** | **59** | **89.3%** |
+| **Total** | **8 shims** | **1465** | **2** | **1316** | **48** | **45** | **56** | **0** | **0** | **59** | **89.8%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -37,7 +37,7 @@
 | `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
 | **Total** | **1465** | **1145** | **320** | **226** | **12** | **0** | **1227** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (31)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -61,7 +61,6 @@
 | `aygshell.dll!SHSipPreference` | `@21` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `commctrl.dll!CommandBands_AddBands` | `@37` | `STUB_SUCCESS` | #77 | CommandBands_AddBands_WCE (lines 391-398) discards all arguments and returns TRUE without creating any bands. |
 | `commctrl.dll!CommandBands_GetCommandBar` | `@38` | `STUB_SUCCESS` | #77 | CommandBands_GetCommandBar_WCE (lines 400-404) discards uBand and returns hwndCmdBands itself as a dummy handle. |
-| `commctrl.dll!CommandBar_GetItemWindow` | `@11` | `STUB_SUCCESS` | #77 | CommandBar_GetItemWindow_WCE (lines 332-336) discards iButton and returns hwndCB itself instead of an item window. |
 | `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #88 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
 | `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #88 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
 | `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #88 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
@@ -73,7 +72,7 @@
 | `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
-## Active Failure Stubs (`STUB_FAILURE`) (14)
+## Active Failure Stubs (`STUB_FAILURE`) (13)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -82,7 +81,6 @@
 | `aygshell.dll!SHGetInputContext` | `@232` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHNotificationGetData` | `AUTO` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `commctrl.dll!CommandBands_GetRestoreInformation` | `@41` | `STUB_FAILURE` | #77 | CommandBands_GetRestoreInformation_WCE (lines 418-424) discards all arguments and returns FALSE without filling restore information. |
-| `commctrl.dll!IsCommandBarMessage` | `@13` | `STUB_FAILURE` | #77 | IsCommandBarMessage_WCE (lines 353-358) discards both arguments and always returns FALSE. |
 | `COREDLL.dll!__CxxFrameHandler` | `@1550` | `STUB_FAILURE` | #39 | __CxxFrameHandler discards all four arguments and always returns ExceptionContinueSearch without handling the exception (phaseh_core_wcecl.cpp:613-624). |
 | `COREDLL.dll!_except_handler4_common` | `@87` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
@@ -92,7 +90,7 @@
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (53)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (47)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -106,12 +104,6 @@
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
 | `commctrl.dll!CommandBands_AddAdornments` | `@39` | `PARTIAL` | #77 | CommandBands_AddAdornments_WCE (lines 406-411) discards hInst and prbbi and just calls CommandBar_AddAdornments_WCE. |
 | `commctrl.dll!CommandBands_Create` | `@36` | `PARTIAL` | #77 | CommandBands_Create_WCE (lines 379-389) discards dwStyles and himl and merely delegates to CommandBar_Create_WCE. |
-| `commctrl.dll!CommandBar_AddAdornments` | `@10` | `PARTIAL` | #77 | CommandBar_AddAdornments_WCE (lines 317-330) discards dwFlags and dwReserved and only shows or auto-sizes the toolbar when buttons exist. |
-| `commctrl.dll!CommandBar_DrawMenuBar` | `@43` | `PARTIAL` | #77 | CommandBar_DrawMenuBar_WCE (lines 360-366) discards iButton and redraws only the parent's native menu bar. |
-| `commctrl.dll!CommandBar_GetMenu` | `@9` | `PARTIAL` | #77 | CommandBar_GetMenu_WCE (lines 307-315) discards iButton and always returns the single stored menu or the parent's menu. |
-| `commctrl.dll!CommandBar_InsertComboBox` | `@6` | `PARTIAL` | #33 | Ignores iButton index instead of embedding control at requested toolbar position (#33) |
-| `commctrl.dll!CommandBar_InsertControl` | `@7` | `PARTIAL` | #33 | Ignores iButton index instead of embedding control at requested toolbar position (#33) |
-| `commctrl.dll!CommandBar_InsertMenubar` | `@8` | `PARTIAL` | #77 | CommandBar_InsertMenubar_WCE (lines 264-277) discards iButton and attaches the loaded HMENU as the parent's native menu, so insertion-position semantics are not implemented. |
 | `commctrl.dll!DPA_Grow` | `@54` | `PARTIAL` | #77 | DPA_Grow_WCE (lines 785-800) reallocates to cp and never updates d->grow, so it does not implement DPA_Grow's growth-increment semantics. |
 | `commctrl.dll!Header_Init` | `@34` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `commctrl.dll!InitAnimateClass` | `@64` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |

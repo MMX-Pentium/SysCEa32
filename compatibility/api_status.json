@@ -303,9 +303,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
     "commctrl.dll!CommandBar_AddAdornments": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "CommandBar_AddAdornments_WCE (lines 317-330) discards dwFlags and dwReserved and only shows or auto-sizes the toolbar when buttons exist."
+      "status": "IMPLEMENTED",
+      "note": "Creates right-anchored Help (?) and OK buttons forwarding synchronous WM_HELP (with HELPINFO) and WM_COMMAND(IDOK) while keeping menu-only bars hidden when no buttons/adornments exist; verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!CommandBar_AddBitmap": {
       "status": "IMPLEMENTED",
@@ -320,38 +319,32 @@
       "note": "Verified on real device by api_compat_wce_test (G11_COMMCTRL_Controls)"
     },
     "commctrl.dll!CommandBar_DrawMenuBar": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "CommandBar_DrawMenuBar_WCE (lines 360-366) discards iButton and redraws only the parent's native menu bar."
+      "status": "IMPLEMENTED",
+      "note": "Validates iButton against tracked menuIndex, redraws parent menu bar, and re-layouts command bar items; verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!CommandBar_GetItemWindow": {
-      "status": "STUB_SUCCESS",
-      "issue": 77,
-      "note": "CommandBar_GetItemWindow_WCE (lines 332-336) discards iButton and returns hwndCB itself instead of an item window."
+      "status": "IMPLEMENTED",
+      "note": "Returns inserted control HWND for its CE slot, hwndCB for plain buttons/menu slot, and NULL out of range (with stale-item pruning); verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!CommandBar_GetMenu": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "CommandBar_GetMenu_WCE (lines 307-315) discards iButton and always returns the single stored menu or the parent's menu."
+      "status": "IMPLEMENTED",
+      "note": "Honors tracked CE menuIndex and returns NULL for non-menu slots; verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!CommandBar_Height": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G11_COMMCTRL_Controls)"
     },
     "commctrl.dll!CommandBar_InsertComboBox": {
-      "status": "PARTIAL",
-      "issue": 33,
-      "note": "Ignores iButton index instead of embedding control at requested toolbar position (#33)"
+      "status": "IMPLEMENTED",
+      "note": "Reserves iButton slot via pointer-token separator placeholder, translates CE/Toolbar menu index, and keeps combo aligned on resize/button changes; verified 6/6 PASS via pr90_cmdbar_test and ImgVuePT (PR #90, #33)."
     },
     "commctrl.dll!CommandBar_InsertControl": {
-      "status": "PARTIAL",
-      "issue": 33,
-      "note": "Ignores iButton index instead of embedding control at requested toolbar position (#33)"
+      "status": "IMPLEMENTED",
+      "note": "Embeds control at requested iButton slot with placeholder tracking, re-insert move support, and stale-item pruning; verified via pr90_cmdbar_test (PR #90, #33)."
     },
     "commctrl.dll!CommandBar_InsertMenubar": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "CommandBar_InsertMenubar_WCE (lines 264-277) discards iButton and attaches the loaded HMENU as the parent's native menu, so insertion-position semantics are not implemented."
+      "status": "IMPLEMENTED",
+      "note": "Attaches native parent HMENU while tracking CE menuIndex across button/control insert/delete/move operations; verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!CommandBar_InsertMenubarEx": {
       "status": "IMPLEMENTED",
@@ -574,9 +567,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
     "commctrl.dll!IsCommandBarMessage": {
-      "status": "STUB_FAILURE",
-      "issue": 77,
-      "note": "IsCommandBarMessage_WCE (lines 353-358) discards both arguments and always returns FALSE."
+      "status": "IMPLEMENTED",
+      "note": "Handles keys addressed to bar/descendants (including Enter/Esc/WM_CHAR 'p'..'z'), cycles inserted controls on Tab in visual order, and leaves Alt/F-keys to accelerators; verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!ListView_Init": {
       "status": "PARTIAL",
