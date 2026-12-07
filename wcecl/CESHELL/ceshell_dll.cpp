@@ -5,6 +5,7 @@
 #include <shlobj.h>
 #include <shellapi.h>
 #include <commdlg.h>
+#include <stdint.h>
 #include <string.h>
 #include <wchar.h>
 
@@ -243,19 +244,27 @@ WCE_A32_VTABLE_VENEER(HeapMinimize);
 #undef WCE_A32_VTABLE_VENEER
 } // extern "C"
 
-static const WceIMallocVtbl g_mallocVtbl = {
-    __a32_imalloc_QueryInterface,
-    __a32_imalloc_AddRef,
-    __a32_imalloc_Release,
-    __a32_imalloc_Alloc,
-    __a32_imalloc_Realloc,
-    __a32_imalloc_Free,
-    __a32_imalloc_GetSize,
-    __a32_imalloc_DidAlloc,
-    __a32_imalloc_HeapMinimize,
-};
-
+static WceIMallocVtbl g_mallocVtbl;
 static WceIMallocObj g_malloc = { &g_mallocVtbl };
+
+static BOOL CALLBACK InitMallocVtbl(PINIT_ONCE, PVOID, PVOID*)
+{
+    auto a32 = [](const void* sym) -> const void* {
+        return reinterpret_cast<const void*>(
+            reinterpret_cast<uintptr_t>(sym) & ~static_cast<uintptr_t>(1));
+    };
+    g_mallocVtbl.QueryInterface = a32(__a32_imalloc_QueryInterface);
+    g_mallocVtbl.AddRef = a32(__a32_imalloc_AddRef);
+    g_mallocVtbl.Release = a32(__a32_imalloc_Release);
+    g_mallocVtbl.Alloc = a32(__a32_imalloc_Alloc);
+    g_mallocVtbl.Realloc = a32(__a32_imalloc_Realloc);
+    g_mallocVtbl.Free = a32(__a32_imalloc_Free);
+    g_mallocVtbl.GetSize = a32(__a32_imalloc_GetSize);
+    g_mallocVtbl.DidAlloc = a32(__a32_imalloc_DidAlloc);
+    g_mallocVtbl.HeapMinimize = a32(__a32_imalloc_HeapMinimize);
+    return TRUE;
+}
+
 static const USHORT kPidlMagic = 0xce51;
 
 // One SHITEMID: cb, magic, UTF-16 path including NUL, then a zero SHITEMID.
@@ -455,6 +464,8 @@ HRESULT WINAPI SHGetMalloc_WCE(IMalloc** allocator)
 {
     if (!allocator)
         return E_POINTER;
+    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
+    InitOnceExecuteOnce(&once, InitMallocVtbl, NULL, NULL);
     *allocator = reinterpret_cast<IMalloc*>(&g_malloc);
     return S_OK;
 }
