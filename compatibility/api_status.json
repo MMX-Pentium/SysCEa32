@@ -1136,8 +1136,9 @@
     },
     "COREDLL.dll!AllKeys": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "AllKeys only writes g_allKeys, which no other provided code reads, and returns TRUE (phaseh_core_wcecl.cpp:562-566)."
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Only updates an unused WCE flag; forwarding the hardware-key enable request to desktop Windows is non-applicable, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!AlphaBlend": {
       "status": "IMPLEMENTED",
@@ -1175,8 +1176,9 @@
     },
     "COREDLL.dll!BatteryNotifyOfTimeChange": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "BatteryNotifyOfTimeChange ignores both arguments and has an empty body (phaseh_core_wcecl.cpp:401-405)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Empty no-op; a WinCE battery/clock notification has no safe desktop equivalent, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!BeginDeferWindowPos": {
       "status": "IMPLEMENTED",
@@ -1256,8 +1258,9 @@
     },
     "COREDLL.dll!CeEventHasOccurred": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "CeEventHasOccurred ignores lEvent and pwszEndOfCommandLine and always returns TRUE (phasef_core_wcecl.cpp:504-509)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Ignores the event and returns TRUE; WinCE system events have no safe desktop forwarding path, so the safe success stub is retained (audited in #89)."
     },
     "COREDLL.dll!CeFindFirstDatabase": {
       "status": "STUB_FAILURE",
@@ -1295,8 +1298,9 @@
     },
     "COREDLL.dll!CeGetCurrentTrust": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "CeGetCurrentTrust_WCECL (lines 1019-1022) unconditionally returns the fixed value 2 (OEM_CERTIFY_TRUST) without querying trust."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns a fixed WCE trust level; desktop process trust is unrelated and forwarding could misrepresent security state, so the safe constant is retained (audited in #89)."
     },
     "COREDLL.dll!CeGetFileNotificationInfo": {
       "status": "STUB_FAILURE",
@@ -1328,18 +1332,21 @@
     },
     "COREDLL.dll!CeLogData": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "CeLogData casts every argument to void and logs nothing (phasef_core_wcecl.cpp:511-523)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Discards the event and logs nothing; forwarding guest events to a host logger could leak data and CeLog is unavailable, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!CeLogReSync": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "CeLogReSync returns TRUE without performing any resynchronization (other.cpp:368-371)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns TRUE without touching any host log; the WinCE CeLog subsystem is unavailable on desktop, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!CeLogSetZones": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "CeLogSetZones has an empty body with only a '// wtf!?' comment, so no logging zones are configured (other.cpp:216-221)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Empty no-op; WinCE CeLog zones have no desktop equivalent, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!CeMountDBVol": {
       "status": "STUB_FAILURE",
@@ -2794,8 +2801,9 @@
     },
     "COREDLL.dll!GetHeapSnapshot": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects instead of exposing host heap internals; WinCE heap snapshots have no desktop equivalent, so the rejected stub is retained (audited in #89)."
     },
     "COREDLL.dll!GetIconInfo": {
       "status": "IMPLEMENTED",
@@ -2939,8 +2947,9 @@
     },
     "COREDLL.dll!GetOwnerProcess": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "GetOwnerProcess returns GetCurrentProcess() unconditionally instead of resolving the current process's owner process (other.cpp:9-13)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns the current process as a safe placeholder; resolving the real WinCE owner process has no desktop equivalent, so the stub is retained (audited in #89)."
     },
     "COREDLL.dll!GetPaletteEntries": {
       "status": "IMPLEMENTED",
@@ -2982,8 +2991,9 @@
     },
     "COREDLL.dll!GetProcessIndexFromID": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "GetProcessIndexFromID ignores hProc and returns 0 unconditionally (other.cpp:373-377)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Ignores the handle and returns 0; the WinCE process index has no desktop equivalent, so the safe constant is retained (audited in #89)."
     },
     "COREDLL.dll!GetProcessVersion": {
       "status": "IMPLEMENTED",
@@ -3762,8 +3772,9 @@
     },
     "COREDLL.dll!IsAPIReady": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "IsAPIReady_WCECL (lines 1000-1004) ignores hAPI and unconditionally returns TRUE."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Always returns TRUE; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89)."
     },
     "COREDLL.dll!IsBadCodePtr": {
       "status": "IMPLEMENTED",
@@ -3889,8 +3900,9 @@
     },
     "COREDLL.dll!lineAddProvider": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Rejects because the proprietary WinCE TAPI provider model is unavailable on desktop Windows; the rejected stub is retained (audited in #89)."
     },
     "COREDLL.dll!LineTo": {
       "status": "IMPLEMENTED",
@@ -4579,8 +4591,9 @@
     },
     "COREDLL.dll!SetCleanRebootFlag": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "Logs debug trace and no-ops without rebooting host OS"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "No-op that never sets a host reboot policy; forwarding the WinCE clean-reboot flag to desktop Windows is unsafe, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!SetClipboardData": {
       "status": "IMPLEMENTED",
@@ -4608,8 +4621,9 @@
     },
     "COREDLL.dll!SetDaylightTime": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "SetDaylightTime only stores g_wceDst, which no other provided code reads, so no daylight-time adjustment occurs (phaseh_core_wcecl.cpp:381-384)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Only updates an unused WCE counter and never changes host timezone or DST; forwarding WinCE DST state to desktop Windows is unsafe, so the no-op is retained (audited in #89)."
     },
     "COREDLL.dll!SetDialogAutoScrollBar": {
       "status": "STUB_SUCCESS",
@@ -4670,8 +4684,9 @@
     },
     "COREDLL.dll!SetKMode": {
       "status": "PARTIAL",
-      "issue": 89,
-      "note": "SetKMode_WCECL (lines 1008-1012) only swaps a process-global g_wceKMode flag and returns its previous value, without performing any real kernel-mode transition."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Only toggles a local flag and cannot enter WinCE kernel mode; forwarding would require host kernel privileges, so the non-privileged partial stub is retained (audited in #89)."
     },
     "COREDLL.dll!SetLastError": {
       "status": "IMPLEMENTED",
@@ -4767,8 +4782,9 @@
     },
     "COREDLL.dll!SetSystemPowerState": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS; forwarding WinCE power-state requests to desktop Windows is unsafe, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!SetSystemTime": {
       "status": "IMPLEMENTED",
@@ -4895,8 +4911,9 @@
     },
     "COREDLL.dll!SHShowOutOfMemory": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "SHShowOutOfMemory ignores both arguments and only writes a debug string instead of showing the out-of-memory UI (phaseh_core_wcecl.cpp:374-379)."
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Only emits a debug trace instead of showing UI; the proprietary WinCE shell OOM dialog is non-applicable on desktop, so the no-op is retained (audited in #89)."
     },
     "COREDLL.dll!sin": {
       "status": "IMPLEMENTED",
@@ -5362,8 +5379,9 @@
     },
     "COREDLL.dll!type_info": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Rejects because the proprietary WinCE RTTI/type_info ABI has no safe desktop forwarding path; the rejected stub is retained (audited in #89)."
     },
     "COREDLL.dll!ungetc": {
       "status": "IMPLEMENTED",
@@ -5466,8 +5484,9 @@
     },
     "COREDLL.dll!WaitForAPIReady": {
       "status": "STUB_SUCCESS",
-      "issue": 89,
-      "note": "WaitForAPIReady discards both arguments and always returns WAIT_OBJECT_0 (other.cpp:327-332)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89)."
     },
     "COREDLL.dll!WaitForMultipleObjects": {
       "status": "IMPLEMENTED",
@@ -6201,8 +6220,9 @@
     },
     "winsock.dll!sethostname": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89)."
     },
     "winsock.dll!setsockopt": {
       "status": "IMPLEMENTED",
@@ -6238,8 +6258,9 @@
     },
     "winsock.dll!WsControl": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!__WSAFDIsSet": {
       "status": "IMPLEMENTED",
@@ -6375,8 +6396,9 @@
     },
     "ws2.dll!sethostname": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!setsockopt": {
       "status": "IMPLEMENTED",
@@ -6541,8 +6563,9 @@
     },
     "ws2.dll!WSCDeinstallProvider": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCEnumProtocols": {
       "status": "PARTIAL",
@@ -6551,18 +6574,21 @@
     },
     "ws2.dll!WSCInstallNameSpace": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCInstallProvider": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCUnInstallNameSpace": {
       "status": "STUB_FAILURE",
-      "issue": 89,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     }
   }
 }
