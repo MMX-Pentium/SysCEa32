@@ -28,14 +28,18 @@ SHIM_SPECS: tuple[ShimSpec, ...] = (
     ShimSpec("ws2.dll", "ws2.dll", "wcecl/WS2/ws2_Exports.def", "wcecl/WS2"),
     ShimSpec("winsock.dll", "winsock.dll", "wcecl/WS2/winsock_Exports.def", "wcecl/WS2"),
     ShimSpec("toolhelp.dll", "toolhelp.dll", "wcecl/TOOLHELP/Exports.def", "wcecl/TOOLHELP"),
+    ShimSpec("iphlpapi.dll", "wceiphlp.dll", "wcecl/IPHLPAPI/Exports.def", "wcecl/IPHLPAPI"),
+    ShimSpec("wininet.dll", "wceinet.dll", "wcecl/WININET/Exports.def", "wcecl/WININET"),
+    ShimSpec("ceshell.dll", "ceshell.dll", "wcecl/CESHELL/Exports.def", "wcecl/CESHELL"),
+    ShimSpec("cellcore.dll", "cellcore.dll", "wcecl/CELLCORE/Exports.def", "wcecl/CELLCORE"),
 )
 
 SHIM_BY_WINCE_DLL: dict[str, ShimSpec] = {spec.wince_dll: spec for spec in SHIM_SPECS}
 SHIM_BY_WINCE_LOWER: dict[str, ShimSpec] = {spec.wince_dll.lower(): spec for spec in SHIM_SPECS}
 for _spec in SHIM_SPECS:
     SHIM_BY_WINCE_LOWER[os.path.splitext(_spec.wince_dll)[0].lower()] = _spec
-SHIM_BY_WINCE_LOWER["wceshc"] = SHIM_BY_WINCE_DLL["shcore.dll"]
-SHIM_BY_WINCE_LOWER["wceshc.dll"] = SHIM_BY_WINCE_DLL["shcore.dll"]
+    SHIM_BY_WINCE_LOWER[_spec.shim_dll.lower()] = _spec
+    SHIM_BY_WINCE_LOWER[os.path.splitext(_spec.shim_dll)[0].lower()] = _spec
 
 VALID_STATUSES = ("IMPLEMENTED", "PARTIAL", "STUB_SUCCESS", "STUB_FAILURE", "MISSING", "UNKNOWN")
 VALID_DISPOSITIONS = ("ACTIVE", "DEFERRED", "OUT_OF_SCOPE", "INTERNAL")

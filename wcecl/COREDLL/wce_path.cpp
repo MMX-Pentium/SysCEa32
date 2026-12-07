@@ -457,16 +457,7 @@ BOOL WceIsBuiltInShimDll(LPCWSTR name)
 {
 	if (!name || !name[0])
 		return FALSE;
-	std::wstring base = BaseNameOf(name);
-	for (WCHAR& c : base) c = towlower(c);
-	return (base == L"coredll.dll"  || base == L"coredll"  ||
-	        base == L"commctrl.dll" || base == L"commctrl" ||
-	        base == L"aygshell.dll" || base == L"aygshell" ||
-	        base == L"gx.dll"       || base == L"gx"       ||
-	        base == L"ws2.dll"      || base == L"ws2"      ||
-	        base == L"winsock.dll"  || base == L"winsock"  ||
-	        base == L"toolhelp.dll" || base == L"toolhelp" ||
-	        base == L"wceshc.dll"   || base == L"wceshc") ? TRUE : FALSE;
+	return WcePeIsBuiltInShim(BaseNameOf(name)) ? TRUE : FALSE;
 }
 
 std::wstring WceNormalizeBuiltInShimName(LPCWSTR name)
@@ -477,9 +468,8 @@ std::wstring WceNormalizeBuiltInShimName(LPCWSTR name)
 	std::wstring lower = base;
 	for (WCHAR& c : lower) c = towlower(c);
 
-	if (lower == L"shcore.dll" || lower == L"shcore" ||
-	    lower == L"wceshc.dll" || lower == L"wceshc")
-		return L"wceshc.dll";
+	if (const wchar_t* shimName = WcePeRedirectShimName(base))
+		return shimName;
 
 	if (lower == L"coredll.dll" || lower == L"coredll")
 		return L"COREDLL.dll";

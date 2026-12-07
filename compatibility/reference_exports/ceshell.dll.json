@@ -1,0 +1,908 @@
+{
+  "schema_version": 1,
+  "wince_dll": "ceshell.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "ceshell.def",
+      "sha256": "8ffc279b6ac64f553fa8d89dc2c464623fd49a32237b3314cc727fcc411c8db3",
+      "entry_count": 77
+    },
+    {
+      "id": "ce6-arm-rom",
+      "kind": "pe",
+      "filename": "ceshell.dll",
+      "sha256": "a59a59233d22636b605cf5fb2ce22676fbbfbd507cc9c94c03b538549eeed21c",
+      "entry_count": 22
+    },
+    {
+      "id": "cegcc",
+      "kind": "ar",
+      "filename": "libceshell.a",
+      "sha256": "6db0b9cf93399758aadc066f10e7e24dae01226c760f4afc57833a63379509b4",
+      "entry_count": 71
+    }
+  ],
+  "exports": [
+    {
+      "name": "SHSetSystemEUDCFont",
+      "ordinal": 5,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DoDragDrop",
+      "ordinal": 6,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RegisterDragDrop",
+      "ordinal": 7,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "RevokeDragDrop",
+      "ordinal": 8,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHGetDesktopFolder",
+      "ordinal": 9,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHGetSpecialFolderLocation",
+      "ordinal": 10,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHGetPathFromIDList",
+      "ordinal": 11,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHGetMalloc",
+      "ordinal": 12,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DLL_SHGetFileInfo",
+      "ordinal": 13,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHFileOperationW",
+      "ordinal": 14,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHLoadDIBitmapBrush",
+      "ordinal": 15,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHLoadDIBitmap",
+      "ordinal": 16,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHCreateShortcut",
+      "ordinal": 17,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHGetShortcutTarget",
+      "ordinal": 18,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHAddToRecentDocs",
+      "ordinal": 19,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHRegQuerySZ",
+      "ordinal": 20,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHRegQuerySZEx",
+      "ordinal": 21,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHFlushCache",
+      "ordinal": 22,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHRemoveFontResource",
+      "ordinal": 23,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DLL_SHRemoveFontResource",
+      "ordinal": 24,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?DLL_SHRemoveFontResource@@YAHPBGI@Z"
+    },
+    {
+      "name": "SHIsFileOperationRestricted",
+      "ordinal": 25,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsValidFileName",
+      "ordinal": 26,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsValidPath",
+      "ordinal": 27,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveBlanks",
+      "ordinal": 28,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveTrailingSlashes",
+      "ordinal": 29,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathFindExtension",
+      "ordinal": 30,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathFindFileName",
+      "ordinal": 31,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathStripPath",
+      "ordinal": 32,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathCompactSlashes",
+      "ordinal": 33,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathCompactPath",
+      "ordinal": 34,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsDirectory",
+      "ordinal": 35,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathGetAssociation",
+      "ordinal": 36,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsExe",
+      "ordinal": 37,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsLink",
+      "ordinal": 38,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsExtension",
+      "ordinal": 39,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathMakePretty",
+      "ordinal": 40,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathFileExists",
+      "ordinal": 41,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveExtension",
+      "ordinal": 42,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveFileSpec",
+      "ordinal": 43,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveArgs",
+      "ordinal": 44,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathGetArgs",
+      "ordinal": 45,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveQuotesAndArgs",
+      "ordinal": 46,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathRemoveQuotes",
+      "ordinal": 47,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathMatchSpec",
+      "ordinal": 48,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathMakeUniqueName",
+      "ordinal": 49,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsGUID",
+      "ordinal": 50,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsRemovableDevice",
+      "ordinal": 51,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsRestricted",
+      "ordinal": 52,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_ShowFileError",
+      "ordinal": 53,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_FindBigDaddy",
+      "ordinal": 54,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_MaxWindow",
+      "ordinal": 55,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_OpenPositionDB",
+      "ordinal": 56,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_CheckStack",
+      "ordinal": 57,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_MessageBox",
+      "ordinal": 58,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_Exec",
+      "ordinal": 59,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_ShortcutGetArgs",
+      "ordinal": 60,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Host_ShortcutRemoveArgs",
+      "ordinal": 61,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILIsFileSystemPidl",
+      "ordinal": 62,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILIsNameSpacePidl",
+      "ordinal": 63,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILIsGUIDPidl",
+      "ordinal": 64,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILIsPidl",
+      "ordinal": 65,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILFree",
+      "ordinal": 66,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILConcatenate",
+      "ordinal": 67,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILCopy",
+      "ordinal": 68,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILIsRemovableDevice",
+      "ordinal": 69,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILRealPathFromPidl",
+      "ordinal": 70,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "ILGetFileSystemPidlData",
+      "ordinal": 71,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHIsRestrictedProcess",
+      "ordinal": 74,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHGetDocumentsFolder",
+      "ordinal": 75,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DLL_SHGetSpecialFolderPath",
+      "ordinal": 76,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?DLL_SHGetSpecialFolderPath@@YAHPAUHWND__@@PAGHH@Z"
+    },
+    {
+      "name": "SHGetCEString",
+      "ordinal": 77,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHUnpackDirID",
+      "ordinal": 78,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHIsFileOperationRestrictedEx",
+      "ordinal": 79,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SHCanonicalizePath",
+      "ordinal": 80,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PathIsRestrictedEx",
+      "ordinal": 81,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?PathIsRestrictedEx@@YAHPBGH@Z"
+    },
+    {
+      "name": "SHCenterWindow",
+      "ordinal": 82,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "PathFindRootDevice",
+      "ordinal": 83,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "StrRetToBufW",
+      "ordinal": 84,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHCreateShortcutEx",
+      "ordinal": 85,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "SHShowOutOfMemory",
+      "ordinal": 86,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "DllCanUnloadNow",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "ce6-arm-rom": 15
+      }
+    },
+    {
+      "name": "DllGetClassObject",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "ce6-arm-rom": 20
+      }
+    },
+    {
+      "name": "SHBindToParent",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "ce6-arm-rom": 82
+      }
+    },
+    {
+      "name": "SHBrowseForFolder",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "ce6-arm-rom": 83
+      }
+    },
+    {
+      "name": "SHGetFileInfo",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "ce6-arm-rom": 13
+      }
+    },
+    {
+      "name": "SHGetOpenFileName",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ],
+      "alt_ordinals": {
+        "ce6-arm-rom": 21
+      }
+    }
+  ]
+}

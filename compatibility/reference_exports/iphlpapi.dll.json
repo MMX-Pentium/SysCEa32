@@ -1,0 +1,720 @@
+{
+  "schema_version": 1,
+  "wince_dll": "iphlpapi.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "iphlpapi.def",
+      "sha256": "25d015357cdafc4dbefb5d1791945141c293fab9ffb37e44cf9b7db5d396b1f0",
+      "entry_count": 62
+    },
+    {
+      "id": "ce6-arm-rom",
+      "kind": "pe",
+      "filename": "iphlpapi.dll",
+      "sha256": "502557ea5fc7472efd8d8bdcc4dd09881b33da17a13295337b9272cd9ba288c6",
+      "entry_count": 62
+    },
+    {
+      "id": "cegcc",
+      "kind": "ar",
+      "filename": "libiphlpapi.a",
+      "sha256": "bcbc3c224a845ab7caeaaaf0e364263ca2d485f9bb12c3e1b056139530dcccbc",
+      "entry_count": 63
+    }
+  ],
+  "exports": [
+    {
+      "name": "AddIPAddress",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "AllocateAndGetIfTableFromStack",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "AllocateAndGetIpAddrTableFromStack",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateIpForwardEntry",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateIpNetEntry",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateProxyArpEntry",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteIPAddress",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteIpForwardEntry",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteIpNetEntry",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DeleteProxyArpEntry",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "EnableRouter",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "FlushIpNetTable",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetAdapterIndex",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetAdapterOrderMap",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetAdaptersAddresses",
+      "ordinal": 15,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetAdaptersInfo",
+      "ordinal": 16,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetBestInterface",
+      "ordinal": 17,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetBestInterfaceEx",
+      "ordinal": 18,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetBestRoute",
+      "ordinal": 19,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetFriendlyIfIndex",
+      "ordinal": 20,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIcmpStatistics",
+      "ordinal": 21,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIcmpStatisticsEx",
+      "ordinal": 22,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIfEntry",
+      "ordinal": 23,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIfTable",
+      "ordinal": 24,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetInterfaceInfo",
+      "ordinal": 25,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIpAddrTable",
+      "ordinal": 26,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIpForwardTable",
+      "ordinal": 27,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIpNetTable",
+      "ordinal": 28,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIpStatistics",
+      "ordinal": 29,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetIpStatisticsEx",
+      "ordinal": 30,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetNetworkParams",
+      "ordinal": 31,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetNumberOfInterfaces",
+      "ordinal": 32,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetPerAdapterInfo",
+      "ordinal": 33,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetRTTAndHopCount",
+      "ordinal": 34,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetTcpStatistics",
+      "ordinal": 35,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetTcpStatisticsEx",
+      "ordinal": 36,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetTcpTable",
+      "ordinal": 37,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUdpStatistics",
+      "ordinal": 38,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUdpStatisticsEx",
+      "ordinal": 39,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUdpTable",
+      "ordinal": 40,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "GetUniDirectionalAdapterInfo",
+      "ordinal": 41,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Icmp6CreateFile",
+      "ordinal": 42,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Icmp6ParseReplies",
+      "ordinal": 43,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "Icmp6SendEcho2",
+      "ordinal": 44,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IcmpCloseHandle",
+      "ordinal": 45,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IcmpCreateFile",
+      "ordinal": 46,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IcmpParseReplies",
+      "ordinal": 47,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IcmpSendEcho",
+      "ordinal": 48,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IcmpSendEcho2",
+      "ordinal": 49,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IpReleaseAddress",
+      "ordinal": 50,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IpRenewAddress",
+      "ordinal": 51,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "IsLocalAddress",
+      "ordinal": 52,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "NotifyAddrChange",
+      "ordinal": 53,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "NotifyRouteChange",
+      "ordinal": 54,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SendARP",
+      "ordinal": 55,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetIfEntry",
+      "ordinal": 56,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetIpForwardEntry",
+      "ordinal": 57,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetIpNetEntry",
+      "ordinal": 58,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetIpStatistics",
+      "ordinal": 59,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetIpTTL",
+      "ordinal": 60,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetTcpEntry",
+      "ordinal": 61,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "UnenableRouter",
+      "ordinal": 62,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DllEntry",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc"
+      ]
+    }
+  ]
+}

@@ -21,7 +21,11 @@
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **2622** | **2** | **1595** | **26** | **45** | **956** | **0** | **0** | **960** | **60.8%** |
+| `iphlpapi.dll` | `wceiphlp.dll` | 63 | 0 | 0 | 63 | 0 | 0 | 0 | 0 | 0 | 0.0% |
+| `wininet.dll` | `wceinet.dll` | 167 | 0 | 0 | 166 | 0 | 1 | 0 | 0 | 1 | 0.0% |
+| `ceshell.dll` | `ceshell.dll` | 86 | 0 | 0 | 66 | 0 | 20 | 0 | 0 | 20 | 0.0% |
+| `cellcore.dll` | `cellcore.dll` | 101 | 0 | 0 | 0 | 0 | 101 | 0 | 0 | 101 | 0.0% |
+| **Total** | **8 shims** | **3039** | **2** | **1595** | **321** | **45** | **1078** | **0** | **0** | **1082** | **52.5%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -37,7 +41,11 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
 | `winsock.dll` | 33 | 33 | 0 | 0 | 0 | 100.0% |
 | `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 100.0% |
-| **Total** | **2578** | **2578** | **0** | **0** | **0** | **100.0%** |
+| `iphlpapi.dll` | 63 | 63 | 0 | 0 | 0 | 100.0% |
+| `wininet.dll` | 167 | 167 | 0 | 0 | 0 | 100.0% |
+| `ceshell.dll` | 86 | 86 | 0 | 0 | 0 | 100.0% |
+| `cellcore.dll` | 101 | 101 | 0 | 0 | 0 | 100.0% |
+| **Total** | **2995** | **2995** | **0** | **0** | **0** | **100.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -51,7 +59,11 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 0 | 14 |
-| **Total** | **2622** | **2302** | **320** | **226** | **12** | **0** | **2384** |
+| `iphlpapi.dll` | 63 | 62 | 1 | 0 | 0 | 0 | 63 |
+| `wininet.dll` | 167 | 167 | 0 | 0 | 0 | 0 | 167 |
+| `ceshell.dll` | 86 | 86 | 0 | 0 | 0 | 0 | 86 |
+| `cellcore.dll` | 101 | 0 | 101 | 0 | 0 | 0 | 101 |
+| **Total** | **3039** | **2617** | **422** | **226** | **12** | **0** | **2801** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
@@ -105,7 +117,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (320)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -117,6 +129,72 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
+| `ceshell.dll!DLL_SHGetFileInfo` | `@13` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!DLL_SHGetSpecialFolderPath` | `@76` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!DLL_SHRemoveFontResource` | `@24` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILConcatenate` | `@67` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILCopy` | `@68` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILFree` | `@66` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILGetFileSystemPidlData` | `@71` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILIsFileSystemPidl` | `@62` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILIsGUIDPidl` | `@64` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILIsNameSpacePidl` | `@63` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILIsPidl` | `@65` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILIsRemovableDevice` | `@69` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!ILRealPathFromPidl` | `@70` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathCompactPath` | `@34` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathCompactSlashes` | `@33` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathFileExists` | `@41` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathFindExtension` | `@30` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathFindFileName` | `@31` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathFindRootDevice` | `@83` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathGetArgs` | `@45` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathGetAssociation` | `@36` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsDirectory` | `@35` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsExe` | `@37` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsExtension` | `@39` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsGUID` | `@50` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsLink` | `@38` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsRemovableDevice` | `@51` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsRestricted` | `@52` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsRestrictedEx` | `@81` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsValidFileName` | `@26` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathIsValidPath` | `@27` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathMakePretty` | `@40` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathMakeUniqueName` | `@49` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathMatchSpec` | `@48` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveArgs` | `@44` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveBlanks` | `@28` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveExtension` | `@42` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveFileSpec` | `@43` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveQuotes` | `@47` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveQuotesAndArgs` | `@46` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathRemoveTrailingSlashes` | `@29` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!PathStripPath` | `@32` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHAddToRecentDocs` | `@19` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHCanonicalizePath` | `@80` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHCenterWindow` | `@82` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHCreateShortcut` | `@17` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHCreateShortcutEx` | `@85` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHFileOperationW` | `@14` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHFlushCache` | `@22` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetDocumentsFolder` | `@75` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetFileInfo` | `AUTO` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetMalloc` | `@12` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetOpenFileName` | `AUTO` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetPathFromIDList` | `@11` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetShortcutTarget` | `@18` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHGetSpecialFolderLocation` | `@10` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHIsFileOperationRestricted` | `@25` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHIsFileOperationRestrictedEx` | `@79` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHIsRestrictedProcess` | `@74` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHLoadDIBitmap` | `@16` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHLoadDIBitmapBrush` | `@15` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHRegQuerySZ` | `@20` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHRegQuerySZEx` | `@21` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHRemoveFontResource` | `@23` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!SHShowOutOfMemory` | `@86` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
+| `ceshell.dll!StrRetToBufW` | `@84` | `PARTIAL` | - | Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification) |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
@@ -134,8 +212,237 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
+| `iphlpapi.dll!AddIPAddress` | `@1` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!AllocateAndGetIfTableFromStack` | `@2` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!AllocateAndGetIpAddrTableFromStack` | `@3` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!CreateIpForwardEntry` | `@4` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!CreateIpNetEntry` | `@5` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!CreateProxyArpEntry` | `@6` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!DeleteIPAddress` | `@7` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!DeleteIpForwardEntry` | `@8` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!DeleteIpNetEntry` | `@9` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!DeleteProxyArpEntry` | `@10` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!DllEntry` | `AUTO` | `PARTIAL` | - | Phase 5 Wave 1: WinCE DllEntry forwarded to DllMain (pending ARMNT verification) |
+| `iphlpapi.dll!EnableRouter` | `@11` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!FlushIpNetTable` | `@12` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetAdapterIndex` | `@13` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetAdapterOrderMap` | `@14` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetAdaptersAddresses` | `@15` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetAdaptersInfo` | `@16` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetBestInterface` | `@17` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetBestInterfaceEx` | `@18` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetBestRoute` | `@19` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetFriendlyIfIndex` | `@20` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIcmpStatistics` | `@21` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIcmpStatisticsEx` | `@22` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIfEntry` | `@23` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIfTable` | `@24` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetInterfaceInfo` | `@25` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIpAddrTable` | `@26` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIpForwardTable` | `@27` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIpNetTable` | `@28` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIpStatistics` | `@29` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetIpStatisticsEx` | `@30` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetNetworkParams` | `@31` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetNumberOfInterfaces` | `@32` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetPerAdapterInfo` | `@33` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetRTTAndHopCount` | `@34` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetTcpStatistics` | `@35` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetTcpStatisticsEx` | `@36` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetTcpTable` | `@37` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetUdpStatistics` | `@38` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetUdpStatisticsEx` | `@39` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetUdpTable` | `@40` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!GetUniDirectionalAdapterInfo` | `@41` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!Icmp6CreateFile` | `@42` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!Icmp6ParseReplies` | `@43` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!Icmp6SendEcho2` | `@44` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IcmpCloseHandle` | `@45` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IcmpCreateFile` | `@46` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IcmpParseReplies` | `@47` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IcmpSendEcho` | `@48` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IcmpSendEcho2` | `@49` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IpReleaseAddress` | `@50` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IpRenewAddress` | `@51` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!IsLocalAddress` | `@52` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!NotifyAddrChange` | `@53` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!NotifyRouteChange` | `@54` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SendARP` | `@55` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SetIfEntry` | `@56` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SetIpForwardEntry` | `@57` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SetIpNetEntry` | `@58` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SetIpStatistics` | `@59` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SetIpTTL` | `@60` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!SetTcpEntry` | `@61` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `iphlpapi.dll!UnenableRouter` | `@62` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!CommitUrlCacheEntryA` | `@113` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!CommitUrlCacheEntryW` | `@114` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!CreateUrlCacheEntryA` | `@115` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!CreateUrlCacheEntryW` | `@116` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!CreateUrlCacheGroup` | `@117` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!DeleteUrlCacheEntry` | `@118` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!DeleteUrlCacheEntryA` | `@119` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!DeleteUrlCacheEntryW` | `@120` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!DeleteUrlCacheGroup` | `@121` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindCloseUrlCache` | `@122` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindFirstUrlCacheEntryA` | `@123` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindFirstUrlCacheEntryExA` | `@124` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindFirstUrlCacheEntryExW` | `@125` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindFirstUrlCacheEntryW` | `@126` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindFirstUrlCacheGroup` | `@127` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindNextUrlCacheEntryA` | `@128` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindNextUrlCacheEntryExA` | `@129` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindNextUrlCacheEntryExW` | `@130` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindNextUrlCacheEntryW` | `@131` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FindNextUrlCacheGroup` | `@132` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FreeUrlCacheSpaceA` | `@133` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FreeUrlCacheSpaceW` | `@134` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpCommandA` | `@135` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpCommandW` | `@136` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpCreateDirectoryA` | `@137` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpCreateDirectoryW` | `@138` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpDeleteFileA` | `@139` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpDeleteFileW` | `@140` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpFindFirstFileA` | `@141` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpFindFirstFileW` | `@142` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpGetCurrentDirectoryA` | `@143` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpGetCurrentDirectoryW` | `@144` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpGetFileA` | `@145` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpGetFileEx` | `@146` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpGetFileSize` | `@147` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpGetFileW` | `@148` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpOpenFileA` | `@149` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpOpenFileW` | `@150` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpPutFileA` | `@151` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpPutFileEx` | `@152` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpPutFileW` | `@153` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpRemoveDirectoryA` | `@154` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpRemoveDirectoryW` | `@155` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpRenameFileA` | `@156` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpRenameFileW` | `@157` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpSetCurrentDirectoryA` | `@158` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!FtpSetCurrentDirectoryW` | `@159` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheConfigInfoA` | `@160` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheConfigInfoW` | `@161` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheEntryInfoA` | `@162` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheEntryInfoExA` | `@163` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheEntryInfoExW` | `@164` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheEntryInfoW` | `@165` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheGroupAttributeA` | `@166` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheGroupAttributeW` | `@167` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!GetUrlCacheHeaderData` | `@168` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpAddRequestHeadersA` | `@169` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpAddRequestHeadersW` | `@170` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpEndRequestA` | `@171` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpEndRequestW` | `@172` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpOpenRequestA` | `@173` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpOpenRequestW` | `@174` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpQueryInfoA` | `@175` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpQueryInfoW` | `@176` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpSendRequestA` | `@177` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpSendRequestExA` | `@178` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpSendRequestExW` | `@179` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!HttpSendRequestW` | `@180` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!IncrementUrlCacheHeaderData` | `@181` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetAttemptConnect` | `@182` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCanonicalizeUrlA` | `@183` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCanonicalizeUrlW` | `@184` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCheckConnectionA` | `@185` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCheckConnectionW` | `@186` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCloseHandle` | `@187` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCombineUrlA` | `@188` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCombineUrlW` | `@189` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetConfirmZoneCrossingW` | `@190` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetConnectA` | `@191` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetConnectW` | `@192` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCrackUrlA` | `@193` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCrackUrlW` | `@194` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCreateUrlA` | `@195` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetCreateUrlW` | `@196` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetErrorDlg` | `@197` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetFindNextFileA` | `@198` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetFindNextFileW` | `@199` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetCertByURL` | `@200` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetCertByURLA` | `@201` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetConnectedState` | `@202` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetConnectedStateEx` | `@203` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetConnectedStateExA` | `@204` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetConnectedStateExW` | `@205` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetCookieA` | `@206` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetCookieW` | `@207` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetLastResponseInfoA` | `@208` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGetLastResponseInfoW` | `@209` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGoOnline` | `@210` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGoOnlineA` | `@211` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetGoOnlineW` | `@212` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetLockRequestFile` | `@213` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetOpenA` | `@214` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetOpenUrlA` | `@215` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetOpenUrlW` | `@216` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetOpenW` | `@217` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetQueryDataAvailable` | `@218` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetQueryOptionA` | `@219` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetQueryOptionW` | `@220` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetReadFile` | `@221` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetReadFileExA` | `@222` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetReadFileExW` | `@223` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetCookieA` | `@224` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetCookieExA` | `@225` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetCookieExW` | `@226` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetCookieW` | `@227` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetFilePointer` | `@228` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetOptionA` | `@229` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetOptionExA` | `@230` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetOptionExW` | `@231` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetOptionW` | `@232` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetStatusCallback` | `@233` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetStatusCallbackA` | `@234` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetSetStatusCallbackW` | `@235` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetShowSecurityInfoByURL` | `@236` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetShowSecurityInfoByURLW` | `@237` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetTimeFromSystemTime` | `@238` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetTimeFromSystemTimeA` | `@239` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetTimeFromSystemTimeW` | `@240` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetTimeToSystemTime` | `@241` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetTimeToSystemTimeA` | `@242` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetTimeToSystemTimeW` | `@243` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetUnlockRequestFile` | `@244` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetWriteFile` | `@245` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetWriteFileExA` | `@246` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!InternetWriteFileExW` | `@247` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!IsHostInProxyBypassList` | `@248` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!IsUrlCacheEntryExpiredA` | `@249` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!IsUrlCacheEntryExpiredW` | `@250` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!LoadUrlCacheContent` | `@251` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!ParseX509EncodedCertificateForListBoxEntry` | `AUTO` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!ReadUrlCacheEntryStream` | `@252` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!RegisterUrlCacheNotification` | `@253` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!ResumeSuspendedDownload` | `@254` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!RetrieveUrlCacheEntryFileA` | `@255` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!RetrieveUrlCacheEntryFileW` | `@256` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!RetrieveUrlCacheEntryStreamA` | `@257` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!RetrieveUrlCacheEntryStreamW` | `@258` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheConfigInfoA` | `@259` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheConfigInfoW` | `@260` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheEntryGroup` | `@261` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheEntryGroupA` | `@262` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheEntryGroupW` | `@263` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheEntryInfoA` | `@264` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheEntryInfoW` | `@265` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheGroupAttributeA` | `@266` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheGroupAttributeW` | `@267` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!SetUrlCacheHeaderData` | `@268` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!ShowClientAuthCerts` | `@269` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!ShowSecurityInfo` | `@270` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!ShowX509EncodedCertificate` | `@271` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!UnlockUrlCacheEntryFile` | `@272` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!UnlockUrlCacheEntryFileA` | `@273` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!UnlockUrlCacheEntryFileW` | `@274` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!UnlockUrlCacheEntryStream` | `@275` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!UpdateUrlCacheContentPath` | `@276` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
+| `wininet.dll!UrlZonesDetach` | `@277` | `PARTIAL` | - | Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification) |
 
-## Deferred Roadmap APIs (`DEFERRED`) (960)
+## Deferred Roadmap APIs (`DEFERRED`) (1082)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -491,6 +798,127 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!Vibrate` | `@2015` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
 | `aygshell.dll!VibrateGetDeviceCaps` | `@2017` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `aygshell.dll!VibrateStop` | `@2016` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
+| `cellcore.dll!CfgUtilCreateCharacteristic` | `@162` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!CfgUtilCreateParm` | `@163` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrApiReadyEvent` | `@129` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrConnectionStatus` | `@121` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrEnumDestinations` | `@125` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrEstablishConnection` | `@120` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrEstablishConnectionSync` | `@130` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrMapConRef` | `@133` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrMapURL` | `@128` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrProviderMessage` | `@124` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrQueryDetailedStatus` | `@131` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrRegisterForStatusChangeNotification` | `@132` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrRegisterScheduledConnection` | `@126` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrReleaseConnection` | `@122` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrSetConnectionPriority` | `@123` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ConnMgrUnregisterScheduledConnection` | `@127` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ExecuteDialString` | `@160` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!IsAlwaysOnConnection` | `@190` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!IsSuspendResumeConnection` | `@191` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallBarringCaps` | `@40` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallBarringState` | `@41` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallWaitingCaps` | `@42` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCallWaitingState` | `@43` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentAddressID` | `@70` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentHSCSDStatus` | `@44` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentOperator` | `@45` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetCurrentSystemType` | `@75` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetEquipmentState` | `@46` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetGeneralInfo` | `@47` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetGPRSClass` | `@48` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetHSCSDCaps` | `@49` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetHSCSDState` | `@50` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetMuteState` | `@51` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetNumberCalls` | `@52` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetOperatorStatus` | `@53` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetRadioPresence` | `@54` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetRegisterStatus` | `@55` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetSendCallerIDState` | `@56` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineGetUSSD` | `@57` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineManageCalls` | `@100` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineRegister` | `@58` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSendUSSD` | `@59` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCallBarringPassword` | `@60` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCallBarringState` | `@61` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCallWaitingState` | `@62` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetCurrentAddressID` | `@71` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetEquipmentState` | `@63` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetGPRSClass` | `@64` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetHSCSDState` | `@65` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetMuteState` | `@66` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetPreferredOperator` | `@67` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineSetSendCallerIDState` | `@68` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!lineUnregister` | `@69` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SetRadioState` | `@150` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimChangeLockingPassword` | `@12` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimDeinitialize` | `@2` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimDeleteMessage` | `@16` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimDeletePhonebookEntry` | `@7` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetDevCaps` | `@3` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetIMSI` | `@21` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetLockingStatus` | `@10` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetPhonebookStatus` | `@5` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetPhoneLockedState` | `@8` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetRecordInfo` | `@19` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimGetSmsStorageStatus` | `@13` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimInitialize` | `@1` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadMessage` | `@14` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadPhonebookEntry` | `@4` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadRecord` | `@17` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimReadRILMessage` | `@20` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimSetLockingStatus` | `@11` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimUnlockPhone` | `@9` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimWriteMessage` | `@15` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimWritePhonebookEntry` | `@6` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!SimWriteRecord` | `@18` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!tapiRequestMakeCallW` | `@110` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!ValidateAPIPermission` | `@161` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHChangeTagName` | `@177` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHChangeTagNameEx` | `@189` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHCreateChildElement` | `@184` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHDeleteAttributesWithExclusions` | `@180` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHDeleteNodeFromDoc` | `@179` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHDeleteNodeListFromDoc` | `@178` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetBooleanAttributeVal` | `@167` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetBstrVarFromAttr` | `@164` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetCLSIDAttributeVal` | `@175` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetCOLORREFAttributeVal` | `@171` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetCommaSeperatedIntAttributeVal` | `@169` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetElementText` | `@172` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetIDValueList` | `@176` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetIntAttributeVal` | `@166` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetOwnerDoc` | `@183` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetParentPosition` | `@187` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetRectAttributeVal` | `@170` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetSearchElementText` | `@173` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetStringAttributeVal` | `@165` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHGetTranslatedAttributeVal` | `@168` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHInsertChildNodeByPosition` | `@186` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHPrintNode` | `@188` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHSetTextAttribute` | `@185` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `cellcore.dll!XMLHSkipXMLProlog` | `@174` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
+| `ceshell.dll!DllCanUnloadNow` | `AUTO` | `STUB_FAILURE` | #52 | COM in-proc server unload stub; returns S_FALSE |
+| `ceshell.dll!DllGetClassObject` | `AUTO` | `STUB_FAILURE` | #52 | COM shell class factory not implemented; returns CLASS_E_CLASSNOTAVAILABLE |
+| `ceshell.dll!DoDragDrop` | `@6` | `STUB_FAILURE` | #52 | WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL |
+| `ceshell.dll!Host_CheckStack` | `@57` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_Exec` | `@59` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_FindBigDaddy` | `@54` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns NULL |
+| `ceshell.dll!Host_MaxWindow` | `@55` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_MessageBox` | `@58` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns 0 |
+| `ceshell.dll!Host_OpenPositionDB` | `@56` | `STUB_FAILURE` | #52 | Private WinCE explorer CEDB position database not ported; returns NULL |
+| `ceshell.dll!Host_ShortcutGetArgs` | `@60` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns NULL |
+| `ceshell.dll!Host_ShortcutRemoveArgs` | `@61` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!Host_ShowFileError` | `@53` | `STUB_FAILURE` | #52 | Private WinCE explorer host callback not applicable on Desktop; returns FALSE |
+| `ceshell.dll!RegisterDragDrop` | `@7` | `STUB_FAILURE` | #52 | WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL |
+| `ceshell.dll!RevokeDragDrop` | `@8` | `STUB_FAILURE` | #52 | WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL |
+| `ceshell.dll!SHBindToParent` | `AUTO` | `STUB_FAILURE` | #52 | WinCE IShellFolder binding not implemented; returns E_NOTIMPL |
+| `ceshell.dll!SHBrowseForFolder` | `AUTO` | `STUB_FAILURE` | #52 | WinCE folder browser dialog stub; returns NULL |
+| `ceshell.dll!SHGetCEString` | `@77` | `STUB_FAILURE` | #52 | WinCE shell resource string table lookup not ported; returns E_NOTIMPL |
+| `ceshell.dll!SHGetDesktopFolder` | `@9` | `STUB_FAILURE` | #52 | WinCE IShellFolder desktop namespace not implemented; returns E_NOTIMPL |
+| `ceshell.dll!SHSetSystemEUDCFont` | `@5` | `STUB_FAILURE` | #52 | WinCE EUDC system font configuration not supported on Desktop; returns FALSE |
+| `ceshell.dll!SHUnpackDirID` | `@78` | `STUB_FAILURE` | #52 | WinCE shell DirID unpacking not ported; returns E_NOTIMPL |
 | `commctrl.dll!SHSetSystemMetrics` | `@83` | `STUB_FAILURE` | #51 | WinCE shell metric override not supported on desktop ARMNT; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED |
 | `COREDLL.dll!??0exception@std@@QAA@ABV01@@Z` | `@1572` | `STUB_FAILURE` | #52 | WinCE MSVC runtime C++ constructor placeholder returning this (Phase 4 #95) |
 | `COREDLL.dll!??0exception@std@@QAA@PBD@Z` | `@1571` | `STUB_FAILURE` | #52 | WinCE MSVC runtime C++ constructor placeholder returning this (Phase 4 #95) |
@@ -1090,6 +1518,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!WriteDebugLED` | `@1155` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!WriteRegistryToOEM` | `@1154` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `shcore.dll!PathIsDatabase` | `@9` | `STUB_FAILURE` | #52 | Always returns FALSE because CEDB object store is unimplemented |
+| `wininet.dll!IsProfilesEnabled` | `@112` | `STUB_FAILURE` | #97 | WinCE-only Internet Explorer profile check; returns FALSE |
 | `winsock.dll!sethostname` | `@30` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
 | `winsock.dll!WsControl` | `@5` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |
 | `ws2.dll!sethostname` | `@79` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |

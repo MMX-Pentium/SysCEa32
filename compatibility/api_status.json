@@ -11721,6 +11721,996 @@
       "issue": 52,
       "note": "WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95)"
     },
+    "cellcore.dll!CfgUtilCreateCharacteristic": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!CfgUtilCreateParm": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrApiReadyEvent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrConnectionStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrEnumDestinations": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrEstablishConnection": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrEstablishConnectionSync": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrMapConRef": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrMapURL": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrProviderMessage": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrQueryDetailedStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrRegisterForStatusChangeNotification": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrRegisterScheduledConnection": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrReleaseConnection": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrSetConnectionPriority": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ConnMgrUnregisterScheduledConnection": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ExecuteDialString": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!IsAlwaysOnConnection": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!IsSuspendResumeConnection": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SetRadioState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimChangeLockingPassword": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimDeinitialize": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimDeleteMessage": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimDeletePhonebookEntry": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetDevCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetIMSI": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetLockingStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetPhoneLockedState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetPhonebookStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetRecordInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimGetSmsStorageStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimInitialize": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimReadMessage": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimReadPhonebookEntry": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimReadRILMessage": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimReadRecord": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimSetLockingStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimUnlockPhone": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimWriteMessage": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimWritePhonebookEntry": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!SimWriteRecord": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!ValidateAPIPermission": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHChangeTagName": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHChangeTagNameEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHCreateChildElement": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHDeleteAttributesWithExclusions": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHDeleteNodeFromDoc": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHDeleteNodeListFromDoc": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetBooleanAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetBstrVarFromAttr": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetCLSIDAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetCOLORREFAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetCommaSeperatedIntAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetElementText": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetIDValueList": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetIntAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetOwnerDoc": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetParentPosition": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetRectAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetSearchElementText": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetStringAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHGetTranslatedAttributeVal": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHInsertChildNodeByPosition": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHPrintNode": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHSetTextAttribute": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!XMLHSkipXMLProlog": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCallBarringCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCallBarringState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCallWaitingCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCallWaitingState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCurrentAddressID": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCurrentHSCSDStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCurrentOperator": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetCurrentSystemType": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetEquipmentState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetGPRSClass": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetGeneralInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetHSCSDCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetHSCSDState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetMuteState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetNumberCalls": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetOperatorStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetRadioPresence": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetRegisterStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetSendCallerIDState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineGetUSSD": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineManageCalls": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineRegister": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSendUSSD": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetCallBarringPassword": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetCallBarringState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetCallWaitingState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetCurrentAddressID": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetEquipmentState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetGPRSClass": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetHSCSDState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetMuteState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetPreferredOperator": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineSetSendCallerIDState": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!lineUnregister": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "cellcore.dll!tapiRequestMakeCallW": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+    },
+    "ceshell.dll!DLL_SHGetFileInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!DLL_SHGetSpecialFolderPath": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!DLL_SHRemoveFontResource": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!DllCanUnloadNow": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "COM in-proc server unload stub; returns S_FALSE"
+    },
+    "ceshell.dll!DllGetClassObject": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "COM shell class factory not implemented; returns CLASS_E_CLASSNOTAVAILABLE"
+    },
+    "ceshell.dll!DoDragDrop": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL"
+    },
+    "ceshell.dll!Host_CheckStack": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns FALSE"
+    },
+    "ceshell.dll!Host_Exec": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns FALSE"
+    },
+    "ceshell.dll!Host_FindBigDaddy": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns NULL"
+    },
+    "ceshell.dll!Host_MaxWindow": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns FALSE"
+    },
+    "ceshell.dll!Host_MessageBox": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns 0"
+    },
+    "ceshell.dll!Host_OpenPositionDB": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer CEDB position database not ported; returns NULL"
+    },
+    "ceshell.dll!Host_ShortcutGetArgs": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns NULL"
+    },
+    "ceshell.dll!Host_ShortcutRemoveArgs": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns FALSE"
+    },
+    "ceshell.dll!Host_ShowFileError": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Private WinCE explorer host callback not applicable on Desktop; returns FALSE"
+    },
+    "ceshell.dll!ILConcatenate": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILCopy": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILFree": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILGetFileSystemPidlData": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILIsFileSystemPidl": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILIsGUIDPidl": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILIsNameSpacePidl": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILIsPidl": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILIsRemovableDevice": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!ILRealPathFromPidl": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathCompactPath": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathCompactSlashes": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathFileExists": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathFindExtension": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathFindFileName": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathFindRootDevice": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathGetArgs": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathGetAssociation": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsDirectory": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsExe": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsExtension": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsGUID": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsLink": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsRemovableDevice": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsRestricted": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsRestrictedEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsValidFileName": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathIsValidPath": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathMakePretty": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathMakeUniqueName": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathMatchSpec": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveArgs": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveBlanks": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveExtension": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveFileSpec": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveQuotes": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveQuotesAndArgs": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathRemoveTrailingSlashes": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!PathStripPath": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!RegisterDragDrop": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL"
+    },
+    "ceshell.dll!RevokeDragDrop": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE OLE drag-and-drop not implemented; returns E_NOTIMPL"
+    },
+    "ceshell.dll!SHAddToRecentDocs": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHBindToParent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE IShellFolder binding not implemented; returns E_NOTIMPL"
+    },
+    "ceshell.dll!SHBrowseForFolder": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE folder browser dialog stub; returns NULL"
+    },
+    "ceshell.dll!SHCanonicalizePath": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHCenterWindow": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHCreateShortcut": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHCreateShortcutEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHFileOperationW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHFlushCache": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetCEString": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE shell resource string table lookup not ported; returns E_NOTIMPL"
+    },
+    "ceshell.dll!SHGetDesktopFolder": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE IShellFolder desktop namespace not implemented; returns E_NOTIMPL"
+    },
+    "ceshell.dll!SHGetDocumentsFolder": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetFileInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetMalloc": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetOpenFileName": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetPathFromIDList": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetShortcutTarget": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHGetSpecialFolderLocation": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHIsFileOperationRestricted": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHIsFileOperationRestrictedEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHIsRestrictedProcess": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHLoadDIBitmap": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHLoadDIBitmapBrush": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHRegQuerySZ": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHRegQuerySZEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHRemoveFontResource": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHSetSystemEUDCFont": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE EUDC system font configuration not supported on Desktop; returns FALSE"
+    },
+    "ceshell.dll!SHShowOutOfMemory": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
+    "ceshell.dll!SHUnpackDirID": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE shell DirID unpacking not ported; returns E_NOTIMPL"
+    },
+    "ceshell.dll!StrRetToBufW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE ceshell helper / PIDL / wceshc-COREDLL bridge (pending ARMNT verification)"
+    },
     "commctrl.dll!AddMRUData": {
       "status": "IMPLEMENTED",
       "note": "Phase 3 (#94) verified on Windows 11 ARMNT via phase3_wave_test (8/8 PASS)"
@@ -12238,6 +13228,258 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/GX"
     },
+    "iphlpapi.dll!AddIPAddress": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!AllocateAndGetIfTableFromStack": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!AllocateAndGetIpAddrTableFromStack": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!CreateIpForwardEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!CreateIpNetEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!CreateProxyArpEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!DeleteIPAddress": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!DeleteIpForwardEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!DeleteIpNetEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!DeleteProxyArpEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!DllEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: WinCE DllEntry forwarded to DllMain (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!EnableRouter": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!FlushIpNetTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetAdapterIndex": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetAdapterOrderMap": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetAdaptersAddresses": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetAdaptersInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetBestInterface": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetBestInterfaceEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetBestRoute": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetFriendlyIfIndex": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIcmpStatistics": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIcmpStatisticsEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIfEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIfTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetInterfaceInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIpAddrTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIpForwardTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIpNetTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIpStatistics": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetIpStatisticsEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetNetworkParams": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetNumberOfInterfaces": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetPerAdapterInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetRTTAndHopCount": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetTcpStatistics": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetTcpStatisticsEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetTcpTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetUdpStatistics": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetUdpStatisticsEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetUdpTable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!GetUniDirectionalAdapterInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!Icmp6CreateFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!Icmp6ParseReplies": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!Icmp6SendEcho2": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IcmpCloseHandle": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IcmpCreateFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IcmpParseReplies": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IcmpSendEcho": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IcmpSendEcho2": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IpReleaseAddress": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IpRenewAddress": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!IsLocalAddress": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!NotifyAddrChange": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!NotifyRouteChange": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SendARP": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SetIfEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SetIpForwardEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SetIpNetEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SetIpStatistics": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SetIpTTL": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!SetTcpEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "iphlpapi.dll!UnenableRouter": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (pending ARMNT verification)"
+    },
     "shcore.dll!PathCompactPath": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Paths"
@@ -12475,6 +13717,676 @@
     "toolhelp.dll!Toolhelp32ReadProcessMemory": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Toolhelp (PID 0 handled via ReadProcessMemory(GetCurrentProcess()))"
+    },
+    "wininet.dll!CommitUrlCacheEntryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!CommitUrlCacheEntryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!CreateUrlCacheEntryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!CreateUrlCacheEntryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!CreateUrlCacheGroup": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!DeleteUrlCacheEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!DeleteUrlCacheEntryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!DeleteUrlCacheEntryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!DeleteUrlCacheGroup": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindCloseUrlCache": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindFirstUrlCacheEntryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindFirstUrlCacheEntryExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindFirstUrlCacheEntryExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindFirstUrlCacheEntryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindFirstUrlCacheGroup": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindNextUrlCacheEntryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindNextUrlCacheEntryExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindNextUrlCacheEntryExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindNextUrlCacheEntryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FindNextUrlCacheGroup": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FreeUrlCacheSpaceA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FreeUrlCacheSpaceW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpCommandA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpCommandW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpCreateDirectoryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpCreateDirectoryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpDeleteFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpDeleteFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpFindFirstFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpFindFirstFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpGetCurrentDirectoryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpGetCurrentDirectoryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpGetFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpGetFileEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpGetFileSize": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpGetFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpOpenFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpOpenFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpPutFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpPutFileEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpPutFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpRemoveDirectoryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpRemoveDirectoryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpRenameFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpRenameFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpSetCurrentDirectoryA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!FtpSetCurrentDirectoryW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheConfigInfoA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheConfigInfoW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheEntryInfoA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheEntryInfoExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheEntryInfoExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheEntryInfoW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheGroupAttributeA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheGroupAttributeW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!GetUrlCacheHeaderData": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpAddRequestHeadersA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpAddRequestHeadersW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpEndRequestA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpEndRequestW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpOpenRequestA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpOpenRequestW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpQueryInfoA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpQueryInfoW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpSendRequestA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpSendRequestExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpSendRequestExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!HttpSendRequestW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!IncrementUrlCacheHeaderData": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetAttemptConnect": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCanonicalizeUrlA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCanonicalizeUrlW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCheckConnectionA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCheckConnectionW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCloseHandle": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCombineUrlA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCombineUrlW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetConfirmZoneCrossingW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetConnectA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetConnectW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCrackUrlA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCrackUrlW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCreateUrlA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetCreateUrlW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetErrorDlg": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetFindNextFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetFindNextFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetCertByURL": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetCertByURLA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetConnectedState": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetConnectedStateEx": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetConnectedStateExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetConnectedStateExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetCookieA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetCookieW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetLastResponseInfoA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGetLastResponseInfoW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGoOnline": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGoOnlineA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetGoOnlineW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetLockRequestFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetOpenA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetOpenUrlA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetOpenUrlW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetOpenW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetQueryDataAvailable": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetQueryOptionA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetQueryOptionW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetReadFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetReadFileExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetReadFileExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetCookieA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetCookieExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetCookieExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetCookieW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetFilePointer": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetOptionA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetOptionExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetOptionExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetOptionW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetStatusCallback": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetStatusCallbackA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetSetStatusCallbackW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetShowSecurityInfoByURL": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetShowSecurityInfoByURLW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetTimeFromSystemTime": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetTimeFromSystemTimeA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetTimeFromSystemTimeW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetTimeToSystemTime": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetTimeToSystemTimeA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetTimeToSystemTimeW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetUnlockRequestFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetWriteFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetWriteFileExA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!InternetWriteFileExW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!IsHostInProxyBypassList": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!IsProfilesEnabled": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 97,
+      "note": "WinCE-only Internet Explorer profile check; returns FALSE"
+    },
+    "wininet.dll!IsUrlCacheEntryExpiredA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!IsUrlCacheEntryExpiredW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!LoadUrlCacheContent": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!ParseX509EncodedCertificateForListBoxEntry": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!ReadUrlCacheEntryStream": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!RegisterUrlCacheNotification": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!ResumeSuspendedDownload": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!RetrieveUrlCacheEntryFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!RetrieveUrlCacheEntryFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!RetrieveUrlCacheEntryStreamA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!RetrieveUrlCacheEntryStreamW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheConfigInfoA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheConfigInfoW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheEntryGroup": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheEntryGroupA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheEntryGroupW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheEntryInfoA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheEntryInfoW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheGroupAttributeA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheGroupAttributeW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!SetUrlCacheHeaderData": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!ShowClientAuthCerts": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!ShowSecurityInfo": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!ShowX509EncodedCertificate": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!UnlockUrlCacheEntryFile": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!UnlockUrlCacheEntryFileA": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!UnlockUrlCacheEntryFileW": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!UnlockUrlCacheEntryStream": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!UpdateUrlCacheContentPath": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
+    },
+    "wininet.dll!UrlZonesDetach": {
+      "status": "PARTIAL",
+      "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 wininet.dll with A32 veneer (pending ARMNT verification)"
     },
     "winsock.dll!EnumProtocolsW": {
       "status": "IMPLEMENTED",
