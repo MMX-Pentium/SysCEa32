@@ -83,6 +83,8 @@ make clean
 ## Usage (Windows on ARM with SysArm32)
 
 > **Note:** Requires a Windows 10/11 on ARM build that includes the **SysArm32** (32-bit ARM / ARMNT) subsystem.
+>
+> **IME Note (Japanese Input):** Third-party IMEs without 32-bit ARM (`SysArm32`) support — such as **Google Japanese Input (Google 日本語入力)** — cannot attach to SysArm32 processes (input remains locked to half-width alphanumeric). Please switch to the built-in **Microsoft IME** when typing Japanese in WinCE / SysArm32 apps.
 
 Copy all files in `dist/` into a single folder on the target Windows on ARM machine, then launch a WinCE ARM executable:
 
