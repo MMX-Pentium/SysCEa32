@@ -18,19 +18,16 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
     },
     "COREDLL.dll!A_SHAFinal": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!A_SHAInit": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!A_SHAUpdate": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!AccessibilitySoundSentryEvent": {
       "status": "STUB_FAILURE",
@@ -113,9 +110,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!CacheRangeFlush": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!CacheSync": {
       "status": "IMPLEMENTED",
@@ -239,14 +235,12 @@
       "note": "Verified by I05_CeGenRandom_NoRandInterference"
     },
     "COREDLL.dll!CeGetCallerTrust": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!CeGetCanonicalPathNameW": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!CeGetCurrentTrust": {
       "status": "STUB_SUCCESS",
@@ -302,9 +296,8 @@
       "note": "CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271)."
     },
     "COREDLL.dll!CeHeapCreate": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!CeLogData": {
       "status": "STUB_SUCCESS",
@@ -535,9 +528,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!ClearCommBreak": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!ClearCommError": {
       "status": "IMPLEMENTED",
@@ -579,9 +571,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!CompactAllHeaps": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!CompareFileTime": {
       "status": "IMPLEMENTED",
@@ -612,9 +603,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!CountClipboardFormats": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!CreateAPIHandle": {
       "status": "STUB_FAILURE",
@@ -1304,14 +1294,12 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
     },
     "COREDLL.dll!EnumFontsW": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!EnumSystemCodePagesW": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!EnumSystemLocalesW": {
       "status": "IMPLEMENTED",
@@ -1336,9 +1324,8 @@
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
     },
     "COREDLL.dll!EscapeCommFunction": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!EventModify": {
       "status": "IMPLEMENTED",
@@ -1526,9 +1513,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
     "COREDLL.dll!GetAsyncShiftFlags": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetBkColor": {
       "status": "IMPLEMENTED",
@@ -1547,9 +1533,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
     "COREDLL.dll!GetCallerProcess": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetCapture": {
       "status": "IMPLEMENTED",
@@ -1564,18 +1549,16 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!GetCharABCWidths": {
-      "status": "PARTIAL",
-      "issue": 91,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetCharABCWidthsI": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!GetCharWidth32": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetClassInfoW": {
       "status": "IMPLEMENTED",
@@ -1668,9 +1651,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetCurrentPermissions": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetCurrentPositionEx": {
       "status": "IMPLEMENTED",
@@ -1765,9 +1747,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!GetEventData": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetExitCodeProcess": {
       "status": "IMPLEMENTED",
@@ -1820,9 +1801,8 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!GetForegroundKeyboardTarget": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetForegroundWindow": {
       "status": "IMPLEMENTED",
@@ -2166,9 +2146,8 @@
       "note": "Forwards real host GetSystemPowerStatus main battery fields and returns FALSE on failure while preserving WinCE-compatible backup battery defaults (Flag=1, 100%); verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!GetSystemPowerStatusEx2": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetSystemTime": {
       "status": "IMPLEMENTED",
@@ -2265,9 +2244,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
     "COREDLL.dll!GetUserDirectory": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetUserNameExW": {
       "status": "IMPLEMENTED",
@@ -2336,9 +2314,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetWindowTextWDirect": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!GetWindowThreadProcessId": {
       "status": "IMPLEMENTED",
@@ -3049,9 +3026,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!LocalAllocInProcess": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!LocalFileTimeToFileTime": {
       "status": "IMPLEMENTED",
@@ -3064,9 +3040,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!LocalFreeInProcess": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!LocalReAlloc": {
       "status": "IMPLEMENTED",
@@ -3099,28 +3074,24 @@
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
     },
     "COREDLL.dll!MapCallerPtr": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!MapDialogRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
     "COREDLL.dll!MapPtrToProcWithSize": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!MapPtrToProcess": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!MapPtrUnsecure": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!MapViewOfFile": {
       "status": "IMPLEMENTED",
@@ -3143,9 +3114,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
     "COREDLL.dll!MatchesWildcardMask": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!MessageBeep": {
       "status": "IMPLEMENTED",
@@ -3345,9 +3315,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!PurgeComm": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!QueryAPISetID": {
       "status": "STUB_FAILURE",
@@ -3675,14 +3644,12 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!RemoteLocalAlloc": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!RemoteLocalFree": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!RemoveDirectoryW": {
       "status": "IMPLEMENTED",
@@ -3763,9 +3730,8 @@
       "note": "Writes WinCE <utf8_bytes>#<target> .lnk via WceVfsResolve; verified on real device by pr83_wce_test (T07, #80)"
     },
     "COREDLL.dll!SHCreateShortcutEx": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!SHGetFileInfo": {
       "status": "IMPLEMENTED",
@@ -3832,9 +3798,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
     "COREDLL.dll!SendInput": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!SendMessageTimeout": {
       "status": "IMPLEMENTED",
@@ -3911,9 +3876,8 @@
       "note": "Verified round-trip on real device by api_compat_issue76_test (G4_Clipboard, #76)"
     },
     "COREDLL.dll!SetCommBreak": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!SetCommMask": {
       "status": "IMPLEMENTED",
@@ -3985,9 +3949,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!SetEventData": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!SetFileAttributesW": {
       "status": "IMPLEMENTED",
@@ -4100,9 +4063,8 @@
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!SetProcPermissions": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!SetPropW": {
       "status": "IMPLEMENTED",
@@ -4239,9 +4201,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!SetupComm": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!ShellExecuteEx": {
       "status": "IMPLEMENTED",
@@ -4719,29 +4680,24 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!WNetAddConnection3W": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!WNetCancelConnection2W": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!WNetCloseEnum": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!WNetEnumResourceW": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!WNetOpenEnumW": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!WaitCommEvent": {
       "status": "IMPLEMENTED",
@@ -5358,9 +5314,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!fabsf": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!fclose": {
       "status": "IMPLEMENTED",
@@ -5775,14 +5730,12 @@
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
     },
     "COREDLL.dll!putchar": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!puts": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!putwchar": {
       "status": "IMPLEMENTED",
@@ -5803,9 +5756,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!scanf": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!setjmp": {
       "status": "IMPLEMENTED",
@@ -5976,9 +5928,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
     },
     "COREDLL.dll!vprintf": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "COREDLL.dll!vsprintf": {
       "status": "IMPLEMENTED",
@@ -6405,9 +6356,8 @@
       "note": "No-op compatibility stub returning failure/FALSE/empty (#47)"
     },
     "aygshell.dll!SHGetDeviceFeatureLevel": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "aygshell.dll!SHGetInputContext": {
       "status": "STUB_FAILURE",
@@ -6466,9 +6416,8 @@
       "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
     },
     "aygshell.dll!SHLoadFormattedImageFile": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "aygshell.dll!SHLoadImageFile": {
       "status": "IMPLEMENTED",
@@ -6569,9 +6518,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
     "aygshell.dll!SubClassThisWindow": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "commctrl.dll!CenterWindow": {
       "status": "IMPLEMENTED",
@@ -6662,9 +6610,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
     "commctrl.dll!CreateToolbar": {
-      "status": "PARTIAL",
-      "issue": 93,
-      "note": "Delegates to host CreateToolbarEx with WinCE default 16x15 metrics; pending ARMNT device verification"
+      "status": "IMPLEMENTED",
+      "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
     "commctrl.dll!CreateToolbarEx": {
       "status": "IMPLEMENTED",

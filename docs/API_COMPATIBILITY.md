@@ -13,15 +13,15 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1323 | 2 | 1052 | 65 | 22 | 184 | 0 | 0 | 192 | 79.5% |
-| `aygshell.dll` | `aygshell.dll` | 70 | 0 | 28 | 11 | 18 | 13 | 0 | 0 | 9 | 40.0% |
-| `commctrl.dll` | `commctrl.dll` | 80 | 0 | 79 | 1 | 0 | 0 | 0 | 0 | 0 | 98.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1323 | 2 | 1101 | 16 | 22 | 184 | 0 | 0 | 192 | 83.2% |
+| `aygshell.dll` | `aygshell.dll` | 70 | 0 | 31 | 8 | 18 | 13 | 0 | 0 | 9 | 44.3% |
+| `commctrl.dll` | `commctrl.dll` | 80 | 0 | 80 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1673** | **2** | **1343** | **79** | **44** | **207** | **0** | **0** | **211** | **80.3%** |
+| **Total** | **8 shims** | **1673** | **2** | **1396** | **26** | **44** | **207** | **0** | **0** | **211** | **83.4%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -104,7 +104,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (78)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -112,77 +112,24 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHCreateWorkerWindow` | `@35` | `PARTIAL` | #78 | SHCreateWorkerWindow_WCE (lines 1355-1371) discards lParam and passes NULL as CreateWindowExW's lpParam, so creation data never reaches the window procedure. |
 | `aygshell.dll!SHDoneButton` | `@69` | `PARTIAL` | #78 | SHDoneButton_WCE (lines 1123-1132) only adds WS_SYSMENU for SHDB_SHOW and SHDB_SHOWCANCEL; SHDB_HIDE never clears the style and the call still returns TRUE. |
 | `aygshell.dll!Shell_LoadStringAlloc` | `@19` | `PARTIAL` | #78 | Shell_LoadStringAlloc_WCE (lines 1427-1433) loads into a fixed 512-character buffer, so resource strings longer than 511 characters are truncated before allocation. |
-| `aygshell.dll!SHGetDeviceFeatureLevel` | `@96` | `PARTIAL` | #93 | Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHHandleActivate` | `@31` | `PARTIAL` | #78 | SHHandleActivate_WCE (line 1436) forwards to SHHandleWMActivate_WCE, which ignores lParam and dwFlags and never updates psai->fSipUp or fSipOnDeactivation (lines 1188-1209). |
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
-| `aygshell.dll!SHLoadFormattedImageFile` | `@89` | `PARTIAL` | #93 | Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
-| `aygshell.dll!SubClassThisWindow` | `@47` | `PARTIAL` | #93 | Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `commctrl.dll!CreateToolbar` | `@15` | `PARTIAL` | #93 | Delegates to host CreateToolbarEx with WinCE default 16x15 metrics; pending ARMNT device verification |
-| `COREDLL.dll!A_SHAFinal` | `@1791` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!A_SHAInit` | `@1789` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!A_SHAUpdate` | `@1790` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!CacheRangeFlush` | `@1765` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!CeGetCallerTrust` | `@1395` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!CeGetCanonicalPathNameW` | `@1957` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!CeHeapCreate` | `@1836` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!ClearCommBreak` | `@107` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `COREDLL.dll!CompactAllHeaps` | `@54` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!CountClipboardFormats` | `@674` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
 | `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
-| `COREDLL.dll!EnumFontsW` | `@966` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!EnumSystemCodePagesW` | `@220` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!EscapeCommFunction` | `@109` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
-| `COREDLL.dll!fabsf` | `@1641` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetAsyncShiftFlags` | `@834` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetCallerProcess` | `@607` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetCharABCWidths` | `@1779` | `PARTIAL` | #91 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetCharWidth32` | `@1664` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetCurrentPermissions` | `@612` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetEventData` | `@1527` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetForegroundKeyboardTarget` | `@1225` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
 | `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
-| `COREDLL.dll!GetSystemPowerStatusEx2` | `@1358` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetUserDirectory` | `@1686` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!GetWindowTextWDirect` | `@1454` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!LocalAllocInProcess` | `@41` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!LocalFreeInProcess` | `@42` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!MapCallerPtr` | `@1602` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!MapPtrToProcess` | `@598` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!MapPtrToProcWithSize` | `@1603` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!MapPtrUnsecure` | `@599` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!MatchesWildcardMask` | `@1959` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!OpenMsgQueue` | `@1536` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `COREDLL.dll!PurgeComm` | `@115` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!putchar` | `@1105` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!puts` | `@1107` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #86 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
 | `COREDLL.dll!ReadMsgQueue` | `@1530` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!ReleaseSemaphore` | `@1239` | `PARTIAL` | #82 | ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
-| `COREDLL.dll!RemoteLocalAlloc` | `@37` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!RemoteLocalFree` | `@40` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!scanf` | `@1101` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!SendInput` | `@823` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!SetCommBreak` | `@116` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!SetEventData` | `@1528` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!SetProcPermissions` | `@611` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!SetupComm` | `@120` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!SHCreateShortcutEx` | `@1488` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
-| `COREDLL.dll!vprintf` | `@1103` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!WNetAddConnection3W` | `@444` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!WNetCancelConnection2W` | `@445` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!WNetCloseEnum` | `@453` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!WNetEnumResourceW` | `@454` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
-| `COREDLL.dll!WNetOpenEnumW` | `@452` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
