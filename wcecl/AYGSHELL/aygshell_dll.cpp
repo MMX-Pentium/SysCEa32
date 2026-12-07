@@ -1687,4 +1687,7 @@ int WINAPI SHBoxEx_WCE(HWND hwnd, LPCWSTR pszText, LPCWSTR pszCaption, UINT uTyp
     return ::MessageBoxW(hwnd, pszText, pszCaption, uType);
 }
 
+
+#include "phase4_deferred_aygshell.inc"
+
 } // extern "C"

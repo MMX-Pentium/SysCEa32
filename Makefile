@@ -207,7 +207,7 @@ $(OUT_DIR)/commctrl.dll: $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF)
 	$(CXX) -shared -static $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF) -o $@ $(COMMCTRL_LIBS)
 
 # --- aygshell.dll ---
-$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp
+$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp $(AYGSHELL_DIR)/phase4_deferred_aygshell.inc
 	@mkdir -p $(AYGSHELL_BUILD)
 	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
 
