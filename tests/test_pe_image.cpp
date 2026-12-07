@@ -377,11 +377,18 @@ static void TestBuiltInShimImportRewrites()
         { "OLEAUT32", "wceoleau", true },
         { "wceoleau.dll", "wceoleau.dll", true },
         { "wceoleau", "wceoleau", true },
+        { "urlmon.dll", "wceurl.dll", true },
+        { "urlmon", "wceurl", true },
+        { "UrlMon.DlL", "wceurl.dll", true },
+        { "URLMON", "wceurl", true },
+        { "wceurl.dll", "wceurl.dll", true },
+        { "wceurl", "wceurl", true },
         { "iphlpapi.dll.extra", "iphlpapi.dll.extra", false },
         { "wininet2.dll", "wininet2.dll", false },
         { "ole32x.dll", "ole32x.dll", false },
         { "shlwapi2.dll", "shlwapi2.dll", false },
-        { "oleaut32x.dll", "oleaut32x.dll", false }
+        { "oleaut32x.dll", "oleaut32x.dll", false },
+        { "urlmon2.dll", "urlmon2.dll", false }
     };
 
     for (const auto& test : cases)
@@ -452,7 +459,9 @@ static void TestBuiltInShimNames()
         { L"ole32", L"wce32.dll" },
         { L"wce32", L"wce32.dll" },
         { L"oleaut32", L"wceoleau.dll" },
-        { L"wceoleau", L"wceoleau.dll" }
+        { L"wceoleau", L"wceoleau.dll" },
+        { L"urlmon", L"wceurl.dll" },
+        { L"wceurl", L"wceurl.dll" }
     };
     for (const auto& redirect : redirects)
         for (const wchar_t* ext : { L"", L".dll", L".DLL" })
@@ -463,10 +472,17 @@ static void TestBuiltInShimNames()
             const wchar_t* canonical = WcePeRedirectShimName(name);
             CHECK(canonical && std::wstring(canonical) == redirect.canonical);
         }
+    for (const wchar_t* name : { L"urlmon.dll", L"urlmon", L"UrlMon.DlL", L"URLMON",
+        L"wceurl.dll", L"wceurl" })
+    {
+        CHECK(WcePeIsBuiltInShim(name));
+        const wchar_t* canonical = WcePeRedirectShimName(name);
+        CHECK(canonical && std::wstring(canonical) == L"wceurl.dll");
+    }
     for (const wchar_t* name : { L"ceshell", L"CESHELL.DLL", L"cellcore", L"CELLCORE.DLL" })
         CHECK(WcePeIsBuiltInShim(name));
     for (const wchar_t* name : { L"", L"iphlpapi.dll.extra", L"wininet2.dll", L"ceshell.exe",
-        L"ole32x.dll", L"shlwapi2.dll", L"oleaut32x.dll" })
+        L"ole32x.dll", L"shlwapi2.dll", L"oleaut32x.dll", L"urlmon2.dll" })
     {
         CHECK(!WcePeIsBuiltInShim(name));
         CHECK(!WcePeRedirectShimName(name));

@@ -24,11 +24,12 @@
 | `iphlpapi.dll` | `wceiphlp.dll` | 63 | 0 | 63 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `wininet.dll` | `wceinet.dll` | 167 | 0 | 166 | 0 | 0 | 1 | 0 | 0 | 1 | 99.4% |
 | `ceshell.dll` | `ceshell.dll` | 86 | 0 | 66 | 0 | 0 | 20 | 0 | 0 | 20 | 76.7% |
-| `cellcore.dll` | `cellcore.dll` | 101 | 0 | 10 | 0 | 0 | 91 | 0 | 0 | 91 | 9.9% |
+| `cellcore.dll` | `cellcore.dll` | 101 | 0 | 13 | 0 | 0 | 88 | 0 | 0 | 88 | 12.9% |
 | `shlwapi.dll` | `wceshlw.dll` | 172 | 0 | 172 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **3483** | **2** | **2344** | **26** | **45** | **1068** | **0** | **0** | **1072** | **67.3%** |
+| `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| **Total** | **8 shims** | **3537** | **2** | **2401** | **26** | **45** | **1065** | **0** | **0** | **1069** | **67.9%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -51,7 +52,8 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `shlwapi.dll` | 172 | 172 | 0 | 0 | 0 | 100.0% |
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 100.0% |
-| **Total** | **3439** | **3439** | **0** | **0** | **0** | **100.0%** |
+| `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 100.0% |
+| **Total** | **3493** | **3493** | **0** | **0** | **0** | **100.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -72,7 +74,8 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `shlwapi.dll` | 172 | 172 | 0 | 0 | 0 | 0 | 172 |
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
-| **Total** | **3483** | **3061** | **422** | **226** | **12** | **0** | **3245** |
+| `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
+| **Total** | **3537** | **3115** | **422** | **226** | **12** | **0** | **3299** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
@@ -156,7 +159,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 
-## Deferred Roadmap APIs (`DEFERRED`) (1072)
+## Deferred Roadmap APIs (`DEFERRED`) (1069)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -514,9 +517,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!VibrateStop` | `@2016` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95) |
 | `cellcore.dll!CfgUtilCreateCharacteristic` | `@162` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
 | `cellcore.dll!CfgUtilCreateParm` | `@163` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
-| `cellcore.dll!ConnMgrProviderMessage` | `@124` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
-| `cellcore.dll!ConnMgrQueryDetailedStatus` | `@131` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
-| `cellcore.dll!ConnMgrRegisterForStatusChangeNotification` | `@132` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
 | `cellcore.dll!ConnMgrRegisterScheduledConnection` | `@126` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
 | `cellcore.dll!ConnMgrUnregisterScheduledConnection` | `@127` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |
 | `cellcore.dll!ExecuteDialString` | `@160` | `STUB_FAILURE` | #51 | WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub) |

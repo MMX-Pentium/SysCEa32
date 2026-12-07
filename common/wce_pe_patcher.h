@@ -56,7 +56,8 @@ static constexpr WcePeShimRedirect WCE_PE_SHIM_REDIRECTS[] = {
     { "wininet.dll", "wceinet.dll", L"wininet.dll", L"wceinet.dll" },
     { "shlwapi.dll", "wceshlw.dll", L"shlwapi.dll", L"wceshlw.dll" },
     { "ole32.dll", "wce32.dll", L"ole32.dll", L"wce32.dll" },
-    { "oleaut32.dll", "wceoleau.dll", L"oleaut32.dll", L"wceoleau.dll" }
+    { "oleaut32.dll", "wceoleau.dll", L"oleaut32.dll", L"wceoleau.dll" },
+    { "urlmon.dll", "wceurl.dll", L"urlmon.dll", L"wceurl.dll" }
 };
 
 // Equal-length replacements preserve import RVAs, the terminator and adjacent data.

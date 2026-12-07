@@ -35,6 +35,7 @@ SHIM_SPECS: tuple[ShimSpec, ...] = (
     ShimSpec("shlwapi.dll", "wceshlw.dll", "wcecl/SHLWAPI/Exports.def", "wcecl/SHLWAPI"),
     ShimSpec("ole32.dll", "wce32.dll", "wcecl/OLE32/Exports.def", "wcecl/OLE32"),
     ShimSpec("oleaut32.dll", "wceoleau.dll", "wcecl/OLEAUT32/Exports.def", "wcecl/OLEAUT32"),
+    ShimSpec("urlmon.dll", "wceurl.dll", "wcecl/URLMON/Exports.def", "wcecl/URLMON"),
 )
 
 SHIM_BY_WINCE_DLL: dict[str, ShimSpec] = {spec.wince_dll: spec for spec in SHIM_SPECS}

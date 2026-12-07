@@ -62,6 +62,7 @@ pelauncher.exe "C:\path\to\MyWinCEApp.exe"
    - `shlwapi.dll` → `wceshlw.dll`（Phase 5 Wave 2）
    - `ole32.dll` → `wce32.dll`（Phase 5 Wave 2）
    - `oleaut32.dll` → `wceoleau.dll`（Phase 5 Wave 2）
+   - `urlmon.dll` → `wceurl.dll`（Issue #101）
 2. **WinCE 固有のカーネル／ドライバ／未移植サブシステムに依存するもの**
    - `COREDLL.dll`, `commctrl.dll`, `aygshell.dll`, `gx.dll`, `ws2.dll`, `winsock.dll`, `toolhelp.dll`
    - `ceshell.dll`（実 CE6 ROM 版が CEDB 等の未移植 API に依存するためシム提供 — Phase 5 Wave 1）

@@ -14,6 +14,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stddef.h>
+#include <string.h>
 
 #ifndef LINEERR_OPERATIONUNAVAIL
 #define LINEERR_OPERATIONUNAVAIL ((LONG)0x80000049L)
@@ -107,11 +108,8 @@ WCE_CC_LINEERR(tapiRequestMakeCallW)
 // Connection Manager API (ordinals 120..133)
 // ---------------------------------------------------------------------------
 
-WCE_CC_NOTIMPL(ConnMgrProviderMessage)
 WCE_CC_NOTIMPL(ConnMgrRegisterScheduledConnection)
 WCE_CC_NOTIMPL(ConnMgrUnregisterScheduledConnection)
-WCE_CC_NOTIMPL(ConnMgrQueryDetailedStatus)
-WCE_CC_NOTIMPL(ConnMgrRegisterForStatusChangeNotification)
 
 extern "C" HRESULT WINAPI ConnMgrReleaseConnection(HANDLE hConnection, BOOL bCache);
 
@@ -123,6 +121,36 @@ const DWORD kConnMgrStatusConnected = 0x10;
 // IID_DestNetInternet, the destination every URL maps to on the host.
 const GUID kDestNetInternet =
     { 0x436EF144, 0xB4FB, 0x4863, { 0xA0, 0x41, 0x8F, 0x90, 0x5A, 0x62, 0xC5, 0x72 } };
+
+// IID_ConnPrv_IProxyExtension (connmgr_proxy.h).
+const GUID kProxyExtension =
+    { 0xAF96B0BD, 0xA481, 0x482C, { 0xA0, 0x94, 0xA8, 0x44, 0x87, 0x67, 0xA0, 0xC0 } };
+
+// WM5/6 CONNMGR_CONNECTION_DETAILED_STATUS version 1 (connmgr_status.h).
+struct ConnMgrConnectionDetailedStatus
+{
+    ConnMgrConnectionDetailedStatus* pNext;
+    DWORD dwVer;
+    DWORD dwParams;
+    DWORD dwType;
+    DWORD dwSubtype;
+    DWORD dwFlags;
+    DWORD dwSecure;
+    GUID guidDestNet;
+    GUID guidSourceNet;
+    LPWSTR szDescription;
+    LPWSTR szAdapterName;
+    DWORD dwConnectionStatus;
+    SYSTEMTIME LastConnectTime;
+    DWORD dwSignalQuality;
+    void* pIPAddr;
+};
+
+static_assert(sizeof(ConnMgrConnectionDetailedStatus) == 96, "WM5/6 ARM ABI");
+static_assert(offsetof(ConnMgrConnectionDetailedStatus, guidDestNet) == 28, "WM5/6 GUID offset");
+static_assert(offsetof(ConnMgrConnectionDetailedStatus, szDescription) == 60, "WM5/6 string offset");
+static_assert(offsetof(ConnMgrConnectionDetailedStatus, LastConnectTime) == 72, "WM5/6 time offset");
+static_assert(offsetof(ConnMgrConnectionDetailedStatus, pIPAddr) == 92, "WM5/6 IP offset");
 
 // Leading fields of CONNMGR_CONNECTIONINFO (connmgr.h). Only the fields
 // read here are named; cbSize tells how much of the tail is present.
@@ -228,6 +256,65 @@ HRESULT EstablishConnection(const ConnMgrConnectionInfo* info, HANDLE* phConnect
 }
 
 } // namespace
+
+extern "C" HRESULT WINAPI ConnMgrQueryDetailedStatus(
+    ConnMgrConnectionDetailedStatus* pStatusBuffer, DWORD* pcbBufferSize)
+{
+    if (pcbBufferSize == NULL)
+        return E_INVALIDARG;
+    static const WCHAR description[] = L"Internet";
+    static const WCHAR adapterName[] = L"WCECL0";
+    const DWORD required = sizeof(ConnMgrConnectionDetailedStatus) +
+                           sizeof(description) + sizeof(adapterName);
+    if (pStatusBuffer == NULL || *pcbBufferSize < required)
+    {
+        *pcbBufferSize = required;
+        return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+    }
+
+    ::memset(pStatusBuffer, 0, required);
+    pStatusBuffer->dwVer = 1; // CONNMGRDETAILEDSTATUS_VERSION
+    // Valid fields: TYPE..DESTNET, FLAGS..SIGNALQUALITY (no SOURCENET 0x008 or IPADDR 0x800).
+    pStatusBuffer->dwParams = 0x7F7;
+    pStatusBuffer->dwType = 2; // CM_CONNTYPE_NIC (5 was CM_CONNTYPE_VPN!)
+    pStatusBuffer->dwSubtype = 1; // CM_CONNSUBTYPE_NIC_ETHERNET
+    pStatusBuffer->dwFlags = 2; // CM_DSF_ALWAYSON
+    pStatusBuffer->guidDestNet = kDestNetInternet;
+    pStatusBuffer->szDescription = reinterpret_cast<LPWSTR>(pStatusBuffer + 1);
+    pStatusBuffer->szAdapterName = pStatusBuffer->szDescription +
+                                  sizeof(description) / sizeof(WCHAR);
+    ::memcpy(pStatusBuffer->szDescription, description, sizeof(description));
+    ::memcpy(pStatusBuffer->szAdapterName, adapterName, sizeof(adapterName));
+    pStatusBuffer->dwConnectionStatus = kConnMgrStatusConnected;
+    ::GetSystemTime(&pStatusBuffer->LastConnectTime);
+    pStatusBuffer->dwSignalQuality = 255;
+    *pcbBufferSize = required;
+    return S_OK;
+}
+
+extern "C" HRESULT WINAPI ConnMgrRegisterForStatusChangeNotification(BOOL fEnable, HWND hWnd)
+{
+    (void)fEnable;
+    // The always-connected host has no cellular status transitions to emit.
+    return hWnd != NULL ? S_OK : E_INVALIDARG;
+}
+
+extern "C" HRESULT WINAPI ConnMgrProviderMessage(
+    HANDLE hConnection, const GUID* pguidProvider, DWORD* pdwIndex,
+    DWORD dwMsg1, DWORD dwMsg2, PBYTE pParams, ULONG cbParamSize)
+{
+    (void)hConnection;
+    (void)pdwIndex;
+    (void)dwMsg1;
+    (void)dwMsg2;
+    if (pguidProvider == NULL)
+        return E_INVALIDARG;
+    if (::IsEqualGUID(*pguidProvider, kProxyExtension) &&
+        pParams != NULL && cbParamSize >= sizeof(DWORD))
+        ::memset(pParams, 0, cbParamSize); // PROXY_CONFIG.dwType = PROXY_NONE
+    // CE reports E_NOINTERFACE when the connection has no proxy provider.
+    return E_NOINTERFACE;
+}
 
 extern "C" HANDLE WINAPI ConnMgrApiReadyEvent(void)
 {
