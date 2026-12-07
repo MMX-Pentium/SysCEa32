@@ -13,6 +13,31 @@
 #define TB_ADDTOOLTIPS_WCE (WM_USER + 81)
 #endif
 
+#ifndef CMDBAR_HELP
+#define CMDBAR_HELP 0x0001
+#endif
+#ifndef CMDBAR_OK
+#define CMDBAR_OK 0x0002
+#endif
+
+// A control inserted into the command bar (combo box via
+// CommandBar_InsertComboBox, arbitrary control via
+// CommandBar_InsertControl). On WinCE such a control occupies an item
+// slot in the bar at the requested iButton index; on the desktop
+// ToolbarWindow32 backing store we reserve that slot with a separator
+// button whose width is the control width and whose dwData carries the
+// item token, then keep the child control positioned over the slot.
+struct WceCommandBarItem
+{
+    HWND hwnd;
+    DWORD_PTR token;
+    int width;
+    int height;
+    int ctrlId;
+    WCHAR className[64];
+    BOOL isCombo;
+};
+
 struct WceCommandBarState
 {
     HWND hwndParent;
@@ -21,6 +46,17 @@ struct WceCommandBarState
     BOOL hasButtons;
     BOOL hasMenubar;
     BOOL shown;
+    BOOL showCalled;
+    int menuIndex;
+    DWORD adornmentFlags;
+    HWND hwndHelp;
+    HWND hwndOk;
+    int internalButtonOp;
+    WceCommandBarItem* items;
+    int itemCount;
+    int itemCap;
+    DWORD_PTR nextItemToken;
+    BOOL inLayout;
     // Bitmaps added by handle via TB_ADDBITMAP: desktop comctl32 keeps
     // referencing the handle, so they must stay alive until the toolbar
     // is destroyed (deleting right after the add blanks the icons).
@@ -38,6 +74,278 @@ static WceCommandBarState* GetCmdBarState(HWND hwndCB)
     return reinterpret_cast<WceCommandBarState*>(GetPropW(hwndCB, kPropName));
 }
 
+static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+static void LayoutCommandBarItems(HWND hwndCB);
+
+static WceCommandBarState* EnsureCmdBarState(HWND hwndCB)
+{
+    if (!hwndCB || !IsWindow(hwndCB))
+        return NULL;
+    WceCommandBarState* st = GetCmdBarState(hwndCB);
+    if (st)
+        return st;
+    WCHAR className[64] = { };
+    if (!GetClassNameW(hwndCB, className, 64) ||
+        lstrcmpW(className, TOOLBARCLASSNAMEW) != 0)
+        return NULL;
+    st = static_cast<WceCommandBarState*>(calloc(1, sizeof(WceCommandBarState)));
+    if (!st)
+        return NULL;
+    st->hwndParent = GetParent(hwndCB);
+    st->menuIndex = -1;
+    st->nextItemToken = 1;
+    if (!SetPropW(hwndCB, kPropName, reinterpret_cast<HANDLE>(st)))
+    {
+        free(st);
+        return NULL;
+    }
+    st->origProc = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrW(hwndCB, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(CommandBarSubclassProc)));
+    if (!st->origProc)
+        st->origProc = DefWindowProcW;
+    return st;
+}
+
+static int CommandBarButtonCount(HWND hwndCB)
+{
+    LRESULT count = SendMessageW(hwndCB, TB_BUTTONCOUNT, 0, 0);
+    return count > 0 ? static_cast<int>(count) : 0;
+}
+
+static int FindPlaceholderIndex(HWND hwndCB, DWORD_PTR token)
+{
+    int count = CommandBarButtonCount(hwndCB);
+    for (int i = 0; i < count; ++i)
+    {
+        TBBUTTON btn = { };
+        if (!SendMessageW(hwndCB, TB_GETBUTTON, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&btn)))
+            continue;
+        if ((btn.fsStyle & BTNS_SEP) && btn.idCommand == -1 && btn.dwData == token)
+            return i;
+    }
+    return -1;
+}
+
+// CE item indexes include the menu bar slot, but the menu is rendered
+// as the parent's native menu and has no toolbar button. Translate
+// between the CE index space and the ToolbarWindow32 index space.
+static int CeIndexToToolbarIndex(WceCommandBarState* st, int ceIndex)
+{
+    if (st && st->hasMenubar && ceIndex > st->menuIndex)
+        return ceIndex - 1;
+    return ceIndex;
+}
+
+static int ToolbarIndexToCeIndex(WceCommandBarState* st, int toolbarIndex)
+{
+    if (st && st->hasMenubar && toolbarIndex >= st->menuIndex)
+        return toolbarIndex + 1;
+    return toolbarIndex;
+}
+
+static DWORD_PTR NextItemToken(WceCommandBarState* st)
+{
+    // Pointer-derived token: an app separator with a small dwData value
+    // cannot collide with a placeholder slot.
+    return (reinterpret_cast<DWORD_PTR>(st) & ~static_cast<DWORD_PTR>(0xFFFF)) |
+           (0xC000 + (st->nextItemToken++ & 0x3FFF));
+}
+
+static BOOL InsertPlaceholder(HWND hwndCB, WceCommandBarState* st, WORD iButton,
+                              int width, DWORD_PTR token, int* insertedCeIndex)
+{
+    int count = CommandBarButtonCount(hwndCB);
+    int index = CeIndexToToolbarIndex(st, iButton);
+    if (index > count)
+        index = count; // beyond the last item: append
+    if (index < 0)
+        index = 0;
+    TBBUTTON btn = { };
+    btn.iBitmap = width;
+    btn.idCommand = -1; // reserved for the command bar's own use
+    btn.fsState = TBSTATE_ENABLED;
+    btn.fsStyle = BTNS_SEP;
+    btn.dwData = token;
+    ++st->internalButtonOp;
+    LRESULT ok = SendMessageW(hwndCB, TB_INSERTBUTTONW, static_cast<WPARAM>(index),
+                              reinterpret_cast<LPARAM>(&btn));
+    --st->internalButtonOp;
+    if (!ok)
+        return FALSE;
+    if (insertedCeIndex)
+        *insertedCeIndex = ToolbarIndexToCeIndex(st, index);
+    return TRUE;
+}
+
+static void DeletePlaceholder(HWND hwndCB, WceCommandBarState* st, DWORD_PTR token)
+{
+    int index = FindPlaceholderIndex(hwndCB, token);
+    if (index < 0)
+        return;
+    ++st->internalButtonOp;
+    SendMessageW(hwndCB, TB_DELETEBUTTON, static_cast<WPARAM>(index), 0);
+    --st->internalButtonOp;
+    if (st->hasMenubar && ToolbarIndexToCeIndex(st, index) < st->menuIndex)
+        --st->menuIndex;
+}
+
+static BOOL RegisterCommandBarItem(WceCommandBarState* st, HWND hwnd, DWORD_PTR token,
+                                   int width, int height, BOOL isCombo)
+{
+    if (st->itemCount == st->itemCap)
+    {
+        int cap = st->itemCap ? st->itemCap * 2 : 4;
+        WceCommandBarItem* grown = static_cast<WceCommandBarItem*>(
+            realloc(st->items, cap * sizeof(WceCommandBarItem)));
+        if (!grown)
+            return FALSE;
+        st->items = grown;
+        st->itemCap = cap;
+    }
+    WceCommandBarItem* item = &st->items[st->itemCount++];
+    item->hwnd = hwnd;
+    item->token = token;
+    item->width = width;
+    item->height = height;
+    item->ctrlId = GetDlgCtrlID(hwnd);
+    item->className[0] = L'\0';
+    GetClassNameW(hwnd, item->className, 64);
+    item->isCombo = isCombo;
+    return TRUE;
+}
+
+static BOOL CommandBarItemIsAlive(HWND hwndCB, const WceCommandBarItem* item)
+{
+    if (!item->hwnd || !IsWindow(item->hwnd) || GetParent(item->hwnd) != hwndCB)
+        return FALSE;
+    if (GetDlgCtrlID(item->hwnd) != item->ctrlId)
+        return FALSE;
+    WCHAR className[64] = { };
+    return GetClassNameW(item->hwnd, className, 64) &&
+           lstrcmpW(className, item->className) == 0;
+}
+
+static void RemoveCommandBarItemAt(HWND hwndCB, WceCommandBarState* st, int index,
+                                   BOOL deletePlaceholder)
+{
+    DWORD_PTR token = st->items[index].token;
+    for (int j = index + 1; j < st->itemCount; ++j)
+        st->items[j - 1] = st->items[j];
+    --st->itemCount;
+    if (deletePlaceholder)
+        DeletePlaceholder(hwndCB, st, token);
+}
+
+// Drop items whose control was destroyed, reparented away, or whose
+// placeholder slot was deleted externally, so layout never moves an
+// unrelated (possibly HWND-reused) window.
+static void PruneCommandBarItems(HWND hwndCB, WceCommandBarState* st)
+{
+    for (int i = st->itemCount - 1; i >= 0; --i)
+    {
+        WceCommandBarItem item = st->items[i];
+        BOOL alive = CommandBarItemIsAlive(hwndCB, &item);
+        BOOL hasSlot = FindPlaceholderIndex(hwndCB, item.token) >= 0;
+        if (alive && hasSlot)
+            continue;
+        if (alive && !hasSlot)
+            ShowWindow(item.hwnd, SW_HIDE);
+        RemoveCommandBarItemAt(hwndCB, st, i, hasSlot);
+    }
+    if (st->itemCount == 0 && CommandBarButtonCount(hwndCB) == 0)
+        st->hasButtons = FALSE;
+}
+
+static void LayoutCommandBarItems(HWND hwndCB)
+{
+    WceCommandBarState* st = GetCmdBarState(hwndCB);
+    if (!st || st->inLayout || !IsWindow(hwndCB))
+        return;
+    if (st->itemCount == 0 && !st->hwndHelp && !st->hwndOk)
+        return;
+    st->inLayout = TRUE;
+    PruneCommandBarItems(hwndCB, st);
+
+    RECT rcClient = { };
+    GetClientRect(hwndCB, &rcClient);
+    LRESULT buttonSize = SendMessageW(hwndCB, TB_GETBUTTONSIZE, 0, 0);
+    int toolbarHeight = rcClient.bottom - rcClient.top;
+    int buttonHeight = HIWORD(static_cast<DWORD>(buttonSize));
+    if (buttonHeight > toolbarHeight)
+        toolbarHeight = buttonHeight;
+    int clientWidth = rcClient.right - rcClient.left;
+
+    // Snapshot: MoveWindow delivers messages synchronously, and a
+    // control could destroy the command bar (freeing st) while handling
+    // them. Never touch st after a MoveWindow without revalidating it.
+    int count = st->itemCount;
+    WceCommandBarItem* snapshot = count > 0
+        ? static_cast<WceCommandBarItem*>(malloc(count * sizeof(WceCommandBarItem))) : NULL;
+    if (count > 0 && !snapshot)
+    {
+        st->inLayout = FALSE;
+        return;
+    }
+    for (int i = 0; i < count; ++i)
+        snapshot[i] = st->items[i];
+    HWND hwndHelp = st->hwndHelp;
+    HWND hwndOk = st->hwndOk;
+
+    for (int i = 0; i < count; ++i)
+    {
+        WceCommandBarItem* item = &snapshot[i];
+        if (!CommandBarItemIsAlive(hwndCB, item))
+            continue;
+        int index = FindPlaceholderIndex(hwndCB, item->token);
+        if (index < 0)
+            continue;
+        RECT rcItem = { };
+        if (!SendMessageW(hwndCB, TB_GETITEMRECT, static_cast<WPARAM>(index),
+                          reinterpret_cast<LPARAM>(&rcItem)))
+            continue;
+        int height = item->height;
+        int y = rcItem.top;
+        if (item->isCombo)
+        {
+            // The combo window height is its drop-down list height;
+            // keep at least the requested height so the list is not
+            // truncated to the bar height.
+            if (height < toolbarHeight)
+                height = toolbarHeight;
+            y = 0;
+        }
+        else if (toolbarHeight > height)
+        {
+            y = (toolbarHeight - height) / 2;
+        }
+        MoveWindow(item->hwnd, rcItem.left, y, item->width, height, TRUE);
+        if (!IsWindow(hwndCB) || GetCmdBarState(hwndCB) != st)
+        {
+            free(snapshot);
+            return;
+        }
+    }
+    free(snapshot);
+
+    int adornmentHeight = toolbarHeight > 0 ? toolbarHeight : 24;
+    int right = clientWidth;
+    if (hwndOk && IsWindow(hwndOk) && GetParent(hwndOk) == hwndCB)
+    {
+        right -= 40;
+        MoveWindow(hwndOk, right, 0, 40, adornmentHeight, TRUE);
+        if (!IsWindow(hwndCB) || GetCmdBarState(hwndCB) != st)
+            return;
+    }
+    if (hwndHelp && IsWindow(hwndHelp) && GetParent(hwndHelp) == hwndCB)
+    {
+        right -= 28;
+        MoveWindow(hwndHelp, right, 0, 28, adornmentHeight, TRUE);
+        if (!IsWindow(hwndCB) || GetCmdBarState(hwndCB) != st)
+            return;
+    }
+    st->inLayout = FALSE;
+}
+
 static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     WceCommandBarState* st = GetCmdBarState(hwnd);
@@ -51,10 +359,59 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
         return TRUE;
     }
 
+    if (msg == WM_COMMAND && st && lParam)
+    {
+        HWND hwndParent = st->hwndParent ? st->hwndParent : GetParent(hwnd);
+        if (reinterpret_cast<HWND>(lParam) == st->hwndOk && hwndParent)
+        {
+            PostMessageW(hwndParent, WM_COMMAND, IDOK, 0);
+            return 0;
+        }
+        if (reinterpret_cast<HWND>(lParam) == st->hwndHelp && hwndParent)
+        {
+            PostMessageW(hwndParent, WM_HELP, 0, 0);
+            return 0;
+        }
+    }
+
     if (msg == TB_ADDBUTTONSW || msg == TB_INSERTBUTTONW || msg == TB_ADDBUTTONSA || msg == TB_INSERTBUTTONA)
     {
         if (st)
             st->hasButtons = TRUE;
+    }
+
+    if (st && st->internalButtonOp == 0 && st->hasMenubar)
+    {
+        int oldCount = CommandBarButtonCount(hwnd);
+        if ((msg == TB_INSERTBUTTONW || msg == TB_INSERTBUTTONA) &&
+            st->menuIndex <= oldCount && static_cast<int>(wParam) < st->menuIndex)
+            ++st->menuIndex;
+        else if (msg == TB_DELETEBUTTON && static_cast<int>(wParam) < st->menuIndex)
+            --st->menuIndex;
+        else if (msg == TB_MOVEBUTTON)
+        {
+            int from = static_cast<int>(wParam);
+            int to = static_cast<int>(lParam);
+            if (from < st->menuIndex && to >= st->menuIndex)
+                --st->menuIndex;
+            else if (from >= st->menuIndex && to < st->menuIndex)
+                ++st->menuIndex;
+        }
+    }
+
+    BOOL layoutAfter = (msg == WM_SIZE || msg == WM_WINDOWPOSCHANGED ||
+                        msg == TB_ADDBUTTONSW || msg == TB_ADDBUTTONSA ||
+                        msg == TB_INSERTBUTTONW || msg == TB_INSERTBUTTONA ||
+                        msg == TB_DELETEBUTTON || msg == TB_MOVEBUTTON ||
+                        msg == TB_SETBUTTONSIZE || msg == TB_AUTOSIZE ||
+                        msg == TB_SETBUTTONINFOW || msg == TB_SETBUTTONINFOA ||
+                        msg == TB_SETBUTTONWIDTH || msg == TB_SETPADDING ||
+                        msg == TB_SETMETRICS || msg == TB_SETIMAGELIST);
+    if (layoutAfter && msg != WM_NCDESTROY)
+    {
+        LRESULT result = CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+        LayoutCommandBarItems(hwnd);
+        return result;
     }
 
     if (msg == WM_NCDESTROY)
@@ -71,6 +428,7 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
             for (int i = 0; i < st->bitmapCount; ++i)
                 DeleteObject(st->bitmaps[i]);
             free(st->bitmaps);
+            free(st->items);
             free(st);
         }
         return result;
@@ -145,14 +503,9 @@ extern "C" HWND WINAPI CommandBar_Create_WCE(HINSTANCE hInst, HWND hwndParent, i
 
     SendMessageW(hwndCB, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
 
-    WceCommandBarState* st = static_cast<WceCommandBarState*>(calloc(1, sizeof(WceCommandBarState)));
+    WceCommandBarState* st = EnsureCmdBarState(hwndCB);
     if (st)
-    {
         st->hwndParent = hwndParent;
-        st->origProc = reinterpret_cast<WNDPROC>(
-            SetWindowLongPtrW(hwndCB, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(CommandBarSubclassProc)));
-        SetPropW(hwndCB, kPropName, reinterpret_cast<HANDLE>(st));
-    }
 
     return hwndCB;
 }
@@ -163,16 +516,20 @@ extern "C" BOOL WINAPI CommandBar_Show_WCE(HWND hwndCB, BOOL fShow)
         return FALSE;
     WceCommandBarState* st = GetCmdBarState(hwndCB);
     if (st)
+    {
         st->shown = fShow;
+        st->showCalled = TRUE;
+    }
 
     if (fShow)
     {
         // Only show the toolbar child window when toolbar buttons were actually added;
         // menu-only command bars (e.g. notepad.exe) use the native desktop menu bar via SetMenu().
-        if (!st || st->hasButtons || !st->hasMenubar)
+        if (!st || st->hasButtons || !st->hasMenubar || st->adornmentFlags != 0)
         {
             ShowWindow(hwndCB, SW_SHOW);
             SendMessageW(hwndCB, TB_AUTOSIZE, 0, 0);
+            LayoutCommandBarItems(hwndCB);
         }
         else
         {
@@ -266,44 +623,150 @@ extern "C" HWND WINAPI CommandBar_InsertComboBox_WCE(
     WORD idComboBox,
     WORD iButton)
 {
-    (void)iButton;
-    if (!hwndCB)
+    if (!hwndCB || !IsWindow(hwndCB))
         return NULL;
-    WceCommandBarState* st = GetCmdBarState(hwndCB);
-    if (st)
-        st->hasButtons = TRUE;
+    WceCommandBarState* st = EnsureCmdBarState(hwndCB);
+    if (!st)
+        return NULL;
 
-    return CreateWindowExW(
+    int width = iWidth > 0 ? iWidth : 100;
+    DWORD_PTR token = NextItemToken(st);
+    int insertedCeIndex = -1;
+    if (!InsertPlaceholder(hwndCB, st, iButton, width, token, &insertedCeIndex))
+        return NULL;
+    if (st->hasMenubar && insertedCeIndex <= st->menuIndex)
+        ++st->menuIndex;
+
+    // WS_VISIBLE and WS_CHILD are applied automatically (WinCE docs);
+    // a popup style from the caller must not leak into the child combo.
+    DWORD style = (dwStyle | WS_CHILD | WS_VISIBLE) & ~static_cast<DWORD>(WS_POPUP);
+    HWND hwndCombo = CreateWindowExW(
         0,
         L"COMBOBOX",
         NULL,
-        WS_CHILD | WS_VISIBLE | dwStyle,
-        0, 0, iWidth > 0 ? iWidth : 100, 120,
+        style,
+        0, 0, width, 120,
         hwndCB,
         reinterpret_cast<HMENU>(static_cast<UINT_PTR>(idComboBox)),
         hInst ? hInst : GetModuleHandleW(NULL),
         NULL);
+    if (!hwndCombo ||
+        !RegisterCommandBarItem(st, hwndCombo, token, width, 120, TRUE))
+    {
+        if (hwndCombo)
+            DestroyWindow(hwndCombo);
+        DeletePlaceholder(hwndCB, st, token);
+        return NULL;
+    }
+
+    st->hasButtons = TRUE;
+    SendMessageW(hwndCB, TB_AUTOSIZE, 0, 0);
+    LayoutCommandBarItems(hwndCB);
+    return hwndCombo;
 }
 
 extern "C" BOOL WINAPI CommandBar_InsertControl_WCE(HWND hwndCB, HWND hwndCtrl, WORD iButton)
 {
-    (void)iButton;
-    if (!hwndCB || !hwndCtrl)
+    if (!hwndCB || !hwndCtrl || !IsWindow(hwndCB) || !IsWindow(hwndCtrl))
         return FALSE;
+    if (hwndCtrl == hwndCB || IsChild(hwndCtrl, hwndCB))
+        return FALSE;
+    // A descendant of the bar (e.g. a combo's edit child) must not be
+    // ripped out of its parent control; direct children already
+    // tracked as items may be re-inserted to move them.
+    if (IsChild(hwndCB, hwndCtrl) && GetParent(hwndCtrl) != hwndCB)
+        return FALSE;
+    WceCommandBarState* st = EnsureCmdBarState(hwndCB);
+    if (!st)
+        return FALSE;
+
+    // If the control currently belongs to another command bar, remove
+    // it from that bar's item list first.
+    HWND hwndOldParent = GetParent(hwndCtrl);
+    if (hwndOldParent && hwndOldParent != hwndCB)
+    {
+        WceCommandBarState* oldSt = GetCmdBarState(hwndOldParent);
+        if (oldSt)
+        {
+            for (int i = 0; i < oldSt->itemCount; ++i)
+            {
+                if (oldSt->items[i].hwnd == hwndCtrl)
+                {
+                    RemoveCommandBarItemAt(hwndOldParent, oldSt, i, TRUE);
+                    break;
+                }
+            }
+        }
+    }
+
+    // Re-inserting the same control moves it: drop its old slot first.
+    // iButton is expressed in the index space that still includes the
+    // old slot, so a rightward move shifts the effective index by one.
+    int effectiveButton = iButton;
+    for (int i = 0; i < st->itemCount; ++i)
+    {
+        if (st->items[i].hwnd == hwndCtrl)
+        {
+            int oldCeIndex = ToolbarIndexToCeIndex(
+                st, FindPlaceholderIndex(hwndCB, st->items[i].token));
+            RemoveCommandBarItemAt(hwndCB, st, i, TRUE);
+            if (oldCeIndex >= 0 && oldCeIndex < effectiveButton)
+                --effectiveButton;
+            break;
+        }
+    }
+
+    RECT rcCtrl = { };
+    GetWindowRect(hwndCtrl, &rcCtrl);
+    int width = rcCtrl.right - rcCtrl.left;
+    int height = rcCtrl.bottom - rcCtrl.top;
+    LRESULT buttonSize = SendMessageW(hwndCB, TB_GETBUTTONSIZE, 0, 0);
+    if (width <= 0)
+        width = 100;
+    if (height <= 0)
+        height = HIWORD(static_cast<DWORD>(buttonSize)) > 0
+                     ? HIWORD(static_cast<DWORD>(buttonSize)) : 24;
+
+    DWORD_PTR token = NextItemToken(st);
+    int insertedCeIndex = -1;
+    if (!InsertPlaceholder(hwndCB, st, static_cast<WORD>(effectiveButton), width, token,
+                           &insertedCeIndex))
+        return FALSE;
+    if (st->hasMenubar && insertedCeIndex <= st->menuIndex)
+        ++st->menuIndex;
+
+    LONG_PTR style = GetWindowLongPtrW(hwndCtrl, GWL_STYLE);
+    LONG_PTR childStyle = (style | WS_CHILD) & ~static_cast<LONG_PTR>(WS_POPUP);
+    if (childStyle != style)
+        SetWindowLongPtrW(hwndCtrl, GWL_STYLE, childStyle);
     SetParent(hwndCtrl, hwndCB);
+    if (GetParent(hwndCtrl) != hwndCB ||
+        !RegisterCommandBarItem(st, hwndCtrl, token, width, height, FALSE))
+    {
+        DeletePlaceholder(hwndCB, st, token);
+        return FALSE;
+    }
+
+    st->hasButtons = TRUE;
+    SendMessageW(hwndCB, TB_AUTOSIZE, 0, 0);
+    LayoutCommandBarItems(hwndCB);
     return TRUE;
 }
 
-static BOOL AttachMenuToParent(HWND hwndCB, HMENU hMenu)
+static BOOL AttachMenuToParent(HWND hwndCB, HMENU hMenu, WORD iButton)
 {
-    if (!hwndCB || !hMenu)
+    if (!hwndCB || !hMenu || !IsWindow(hwndCB))
         return FALSE;
-    WceCommandBarState* st = GetCmdBarState(hwndCB);
+    WceCommandBarState* st = EnsureCmdBarState(hwndCB);
     HWND hwndParent = st ? st->hwndParent : GetParent(hwndCB);
     if (st)
     {
         st->hMenu = hMenu;
         st->hasMenubar = TRUE;
+        // The menu bar is rendered as the parent's native menu, so it
+        // cannot occupy a toolbar slot; remember the requested index
+        // so CommandBar_GetMenu/DrawMenuBar can honor it.
+        st->menuIndex = iButton;
     }
     if (hwndParent)
     {
@@ -319,13 +782,12 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubar_WCE(
     WORD idMenu,
     WORD iButton)
 {
-    (void)iButton;
-    if (!hwndCB)
+    if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
     HMENU hMenu = LoadMenuW(hInst, MAKEINTRESOURCEW(idMenu));
     if (!hMenu && hInst != GetModuleHandleW(NULL))
         hMenu = LoadMenuW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(idMenu));
-    return AttachMenuToParent(hwndCB, hMenu);
+    return AttachMenuToParent(hwndCB, hMenu, iButton);
 }
 
 extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
@@ -334,8 +796,7 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
     LPWSTR pszMenu,
     WORD iButton)
 {
-    (void)iButton;
-    if (!hwndCB)
+    if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
     HMENU hMenu = NULL;
     if (hInst == NULL)
@@ -353,38 +814,102 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
         if (!hMenu && hInst != GetModuleHandleW(NULL))
             hMenu = LoadMenuW(GetModuleHandleW(NULL), pszMenu);
     }
-    return AttachMenuToParent(hwndCB, hMenu);
+    return AttachMenuToParent(hwndCB, hMenu, iButton);
 }
 
 extern "C" HMENU WINAPI CommandBar_GetMenu_WCE(HWND hwndCB, WORD iButton)
 {
-    (void)iButton;
+    if (!hwndCB || !IsWindow(hwndCB))
+        return NULL;
     WceCommandBarState* st = GetCmdBarState(hwndCB);
-    if (st && st->hMenu)
+    if (st && st->hasMenubar)
+    {
+        if (st->menuIndex >= 0 && iButton != st->menuIndex)
+            return NULL;
         return st->hMenu;
-    HWND hwndParent = st ? st->hwndParent : (hwndCB ? GetParent(hwndCB) : NULL);
+    }
+    if (iButton != 0)
+        return NULL;
+    HWND hwndParent = st ? st->hwndParent : GetParent(hwndCB);
     return hwndParent ? GetMenu(hwndParent) : NULL;
 }
 
 extern "C" BOOL WINAPI CommandBar_AddAdornments_WCE(HWND hwndCB, DWORD dwFlags, DWORD dwReserved)
 {
-    (void)dwFlags;
-    (void)dwReserved;
-    if (!hwndCB)
+    (void)dwReserved; // reserved; set to zero per WinCE docs
+    if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
-    WceCommandBarState* st = GetCmdBarState(hwndCB);
-    if (st && st->hasButtons)
+    WceCommandBarState* st = EnsureCmdBarState(hwndCB);
+    if (!st)
+        return FALSE;
+
+    // The Close adornment is already provided by the desktop parent
+    // window's caption. Help/OK get real buttons at the right end of
+    // the bar; clicks are forwarded by the subclass proc as WM_HELP /
+    // WM_COMMAND(IDOK) to the parent, per the WinCE contract.
+    st->adornmentFlags = dwFlags & (CMDBAR_HELP | CMDBAR_OK);
+    if ((st->adornmentFlags & CMDBAR_HELP) && !st->hwndHelp)
+    {
+        st->hwndHelp = CreateWindowExW(
+            0, L"BUTTON", L"?",
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            0, 0, 28, 24, hwndCB,
+            reinterpret_cast<HMENU>(static_cast<UINT_PTR>(0x7FF1)),
+            GetModuleHandleW(NULL), NULL);
+    }
+    else if (!(st->adornmentFlags & CMDBAR_HELP) && st->hwndHelp)
+    {
+        DestroyWindow(st->hwndHelp);
+        st->hwndHelp = NULL;
+    }
+    if ((st->adornmentFlags & CMDBAR_OK) && !st->hwndOk)
+    {
+        st->hwndOk = CreateWindowExW(
+            0, L"BUTTON", L"OK",
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            0, 0, 40, 24, hwndCB,
+            reinterpret_cast<HMENU>(static_cast<UINT_PTR>(0x7FF2)),
+            GetModuleHandleW(NULL), NULL);
+    }
+    else if (!(st->adornmentFlags & CMDBAR_OK) && st->hwndOk)
+    {
+        DestroyWindow(st->hwndOk);
+        st->hwndOk = NULL;
+    }
+
+    if ((st->hasButtons || st->itemCount > 0 || st->adornmentFlags != 0) &&
+        (!st->showCalled || st->shown))
     {
         ShowWindow(hwndCB, SW_SHOW);
         SendMessageW(hwndCB, TB_AUTOSIZE, 0, 0);
     }
+    LayoutCommandBarItems(hwndCB);
     return TRUE;
 }
 
 extern "C" HWND WINAPI CommandBar_GetItemWindow_WCE(HWND hwndCB, WORD iButton)
 {
-    (void)iButton;
-    return hwndCB;
+    if (!hwndCB || !IsWindow(hwndCB))
+        return NULL;
+    WceCommandBarState* st = GetCmdBarState(hwndCB);
+    if (!st)
+        return NULL;
+    PruneCommandBarItems(hwndCB, st);
+    if (st->hasMenubar && st->menuIndex == iButton)
+        return hwndCB;
+    int toolbarIndex = CeIndexToToolbarIndex(st, iButton);
+    for (int i = 0; i < st->itemCount; ++i)
+    {
+        WceCommandBarItem* item = &st->items[i];
+        if (FindPlaceholderIndex(hwndCB, item->token) == toolbarIndex)
+            return item->hwnd;
+    }
+    // A plain toolbar button has no window of its own; the command
+    // bar window is its item window. Out-of-range indexes fail
+    // instead of returning the bar as a dummy.
+    if (toolbarIndex >= 0 && toolbarIndex < CommandBarButtonCount(hwndCB))
+        return hwndCB;
+    return NULL;
 }
 
 extern "C" int WINAPI CommandBar_Height_WCE(HWND hwndCB)
@@ -392,7 +917,7 @@ extern "C" int WINAPI CommandBar_Height_WCE(HWND hwndCB)
     if (!hwndCB)
         return 0;
     WceCommandBarState* st = GetCmdBarState(hwndCB);
-    if (st && st->hasMenubar && !st->hasButtons)
+    if (st && st->hasMenubar && !st->hasButtons && st->adornmentFlags == 0)
         return 0;
     if (!IsWindowVisible(hwndCB))
         return 0;
@@ -404,25 +929,128 @@ extern "C" int WINAPI CommandBar_Height_WCE(HWND hwndCB)
 
 extern "C" BOOL WINAPI IsCommandBarMessage_WCE(HWND hwndCB, LPMSG lpMsg)
 {
-    (void)hwndCB;
-    (void)lpMsg;
-    return FALSE;
+    if (!hwndCB || !lpMsg || !IsWindow(hwndCB))
+        return FALSE;
+    WceCommandBarState* st = GetCmdBarState(hwndCB);
+    if (!st)
+        return FALSE;
+    if (lpMsg->message != WM_KEYDOWN && lpMsg->message != WM_KEYUP &&
+        lpMsg->message != WM_CHAR && lpMsg->message != WM_DEADCHAR)
+        return FALSE;
+    // Only messages addressed to the bar or one of its descendants are
+    // ours; never retarget keys addressed to the parent window, and
+    // leave Alt/function keys to accelerator and menu handling.
+    BOOL targetInBar = lpMsg->hwnd &&
+                       (lpMsg->hwnd == hwndCB || IsChild(hwndCB, lpMsg->hwnd));
+    if (!targetInBar)
+        return FALSE;
+    if (GetKeyState(VK_MENU) < 0 ||
+        (lpMsg->wParam >= VK_F1 && lpMsg->wParam <= VK_F24))
+        return FALSE;
+
+    HWND hwndFocus = GetFocus();
+    PruneCommandBarItems(hwndCB, st);
+    if (lpMsg->message == WM_KEYDOWN && lpMsg->wParam == VK_TAB &&
+        st->itemCount > 1)
+    {
+        // Tab moves between the inserted controls in visual (slot)
+        // order, as in a dialog. With a single control, Tab is left
+        // to the caller's normal focus handling.
+        int currentSlot = -1;
+        for (int i = 0; i < st->itemCount; ++i)
+        {
+            HWND hwndItem = st->items[i].hwnd;
+            if (hwndFocus == hwndItem || IsChild(hwndItem, hwndFocus))
+            {
+                currentSlot = FindPlaceholderIndex(hwndCB, st->items[i].token);
+                break;
+            }
+        }
+        BOOL backward = GetKeyState(VK_SHIFT) < 0;
+        HWND hwndBest = NULL;
+        int bestSlot = backward ? -1 : 0x7FFFFFFF;
+        HWND hwndWrap = NULL;
+        int wrapSlot = backward ? -1 : 0x7FFFFFFF;
+        for (int i = 0; i < st->itemCount; ++i)
+        {
+            HWND hwndItem = st->items[i].hwnd;
+            if (!IsWindowEnabled(hwndItem) || !IsWindowVisible(hwndItem))
+                continue;
+            int slot = FindPlaceholderIndex(hwndCB, st->items[i].token);
+            if (slot < 0)
+                continue;
+            if (backward)
+            {
+                if (slot > wrapSlot) { wrapSlot = slot; hwndWrap = hwndItem; }
+                if (currentSlot >= 0 && slot < currentSlot && slot > bestSlot)
+                { bestSlot = slot; hwndBest = hwndItem; }
+            }
+            else
+            {
+                if (slot < wrapSlot) { wrapSlot = slot; hwndWrap = hwndItem; }
+                if (currentSlot >= 0 && slot > currentSlot && slot < bestSlot)
+                { bestSlot = slot; hwndBest = hwndItem; }
+            }
+        }
+        HWND hwndNext = hwndBest ? hwndBest : hwndWrap;
+        if (hwndNext)
+        {
+            SetFocus(hwndNext);
+            return TRUE;
+        }
+        return FALSE;
+    }
+    if ((lpMsg->message == WM_KEYUP || lpMsg->message == WM_CHAR) &&
+        lpMsg->wParam == VK_TAB && st->itemCount > 1)
+        return TRUE;
+
+    // Forward the key to the inserted control (the message may be
+    // addressed to the bar itself while a child has focus). Returning
+    // TRUE tells the caller's message loop the key was consumed,
+    // matching the IsDialogMessage-style contract, so Enter/Esc reach
+    // the control instead of being eaten by accelerator translation.
+    // Callers must call this before TranslateMessage, as with
+    // IsDialogMessage.
+    MSG msg = *lpMsg;
+    if (msg.hwnd == hwndCB)
+    {
+        if (!hwndFocus || !IsChild(hwndCB, hwndFocus))
+            return FALSE;
+        msg.hwnd = hwndFocus;
+    }
+    TranslateMessage(&msg);
+    DispatchMessageW(&msg);
+    return TRUE;
 }
 
 extern "C" BOOL WINAPI CommandBar_DrawMenuBar_WCE(HWND hwndCB, WORD iButton)
 {
-    (void)iButton;
+    if (!hwndCB || !IsWindow(hwndCB))
+        return FALSE;
     WceCommandBarState* st = GetCmdBarState(hwndCB);
-    HWND hwndParent = st ? st->hwndParent : (hwndCB ? GetParent(hwndCB) : NULL);
-    return hwndParent ? DrawMenuBar(hwndParent) : TRUE;
+    if (st && st->hasMenubar && st->menuIndex >= 0 && iButton != st->menuIndex)
+        return FALSE;
+    if ((!st || !st->hasMenubar) && iButton != 0)
+        return FALSE;
+    HWND hwndParent = st ? st->hwndParent : GetParent(hwndCB);
+    BOOL result = hwndParent ? DrawMenuBar(hwndParent) : TRUE;
+    if (IsWindowVisible(hwndCB))
+    {
+        SendMessageW(hwndCB, TB_AUTOSIZE, 0, 0);
+        LayoutCommandBarItems(hwndCB);
+    }
+    return result;
 }
 
 extern "C" BOOL WINAPI CommandBar_AlignAdornments_WCE(HWND hwndCB)
 {
-    if (!hwndCB)
+    if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
     if (IsWindowVisible(hwndCB))
+    {
         SendMessageW(hwndCB, TB_AUTOSIZE, 0, 0);
+        LayoutCommandBarItems(hwndCB);
+    }
     return TRUE;
 }
 
