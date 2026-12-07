@@ -1529,4 +1529,162 @@ HRESULT WINAPI DMProcessConfigXML_WCE(LPCWSTR pszWXMLin, DWORD dwFlags, LPWSTR* 
     return E_NOTIMPL;
 }
 
+// --- Practical WinCE aygshell UI / helper APIs ---
+
+HANDLE WINAPI Shell_HeapCreate_WCE(DWORD flOptions, SIZE_T dwInit, SIZE_T dwMax)
+{
+    return ::HeapCreate(flOptions, dwInit, dwMax);
+}
+
+// Reads a REG_SZ value and returns a LocalAlloc(LMEM_FIXED) copy. hKey may be
+// opened over pszSubKey, or used as-is when pszSubKey is NULL. On any failure
+// the result is NULL (and the caller's last error is preserved by the API).
+LPWSTR WINAPI Shell_RegAllocString_WCE(HKEY hKey, LPCWSTR pszSubKey, LPCWSTR pszValue)
+{
+    HKEY key = hKey;
+    HKEY opened = NULL;
+    if (pszSubKey)
+    {
+        if (RegOpenKeyExW(hKey, pszSubKey, 0, KEY_QUERY_VALUE, &opened) != ERROR_SUCCESS)
+            return NULL;
+        key = opened;
+    }
+
+    LPWSTR result = NULL;
+    DWORD type = 0;
+    DWORD cb = 0;
+    if (RegQueryValueExW(key, pszValue, NULL, &type, NULL, &cb) == ERROR_SUCCESS &&
+        (type == REG_SZ || type == REG_EXPAND_SZ) && cb > 0)
+    {
+        LPWSTR buffer = static_cast<LPWSTR>(LocalAlloc(LMEM_FIXED, cb + sizeof(WCHAR)));
+        if (buffer)
+        {
+            DWORD got = cb;
+            if (RegQueryValueExW(key, pszValue, NULL, &type,
+                                 reinterpret_cast<LPBYTE>(buffer), &got) == ERROR_SUCCESS)
+            {
+                buffer[got / sizeof(WCHAR)] = L'\0';
+                result = buffer;
+            }
+            else
+            {
+                LocalFree(buffer);
+            }
+        }
+    }
+
+    if (opened)
+        RegCloseKey(opened);
+    return result;
+}
+
+BOOL WINAPI PathIsPrefix_WCE(LPCWSTR pszPrefix, LPCWSTR pszPath)
+{
+    return ::PathIsPrefixW(pszPrefix, pszPath);
+}
+
+BOOL WINAPI SHFillRectClr_WCE(HDC hdc, LPCRECT prc, COLORREF clr)
+{
+    if (!hdc || !prc)
+        return FALSE;
+    HBRUSH brush = ::CreateSolidBrush(clr);
+    if (!brush)
+        return FALSE;
+    int filled = ::FillRect(hdc, prc, brush);
+    ::DeleteObject(brush);
+    return filled != 0;
+}
+
+BOOL WINAPI SHColorDisplay_WCE(void)
+{
+    HDC hdc = ::GetDC(NULL);
+    int bpp = hdc ? ::GetDeviceCaps(hdc, BITSPIXEL) : 32;
+    if (hdc)
+        ::ReleaseDC(NULL, hdc);
+    return bpp > 1;
+}
+
+DWORD WINAPI SHSetWindowBits_WCE(HWND hwnd, int which, DWORD dwBits, DWORD dwValue)
+{
+    if (!hwnd)
+        return 0;
+    DWORD current = static_cast<DWORD>(::GetWindowLongW(hwnd, which));
+    DWORD updated = (current & ~dwBits) | (dwValue & dwBits);
+    ::SetWindowLongW(hwnd, which, static_cast<LONG>(updated));
+    return current;
+}
+
+HMENU WINAPI SHMenuBar_GetMenu_WCE(HWND hwndMB, UINT uID)
+{
+    (void)uID;
+    return reinterpret_cast<HMENU>(::SendMessageW(hwndMB, SHCMBM_GETMENU, 0, 0));
+}
+
+BOOL WINAPI SHDrawUnderlineColor_WCE(HDC hdc, int x, int y, int cx, COLORREF clr)
+{
+    if (!hdc || cx <= 0)
+        return FALSE;
+    HPEN pen = ::CreatePen(PS_SOLID, 1, clr);
+    if (!pen)
+        return FALSE;
+    HGDIOBJ oldPen = ::SelectObject(hdc, pen);
+    ::MoveToEx(hdc, x, y, NULL);
+    ::LineTo(hdc, x + cx, y);
+    ::SelectObject(hdc, oldPen);
+    ::DeleteObject(pen);
+    return TRUE;
+}
+
+BOOL WINAPI SHDrawUnderline_WCE(HDC hdc, int x, int y, int cx)
+{
+    return SHDrawUnderlineColor_WCE(hdc, x, y, cx, ::GetSysColor(COLOR_WINDOWTEXT));
+}
+
+BOOL WINAPI SHBoldFontAllowed_WCE(void)
+{
+    return TRUE;
+}
+
+BOOL WINAPI SHInvalidateScreen_WCE(void)
+{
+    return ::InvalidateRect(NULL, NULL, TRUE);
+}
+
+BOOL WINAPI SHSetForegroundLastActivePopup_WCE(HWND hwnd)
+{
+    if (!hwnd)
+        return FALSE;
+    HWND popup = ::GetLastActivePopup(hwnd);
+    return ::SetForegroundWindow(popup ? popup : hwnd);
+}
+
+HMENU WINAPI SHLoadMenuPopup_WCE(HINSTANCE hInst, UINT idMenu)
+{
+    HMENU menu = ::LoadMenuW(hInst, MAKEINTRESOURCEW(idMenu));
+    if (!menu)
+        return NULL;
+    HMENU sub = ::GetSubMenu(menu, 0);
+    if (!sub)
+        ::DestroyMenu(menu);
+    return sub;
+}
+
+BOOL WINAPI SHIsPreRapierApp_WCE(HWND hwnd)
+{
+    (void)hwnd;
+    return FALSE;
+}
+
+int WINAPI SHBox_WCE(HWND hwnd, LPCWSTR pszText, LPCWSTR pszCaption, UINT uType)
+{
+    return ::MessageBoxW(hwnd, pszText, pszCaption, uType);
+}
+
+int WINAPI SHBoxEx_WCE(HWND hwnd, LPCWSTR pszText, LPCWSTR pszCaption, UINT uType,
+                       DWORD dwReserved)
+{
+    (void)dwReserved;
+    return ::MessageBoxW(hwnd, pszText, pszCaption, uType);
+}
+
 } // extern "C"
