@@ -221,7 +221,10 @@ BOOL WINAPI ImageList_SetImageCount_WCECL(HIMAGELIST hImageList, UINT uNewCount)
     return ImageList_SetImageCount(hImageList, uNewCount);
 }
 
-// Stubs
+// WinCE ImageList_CopyDitherImage composites the source image onto the
+// existing destination image and stores the result back into the destination
+// list. The host only offers plain ImageList_DrawEx/ImageList_Replace, so the
+// composite is rendered into an offscreen 32-bit DIB before being replaced.
 void WINAPI ImageList_CopyDitherImage(
     HIMAGELIST himlDest,
     WORD iDst,
@@ -231,11 +234,98 @@ void WINAPI ImageList_CopyDitherImage(
     int iSrc,
     UINT fStyle)
 {
-    (void)himlDest;
-    (void)iDst;
-    (void)xDst;
-    (void)yDst;
-    (void)himlSrc;
-    (void)iSrc;
-    (void)fStyle;
+    if (himlDest == NULL || himlSrc == NULL)
+        return;
+
+    int dstW = 0;
+    int dstH = 0;
+    if (!::ImageList_GetIconSize(himlDest, &dstW, &dstH) || dstW <= 0 || dstH <= 0)
+        return;
+
+    HDC hdcScreen = ::GetDC(NULL);
+    if (hdcScreen == NULL)
+        return;
+
+    HDC hdcMem = ::CreateCompatibleDC(hdcScreen);
+    if (hdcMem == NULL)
+    {
+        ::ReleaseDC(NULL, hdcScreen);
+        return;
+    }
+
+    BITMAPINFO bmi = {};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = dstW;
+    bmi.bmiHeader.biHeight = -dstH; // top-down so (0,0) is the top-left corner
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = NULL;
+    HBITMAP hBmp = ::CreateDIBSection(hdcScreen, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (hBmp == NULL)
+    {
+        ::DeleteDC(hdcMem);
+        ::ReleaseDC(NULL, hdcScreen);
+        return;
+    }
+
+    HGDIOBJ hOldBmp = ::SelectObject(hdcMem, hBmp);
+    if (hOldBmp == NULL || hOldBmp == HGDI_ERROR)
+    {
+        ::DeleteObject(hBmp);
+        ::DeleteDC(hdcMem);
+        ::ReleaseDC(NULL, hdcScreen);
+        return;
+    }
+
+    // Transparent/untouched pixels stay zero-filled (alpha 0), which both
+    // ImageList_Replace(hMask == NULL) and the alpha fix-up below understand.
+    if (bits != NULL)
+        memset(bits, 0, static_cast<size_t>(dstW) * static_cast<size_t>(dstH) * sizeof(DWORD));
+
+    if (static_cast<int>(iDst) < ::ImageList_GetImageCount(himlDest))
+    {
+        ::ImageList_DrawEx(
+            himlDest,
+            static_cast<int>(iDst),
+            hdcMem,
+            0, 0,
+            dstW, dstH,
+            CLR_NONE, CLR_NONE,
+            ILD_NORMAL);
+    }
+
+    ::ImageList_DrawEx(
+        himlSrc,
+        iSrc,
+        hdcMem,
+        xDst, yDst,
+        0, 0,
+        CLR_NONE, CLR_NONE,
+        fStyle | ILD_BLEND50);
+
+    // GDI leaves the alpha byte of a 32-bit DIB untouched; flush pending GDI
+    // batches before touching the DIB section memory and promote every pixel
+    // that was actually drawn to fully opaque so the composite is not
+    // discarded as transparent by ImageList_Replace.
+    ::GdiFlush();
+    if (bits != NULL)
+    {
+        DWORD* pixels = static_cast<DWORD*>(bits);
+        const size_t pixelCount = static_cast<size_t>(dstW) * static_cast<size_t>(dstH);
+        for (size_t i = 0; i < pixelCount; ++i)
+        {
+            if ((pixels[i] & 0x00FFFFFFu) != 0)
+                pixels[i] |= 0xFF000000u;
+        }
+    }
+
+    ::SelectObject(hdcMem, hOldBmp);
+
+    ::ImageList_Replace(himlDest, static_cast<int>(iDst), hBmp, NULL);
+
+    ::DeleteObject(hBmp);
+    ::DeleteDC(hdcMem);
+    ::ReleaseDC(NULL, hdcScreen);
 }

@@ -6,6 +6,16 @@
 
 static PVOID g_wceA32VehHandle = NULL;
 
+/* Set as soon as DllMain receives DLL_PROCESS_DETACH. Guest code may still
+   call into COREDLL from static destructors after that point, so
+   IsProcessDying needs a way to observe the teardown state. */
+volatile LONG g_wceProcessDetaching = 0;
+
+extern "C" BOOL WceclIsProcessDetaching(void)
+{
+	return ::InterlockedCompareExchange(&g_wceProcessDetaching, 0, 0) != 0 ? TRUE : FALSE;
+}
+
 #ifdef _M_IX86
 typedef UINT(__cdecl* CE_ENTRYPOINT)(HINSTANCE, HINSTANCE, LPCWSTR, int);
 static void WceclEntrypointWrapper();
@@ -195,6 +205,7 @@ BOOL __stdcall DllMain(HMODULE hModule,
 		WceA32VehThreadDetach();
 		break;
 	case DLL_PROCESS_DETACH:
+		::InterlockedExchange(&g_wceProcessDetaching, 1);
 		WceCleanupDynOverlayDir();
 		WceA32VehThreadDetach();
 		if (g_wceA32VehHandle)

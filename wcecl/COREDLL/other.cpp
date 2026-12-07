@@ -388,13 +388,29 @@ BOOL WINAPI SetDialogAutoScrollBar(HWND hDlg)
 
 BOOL WINAPI SetWindowPosOnRotate(HWND hWnd, int x, int y, int cx, int cy, BOOL fNoMove)
 {
-	(void)hWnd; (void)x; (void)y; (void)cx; (void)cy; (void)fNoMove;
-	return TRUE;
+	if (!hWnd || !::IsWindow(hWnd))
+	{
+		SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+		return FALSE;
+	}
+
+	// WinCE repositions/resizes the window for a screen rotation. On the
+	// desktop this is a plain SetWindowPos; the caller keeps responsibility
+	// for the z-order, so it is left untouched.
+	UINT uFlags = SWP_NOZORDER | SWP_NOACTIVATE;
+	if (fNoMove)
+		uFlags |= SWP_NOMOVE;
+	return ::SetWindowPos(hWnd, NULL, x, y, cx, cy, uFlags);
 }
 
 DWORD WINAPI GetMessageSource()
 {
-	return 0;
+	// MI_WP_SIGNATURE marks input injected by the pen/touch hardware layer.
+	// WinCE reports such messages as coming from the touch panel.
+	LPARAM extra = ::GetMessageExtraInfo();
+	if ((static_cast<ULONG_PTR>(extra) & 0xFFFFFF00u) == 0xFF515700u)
+		return 1u; // hardware pen/touch (MI_WP_SIGNATURE)
+	return 0u;
 }
 
 BOOL WINAPI CeLogReSync()

@@ -40,6 +40,13 @@ DWORD g_nextUserNotifId = 1u;
 volatile LONG g_wceDst = 0;
 volatile LONG g_allKeys = 0;
 
+// WinCE KeyStateFlags / shift-state bits used by PostKeybdMessage.
+constexpr UINT kKeyStateDownFlag = 0x0080u;      // KeyStateDownFlag
+constexpr UINT kKeyStatePrevDownFlag = 0x0040u;  // KeyStatePrevDownFlag
+constexpr UINT kKeyStateDeadFlag = 0x0020u;      // KeyStateDeadFlag
+constexpr UINT kKeyShiftNoCharacterFlag = 0x10000u; // KeyShiftNoCharacterFlag
+constexpr UINT kKeyShiftDeadFlag = 0x20000u;     // KeyShiftDeadFlag
+
 struct WCE_SYSTEM_POWER_STATUS_EX
 {
     BYTE  ACLineStatus;
@@ -414,28 +421,20 @@ BOOL WINAPI GetSystemPowerStatusEx_WCECL(LPVOID pstatus, BOOL fUpdate)
         return FALSE;
     }
 
+    SYSTEM_POWER_STATUS host = {};
+    if (!::GetSystemPowerStatus(&host))
+        return FALSE; // Preserve the host GetLastError(); do not invent battery data.
+
     WCE_SYSTEM_POWER_STATUS_EX* out = static_cast<WCE_SYSTEM_POWER_STATUS_EX*>(pstatus);
     memset(out, 0, sizeof(*out));
 
-    SYSTEM_POWER_STATUS host = {};
-    if (::GetSystemPowerStatus(&host))
-    {
-        out->ACLineStatus = host.ACLineStatus;
-        out->BatteryFlag = host.BatteryFlag;
-        out->BatteryLifePercent = host.BatteryLifePercent;
-        out->Reserved1 = 0;
-        out->BatteryLifeTime = host.BatteryLifeTime;
-        out->BatteryFullLifeTime = host.BatteryFullLifeTime;
-    }
-    else
-    {
-        out->ACLineStatus = 1;
-        out->BatteryFlag = 1;
-        out->BatteryLifePercent = 100;
-        out->Reserved1 = 0;
-        out->BatteryLifeTime = 0xFFFFFFFFu;
-        out->BatteryFullLifeTime = 0xFFFFFFFFu;
-    }
+    // Forward the six main-battery fields verbatim from the host.
+    out->ACLineStatus = host.ACLineStatus;
+    out->BatteryFlag = host.BatteryFlag;
+    out->BatteryLifePercent = host.BatteryLifePercent;
+    out->Reserved1 = 0;
+    out->BatteryLifeTime = host.BatteryLifeTime;
+    out->BatteryFullLifeTime = host.BatteryFullLifeTime;
 
     out->Reserved2 = 0;
     out->BackupBatteryFlag = 1; // BATTERY_FLAG_HIGH (never NO_BATTERY 128)
@@ -468,19 +467,49 @@ BOOL WINAPI PostKeybdMessage_WCECL(
     if (!hwnd)
         return FALSE;
 
+    UINT scanCode = 0;
     if (VKey != 0)
     {
-        const UINT msg = (KeyStateFlags & 0x0080u) ? WM_KEYDOWN : WM_KEYUP;
-        ::PostMessageW(hwnd, msg, static_cast<WPARAM>(VKey), 1);
+        scanCode = ::MapVirtualKeyW(VKey, MAPVK_VK_TO_VSC) & 0xFFu;
+
+        const bool isDown = (KeyStateFlags & kKeyStateDownFlag) != 0;
+        const bool prevDown = (KeyStateFlags & kKeyStatePrevDownFlag) != 0;
+
+        LPARAM keyLParam = static_cast<LPARAM>(
+            1u |
+            (scanCode << 16) |
+            (prevDown ? (1u << 30) : 0u) |
+            (!isDown ? ((1u << 30) | (1u << 31)) : 0u));
+
+        ::PostMessageW(
+            hwnd,
+            isDown ? WM_KEYDOWN : WM_KEYUP,
+            static_cast<WPARAM>(VKey),
+            keyLParam);
     }
 
+    const LPARAM charLParam = static_cast<LPARAM>(1u | (scanCode << 16));
     for (UINT i = 0; i < cCharacters; ++i)
     {
-        if (pCharacterBuffer && pCharacterBuffer[i] != 0 &&
-            (!pShiftStateBuffer || !(pShiftStateBuffer[i] & 0x10000u)))
-        {
-            ::PostMessageW(hwnd, WM_CHAR, static_cast<WPARAM>(pCharacterBuffer[i]), 1);
-        }
+        if (!pCharacterBuffer || pCharacterBuffer[i] == 0)
+            continue;
+
+        const UINT shiftFlags = pShiftStateBuffer ? pShiftStateBuffer[i] : KeyStateFlags;
+        if ((shiftFlags & kKeyShiftNoCharacterFlag) != 0)
+            continue;
+
+        // When pShiftStateBuffer is absent the caller supplies KeyStateFlags:
+        // 0x0020 is KeyStateDeadFlag there, while in a shift-state buffer
+        // 0x0020 means KeyShiftAltFlag. 0x20000 is KeyShiftDeadFlag in both.
+        const bool dead = pShiftStateBuffer
+            ? ((shiftFlags & kKeyShiftDeadFlag) != 0)
+            : ((shiftFlags & (kKeyShiftDeadFlag | kKeyStateDeadFlag)) != 0);
+
+        ::PostMessageW(
+            hwnd,
+            dead ? WM_DEADCHAR : WM_CHAR,
+            static_cast<WPARAM>(pCharacterBuffer[i]),
+            charLParam);
     }
     return TRUE;
 }

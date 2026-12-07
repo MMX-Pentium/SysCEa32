@@ -10,11 +10,30 @@
 #include <mmsystem.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unordered_map>
 
 static inline HANDLE NormalizeWceThreadHandleF(HANDLE hThread)
 {
     return (hThread == (HANDLE)0x41) ? ::GetCurrentThread() : hThread;
 }
+
+// ---------------------------------------------------------------------------
+// WinCE thread-priority round-trip table (file-local)
+//
+// CeSetThreadPriority maps 256 CE levels down to 7 Win32 levels, so the host
+// Win32 priority alone cannot recover CE levels 0..247 (or 254).  Remember the
+// original CE level per host thread ID and replay it from CeGetThreadPriority
+// while the host priority is unchanged.  If an external caller changes the
+// host priority, the ceiling mapping below reports it instead.
+// ---------------------------------------------------------------------------
+struct WceThreadPrioEntry
+{
+    int cePrio;
+    int win32Prio;
+};
+
+static SRWLOCK g_wceThreadPrioLock = SRWLOCK_INIT;
+static std::unordered_map<DWORD, WceThreadPrioEntry>* g_wceThreadPrioMap = nullptr;
 
 // ---------------------------------------------------------------------------
 // KernelIoControl host-information helpers (file-local)
@@ -553,6 +572,7 @@ BOOL WINAPI CeSetThreadPriority_WCECL(HANDLE hThread, int nPriority)
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+
     int win32Prio = THREAD_PRIORITY_NORMAL;
     if (nPriority <= 248)      win32Prio = THREAD_PRIORITY_TIME_CRITICAL;
     else if (nPriority == 249) win32Prio = THREAD_PRIORITY_HIGHEST;
@@ -561,20 +581,58 @@ BOOL WINAPI CeSetThreadPriority_WCECL(HANDLE hThread, int nPriority)
     else if (nPriority == 252) win32Prio = THREAD_PRIORITY_BELOW_NORMAL;
     else if (nPriority == 253) win32Prio = THREAD_PRIORITY_LOWEST;
     else                       win32Prio = THREAD_PRIORITY_IDLE;
-    return ::SetThreadPriority(NormalizeWceThreadHandleF(hThread), win32Prio);
+
+    const HANDLE hNative = NormalizeWceThreadHandleF(hThread);
+    if (!::SetThreadPriority(hNative, win32Prio))
+        return FALSE;
+
+    // Remember the CE level so CeGetThreadPriority can round-trip 0..247/254.
+    const DWORD threadId = ::GetThreadId(hNative);
+    if (threadId != 0)
+    {
+        ::AcquireSRWLockExclusive(&g_wceThreadPrioLock);
+        if (!g_wceThreadPrioMap)
+            g_wceThreadPrioMap = new std::unordered_map<DWORD, WceThreadPrioEntry>();
+        WceThreadPrioEntry entry = { nPriority, win32Prio };
+        (*g_wceThreadPrioMap)[threadId] = entry;
+        ::ReleaseSRWLockExclusive(&g_wceThreadPrioLock);
+    }
+    return TRUE;
 }
 
 int WINAPI CeGetThreadPriority_WCECL(HANDLE hThread)
 {
-    int p = ::GetThreadPriority(NormalizeWceThreadHandleF(hThread));
-    if (p == THREAD_PRIORITY_ERROR_RETURN)
+    const HANDLE hNative = NormalizeWceThreadHandleF(hThread);
+    const int hostPrio = ::GetThreadPriority(hNative);
+    if (hostPrio == THREAD_PRIORITY_ERROR_RETURN)
         return THREAD_PRIORITY_ERROR_RETURN;
-    if (p >= THREAD_PRIORITY_TIME_CRITICAL) return 248;
-    if (p >= THREAD_PRIORITY_HIGHEST)       return 249;
-    if (p >= THREAD_PRIORITY_ABOVE_NORMAL)  return 250;
-    if (p >= THREAD_PRIORITY_NORMAL)        return 251;
-    if (p >= THREAD_PRIORITY_BELOW_NORMAL)  return 252;
-    if (p >= THREAD_PRIORITY_LOWEST)        return 253;
+
+    // Return the original CE level when it still maps to the host priority
+    // we recorded; this makes 0..247 (and 254) round-trip cleanly.
+    const DWORD threadId = ::GetThreadId(hNative);
+    if (threadId != 0)
+    {
+        int cePrio = -1;
+        ::AcquireSRWLockShared(&g_wceThreadPrioLock);
+        if (g_wceThreadPrioMap)
+        {
+            const auto it = g_wceThreadPrioMap->find(threadId);
+            if (it != g_wceThreadPrioMap->end() && it->second.win32Prio == hostPrio)
+                cePrio = it->second.cePrio;
+        }
+        ::ReleaseSRWLockShared(&g_wceThreadPrioLock);
+        if (cePrio >= 0)
+            return cePrio;
+    }
+
+    // No usable record (or the host priority was changed externally): map the
+    // host level back to the 248..255 CE range.
+    if (hostPrio >= THREAD_PRIORITY_TIME_CRITICAL) return 248;
+    if (hostPrio >= THREAD_PRIORITY_HIGHEST)       return 249;
+    if (hostPrio >= THREAD_PRIORITY_ABOVE_NORMAL)  return 250;
+    if (hostPrio >= THREAD_PRIORITY_NORMAL)        return 251;
+    if (hostPrio >= THREAD_PRIORITY_BELOW_NORMAL)  return 252;
+    if (hostPrio >= THREAD_PRIORITY_LOWEST)        return 253;
     return 255;
 }
 
