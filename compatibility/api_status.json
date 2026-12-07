@@ -11762,22 +11762,16 @@
       "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrProviderMessage": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: zeroes PROXY_CONFIG for IID_ConnPrv_IProxyExtension (direct connection) and returns E_NOINTERFACE (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
     },
     "cellcore.dll!ConnMgrQueryDetailedStatus": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: returns single always-connected WM5/6 Internet NIC CONNMGR_CONNECTION_DETAILED_STATUS entry (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
     },
     "cellcore.dll!ConnMgrRegisterForStatusChangeNotification": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: accepts notification window registration and returns S_OK (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
     },
     "cellcore.dll!ConnMgrRegisterScheduledConnection": {
       "status": "STUB_FAILURE",
@@ -15473,6 +15467,222 @@
     "toolhelp.dll!Toolhelp32ReadProcessMemory": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Toolhelp (PID 0 handled via ReadProcessMemory(GetCurrentProcess()))"
+    },
+    "urlmon.dll!AsyncGetClassBits": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!AsyncInstallDistributionUnit": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!BindAsyncMoniker": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoGetClassObjectFromURL": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetCombineUrl": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetCompareUrl": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetCreateSecurityManager": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetCreateZoneManager": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetGetProtocolFlags": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetGetSecurityUrl": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetGetSession": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetParseUrl": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CoInternetQueryInfo": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CompareSecurityIds": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CopyBindInfo": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CopyStgMedium": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CreateAsyncBindCtx": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CreateAsyncBindCtxEx": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CreateFormatEnumerator": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CreateURLMoniker": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!CreateURLMonikerEx": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!DllCanUnloadNow": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!DllGetClassObject": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!FindMediaType": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!FindMediaTypeClass": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!FindMimeFromData": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!GetClassFileOrMime": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!GetClassURL": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!GetMarkOfTheWeb": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!IsAsyncMoniker": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!IsValidURL": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!MkParseDisplayNameEx": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!ObtainUserAgentString": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RegisterBindStatusCallback": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RegisterFormatEnumerator": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RegisterMediaTypeClass": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RegisterMediaTypes": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RegisterMediaTypesW": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: converts wide MIME strings to ANSI and forwards to SysArm32 urlmon.dll RegisterMediaTypes (ARMNT verified: issue101_net_test 6/6 PASS)"
+    },
+    "urlmon.dll!ReleaseBindInfo": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RevokeBindStatusCallback": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!RevokeFormatEnumerator": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLDownloadToCacheFileA": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLDownloadToCacheFileW": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLDownloadToFileA": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: resolves WinCE VFS local target path and forwards to SysArm32 urlmon.dll (ARMNT verified: issue101_net_test 6/6 PASS)"
+    },
+    "urlmon.dll!URLDownloadToFileW": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: resolves WinCE VFS local target path and forwards to SysArm32 urlmon.dll (ARMNT verified: issue101_net_test 6/6 PASS)"
+    },
+    "urlmon.dll!URLOpenBlockingStreamA": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLOpenBlockingStreamW": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLOpenPullStreamA": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLOpenPullStreamW": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLOpenStreamA": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!URLOpenStreamW": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!UrlMkBuildVersion": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!UrlMkGetSessionOption": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
+    },
+    "urlmon.dll!UrlMkSetSessionOption": {
+      "status": "IMPLEMENTED",
+      "note": "Issue #101: dynamically forwarded to SysArm32 urlmon.dll with A32 veneer (ARMNT verified: issue101_net_test 6/6 PASS + Opera Mini)"
     },
     "wininet.dll!CommitUrlCacheEntryA": {
       "status": "IMPLEMENTED",

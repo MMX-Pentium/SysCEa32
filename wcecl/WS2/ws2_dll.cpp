@@ -38,6 +38,26 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 // ---------------------------------------------------------------------------
 namespace {
 
+// CE retains Winsock 1.1 option numbers at the IPPROTO_IP level.
+static int TranslateIpProtoOpt(int level, int optname)
+{
+    if (level != IPPROTO_IP)
+        return optname;
+    switch (optname)
+    {
+    case 1: return IP_OPTIONS;
+    case 2: return IP_MULTICAST_IF;
+    case 3: return IP_MULTICAST_TTL;
+    case 4: return IP_MULTICAST_LOOP;
+    case 5: return IP_ADD_MEMBERSHIP;
+    case 6: return IP_DROP_MEMBERSHIP;
+    case 7: return IP_TTL;
+    case 8: return IP_TOS;
+    case 9: return IP_DONTFRAGMENT;
+    default: return optname;
+    }
+}
+
 const ULONG_PTR kWCEAsyncHandleBase = 0x57530001u;
 const ULONG_PTR kWCEAsyncHandleMax  = 0x5753FFFFu;
 
@@ -172,11 +192,45 @@ int WINAPI WSAStartup_WCE(WORD wVersionRequested, LPWSADATA lpWSAData)
     const bool upgrade = ((LOBYTE(wVersionRequested) << 8) | HIBYTE(wVersionRequested)) < 0x0202;
     const WORD hostVersion = upgrade ? MAKEWORD(2, 2) : wVersionRequested;
     const int rc = ::WSAStartup(hostVersion, lpWSAData);
-    if (rc == 0 && upgrade && lpWSAData != NULL)
+    if (rc == 0)
     {
-        // Report the negotiated version the guest asked for; wHighVersion
-        // stays at the host's highest supported version, as on real CE.
-        lpWSAData->wVersion = wVersionRequested;
+        if (upgrade && lpWSAData != NULL)
+        {
+            // Report the negotiated version the guest asked for; wHighVersion
+            // stays at the host's highest supported version, as on real CE.
+            lpWSAData->wVersion = wVersionRequested;
+        }
+        // Pre-initialize the host Winsock/DNS namespace stack (mswsock + dnsapi
+        // Dnscache ALPC RPC binding) on the first WSAStartup call with zero wire
+        // traffic. Without this, apps such as Opera Mini that defer the first
+        // DNS query until after COM/UI init on a worker thread fail with
+        // RPC_S_SERVER_UNAVAILABLE (0x6BA) / DNS_ERROR_NO_DNS_SERVERS (9852).
+        static LONG s_dnsWarmed = 0;
+        if (::InterlockedExchange(&s_dnsWarmed, 1) == 0)
+        {
+            const DWORD savedErr = ::GetLastError();
+            HMODULE hDns = ::LoadLibraryExW(L"dnsapi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if (hDns != NULL)
+            {
+                typedef LONG (WINAPI *DnsQueryW_t)(PCWSTR, WORD, DWORD, PVOID, PVOID*, PVOID*);
+                typedef VOID (WINAPI *DnsFree_t)(PVOID, int);
+                DnsQueryW_t pQuery = reinterpret_cast<DnsQueryW_t>(::GetProcAddress(hDns, "DnsQuery_W"));
+                DnsFree_t pFree = reinterpret_cast<DnsFree_t>(::GetProcAddress(hDns, "DnsRecordListFree"));
+                if (pQuery != NULL)
+                {
+                    PVOID rec = NULL;
+                    // DNS_TYPE_A (1), DNS_QUERY_NO_WIRE_QUERY / CACHE_ONLY (0x10):
+                    // opens the local Dnscache ALPC RPC channel without sending any network packet.
+                    if (pQuery(L"wcecl.invalid", 1, 0x10, NULL, &rec, NULL) == 0 && rec != NULL && pFree != NULL)
+                        pFree(rec, 1);
+                }
+            }
+            struct addrinfo* res = NULL;
+            if (::getaddrinfo("localhost", NULL, NULL, &res) == 0 && res != NULL)
+                ::freeaddrinfo(res);
+            ::WSASetLastError(0);
+            ::SetLastError(savedErr);
+        }
     }
     return rc;
 }
@@ -242,8 +296,8 @@ int WINAPI WSAIoctl_WCE(SOCKET s, DWORD dwIoControlCode, LPVOID lpvInBuffer, DWO
 {
     return ::WSAIoctl(s, dwIoControlCode, lpvInBuffer, cbInBuffer, lpvOutBuffer, cbOutBuffer, lpcbBytesReturned, lpOverlapped, lpCompletionRoutine);
 }
-int WINAPI getsockopt_WCE(SOCKET s, int level, int optname, char* optval, int* optlen) { return ::getsockopt(s, level, optname, optval, optlen); }
-int WINAPI setsockopt_WCE(SOCKET s, int level, int optname, const char* optval, int optlen) { return ::setsockopt(s, level, optname, optval, optlen); }
+int WINAPI getsockopt_WCE(SOCKET s, int level, int optname, char* optval, int* optlen) { return ::getsockopt(s, level, TranslateIpProtoOpt(level, optname), optval, optlen); }
+int WINAPI setsockopt_WCE(SOCKET s, int level, int optname, const char* optval, int optlen) { return ::setsockopt(s, level, TranslateIpProtoOpt(level, optname), optval, optlen); }
 int WINAPI getsockname_WCE(SOCKET s, struct sockaddr* name, int* namelen) { return ::getsockname(s, name, namelen); }
 int WINAPI getpeername_WCE(SOCKET s, struct sockaddr* name, int* namelen) { return ::getpeername(s, name, namelen); }
 

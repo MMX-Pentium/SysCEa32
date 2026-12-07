@@ -179,6 +179,14 @@ OLEAUT32_VENEERS_S := $(BUILD_DIR)/wceoleau_a32_veneers.S
 OLEAUT32_VENEERS_O := $(BUILD_DIR)/wceoleau_a32_veneers.o
 OLEAUT32_LIBS      := -lkernel32
 
+URLMON_DIR         := wcecl/URLMON
+URLMON_BUILD       := $(BUILD_DIR)/urlmon_obj
+URLMON_OBJ         := $(URLMON_BUILD)/urlmon_dll.o
+URLMON_DEF         := $(BUILD_DIR)/wceurl_armnt.def
+URLMON_VENEERS_S   := $(BUILD_DIR)/wceurl_a32_veneers.S
+URLMON_VENEERS_O   := $(BUILD_DIR)/wceurl_a32_veneers.o
+URLMON_LIBS        := -lkernel32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
@@ -195,6 +203,7 @@ TARGETS := \
 	$(OUT_DIR)/wceshlw.dll \
 	$(OUT_DIR)/wce32.dll \
 	$(OUT_DIR)/wceoleau.dll \
+	$(OUT_DIR)/wceurl.dll \
 	$(OUT_DIR)/pelauncher_stub.exe \
 	$(OUT_DIR)/pelauncher.exe \
 	$(OUT_DIR)/pelauncher_cli.exe
@@ -484,6 +493,23 @@ $(OLEAUT32_VENEERS_O): $(OLEAUT32_DEF)
 $(OUT_DIR)/wceoleau.dll: $(OLEAUT32_OBJ) $(OLEAUT32_VENEERS_O) $(OLEAUT32_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(OLEAUT32_OBJ) $(OLEAUT32_VENEERS_O) $(OLEAUT32_DEF) -o $@ $(OLEAUT32_LIBS)
+
+# --- wceurl.dll (WinCE urlmon.dll shim) ---
+$(URLMON_OBJ): $(URLMON_DIR)/urlmon_dll.cpp
+	@mkdir -p $(URLMON_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(URLMON_DEF): $(URLMON_DIR)/Exports.def $(URLMON_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(URLMON_VENEERS_S) \
+		$(NM) $(CXXFILT) $(URLMON_DIR)/Exports.def $(URLMON_DEF) $(URLMON_OBJ)
+
+$(URLMON_VENEERS_O): $(URLMON_DEF)
+	$(CXX) -c $(URLMON_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceurl.dll: $(URLMON_OBJ) $(URLMON_VENEERS_O) $(URLMON_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(URLMON_OBJ) $(URLMON_VENEERS_O) $(URLMON_DEF) -o $@ $(URLMON_LIBS)
 
 test: tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h
 	@mkdir -p $(BUILD_DIR)
