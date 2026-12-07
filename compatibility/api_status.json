@@ -13481,1092 +13481,1092 @@
       "note": "Phase 5 Wave 1: dynamically forwarded to SysArm32 iphlpapi.dll with A32 veneer (ARMNT verified: phase5_wave1_test 4/4 PASS)"
     },
     "ole32.dll!CLSIDFromProgID": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CLSIDFromString": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoCreateGuid": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoCreateInstance": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoFreeLibrary": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoFreeUnusedLibraries": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoFreeUnusedLibrariesEx": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoGetClassObject": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoInitializeEx": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoLoadLibrary": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoSetState": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoTaskMemAlloc": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoTaskMemFree": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoTaskMemRealloc": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoTaskMemSize": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CoUninitialize": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CreateBindCtx": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CreateOleAdviseHolder": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!CreateStreamOnHGlobal": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!GetClassFile": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!GetHGlobalFromStream": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleCreate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleDraw": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleIsRunning": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleRun": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleSave": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleSetContainedObject": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!OleSetMenuDescriptor": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!ProgIDFromCLSID": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!ReadClassStg": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!ReadClassStm": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!ReleaseStgMedium": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StgCreateDocfile": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StgCreateDocfileOnILockBytes": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StgOpenStorage": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StgOpenStorageOnILockBytes": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StringFromCLSID": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StringFromGUID2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!StringFromIID": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!WriteClassStg": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "ole32.dll!WriteClassStm": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!BstrFromVector": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!CreateErrorInfo": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!CreateTypeLib2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DispCallFunc": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DispGetIDsOfNames": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DispGetParam": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DispInvoke": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DllCanUnloadNow": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DllGetClassObject": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DllRegisterServer": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!DllUnregisterServer": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!FreePropVariantArray": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!GetErrorInfo": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!LoadRegTypeLib": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!LoadTypeLib": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!OACreateTypeLib2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!PropVariantClear": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!PropVariantCopy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!RegisterTypeLib": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayAccessData": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayAllocData": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayAllocDescriptor": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayCopy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayCopyData": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayCreate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayCreateVector": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayDestroy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayDestroyData": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayDestroyDescriptor": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayGetDim": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayGetElement": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayGetElemsize": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayGetLBound": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayGetUBound": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayLock": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayPtrOfIndex": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayPutElement": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayRedim": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayUnaccessData": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SafeArrayUnlock": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SetErrorInfo": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysAllocString": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysAllocStringByteLen": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysAllocStringLen": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysFreeString": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysReAllocString": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysReAllocStringLen": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysStringByteLen": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SysStringLen": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!SystemTimeToVariantTime": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBoolFromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarBstrFromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarCyFromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDateFromUdate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarDecFromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI1FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI2FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarI4FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarNumFromParseNum": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarParseNumFromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR4FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarR8FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI1FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI2FromUI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromBool": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromCy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromDec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromDisp": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromI4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromR4": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromR8": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromStr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromUI1": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUI4FromUI2": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VarUdateFromDate": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantChangeType": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantChangeTypeEx": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantClear": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantCopy": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantCopyInd": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantInit": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VariantTimeToSystemTime": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "oleaut32.dll!VectorFromBstr": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shcore.dll!PathCompactPath": {
       "status": "IMPLEMENTED",
@@ -14751,692 +14751,692 @@
       "note": "Verified on real device by api_compat_wce_test (G10_SHCORE_Paths)"
     },
     "shlwapi.dll!ConnectToConnectionPoint": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!CreateAllAccessSecurityAttributes": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!GUIDFromStringA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!GUIDFromStringW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!GetAcceptLanguagesW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IConnectionPoint_InvokeWithCancel": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IConnectionPoint_SimpleInvoke": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IStream_Read": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IStream_Write": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_AtomicRelease": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_CPContainerInvokeParam": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_CPContainerOnChanged": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_EnableModless": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_Exec": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_GetClassID": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_GetWindow": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_OnFocusOCS": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_QueryService": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_QueryStatus": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_Set": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_SetOwner": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_SetSite": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IUnknown_TranslateAcceleratorOCS": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IsCharBlankW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IsCharCntrlW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IsCharDigitW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IsCharSpaceW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!IsCharXDigitW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!MIME_GetExtensionW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!MLBuildResURLW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!MLFreeLibrary": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!MLLoadLibraryW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!ParseURLA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!ParseURLW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathAddBackslashW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathCanonicalizeW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathCombineW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathCommonPrefixW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathCreateFromUrlA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathCreateFromUrlW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathFileExistsA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathFileExistsW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathFindExtensionA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathFindExtensionW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathFindFileNameW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathGetArgsW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathIsUNCServerA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathIsUNCW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathIsURLW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathQuoteSpacesW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRemoveArgsW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRemoveBackslashA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRemoveBackslashW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRemoveExtensionW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRemoveFileSpecA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRemoveFileSpecW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathRenameExtensionW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathUndecorateW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!PathUnquoteSpacesW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!QISearch": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegCreateKeyExA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegDeleteKeyA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegDeleteValueA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegEnumKeyA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegEnumKeyExA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegEnumKeyW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegEnumValueA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegOpenKeyExA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegQueryValueA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegQueryValueExA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegSetValueExA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!RegisterDefaultAcceptHeaders": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHAnsiToUnicode": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHAnsiToUnicodeCP": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHChangeNotifyWrap": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHDefWindowProc": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHDeleteValueW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHGetInverseCMAP": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHGetObjectCompatFlags": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHGetPathFromIDListWrapW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHGetValueA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHGetValueW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHInterlockedCompareExchange": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHIsChildOrSelf": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHIsSameObject": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHPackDispParams": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHPackDispParamsV": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHPropagateMessage": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHQueryValueExA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHQueryValueExW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHRegGetUSValueW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHRegOpenUSKeyW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHRegisterClassW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHRemoveDefaultDialogFont": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHRestrictedMessageBox": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHRestrictionLookup": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSearchMapInt": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSetDefaultDialogFont": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSetParentHwnd": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSetValueA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSetValueW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSimulateDrop": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHSkipJunction": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHStrDupW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHStringFromGUIDW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHUnicodeToAnsi": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHUnicodeToAnsiCP": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHUnicodeToUnicode": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!SHUnregisterClassesW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCatBuffA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCatBuffW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCatW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrChrA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrChrIW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrChrW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpCA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpCW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpICW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpIW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNCA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNIA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNICA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNICW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNIW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpNW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCmpW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCpyNW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrCpyW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrDupA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrDupW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrFormatByteSizeW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrFromTimeIntervalW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrNCatA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrPBrkW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrRChrA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrRChrW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrRetToBufW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrStrA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrStrIA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrStrIW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrStrW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrToIntA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrToIntW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!StrTrimW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!TermPalette": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlApplySchemeW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCanonicalizeA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCanonicalizeW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCombineA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCombineW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCompareW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCrackW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlCreateFromPathW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlEscapeW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlFixupW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlGetLocationA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlGetLocationW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlGetPartW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlIsNoHistoryW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlIsOpaqueW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlIsW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlUnescapeA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!UrlUnescapeW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!WhichPlatform": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!ZoneCheckHost": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!ZoneCheckUrlExW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!ZoneComputePaneSize": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!ZoneConfigureW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!wnsprintfA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!wnsprintfW": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "shlwapi.dll!wvnsprintfA": {
-      "status": "PARTIAL",
-      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification)"
+      "status": "IMPLEMENTED",
+      "note": "Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (ARMNT verified: phase5_wave2_test 4/4 PASS)"
     },
     "toolhelp.dll!CloseToolhelp32Snapshot": {
       "status": "IMPLEMENTED",
