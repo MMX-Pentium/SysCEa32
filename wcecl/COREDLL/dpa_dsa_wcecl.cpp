@@ -45,6 +45,29 @@ extern "C" BOOL WINAPI DSA_Destroy_WCECL(HDSA hdsa)
 	return TRUE;
 }
 
+extern "C" BOOL WINAPI DSA_Grow_WCECL(HDSA hdsa, int cItemGrow)
+{
+	if (!hdsa || cItemGrow <= 0)
+		return FALSE;
+	WceCoreDsa* d = reinterpret_cast<WceCoreDsa*>(hdsa);
+	if (d->count > 0x7FFFFFFF - cItemGrow)
+		return FALSE;
+	int need = d->count + cItemGrow;
+	if (need <= d->alloc)
+		return TRUE;
+	int growStep = d->grow > 0 ? d->grow : 4;
+	int nextAlloc = ((need + growStep - 1) / growStep) * growStep;
+	unsigned char* nd = static_cast<unsigned char*>(
+		realloc(d->data, static_cast<size_t>(nextAlloc) * static_cast<size_t>(d->itemSize)));
+	if (!nd)
+		return FALSE;
+	memset(nd + static_cast<size_t>(d->alloc) * static_cast<size_t>(d->itemSize), 0,
+		static_cast<size_t>(nextAlloc - d->alloc) * static_cast<size_t>(d->itemSize));
+	d->data = nd;
+	d->alloc = nextAlloc;
+	return TRUE;
+}
+
 extern "C" void WINAPI DSA_DestroyCallback_WCECL(HDSA hdsa, PFNDAENUMCALLBACK pfnCB, void* pData)
 {
 	if (!hdsa)

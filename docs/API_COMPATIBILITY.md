@@ -13,15 +13,15 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1323 | 2 | 1101 | 16 | 22 | 184 | 0 | 0 | 192 | 83.2% |
-| `aygshell.dll` | `aygshell.dll` | 70 | 0 | 31 | 8 | 18 | 13 | 0 | 0 | 9 | 44.3% |
-| `commctrl.dll` | `commctrl.dll` | 80 | 0 | 80 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| `COREDLL.dll` | `COREDLL.dll` | 1486 | 2 | 1101 | 178 | 22 | 185 | 0 | 0 | 193 | 74.1% |
+| `aygshell.dll` | `aygshell.dll` | 86 | 0 | 31 | 24 | 18 | 13 | 0 | 0 | 9 | 36.0% |
+| `commctrl.dll` | `commctrl.dll` | 103 | 0 | 80 | 21 | 1 | 1 | 0 | 0 | 1 | 77.7% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1673** | **2** | **1396** | **26** | **44** | **207** | **0** | **0** | **211** | **83.4%** |
+| **Total** | **8 shims** | **1875** | **2** | **1396** | **225** | **45** | **209** | **0** | **0** | **213** | **74.5%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -29,31 +29,31 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | WinCE DLL | Ref Exports | Matched | Missing Exports | Missing Ordinals | Ordinal Mismatches | Surface % |
 |---|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1875 | 1308 | 567 | 0 | 0 | 69.8% |
-| `aygshell.dll` | 429 | 70 | 359 | 0 | 0 | 16.3% |
-| `commctrl.dll` | 102 | 79 | 23 | 0 | 0 | 77.5% |
+| `COREDLL.dll` | 1875 | 1471 | 404 | 0 | 0 | 78.5% |
+| `aygshell.dll` | 429 | 86 | 343 | 0 | 0 | 20.0% |
+| `commctrl.dll` | 102 | 102 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
 | `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
 | `winsock.dll` | 33 | 33 | 0 | 0 | 0 | 100.0% |
 | `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 100.0% |
-| **Total** | **2578** | **1629** | **949** | **0** | **0** | **63.2%** |
+| **Total** | **2578** | **1831** | **747** | **0** | **0** | **71.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1323 | 1010 | 313 | 226 | 12 | 0 | 1085 |
-| `aygshell.dll` | 70 | 70 | 0 | 0 | 0 | 0 | 70 |
-| `commctrl.dll` | 80 | 73 | 7 | 0 | 0 | 0 | 80 |
+| `COREDLL.dll` | 1486 | 1173 | 313 | 226 | 12 | 0 | 1248 |
+| `aygshell.dll` | 86 | 86 | 0 | 0 | 0 | 0 | 86 |
+| `commctrl.dll` | 103 | 96 | 7 | 0 | 0 | 0 | 103 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
 | `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 0 | 14 |
-| **Total** | **1673** | **1353** | **320** | **226** | **12** | **0** | **1435** |
+| **Total** | **1875** | **1555** | **320** | **226** | **12** | **0** | **1637** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (29)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -75,6 +75,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHRecognizeGesture` | `@40` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSetInputContext` | `@231` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSipPreference` | `@21` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
+| `commctrl.dll!DoReaderMode` | `AUTO` | `STUB_SUCCESS` | #94 | Interactive auto-scroll reader mode safe no-op |
 | `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #88 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
 | `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #88 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
 | `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #88 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
@@ -104,37 +105,236 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (224)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
+| `aygshell.dll!PathIsPrefix` | `@116` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHBoldFontAllowed` | `@130` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHBox` | `@104` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHBoxEx` | `@103` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHColorDisplay` | `@55` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHCommandBar_GetCommandBarByID` | `@36` | `PARTIAL` | #78 | SHCommandBar_GetCommandBarByID_WCE (lines 1384-1388) discards the id argument and returns SHFindMenuBar_WCE(hwnd), so distinct command-bar IDs cannot be distinguished. |
 | `aygshell.dll!SHCreateWorkerWindow` | `@35` | `PARTIAL` | #78 | SHCreateWorkerWindow_WCE (lines 1355-1371) discards lParam and passes NULL as CreateWindowExW's lpParam, so creation data never reaches the window procedure. |
 | `aygshell.dll!SHDoneButton` | `@69` | `PARTIAL` | #78 | SHDoneButton_WCE (lines 1123-1132) only adds WS_SYSMENU for SHDB_SHOW and SHDB_SHOWCANCEL; SHDB_HIDE never clears the style and the call still returns TRUE. |
+| `aygshell.dll!SHDrawUnderline` | `@58` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHDrawUnderlineColor` | `@136` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!Shell_HeapCreate` | `@14` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!Shell_LoadStringAlloc` | `@19` | `PARTIAL` | #78 | Shell_LoadStringAlloc_WCE (lines 1427-1433) loads into a fixed 512-character buffer, so resource strings longer than 511 characters are truncated before allocation. |
+| `aygshell.dll!Shell_RegAllocString` | `@20` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHFillRectClr` | `@54` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHHandleActivate` | `@31` | `PARTIAL` | #78 | SHHandleActivate_WCE (line 1436) forwards to SHHandleWMActivate_WCE, which ignores lParam and dwFlags and never updates psai->fSipUp or fSipOnDeactivation (lines 1188-1209). |
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
+| `aygshell.dll!SHInvalidateScreen` | `@129` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHIsPreRapierApp` | `@94` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHLoadMenuPopup` | `@91` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHMenuBar_GetMenu` | `@66` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHSetForegroundLastActivePopup` | `@131` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `aygshell.dll!SHSetWindowBits` | `@59` | `PARTIAL` | #94 | Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
+| `commctrl.dll!AddMRUData` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!AddMRUStringA` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!AddMRUStringW` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!CreateMRUListA` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!CreateMRUListW` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!DelMRUString` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!DSA_SetRange` | `@58` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!EnumMRUListA` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!EnumMRUListW` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!FindMRUData` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!FindMRUStringA` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!FindMRUStringW` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!FreeMRUList` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!InitBoxSelectClass` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!IsCapEditAvailable` | `@55` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!PopulateComboWithMRU` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!PopulateMenuWithMRU` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!SHCreateDefaultGradient` | `@80` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!SHDrawGradient` | `@79` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!SHDrawText` | `@81` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!SHSetSysColors` | `@82` | `PARTIAL` | #94 | Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_abs64` | `@1621` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_byteswap_uint64` | `@1622` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_byteswap_ulong` | `@1623` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_byteswap_ushort` | `@1624` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountLeadingOnes` | `@1625` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountLeadingOnes64` | `@1626` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountLeadingSigns` | `@1627` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountLeadingSigns64` | `@1628` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountLeadingZeros` | `@1629` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountLeadingZeros64` | `@1630` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountOneBits` | `@1631` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_CountOneBits64` | `@1632` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_flushall` | `@1123` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_frnd` | `@1020` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_fsqrt` | `@1021` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_getws` | `@1138` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_isnanf` | `@1633` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_isunordered` | `@1634` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_isunorderedf` | `@1635` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_lrotl` | `@1037` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_lrotr` | `@1038` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_mbmemset` | `@2055` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_MulHigh` | `@1636` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_MulUnsignedHigh` | `@1637` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_putws` | `@1139` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_rotl` | `@1055` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_rotl64` | `@1638` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_rotr` | `@1056` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_rotr64` | `@1639` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_statusfp` | `@1062` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_strnset` | `@1412` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_strset` | `@1414` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_swab` | `@1074` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_wcsnset` | `@67` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_wcsset` | `@71` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_wfdopen` | `@1117` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!_wfreopen` | `@1201` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!AbortDoc` | `@955` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverAdd` | `@414` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverClose` | `@415` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverDetails` | `@416` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverEnum` | `@417` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverID` | `@418` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverMessage` | `@419` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverOpen` | `@420` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverPriority` | `@421` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmDriverRemove` | `@422` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFilterChoose` | `@423` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFilterDetails` | `@424` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFilterEnum` | `@425` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFilterTagDetails` | `@426` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFilterTagEnum` | `@427` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFormatChoose` | `@428` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFormatDetails` | `@429` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFormatEnum` | `@430` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFormatSuggest` | `@431` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFormatTagDetails` | `@432` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmFormatTagEnum` | `@433` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmGetVersion` | `@442` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmMetrics` | `@443` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamClose` | `@434` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamConvert` | `@435` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamMessage` | `@436` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamOpen` | `@437` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamPrepareHeader` | `@438` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamReset` | `@439` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamSize` | `@440` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!acmStreamUnprepareHeader` | `@441` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!ActivateKeyboardLayout` | `@1766` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CallNextHookEx` | `@1204` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!ceilf` | `@1640` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CheckRemoteDebuggerPresent` | `@2507` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CloseEnhMetaFile` | `@956` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
+| `COREDLL.dll!ContinueDebugEvent` | `@504` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
+| `COREDLL.dll!CreateEnhMetaFileW` | `@957` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
 | `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
+| `COREDLL.dll!CryptDuplicateHash` | `@156` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CryptDuplicateKey` | `@155` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!DebugActiveProcess` | `@505` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!DebugActiveProcessStop` | `@1991` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!DebugSetProcessKillOnExit` | `@1992` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!DeleteEnhMetaFile` | `@958` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!difftime` | `@1006` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!DSA_Grow` | `@1861` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!EnumFontFamiliesExW` | `@1885` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!EnumPropsEx` | `@1500` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!EnumUILanguagesW` | `@1320` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
+| `COREDLL.dll!FindResource` | `@531` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!floorf` | `@1642` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!FlushViewOfFileMaybe` | `@1215` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!fmodf` | `@1643` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!FoldStringW` | `@218` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!getchar` | `@1104` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetClassLong` | `@881` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetForegroundKeyboardLayoutHandle` | `@1802` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetIdleTime` | `@608` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetKeyboardTarget` | `@711` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetMessageWNoWait` | `@863` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetModuleInformation` | `@1721` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
+| `COREDLL.dll!GetRealTime` | `@570` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!gets` | `@1106` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
+| `COREDLL.dll!GetSystemTimeAsFileTime` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetVersionEx` | `@17` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!HeapAllocTrace` | `@1999` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!HeapCompact` | `@1884` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_CloseHandle` | `@1762` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_CreateEventW` | `@1761` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_HeapAlloc` | `@2500` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_HeapCreate` | `@1997` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_HeapDestroy` | `@1998` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_HeapFree` | `@2503` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_HeapReAlloc` | `@2501` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!Int_HeapSize` | `@2502` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!InterlockedTestExchange` | `@9` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!InvalidateRgn` | `@1615` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!IsNamedEventSignaled` | `@1981` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!LoadKeyboardLayoutW` | `@1768` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!LocalAllocTrace` | `AUTO` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!LocalSizeInProcess` | `@43` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!LockFileEx` | `@1968` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerClose` | `@1598` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerGetControlDetails` | `@1589` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerGetDevCaps` | `@1591` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerGetID` | `@1590` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerGetLineControls` | `@1592` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerGetLineInfo` | `@1593` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerGetNumDevs` | `@1594` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerMessage` | `@1596` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!mixerSetControlDetails` | `@1597` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!OffsetViewportOrgEx` | `@1987` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!OpenMsgQueue` | `@1536` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #86 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
+| `COREDLL.dll!ReadFileScatter` | `@1831` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!ReadFileWithSeek` | `@243` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!ReadMsgQueue` | `@1530` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
+| `COREDLL.dll!RegSaveKey` | `@1478` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!ReleaseSemaphore` | `@1239` | `PARTIAL` | #82 | ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
+| `COREDLL.dll!RemoteHeapAlloc` | `@1604` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!RemoteHeapFree` | `@1606` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!RemoteHeapReAlloc` | `@1605` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!RemoteHeapSize` | `@1607` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!RemoteLocalReAlloc` | `@38` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!RemoteLocalSize` | `@39` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetCaretBlinkTime` | `@664` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetClassLong` | `@882` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetKeyboardTarget` | `@710` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetPaletteEntries` | `@951` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetRealTime` | `@571` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetTextCharacterExtra` | `@1962` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!setvbuf` | `@1608` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetWindowOrgEx` | `@1984` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetWindowsHookExW` | `@1202` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!sqrtf` | `@1644` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!TransmitCommChar` | `@121` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!UnhookWindowsHookEx` | `@1203` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!UnlockFileEx` | `@1969` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!ValidateRgn` | `@1616` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
+| `COREDLL.dll!WaitForDebugEvent` | `@503` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!waveInGetErrorText` | `@402` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetConnectionDialog1W` | `@446` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetDisconnectDialog` | `@447` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetDisconnectDialog1W` | `@448` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetGetConnectionW` | `@449` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetGetUniversalNameW` | `@450` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetGetUserW` | `@451` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WriteFileGather` | `@1832` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WriteFileWithSeek` | `@718` | `PARTIAL` | #94 | Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 
-## Deferred Roadmap APIs (`DEFERRED`) (211)
+## Deferred Roadmap APIs (`DEFERRED`) (213)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -147,6 +347,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHFreeContextMenuExtensions` | `@102` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
 | `aygshell.dll!SHInvokeContextMenuCommand` | `@101` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
 | `aygshell.dll!SHLoadContextMenuExtensions` | `@100` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `commctrl.dll!SHSetSystemMetrics` | `@83` | `STUB_FAILURE` | #51 | WinCE shell metric override not supported on desktop ARMNT; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED |
 | `COREDLL.dll!__GetUserKData` | `@2528` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
 | `COREDLL.dll!AccessibilitySoundSentryEvent` | `@1540` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!ActivateDevice` | `@1179` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
@@ -191,6 +392,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CeReadRecordProps` | `@321` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeReadRecordPropsEx` | `@1194` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeRegisterReplNotification` | `@332` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeRemoveFontResource` | `@894` | `STUB_FAILURE` | #52 | WinCE CEOID-based font removal not applicable on desktop GDI; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED |
 | `COREDLL.dll!CeRunAppAtEvent` | `@476` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeSeekDatabase` | `@319` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSeekDatabaseEx` | `@1470` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |

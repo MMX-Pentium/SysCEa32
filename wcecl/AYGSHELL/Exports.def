@@ -73,3 +73,21 @@ EXPORTS
     SHInvokeContextMenuCommand = SHInvokeContextMenuCommand_WCE @101
     SHFreeContextMenuExtensions = SHFreeContextMenuExtensions_WCE @102
     DMProcessConfigXML = DMProcessConfigXML_WCE @2021
+
+    ; --- Phase 3 (#94): aygshell UI & helper exports ---
+    Shell_HeapCreate = Shell_HeapCreate_WCE @14
+    Shell_RegAllocString = Shell_RegAllocString_WCE @20
+    PathIsPrefix = PathIsPrefix_WCE @116
+    SHFillRectClr = SHFillRectClr_WCE @54
+    SHColorDisplay = SHColorDisplay_WCE @55
+    SHSetWindowBits = SHSetWindowBits_WCE @59
+    SHMenuBar_GetMenu = SHMenuBar_GetMenu_WCE @66
+    SHDrawUnderlineColor = SHDrawUnderlineColor_WCE @136
+    SHDrawUnderline = SHDrawUnderline_WCE @58
+    SHBoldFontAllowed = SHBoldFontAllowed_WCE @130
+    SHInvalidateScreen = SHInvalidateScreen_WCE @129
+    SHSetForegroundLastActivePopup = SHSetForegroundLastActivePopup_WCE @131
+    SHLoadMenuPopup = SHLoadMenuPopup_WCE @91
+    SHIsPreRapierApp = SHIsPreRapierApp_WCE @94
+    SHBox = SHBox_WCE @104
+    SHBoxEx = SHBoxEx_WCE @103

@@ -29,6 +29,11 @@
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
+    "COREDLL.dll!AbortDoc": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!AccessibilitySoundSentryEvent": {
       "status": "STUB_FAILURE",
       "disposition": "DEFERRED",
@@ -46,6 +51,11 @@
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ActivateKeyboardLayout": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!AddFontResourceW": {
       "status": "IMPLEMENTED",
@@ -116,6 +126,11 @@
     "COREDLL.dll!CacheSync": {
       "status": "IMPLEMENTED",
       "note": "Executes MemoryBarrier() for data-cache sync flags and FlushInstructionCache for instruction/all-cache flags; verified via issue84_wave1_test (#84)."
+    },
+    "COREDLL.dll!CallNextHookEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!CallWindowProcW": {
       "status": "IMPLEMENTED",
@@ -383,6 +398,12 @@
       "issue": 52,
       "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
+    "COREDLL.dll!CeRemoveFontResource": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE CEOID-based font removal not applicable on desktop GDI; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED"
+    },
     "COREDLL.dll!CeRunAppAtEvent": {
       "status": "STUB_FAILURE",
       "disposition": "DEFERRED",
@@ -523,6 +544,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
+    "COREDLL.dll!CheckRemoteDebuggerPresent": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!ChildWindowFromPoint": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
@@ -548,6 +574,11 @@
     "COREDLL.dll!CloseClipboard": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
+    "COREDLL.dll!CloseEnhMetaFile": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!CloseGestureInfoHandle": {
       "status": "IMPLEMENTED",
@@ -583,6 +614,11 @@
       "note": "Verified on real device by api_compat_wce_test (G03_StrSafe_NLS)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!ContinueDebugEvent": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!ConvertDefaultLocale": {
       "status": "IMPLEMENTED",
@@ -670,6 +706,11 @@
       "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir, G10_SHCORE_Paths)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!CreateEnhMetaFileW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!CreateEventW": {
       "status": "IMPLEMENTED",
@@ -838,6 +879,16 @@
     "COREDLL.dll!CryptDestroyKey": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G06_CryptoKeys"
+    },
+    "COREDLL.dll!CryptDuplicateHash": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!CryptDuplicateKey": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!CryptEncrypt": {
       "status": "IMPLEMENTED",
@@ -1049,6 +1100,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
     },
+    "COREDLL.dll!DSA_Grow": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!DSA_InsertItem": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
@@ -1074,6 +1130,21 @@
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!DebugActiveProcess": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!DebugActiveProcessStop": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!DebugSetProcessKillOnExit": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!DefDlgProcW": {
       "status": "IMPLEMENTED",
@@ -1104,6 +1175,11 @@
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!DeleteEnhMetaFile": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!DeleteFileW": {
       "status": "IMPLEMENTED",
@@ -1289,6 +1365,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
+    "COREDLL.dll!EnumFontFamiliesExW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!EnumFontFamiliesW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
@@ -1296,6 +1377,11 @@
     "COREDLL.dll!EnumFontsW": {
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
+    },
+    "COREDLL.dll!EnumPropsEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!EnumSystemCodePagesW": {
       "status": "IMPLEMENTED",
@@ -1308,6 +1394,11 @@
     "COREDLL.dll!EnumTimeFormatsW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!EnumUILanguagesW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!EnumWindows": {
       "status": "IMPLEMENTED",
@@ -1426,6 +1517,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!FindResource": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!FindResourceW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion",
@@ -1451,6 +1547,16 @@
     "COREDLL.dll!FlushViewOfFile": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G03_FilesMapping"
+    },
+    "COREDLL.dll!FlushViewOfFileMaybe": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!FoldStringW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!ForcePageout": {
       "status": "STUB_FAILURE",
@@ -1565,6 +1671,11 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!GetClassLong": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetClassLongW": {
       "status": "IMPLEMENTED",
@@ -1800,6 +1911,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
+    "COREDLL.dll!GetForegroundKeyboardLayoutHandle": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetForegroundKeyboardTarget": {
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
@@ -1832,6 +1948,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G07_ImageList_Operations"
     },
+    "COREDLL.dll!GetIdleTime": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetKeyState": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
@@ -1847,6 +1968,11 @@
     "COREDLL.dll!GetKeyboardLayoutNameW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!GetKeyboardTarget": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetKeyboardType": {
       "status": "IMPLEMENTED",
@@ -1894,6 +2020,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
     },
+    "COREDLL.dll!GetMessageWNoWait": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetModuleFileNameW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
@@ -1905,6 +2036,11 @@
       "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion",
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!GetModuleInformation": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetMonitorInfoW": {
       "status": "IMPLEMENTED",
@@ -2040,6 +2176,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!GetRealTime": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetRegionData": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
@@ -2155,6 +2296,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!GetSystemTimeAsFileTime": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetTempFileNameW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G03_FilesMapping"
@@ -2250,6 +2396,11 @@
     "COREDLL.dll!GetUserNameExW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
+    },
+    "COREDLL.dll!GetVersionEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetVersionExW": {
       "status": "IMPLEMENTED",
@@ -2354,6 +2505,16 @@
       "note": "Verified on real device by api_compat_wce_test (G05_Memory_Sync_Thread_TLS)",
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!HeapAllocTrace": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!HeapCompact": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!HeapCreate": {
       "status": "IMPLEMENTED",
@@ -2763,6 +2924,46 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!Int_CloseHandle": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_CreateEventW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_HeapAlloc": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_HeapCreate": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_HeapDestroy": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_HeapFree": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_HeapReAlloc": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!Int_HeapSize": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!InterlockedCompareExchange": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime",
@@ -2790,6 +2991,11 @@
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!InterlockedTestExchange": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!InterruptDisable": {
       "status": "STUB_FAILURE",
@@ -2830,6 +3036,11 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!InvalidateRgn": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!InvertRect": {
       "status": "IMPLEMENTED",
@@ -2878,6 +3089,11 @@
     "COREDLL.dll!IsDialogMessageW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!IsNamedEventSignaled": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!IsProcessDying": {
       "status": "IMPLEMENTED",
@@ -2991,6 +3207,11 @@
       "issue": 51,
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
+    "COREDLL.dll!LoadKeyboardLayoutW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!LoadLibraryExW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion"
@@ -3029,6 +3250,11 @@
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
+    "COREDLL.dll!LocalAllocTrace": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!LocalFileTimeToFileTime": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime"
@@ -3054,6 +3280,16 @@
       "note": "Verified on real device by api_compat_wce_test (G05_Memory_Sync_Thread_TLS)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!LocalSizeInProcess": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!LockFileEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!LockPages": {
       "status": "STUB_FAILURE",
@@ -3192,6 +3428,11 @@
     "COREDLL.dll!OffsetRgn": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
+    },
+    "COREDLL.dll!OffsetViewportOrgEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!OpenClipboard": {
       "status": "IMPLEMENTED",
@@ -3434,6 +3675,16 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!ReadFileScatter": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!ReadFileWithSeek": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!ReadMsgQueue": {
       "status": "PARTIAL",
       "issue": 11,
@@ -3537,6 +3788,11 @@
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RegSaveKey": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!RegSetValueExW": {
       "status": "IMPLEMENTED",
@@ -3643,6 +3899,26 @@
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!RemoteHeapAlloc": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!RemoteHeapFree": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!RemoteHeapReAlloc": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!RemoteHeapSize": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!RemoteLocalAlloc": {
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
@@ -3650,6 +3926,16 @@
     "COREDLL.dll!RemoteLocalFree": {
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
+    },
+    "COREDLL.dll!RemoteLocalReAlloc": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!RemoteLocalSize": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!RemoveDirectoryW": {
       "status": "IMPLEMENTED",
@@ -3857,9 +4143,19 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
+    "COREDLL.dll!SetCaretBlinkTime": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SetCaretPos": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/OffscreenGDI"
+    },
+    "COREDLL.dll!SetClassLong": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!SetClassLongW": {
       "status": "IMPLEMENTED",
@@ -3998,6 +4294,11 @@
       "issue": 51,
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
+    "COREDLL.dll!SetKeyboardTarget": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SetLastError": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G01_KernelMemory",
@@ -4025,6 +4326,11 @@
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SetPaletteEntries": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!SetParent": {
       "status": "IMPLEMENTED",
@@ -4075,6 +4381,11 @@
     "COREDLL.dll!SetROP2": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
+    },
+    "COREDLL.dll!SetRealTime": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!SetRect": {
       "status": "IMPLEMENTED",
@@ -4138,6 +4449,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
     },
+    "COREDLL.dll!SetTextCharacterExtra": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SetTextColor": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing, api_compat_gui_gdi_test/G02_GDI_Text_Fonts",
@@ -4180,6 +4496,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!SetWindowOrgEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SetWindowPos": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows",
@@ -4199,6 +4520,11 @@
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!SetWindowsHookExW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!SetupComm": {
       "status": "IMPLEMENTED",
@@ -4566,6 +4892,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!TransmitCommChar": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!TransparentBlt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
@@ -4600,11 +4931,21 @@
       "issue": 51,
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
+    "COREDLL.dll!UnhookWindowsHookEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!UnionRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!UnlockFileEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!UnlockPages": {
       "status": "STUB_FAILURE",
@@ -4637,6 +4978,11 @@
     "COREDLL.dll!ValidateRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
+    },
+    "COREDLL.dll!ValidateRgn": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!VerQueryValueW": {
       "status": "IMPLEMENTED",
@@ -4691,9 +5037,39 @@
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
     },
+    "COREDLL.dll!WNetConnectionDialog1W": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetDisconnectDialog": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetDisconnectDialog1W": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!WNetEnumResourceW": {
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
+    },
+    "COREDLL.dll!WNetGetConnectionW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetGetUniversalNameW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetGetUserW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!WNetOpenEnumW": {
       "status": "IMPLEMENTED",
@@ -4708,6 +5084,11 @@
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89)."
+    },
+    "COREDLL.dll!WaitForDebugEvent": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!WaitForMultipleObjects": {
       "status": "IMPLEMENTED",
@@ -4747,6 +5128,16 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!WriteFileGather": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WriteFileWithSeek": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!WriteMsgQueue": {
       "status": "PARTIAL",
       "issue": 11,
@@ -4756,6 +5147,46 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G02_ProcessSync"
     },
+    "COREDLL.dll!_CountLeadingOnes": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountLeadingOnes64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountLeadingSigns": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountLeadingSigns64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountLeadingZeros": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountLeadingZeros64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountOneBits": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_CountOneBits64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_CxxThrowException": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_issue76_test (G5_CxxThrowException, #76)"
@@ -4763,6 +5194,16 @@
     "COREDLL.dll!_HUGE": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
+    },
+    "COREDLL.dll!_MulHigh": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_MulUnsignedHigh": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_XcptFilter": {
       "status": "STUB_FAILURE",
@@ -5000,9 +5441,29 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/RT64"
     },
+    "COREDLL.dll!_abs64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_atoi64": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!_byteswap_uint64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_byteswap_ulong": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_byteswap_ushort": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_chgsign": {
       "status": "IMPLEMENTED",
@@ -5045,6 +5506,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!_flushall": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_fpclass": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -5053,6 +5519,16 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
     },
+    "COREDLL.dll!_frnd": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_fsqrt": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_gcvt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -5060,6 +5536,11 @@
     "COREDLL.dll!_getstdfilex": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
+    },
+    "COREDLL.dll!_getws": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_hypot": {
       "status": "IMPLEMENTED",
@@ -5072,6 +5553,21 @@
     "COREDLL.dll!_isnan": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
+    },
+    "COREDLL.dll!_isnanf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_isunordered": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_isunorderedf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_itoa": {
       "status": "IMPLEMENTED",
@@ -5103,6 +5599,16 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!_lrotl": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_lrotr": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_ltoa": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTNumbers"
@@ -5110,6 +5616,11 @@
     "COREDLL.dll!_ltow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTNumbers"
+    },
+    "COREDLL.dll!_mbmemset": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_memccpy": {
       "status": "IMPLEMENTED",
@@ -5131,6 +5642,31 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_issue76_test (G5_Purecall, #76)"
     },
+    "COREDLL.dll!_putws": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_rotl": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_rotl64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_rotr": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!_rotr64": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_scalb": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -5146,6 +5682,11 @@
     "COREDLL.dll!_snwprintf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
+    },
+    "COREDLL.dll!_statusfp": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_strdup": {
       "status": "IMPLEMENTED",
@@ -5163,13 +5704,28 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTStrings"
     },
+    "COREDLL.dll!_strnset": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_strrev": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTStrings"
     },
+    "COREDLL.dll!_strset": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_strupr": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTStrings"
+    },
+    "COREDLL.dll!_swab": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_ultoa": {
       "status": "IMPLEMENTED",
@@ -5207,17 +5763,37 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!_wcsnset": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_wcsrev": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTStrings"
+    },
+    "COREDLL.dll!_wcsset": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_wcsupr": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTStrings"
     },
+    "COREDLL.dll!_wfdopen": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!_wfopen": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
+    },
+    "COREDLL.dll!_wfreopen": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!_wtol": {
       "status": "IMPLEMENTED",
@@ -5244,6 +5820,156 @@
     "COREDLL.dll!abs": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTNumbers"
+    },
+    "COREDLL.dll!acmDriverAdd": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverClose": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverEnum": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverID": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverMessage": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverOpen": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverPriority": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmDriverRemove": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFilterChoose": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFilterDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFilterEnum": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFilterTagDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFilterTagEnum": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFormatChoose": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFormatDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFormatEnum": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFormatSuggest": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFormatTagDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmFormatTagEnum": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmGetVersion": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmMetrics": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamClose": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamConvert": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamMessage": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamOpen": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamPrepareHeader": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamReset": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamSize": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!acmStreamUnprepareHeader": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!acos": {
       "status": "IMPLEMENTED",
@@ -5281,6 +6007,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
     },
+    "COREDLL.dll!ceilf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!clearerr": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
@@ -5300,6 +6031,11 @@
     "COREDLL.dll!delete_array": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CppOperators"
+    },
+    "COREDLL.dll!difftime": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!div": {
       "status": "IMPLEMENTED",
@@ -5357,9 +6093,19 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
     },
+    "COREDLL.dll!floorf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!fmod": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
+    },
+    "COREDLL.dll!fmodf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!fopen": {
       "status": "IMPLEMENTED",
@@ -5426,6 +6172,16 @@
     "COREDLL.dll!fwscanf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
+    },
+    "COREDLL.dll!getchar": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!gets": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!getwchar": {
       "status": "IMPLEMENTED",
@@ -5641,9 +6397,54 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!mixerClose": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerGetControlDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerGetDevCaps": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerGetID": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerGetLineControls": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerGetLineInfo": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerGetNumDevs": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!mixerMessage": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!mixerOpen": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!mixerSetControlDetails": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!modf": {
       "status": "IMPLEMENTED",
@@ -5763,6 +6564,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/RT64"
     },
+    "COREDLL.dll!setvbuf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!sin": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
@@ -5784,6 +6590,11 @@
     "COREDLL.dll!sqrt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
+    },
+    "COREDLL.dll!sqrtf": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!srand": {
       "status": "IMPLEMENTED",
@@ -5954,6 +6765,11 @@
     "COREDLL.dll!waveInGetDevCaps": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!waveInGetErrorText": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!waveInGetID": {
       "status": "IMPLEMENTED",
@@ -6225,6 +7041,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G12_AYGSHELL_GX_TOOLHELP)"
     },
+    "aygshell.dll!PathIsPrefix": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "aygshell.dll!PathIsRelative": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G12_AYGSHELL_GX_TOOLHELP)"
@@ -6241,6 +7062,21 @@
       "status": "STUB_SUCCESS",
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHBoldFontAllowed": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "aygshell.dll!SHBox": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "aygshell.dll!SHBoxEx": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHChangeNotifyDeregister": {
       "status": "STUB_SUCCESS",
@@ -6266,6 +7102,11 @@
       "status": "STUB_SUCCESS",
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHColorDisplay": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHCommandBar_EnableCommand": {
       "status": "IMPLEMENTED",
@@ -6307,6 +7148,21 @@
       "status": "PARTIAL",
       "issue": 78,
       "note": "SHDoneButton_WCE (lines 1123-1132) only adds WS_SYSMENU for SHDB_SHOW and SHDB_SHOWCANCEL; SHDB_HIDE never clears the style and the call still returns TRUE."
+    },
+    "aygshell.dll!SHDrawUnderline": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "aygshell.dll!SHDrawUnderlineColor": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "aygshell.dll!SHFillRectClr": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHFindMenuBar": {
       "status": "IMPLEMENTED",
@@ -6403,11 +7259,21 @@
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
     },
+    "aygshell.dll!SHInvalidateScreen": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "aygshell.dll!SHInvokeContextMenuCommand": {
       "status": "STUB_FAILURE",
       "disposition": "DEFERRED",
       "issue": 52,
       "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
+    "aygshell.dll!SHIsPreRapierApp": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHLoadContextMenuExtensions": {
       "status": "STUB_FAILURE",
@@ -6426,6 +7292,16 @@
     "aygshell.dll!SHLoadImageResource": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
+    },
+    "aygshell.dll!SHLoadMenuPopup": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "aygshell.dll!SHMenuBar_GetMenu": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHMessageBox": {
       "status": "IMPLEMENTED",
@@ -6469,6 +7345,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
+    "aygshell.dll!SHSetForegroundLastActivePopup": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "aygshell.dll!SHSetInputContext": {
       "status": "STUB_SUCCESS",
       "issue": 47,
@@ -6477,6 +7358,11 @@
     "aygshell.dll!SHSetNavBarText": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
+    },
+    "aygshell.dll!SHSetWindowBits": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHSipInfo": {
       "status": "PARTIAL",
@@ -6508,10 +7394,20 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G12_AYGSHELL_GX_TOOLHELP)"
     },
+    "aygshell.dll!Shell_HeapCreate": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "aygshell.dll!Shell_LoadStringAlloc": {
       "status": "PARTIAL",
       "issue": 78,
       "note": "Shell_LoadStringAlloc_WCE (lines 1427-1433) loads into a fixed 512-character buffer, so resource strings longer than 511 characters are truncated before allocation."
+    },
+    "aygshell.dll!Shell_RegAllocString": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) aygshell UI/helper implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!StrStrI": {
       "status": "IMPLEMENTED",
@@ -6520,6 +7416,21 @@
     "aygshell.dll!SubClassThisWindow": {
       "status": "IMPLEMENTED",
       "note": "Phase 2 (#93/#91) verified on Windows 11 ARMNT via phase2_corpus_test"
+    },
+    "commctrl.dll!AddMRUData": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!AddMRUStringA": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!AddMRUStringW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "commctrl.dll!CenterWindow": {
       "status": "IMPLEMENTED",
@@ -6600,6 +7511,16 @@
     "commctrl.dll!CommandBar_Show": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
+    },
+    "commctrl.dll!CreateMRUListA": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!CreateMRUListW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "commctrl.dll!CreatePropertySheetPageW": {
       "status": "IMPLEMENTED",
@@ -6717,17 +7638,62 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G11_COMMCTRL_Controls)"
     },
+    "commctrl.dll!DSA_SetRange": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "commctrl.dll!DSA_Sort": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Arrays"
+    },
+    "commctrl.dll!DelMRUString": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "commctrl.dll!DestroyPropertySheetPage": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
+    "commctrl.dll!DoReaderMode": {
+      "status": "STUB_SUCCESS",
+      "issue": 94,
+      "note": "Interactive auto-scroll reader mode safe no-op"
+    },
     "commctrl.dll!DrawStatusTextW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
+    },
+    "commctrl.dll!EnumMRUListA": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!EnumMRUListW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!FindMRUData": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!FindMRUStringA": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!FindMRUStringW": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!FreeMRUList": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "commctrl.dll!Header_Init": {
       "status": "IMPLEMENTED",
@@ -6736,6 +7702,11 @@
     "commctrl.dll!InitAnimateClass": {
       "status": "IMPLEMENTED",
       "note": "Registers SysAnimate32 via InitCommonControlsEx(ICC_ANIMATE_CLASS); verified via issue77_commctrl_test (#77)."
+    },
+    "commctrl.dll!InitBoxSelectClass": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "commctrl.dll!InitCapEdit": {
       "status": "IMPLEMENTED",
@@ -6801,6 +7772,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
+    "commctrl.dll!IsCapEditAvailable": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "commctrl.dll!IsCommandBarMessage": {
       "status": "IMPLEMENTED",
       "note": "Handles keys addressed to bar/descendants (including Enter/Esc/WM_CHAR 'p'..'z'), cycles inserted controls on Tab in visual order, and leaves Alt/F-keys to accelerators; verified via pr90_cmdbar_test (PR #90, #77)."
@@ -6813,9 +7789,34 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
+    "commctrl.dll!PopulateComboWithMRU": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!PopulateMenuWithMRU": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "commctrl.dll!PropertySheetW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G04_PropertySheet"
+    },
+    "commctrl.dll!SHCreateDefaultGradient": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!SHDrawGradient": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!SHDrawText": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "commctrl.dll!SHGetSysColor": {
       "status": "IMPLEMENTED",
@@ -6824,6 +7825,17 @@
     "commctrl.dll!SHGetSystemMetrics": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
+    },
+    "commctrl.dll!SHSetSysColors": {
+      "status": "PARTIAL",
+      "issue": 94,
+      "note": "Phase 3 (#94) commctrl implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "commctrl.dll!SHSetSystemMetrics": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE shell metric override not supported on desktop ARMNT; returns FALSE + ERROR_CALL_NOT_IMPLEMENTED"
     },
     "commctrl.dll!StrToIntW": {
       "status": "IMPLEMENTED",

@@ -78,8 +78,32 @@ EXPORTS
     SHGetSysColor = SHGetSysColor_WCE @77
     SHGetSystemMetrics = SHGetSystemMetrics_WCE @78
 
+    IsCapEditAvailable = IsCapEditAvailable_WCE @55
+    DSA_SetRange = DSA_SetRange_WCE @58
+    SHDrawGradient = SHDrawGradient_WCE @79
+    SHCreateDefaultGradient = SHCreateDefaultGradient_WCE @80
+    SHDrawText = SHDrawText_WCE @81
+    SHSetSysColors = SHSetSysColors_WCE @82
+    SHSetSystemMetrics = SHSetSystemMetrics_WCE @83
+
     ; Named-only exports (placed after fixed ordinals to avoid auto-ordinal collisions)
     InitAnimateClass = InitAnimateClass_WCE
     InitLabelEditClass = InitLabelEditClass_WCE
     Tab_Init = Tab_Init_WCE
     StrToIntW = StrToIntW_WCE
+    InitBoxSelectClass = InitBoxSelectClass_WCE
+    DoReaderMode = DoReaderMode_WCE
+    CreateMRUListW = CreateMRUListW_WCE
+    CreateMRUListA = CreateMRUListA_WCE
+    FreeMRUList = FreeMRUList_WCE
+    AddMRUStringW = AddMRUStringW_WCE
+    AddMRUStringA = AddMRUStringA_WCE
+    AddMRUData = AddMRUData_WCE
+    DelMRUString = DelMRUString_WCE
+    EnumMRUListW = EnumMRUListW_WCE
+    EnumMRUListA = EnumMRUListA_WCE
+    FindMRUStringW = FindMRUStringW_WCE
+    FindMRUStringA = FindMRUStringA_WCE
+    FindMRUData = FindMRUData_WCE
+    PopulateComboWithMRU = PopulateComboWithMRU_WCE
+    PopulateMenuWithMRU = PopulateMenuWithMRU_WCE
