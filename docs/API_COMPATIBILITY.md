@@ -18,10 +18,10 @@
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 79 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
-| `ws2.dll` | `ws2.dll` | 82 | 0 | 74 | 1 | 0 | 7 | 0 | 0 | 7 | 90.2% |
+| `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
-| `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 13 | 1 | 0 | 0 | 0 | 0 | 0 | 92.9% |
-| **Total** | **8 shims** | **1469** | **2** | **1341** | **28** | **43** | **57** | **0** | **0** | **61** | **91.3%** |
+| `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| **Total** | **8 shims** | **1469** | **2** | **1343** | **26** | **43** | **57** | **0** | **0** | **61** | **91.4%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -103,7 +103,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (27)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -132,8 +132,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
-| `toolhelp.dll!DllMain` | `@3` | `PARTIAL` | #92 | CE6 ROM @3 entry-point export wrapper returning TRUE; pending ARMNT device verification before IMPLEMENTED promotion |
-| `ws2.dll!WSANSPIoctl` | `@26` | `PARTIAL` | #92 | Direct forward to host ws2_32!WSANSPIoctl (CE6 ROM @26); pending ARMNT device verification before IMPLEMENTED promotion |
 
 ## Deferred Roadmap APIs (`DEFERRED`) (61)
 

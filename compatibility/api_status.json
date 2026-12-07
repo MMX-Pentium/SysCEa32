@@ -6017,9 +6017,8 @@
       "note": "Host CreateToolhelp32Snapshot(0, 0) behavior differs from WinCE failure expectation"
     },
     "toolhelp.dll!DllMain": {
-      "status": "PARTIAL",
-      "issue": 92,
-      "note": "CE6 ROM @3 entry-point export wrapper returning TRUE; pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "CE6 ROM @3 entry-point export wrapper returning TRUE; verified on ARMNT via phase1_ordinal_test P06"
     },
     "toolhelp.dll!Heap32First": {
       "status": "IMPLEMENTED",
@@ -6314,9 +6313,8 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B12_Winsock_Local_Lookup_Errors"
     },
     "ws2.dll!WSANSPIoctl": {
-      "status": "PARTIAL",
-      "issue": 92,
-      "note": "Direct forward to host ws2_32!WSANSPIoctl (CE6 ROM @26); pending ARMNT device verification before IMPLEMENTED promotion"
+      "status": "IMPLEMENTED",
+      "note": "Direct forward to host ws2_32!WSANSPIoctl (CE6 ROM @26); verified on ARMNT via phase1_ordinal_test P04"
     },
     "ws2.dll!WSANtohl": {
       "status": "IMPLEMENTED",
