@@ -91,6 +91,8 @@ def find_stub_candidates(entries: list[ResolvedApi], repo_root: str, spec: ShimS
             text,
         ):
             fn, body = m.group(1), m.group(2)
+            if "ResolveProc(" in body or "GetProcAddress(" in body:
+                continue
             if any(
                 marker in body
                 for marker in (
