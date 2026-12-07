@@ -10,10 +10,206 @@
 #include <mmsystem.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unordered_map>
 
 static inline HANDLE NormalizeWceThreadHandleF(HANDLE hThread)
 {
     return (hThread == (HANDLE)0x41) ? ::GetCurrentThread() : hThread;
+}
+
+// ---------------------------------------------------------------------------
+// WinCE thread-priority round-trip table (file-local)
+//
+// CeSetThreadPriority maps 256 CE levels down to 7 Win32 levels, so the host
+// Win32 priority alone cannot recover CE levels 0..247 (or 254).  Remember the
+// original CE level per host thread ID and replay it from CeGetThreadPriority
+// while the host priority is unchanged.  If an external caller changes the
+// host priority, the ceiling mapping below reports it instead.
+// ---------------------------------------------------------------------------
+struct WceThreadPrioEntry
+{
+    int cePrio;
+    int win32Prio;
+};
+
+static SRWLOCK g_wceThreadPrioLock = SRWLOCK_INIT;
+static std::unordered_map<DWORD, WceThreadPrioEntry>* g_wceThreadPrioMap = nullptr;
+
+// ---------------------------------------------------------------------------
+// KernelIoControl host-information helpers (file-local)
+//
+// The guest is an ARM32 WOW64 process on Windows 11 ARM, so HKLM\SOFTWARE is
+// redirected to the 32-bit view by default.  Prefer KEY_WOW64_64KEY and fall
+// back to plain KEY_READ for callers/keys where the flag is not accepted.
+// ---------------------------------------------------------------------------
+static const BYTE kWceFallbackUuid[16] = {
+    0x43, 0x45, 0x43, 0x57, 0x2D, 0x4C, 0x52, 0x41,
+    0x4D, 0x4E, 0x54, 0x30, 0x30, 0x30, 0x30, 0x31
+};
+
+static LONG WceOpenHostRegistryKey(HKEY root, LPCWSTR subKey, PHKEY outKey)
+{
+    LONG result = ::RegOpenKeyExW(root, subKey, 0, KEY_READ | KEY_WOW64_64KEY, outKey);
+    if (result != ERROR_SUCCESS)
+        result = ::RegOpenKeyExW(root, subKey, 0, KEY_READ, outKey);
+    return result;
+}
+
+static bool WceReadRegistryString(HKEY key, LPCWSTR valueName, std::wstring& value)
+{
+    DWORD type = 0;
+    DWORD bytes = 0;
+    LONG result = ::RegQueryValueExW(key, valueName, NULL, &type, NULL, &bytes);
+    if (result != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || bytes < sizeof(WCHAR))
+        return false;
+    if (bytes > 64u * 1024u)
+        return false;
+
+    std::wstring buffer;
+    buffer.resize(static_cast<size_t>(bytes / sizeof(WCHAR)) + 1);
+    DWORD returned = bytes;
+    result = ::RegQueryValueExW(
+        key, valueName, NULL, &type,
+        reinterpret_cast<LPBYTE>(&buffer[0]), &returned);
+    if (result != ERROR_SUCCESS)
+        return false;
+
+    buffer.resize(static_cast<size_t>(returned / sizeof(WCHAR)));
+    while (!buffer.empty() && buffer.back() == L'\0')
+        buffer.pop_back();
+    while (!buffer.empty() && (buffer.back() == L' ' || buffer.back() == L'\t'))
+        buffer.pop_back();
+    if (buffer.empty())
+        return false;
+
+    value.swap(buffer);
+    return true;
+}
+
+static bool WceReadRegistryDword(HKEY key, LPCWSTR valueName, DWORD& value)
+{
+    DWORD type = 0;
+    DWORD data = 0;
+    DWORD bytes = sizeof(data);
+    LONG result = ::RegQueryValueExW(
+        key, valueName, NULL, &type,
+        reinterpret_cast<LPBYTE>(&data), &bytes);
+    if (result != ERROR_SUCCESS || type != REG_DWORD || bytes != sizeof(DWORD))
+        return false;
+    value = data;
+    return true;
+}
+
+static int WceHexDigit(wchar_t c)
+{
+    if (c >= L'0' && c <= L'9')
+        return static_cast<int>(c - L'0');
+    if (c >= L'a' && c <= L'f')
+        return static_cast<int>(c - L'a') + 10;
+    if (c >= L'A' && c <= L'F')
+        return static_cast<int>(c - L'A') + 10;
+    return -1;
+}
+
+// "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" -> Win32 GUID memory layout:
+// Data1/Data2/Data3 little-endian, Data4 copied verbatim.
+static bool WceParseMachineGuid(const wchar_t* text, BYTE outUuid[16])
+{
+    if (!text)
+        return false;
+
+    size_t length = 0;
+    while (length < 37 && text[length] != L'\0')
+        ++length;
+    if (length != 36)
+        return false;
+
+    BYTE raw[16] = {};
+    size_t nibbleCount = 0;
+    for (size_t i = 0; i < 36; ++i)
+    {
+        const wchar_t c = text[i];
+        if (i == 8 || i == 13 || i == 18 || i == 23)
+        {
+            if (c != L'-')
+                return false;
+            continue;
+        }
+
+        const int nibble = WceHexDigit(c);
+        if (nibble < 0 || nibbleCount >= 32)
+            return false;
+
+        const size_t byteIndex = nibbleCount / 2;
+        if ((nibbleCount & 1u) != 0)
+            raw[byteIndex] = static_cast<BYTE>(raw[byteIndex] | nibble);
+        else
+            raw[byteIndex] = static_cast<BYTE>(nibble << 4);
+        ++nibbleCount;
+    }
+    if (nibbleCount != 32)
+        return false;
+
+    outUuid[0] = raw[3];
+    outUuid[1] = raw[2];
+    outUuid[2] = raw[1];
+    outUuid[3] = raw[0];
+    outUuid[4] = raw[5];
+    outUuid[5] = raw[4];
+    outUuid[6] = raw[7];
+    outUuid[7] = raw[6];
+    for (size_t i = 8; i < 16; ++i)
+        outUuid[i] = raw[i];
+    return true;
+}
+
+static bool WceReadHostUuid(BYTE outUuid[16])
+{
+    HKEY key = NULL;
+    if (WceOpenHostRegistryKey(
+            HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", &key) != ERROR_SUCCESS)
+        return false;
+
+    std::wstring machineGuid;
+    const bool read = WceReadRegistryString(key, L"MachineGuid", machineGuid);
+    ::RegCloseKey(key);
+
+    return read && WceParseMachineGuid(machineGuid.c_str(), outUuid);
+}
+
+static bool WceUuidIsZero(const BYTE uuid[16])
+{
+    for (size_t i = 0; i < 16; ++i)
+    {
+        if (uuid[i] != 0)
+            return false;
+    }
+    return true;
+}
+
+struct WceHostProcessor
+{
+    std::wstring name;
+    std::wstring vendor;
+    std::wstring identifier;
+    DWORD mhz;
+};
+
+static void WceReadHostProcessorInfo(WceHostProcessor& info)
+{
+    info.mhz = 0;
+    HKEY key = NULL;
+    if (WceOpenHostRegistryKey(
+            HKEY_LOCAL_MACHINE,
+            L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+            &key) != ERROR_SUCCESS)
+        return;
+
+    WceReadRegistryString(key, L"ProcessorNameString", info.name);
+    WceReadRegistryString(key, L"VendorIdentifier", info.vendor);
+    WceReadRegistryString(key, L"Identifier", info.identifier);
+    WceReadRegistryDword(key, L"~MHz", info.mhz);
+    ::RegCloseKey(key);
 }
 
 extern "C" {
@@ -97,21 +293,21 @@ BOOL WINAPI KernelIoControl_WCECL(
     if (lpBytesReturned)
         *lpBytesReturned = 0;
 
-    // IOCTL_HAL_GET_UUID (0x01010034): return deterministic 16-byte GUID
+    // IOCTL_HAL_GET_UUID (0x01010034): 16-byte host MachineGuid UUID
     if (dwIoControlCode == 0x01010034u)
     {
-        static const BYTE kUuid[16] = {
-            0x43, 0x45, 0x43, 0x57, 0x2D, 0x4C, 0x52, 0x41,
-            0x4D, 0x4E, 0x54, 0x30, 0x30, 0x30, 0x30, 0x31
-        };
-        if (!lpOutBuf || nOutBufSize < sizeof(kUuid))
+        if (!lpOutBuf || nOutBufSize < 16u)
         {
             SetLastError(ERROR_INSUFFICIENT_BUFFER);
             return FALSE;
         }
-        memcpy(lpOutBuf, kUuid, sizeof(kUuid));
+        BYTE uuid[16];
+        if (!WceReadHostUuid(uuid) || WceUuidIsZero(uuid))
+            memcpy(uuid, kWceFallbackUuid, sizeof(uuid));
+
+        memcpy(lpOutBuf, uuid, sizeof(uuid));
         if (lpBytesReturned)
-            *lpBytesReturned = sizeof(kUuid);
+            *lpBytesReturned = sizeof(uuid);
         return TRUE;
     }
 
@@ -148,8 +344,31 @@ BOOL WINAPI KernelIoControl_WCECL(
         id.dwPresetIDBytes = sizeof(id.presetId);
         id.dwPlatformIDOffset = offsetof(WceDeviceId, platformId);
         id.dwPlatformIDBytes = sizeof(id.platformId);
-        memcpy(id.presetId, "WCECL001", 8);
-        memcpy(id.platformId, "ARMNT001", 8);
+
+        BYTE uuid[16];
+        if (WceReadHostUuid(uuid) && !WceUuidIsZero(uuid))
+            memcpy(id.presetId, uuid, sizeof(id.presetId));
+        else
+            memcpy(id.presetId, "WCECL001", sizeof(id.presetId));
+
+        WCHAR computerName[MAX_COMPUTERNAME_LENGTH + 1] = {};
+        DWORD computerNameLength = MAX_COMPUTERNAME_LENGTH + 1;
+        if (::GetComputerNameW(computerName, &computerNameLength) && computerNameLength > 0)
+        {
+            memset(id.platformId, ' ', sizeof(id.platformId));
+            for (DWORD i = 0; i < 8 && i < computerNameLength; ++i)
+            {
+                const WCHAR c = computerName[i];
+                id.platformId[i] = (c >= 0x20 && c <= 0x7E)
+                    ? static_cast<BYTE>(c)
+                    : static_cast<BYTE>('_');
+            }
+        }
+        else
+        {
+            memcpy(id.platformId, "ARMNT001", sizeof(id.platformId));
+        }
+
         memcpy(lpOutBuf, &id, sizeof(id));
         if (lpBytesReturned)
             *lpBytesReturned = sizeof(id);
@@ -176,13 +395,39 @@ BOOL WINAPI KernelIoControl_WCECL(
             SetLastError(ERROR_INSUFFICIENT_BUFFER);
             return FALSE;
         }
+        WceHostProcessor host;
+        WceReadHostProcessorInfo(host);
+
         WceProcessorInfo pi = {};
         pi.wVersion = 1;
         wcsncpy_s(pi.szProcessCore, 40, L"ARM", _TRUNCATE);
-        wcsncpy_s(pi.szProcessorName, 40, L"ARMv7-ARMNT", _TRUNCATE);
-        wcsncpy_s(pi.szVendor, 100, L"WCECL", _TRUNCATE);
+        wcsncpy_s(
+            pi.szProcessorName, 40,
+            host.name.empty() ? L"ARMv7-ARMNT" : host.name.c_str(), _TRUNCATE);
+        wcsncpy_s(
+            pi.szVendor, 100,
+            host.vendor.empty() ? L"WCECL" : host.vendor.c_str(), _TRUNCATE);
+        if (!host.identifier.empty())
+            wcsncpy_s(pi.szCatalogNumber, 100, host.identifier.c_str(), _TRUNCATE);
         pi.dwInstructionSet = 0x00020004u; // PROCESSOR_ARM_V4I_INSTRUCTION
-        pi.dwClockSpeed = 1000000000u;
+
+        if (host.mhz == 0)
+        {
+            pi.dwClockSpeed = 1000000000u;
+        }
+        else
+        {
+            const unsigned long long hz = static_cast<unsigned long long>(host.mhz) * 1000000ULL;
+            pi.dwClockSpeed = hz > 0xFFFFFFFFull
+                ? 0xFFFFFFFFu
+                : static_cast<DWORD>(hz);
+        }
+
+        SYSTEM_INFO si = {};
+        ::GetNativeSystemInfo(&si);
+        pi.wCoreRevision = si.wProcessorLevel;
+        pi.wProcessorRevision = si.wProcessorRevision;
+
         memcpy(lpOutBuf, &pi, sizeof(pi));
         if (lpBytesReturned)
             *lpBytesReturned = sizeof(pi);
@@ -282,6 +527,12 @@ LONG WINAPI RegFlushKey_WCECL(HKEY hKey)
     return WceRegFlushKey(hKey);
 }
 
+int WINAPI AddFontResourceW_WCECL(LPCWSTR lpFileName)
+{
+    std::wstring translated = WceTranslatePath(lpFileName);
+    return ::AddFontResourceW(translated.empty() ? lpFileName : translated.c_str());
+}
+
 BOOL WINAPI RemoveFontResourceW_WCECL(LPCWSTR lpFileName)
 {
     std::wstring translated = WceTranslatePath(lpFileName);
@@ -321,6 +572,7 @@ BOOL WINAPI CeSetThreadPriority_WCECL(HANDLE hThread, int nPriority)
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+
     int win32Prio = THREAD_PRIORITY_NORMAL;
     if (nPriority <= 248)      win32Prio = THREAD_PRIORITY_TIME_CRITICAL;
     else if (nPriority == 249) win32Prio = THREAD_PRIORITY_HIGHEST;
@@ -329,20 +581,58 @@ BOOL WINAPI CeSetThreadPriority_WCECL(HANDLE hThread, int nPriority)
     else if (nPriority == 252) win32Prio = THREAD_PRIORITY_BELOW_NORMAL;
     else if (nPriority == 253) win32Prio = THREAD_PRIORITY_LOWEST;
     else                       win32Prio = THREAD_PRIORITY_IDLE;
-    return ::SetThreadPriority(NormalizeWceThreadHandleF(hThread), win32Prio);
+
+    const HANDLE hNative = NormalizeWceThreadHandleF(hThread);
+    if (!::SetThreadPriority(hNative, win32Prio))
+        return FALSE;
+
+    // Remember the CE level so CeGetThreadPriority can round-trip 0..247/254.
+    const DWORD threadId = ::GetThreadId(hNative);
+    if (threadId != 0)
+    {
+        ::AcquireSRWLockExclusive(&g_wceThreadPrioLock);
+        if (!g_wceThreadPrioMap)
+            g_wceThreadPrioMap = new std::unordered_map<DWORD, WceThreadPrioEntry>();
+        WceThreadPrioEntry entry = { nPriority, win32Prio };
+        (*g_wceThreadPrioMap)[threadId] = entry;
+        ::ReleaseSRWLockExclusive(&g_wceThreadPrioLock);
+    }
+    return TRUE;
 }
 
 int WINAPI CeGetThreadPriority_WCECL(HANDLE hThread)
 {
-    int p = ::GetThreadPriority(NormalizeWceThreadHandleF(hThread));
-    if (p == THREAD_PRIORITY_ERROR_RETURN)
+    const HANDLE hNative = NormalizeWceThreadHandleF(hThread);
+    const int hostPrio = ::GetThreadPriority(hNative);
+    if (hostPrio == THREAD_PRIORITY_ERROR_RETURN)
         return THREAD_PRIORITY_ERROR_RETURN;
-    if (p >= THREAD_PRIORITY_TIME_CRITICAL) return 248;
-    if (p >= THREAD_PRIORITY_HIGHEST)       return 249;
-    if (p >= THREAD_PRIORITY_ABOVE_NORMAL)  return 250;
-    if (p >= THREAD_PRIORITY_NORMAL)        return 251;
-    if (p >= THREAD_PRIORITY_BELOW_NORMAL)  return 252;
-    if (p >= THREAD_PRIORITY_LOWEST)        return 253;
+
+    // Return the original CE level when it still maps to the host priority
+    // we recorded; this makes 0..247 (and 254) round-trip cleanly.
+    const DWORD threadId = ::GetThreadId(hNative);
+    if (threadId != 0)
+    {
+        int cePrio = -1;
+        ::AcquireSRWLockShared(&g_wceThreadPrioLock);
+        if (g_wceThreadPrioMap)
+        {
+            const auto it = g_wceThreadPrioMap->find(threadId);
+            if (it != g_wceThreadPrioMap->end() && it->second.win32Prio == hostPrio)
+                cePrio = it->second.cePrio;
+        }
+        ::ReleaseSRWLockShared(&g_wceThreadPrioLock);
+        if (cePrio >= 0)
+            return cePrio;
+    }
+
+    // No usable record (or the host priority was changed externally): map the
+    // host level back to the 248..255 CE range.
+    if (hostPrio >= THREAD_PRIORITY_TIME_CRITICAL) return 248;
+    if (hostPrio >= THREAD_PRIORITY_HIGHEST)       return 249;
+    if (hostPrio >= THREAD_PRIORITY_ABOVE_NORMAL)  return 250;
+    if (hostPrio >= THREAD_PRIORITY_NORMAL)        return 251;
+    if (hostPrio >= THREAD_PRIORITY_BELOW_NORMAL)  return 252;
+    if (hostPrio >= THREAD_PRIORITY_LOWEST)        return 253;
     return 255;
 }
 

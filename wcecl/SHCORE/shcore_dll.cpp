@@ -522,6 +522,52 @@ BOOL WINAPI PathIsLink_WCE(LPCWSTR pszPath)
 }
 
 // @15
+static BOOL PathIsAbsoluteDrivePath(LPCWSTR pszPath)
+{
+    if (!pszPath)
+        return FALSE;
+    const WCHAR* p = pszPath;
+    if (IsSep(*p))
+        ++p;
+    return IsAsciiAlpha(p[0]) && p[1] == L':' && IsSep(p[2]);
+}
+
+static BOOL DriveRootIsRemovableOrCdrom(LPCWSTR pszPath)
+{
+    const WCHAR* p = pszPath;
+    if (p[0] == L'\\' && p[1] == L'\\' && p[2] == L'?' && p[3] == L'\\')
+        p += 4;
+    else if (IsSep(*p))
+        ++p;
+    if (!IsAsciiAlpha(p[0]) || p[1] != L':')
+        return FALSE;
+    WCHAR root[4] = { p[0], L':', L'\\', L'\0' };
+    UINT type = ::GetDriveTypeW(root);
+    return (type == DRIVE_REMOVABLE || type == DRIVE_CDROM) ? TRUE : FALSE;
+}
+
+static DWORD ResolveReadPathViaCoredll(LPCWSTR pszPath, LPWSTR outBuf, DWORD outChars)
+{
+    typedef DWORD (WINAPI *PFN_WceclResolveReadPathW)(LPCWSTR, LPWSTR, DWORD);
+    static PFN_WceclResolveReadPathW s_pfnResolve = NULL;
+    static BOOL s_resolved = FALSE;
+
+    if (!s_resolved)
+    {
+        HMODULE hCore = ::GetModuleHandleW(L"COREDLL.dll");
+        if (hCore)
+        {
+            s_pfnResolve = reinterpret_cast<PFN_WceclResolveReadPathW>(
+                ::GetProcAddress(hCore, "WceclResolveReadPathW"));
+            s_resolved = TRUE;
+        }
+    }
+
+    if (!s_pfnResolve)
+        return 0;
+    return s_pfnResolve(pszPath, outBuf, outChars);
+}
+
 BOOL WINAPI PathIsRemovableDevice_WCE(LPCWSTR pszPath)
 {
     if (!pszPath || !pszPath[0])
@@ -535,6 +581,15 @@ BOOL WINAPI PathIsRemovableDevice_WCE(LPCWSTR pszPath)
         WCHAR next = pszPath[prefixLen];
         return (next == L'\0' || IsSep(next)) ? TRUE : FALSE;
     }
+
+    if (PathIsAbsoluteDrivePath(pszPath))
+        return DriveRootIsRemovableOrCdrom(pszPath);
+
+    WCHAR hostPath[1024] = {};
+    DWORD n = ResolveReadPathViaCoredll(pszPath, hostPath,
+                                        static_cast<DWORD>(_countof(hostPath)));
+    if (n > 0)
+        return DriveRootIsRemovableOrCdrom(hostPath);
     return FALSE;
 }
 

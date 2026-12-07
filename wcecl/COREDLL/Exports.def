@@ -532,14 +532,14 @@ EXPORTS
     waveOutPause = waveOutPause_WCECL @388
     waveOutRestart = waveOutRestart_WCECL @389
     waveOutReset = waveOutReset_WCECL @390
-    waveOutBreakLoop @391
+    waveOutBreakLoop = waveOutBreakLoop_WCECL @391
     waveOutGetPosition = waveOutGetPosition_WCECL @392
-    waveOutGetPitch @393
-    waveOutSetPitch @394
-    waveOutGetPlaybackRate @395
-    waveOutSetPlaybackRate @396
-    waveOutGetID @397
-    waveOutMessage @398
+    waveOutGetPitch = waveOutGetPitch_WCECL @393
+    waveOutSetPitch = waveOutSetPitch_WCECL @394
+    waveOutGetPlaybackRate = waveOutGetPlaybackRate_WCECL @395
+    waveOutSetPlaybackRate = waveOutSetPlaybackRate_WCECL @396
+    waveOutGetID = waveOutGetID_WCECL @397
+    waveOutMessage = waveOutMessage_WCECL @398
     waveOutOpen = waveOutOpen_WCECL @399
     waveInGetNumDevs @400
     waveInClose @403
@@ -665,7 +665,7 @@ EXPORTS
     SetClassLongW @880
     SetSysColors @890
     RegisterWindowMessageW @891
-    AddFontResourceW @893
+    AddFontResourceW = AddFontResourceW_WCECL @893
     CreateFontIndirectW @895
     ExtTextOutW @896
     MaskBlt @904

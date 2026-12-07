@@ -972,11 +972,7 @@ BOOL WINAPI GetStoreInformation_WCECL(LPWCE_STORE_INFORMATION lpsi)
 		ok = ::GetDiskFreeSpaceExW(volRoot, &avail, &total, NULL);
 	}
 	if (!ok)
-	{
-		lpsi->dwStoreSize = 256u * 1024u * 1024u;
-		lpsi->dwFreeSize  = 128u * 1024u * 1024u;
-		return TRUE;
-	}
+		return FALSE;
 	const ULONGLONG kMax32 = 0x7FFFFFFFull;
 	lpsi->dwStoreSize = static_cast<DWORD>(total.QuadPart > kMax32 ? kMax32 : total.QuadPart);
 	lpsi->dwFreeSize  = static_cast<DWORD>(avail.QuadPart > kMax32 ? kMax32 : avail.QuadPart);

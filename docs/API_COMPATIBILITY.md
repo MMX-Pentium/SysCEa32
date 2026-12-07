@@ -13,21 +13,21 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 959 | 33 | 26 | 53 | 0 | 60 | 31 | 84.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1044 | 17 | 21 | 49 | 0 | 0 | 50 | 92.3% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
-| `shcore.dll` | `wceshc.dll` | 45 | 0 | 43 | 1 | 0 | 1 | 0 | 0 | 1 | 95.6% |
-| `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 0 | 91.1% |
-| `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 0 | 94.3% |
+| `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
+| `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 5 | 91.1% |
+| `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1213** | **72** | **51** | **69** | **0** | **60** | **33** | **82.8%** |
+| **Total** | **8 shims** | **1465** | **2** | **1299** | **55** | **46** | **65** | **0** | **0** | **59** | **88.7%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1131 | 806 | 325 | 226 | 12 | 0 | 893 |
+| `COREDLL.dll` | 1131 | 815 | 316 | 226 | 12 | 0 | 893 |
 | `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
 | `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
@@ -35,9 +35,9 @@
 | `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
-| **Total** | **1465** | **1133** | **332** | **226** | **12** | **0** | **1227** |
+| **Total** | **1465** | **1142** | **323** | **226** | **12** | **0** | **1227** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (51)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (31)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -62,38 +62,18 @@
 | `commctrl.dll!CommandBands_AddBands` | `@37` | `STUB_SUCCESS` | #77 | CommandBands_AddBands_WCE (lines 391-398) discards all arguments and returns TRUE without creating any bands. |
 | `commctrl.dll!CommandBands_GetCommandBar` | `@38` | `STUB_SUCCESS` | #77 | CommandBands_GetCommandBar_WCE (lines 400-404) discards uBand and returns hwndCmdBands itself as a dummy handle. |
 | `commctrl.dll!CommandBar_GetItemWindow` | `@11` | `STUB_SUCCESS` | #77 | CommandBar_GetItemWindow_WCE (lines 332-336) discards iButton and returns hwndCB itself instead of an item window. |
-| `COREDLL.dll!AllKeys` | `@1453` | `STUB_SUCCESS` | #81 | AllKeys only writes g_allKeys, which no other provided code reads, and returns TRUE (phaseh_core_wcecl.cpp:562-566). |
-| `COREDLL.dll!BatteryNotifyOfTimeChange` | `@714` | `STUB_SUCCESS` | #81 | BatteryNotifyOfTimeChange ignores both arguments and has an empty body (phaseh_core_wcecl.cpp:401-405). |
-| `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #81 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
-| `COREDLL.dll!CeEventHasOccurred` | `@479` | `STUB_SUCCESS` | #81 | CeEventHasOccurred ignores lEvent and pwszEndOfCommandLine and always returns TRUE (phasef_core_wcecl.cpp:504-509). |
-| `COREDLL.dll!CeGetCurrentTrust` | `@1357` | `STUB_SUCCESS` | #81 | CeGetCurrentTrust_WCECL (lines 1019-1022) unconditionally returns the fixed value 2 (OEM_CERTIFY_TRUST) without querying trust. |
-| `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #81 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
-| `COREDLL.dll!CeLogData` | `@1451` | `STUB_SUCCESS` | #81 | CeLogData casts every argument to void and logs nothing (phasef_core_wcecl.cpp:511-523). |
-| `COREDLL.dll!CeLogReSync` | `@1467` | `STUB_SUCCESS` | #81 | CeLogReSync returns TRUE without performing any resynchronization (other.cpp:368-371). |
-| `COREDLL.dll!CeLogSetZones` | `@1452` | `STUB_SUCCESS` | #81 | CeLogSetZones has an empty body with only a '// wtf!?' comment, so no logging zones are configured (other.cpp:216-221). |
-| `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #81 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
-| `COREDLL.dll!CeSetUserNotification` | `@473` | `STUB_SUCCESS` | #81 | CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229). |
-| `COREDLL.dll!GetMessageSource` | `@872` | `STUB_SUCCESS` | #81 | GetMessageSource returns 0 unconditionally without inspecting any message source (other.cpp:363-366). |
-| `COREDLL.dll!GetOwnerProcess` | `@606` | `STUB_SUCCESS` | #81 | GetOwnerProcess returns GetCurrentProcess() unconditionally instead of resolving the current process's owner process (other.cpp:9-13). |
-| `COREDLL.dll!GetProcessIndexFromID` | `@640` | `STUB_SUCCESS` | #81 | GetProcessIndexFromID ignores hProc and returns 0 unconditionally (other.cpp:373-377). |
-| `COREDLL.dll!ImageList_CopyDitherImage` | `@741` | `STUB_SUCCESS` | #81 | ImageList_CopyDitherImage is an empty void stub that voids all seven parameters and performs no copy or dither operation (commctrl_wcecl.cpp:225-241). |
-| `COREDLL.dll!IsAPIReady` | `@30` | `STUB_SUCCESS` | #81 | IsAPIReady_WCECL (lines 1000-1004) ignores hAPI and unconditionally returns TRUE. |
-| `COREDLL.dll!IsProcessDying` | `@1213` | `STUB_SUCCESS` | #81 | IsProcessDying_WCECL (lines 1014-1017) ignores process state and unconditionally returns FALSE. |
-| `COREDLL.dll!RasEnumConnections` | `@353` | `STUB_SUCCESS` | #81 | RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186). |
-| `COREDLL.dll!SetCleanRebootFlag` | `@615` | `STUB_SUCCESS` | #81 | Logs debug trace and no-ops without rebooting host OS |
-| `COREDLL.dll!SetDaylightTime` | `@547` | `STUB_SUCCESS` | #81 | SetDaylightTime only stores g_wceDst, which no other provided code reads, so no daylight-time adjustment occurs (phaseh_core_wcecl.cpp:381-384). |
-| `COREDLL.dll!SetDialogAutoScrollBar` | `@2705` | `STUB_SUCCESS` | #81 | SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355). |
-| `COREDLL.dll!SetSystemPowerState` | `@1582` | `STUB_SUCCESS` | #81 | Returns ERROR_SUCCESS without suspending or rebooting the host OS |
-| `COREDLL.dll!SetWindowPosOnRotate` | `@2706` | `STUB_SUCCESS` | #81 | SetWindowPosOnRotate discards all six arguments and returns TRUE without repositioning the window (other.cpp:357-361). |
-| `COREDLL.dll!SHAddToRecentDocs` | `@483` | `STUB_SUCCESS` | #81 | SHAddToRecentDocs_WCECL (lines 515-520) ignores both uFlags and pv and deliberately performs no operation. |
-| `COREDLL.dll!SHShowOutOfMemory` | `@486` | `STUB_SUCCESS` | #81 | SHShowOutOfMemory ignores both arguments and only writes a debug string instead of showing the out-of-memory UI (phaseh_core_wcecl.cpp:374-379). |
-| `COREDLL.dll!WaitForAPIReady` | `@2562` | `STUB_SUCCESS` | #81 | WaitForAPIReady discards both arguments and always returns WAIT_OBJECT_0 (other.cpp:327-332). |
+| `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #88 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
+| `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #88 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
+| `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #88 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
+| `COREDLL.dll!CeSetUserNotification` | `@473` | `STUB_SUCCESS` | #88 | CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229). |
+| `COREDLL.dll!RasEnumConnections` | `@353` | `STUB_SUCCESS` | #86 | RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186). |
+| `COREDLL.dll!SetDialogAutoScrollBar` | `@2705` | `STUB_SUCCESS` | #88 | SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355). |
 | `gx.dll!?GXCloseInput@@YAHXZ` | `@3` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!?GXOpenInput@@YAHXZ` | `@9` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 | `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
-## Active Failure Stubs (`STUB_FAILURE`) (36)
+## Active Failure Stubs (`STUB_FAILURE`) (22)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -106,35 +86,21 @@
 | `COREDLL.dll!__CxxFrameHandler` | `@1550` | `STUB_FAILURE` | #39 | __CxxFrameHandler discards all four arguments and always returns ExceptionContinueSearch without handling the exception (phaseh_core_wcecl.cpp:613-624). |
 | `COREDLL.dll!_except_handler4_common` | `@87` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
-| `COREDLL.dll!CeGetFileNotificationInfo` | `@1798` | `STUB_FAILURE` | #81 | CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706). |
-| `COREDLL.dll!CeGetUserNotificationPreferences` | `@478` | `STUB_FAILURE` | #81 | CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283). |
-| `COREDLL.dll!CloseGestureInfoHandle` | `@2924` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!CredDelete` | `@1881` | `STUB_FAILURE` | #81 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
-| `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #81 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
-| `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #81 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
-| `COREDLL.dll!GetAnimateMessageInfo` | `@2871` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetGestureExtraArguments` | `@2926` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetGestureInfo` | `@2925` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetHeapSnapshot` | `@52` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetMouseMovePoints` | `@820` | `STUB_FAILURE` | #81 | Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED |
-| `COREDLL.dll!GetWindowAutoGesture` | `@2869` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!ImmSetHotKey` | `@812` | `STUB_FAILURE` | #81 | ImmSetHotKey_WCECL casts all four arguments to void and unconditionally returns FALSE without registering any hotkey (imm_wcecl.cpp:38-45). |
-| `COREDLL.dll!ImmSIPanelState` | `@804` | `STUB_FAILURE` | #81 | ImmSIPanelState is a stub that discards dwCmd and pValue and unconditionally returns FALSE (imm_wcecl.cpp:31-36). |
-| `COREDLL.dll!lineAddProvider` | `@375` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!RegisterDefaultGestureHandler` | `@2928` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!SetWindowAutoGesture` | `@2870` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!SHCreateShortcut` | `@484` | `STUB_FAILURE` | #80 | Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED |
-| `COREDLL.dll!type_info` | `@1580` | `STUB_FAILURE` | #81 | StubSilent(): unconditionally returns FALSE/0 |
-| `winsock.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `winsock.dll!WsControl` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `ws2.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `ws2.dll!WSAAsyncGetAddrInfo` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `ws2.dll!WSCDeinstallProvider` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `ws2.dll!WSCInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `ws2.dll!WSCInstallProvider` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
-| `ws2.dll!WSCUnInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #81 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
+| `COREDLL.dll!CeGetFileNotificationInfo` | `@1798` | `STUB_FAILURE` | #88 | CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706). |
+| `COREDLL.dll!CeGetUserNotificationPreferences` | `@478` | `STUB_FAILURE` | #88 | CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283). |
+| `COREDLL.dll!CloseGestureInfoHandle` | `@2924` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `COREDLL.dll!CredDelete` | `@1881` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
+| `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
+| `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
+| `COREDLL.dll!GetAnimateMessageInfo` | `@2871` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `COREDLL.dll!GetGestureExtraArguments` | `@2926` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `COREDLL.dll!GetGestureInfo` | `@2925` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `COREDLL.dll!GetWindowAutoGesture` | `@2869` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `COREDLL.dll!RegisterDefaultGestureHandler` | `@2928` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `COREDLL.dll!SetWindowAutoGesture` | `@2870` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
+| `ws2.dll!WSAAsyncGetAddrInfo` | `AUTO` | `STUB_FAILURE` | #85 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (72)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (54)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -173,61 +139,50 @@
 | `commctrl.dll!ListView_Init` | `@49` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `commctrl.dll!Tab_Init` | `@79` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `commctrl.dll!TV_Init` | `@63` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `COREDLL.dll!__strgtold12` | `@1089` | `PARTIAL` | #80 | __strgtold12_wcecl (lines 443-496) ignores mult12, decpt, and implicit_E, and writes only an 8-byte double into the 12-byte long-double buffer (lines 489-490). |
-| `COREDLL.dll!_ld12tod` | `@1087` | `PARTIAL` | #80 | _ld12tod_wcecl (lines 498-506) reads only the first 8 bytes as a double and always returns 0, so the WinCE 12-byte long-double representation is not actually converted. |
-| `COREDLL.dll!_setmode` | `@1187` | `PARTIAL` | #80 | _setmode returns 0x8000 (_O_BINARY) for any non-stdio descriptor without calling _setmode, so the requested mode is never applied (phaseh_core_wcecl.cpp:514-536). |
-| `COREDLL.dll!CacheSync` | `@1178` | `PARTIAL` | #81 | CacheSync_WCECL (lines 558-562) discards flags and always calls FlushInstructionCache for the whole current process, so flag-specific cache semantics are not implemented. |
-| `COREDLL.dll!CeGetThreadPriority` | `@622` | `PARTIAL` | #81 | CeGetThreadPriority maps any host priority at or above TIME_CRITICAL to 248, so values set in the 0-247 range cannot round-trip (phasef_core_wcecl.cpp:334-346). |
-| `COREDLL.dll!CeSetThreadPriority` | `@621` | `PARTIAL` | #81 | CeSetThreadPriority maps every WinCE priority from 0 through 247 to THREAD_PRIORITY_TIME_CRITICAL, collapsing 248 distinct levels (phasef_core_wcecl.cpp:316-332). |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
-| `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #81 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
+| `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
 | `COREDLL.dll!DPA_CreateEx` | `@1838` | `PARTIAL` | #77 | DPA_CreateEx_WCECL (lines 295-299) explicitly discards hheap via (void)hheap and delegates to DPA_Create_WCECL, so allocations always use the CRT heap instead of the caller-specified heap. |
 | `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
 | `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
-| `COREDLL.dll!GetStdioPathW` | `@1149` | `PARTIAL` | #15 | GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15) |
-| `COREDLL.dll!GetStoreInformation` | `@323` | `PARTIAL` | #81 | GetStoreInformation_WCECL returns TRUE with hard-coded dwStoreSize=256 MiB and dwFreeSize=128 MiB when GetDiskFreeSpaceExW fails (lines 666-671) instead of returning the failure or real data. |
-| `COREDLL.dll!GetSystemPowerStatusEx` | `@715` | `PARTIAL` | #81 | GetSystemPowerStatusEx ignores fUpdate and fabricates backup-battery fields as high/100 percent instead of querying them (phaseh_core_wcecl.cpp:407-446). |
-| `COREDLL.dll!KernelIoControl` | `@557` | `PARTIAL` | #81 | KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194). |
 | `COREDLL.dll!OpenMsgQueue` | `@1536` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `COREDLL.dll!PostKeybdMessage` | `@832` | `PARTIAL` | #81 | PostKeybdMessage checks only one shift-state bit and posts synthetic WM_KEYDOWN/WM_KEYUP/WM_CHAR messages, ignoring most KeyStateFlags and WinCE shift-state semantics (phaseh_core_wcecl.cpp:448-485). |
-| `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #81 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
+| `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #86 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
 | `COREDLL.dll!ReadMsgQueue` | `@1530` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!ReleaseSemaphore` | `@1239` | `PARTIAL` | #82 | ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
-| `COREDLL.dll!SetKMode` | `@630` | `PARTIAL` | #81 | SetKMode_WCECL (lines 1008-1012) only swaps a process-global g_wceKMode flag and returns its previous value, without performing any real kernel-mode transition. |
-| `COREDLL.dll!SetStdioPathW` | `@1150` | `PARTIAL` | #15 | GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15) |
-| `COREDLL.dll!ShellExecuteEx` | `@480` | `PARTIAL` | #80 | ShellExecuteEx_WCECL passes a local copy to ::ShellExecuteExW but copies back only hInstApp and hProcess (lines 54-57), discarding other output fields such as hkeyClass. |
-| `COREDLL.dll!terminate` | `@1556` | `PARTIAL` | #80 | terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214). |
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
-| `COREDLL.dll!waveOutGetDevCaps` | `@380` | `PARTIAL` | #81 | Calls host waveOutGetDevCapsW first, then synthesizes fixed fallback WAVEOUTCAPSW fields with MMSYSERR_NOERROR on failure (mmsystem_wcecl.cpp:932-952). |
-| `COREDLL.dll!waveOutGetNumDevs` | `@379` | `PARTIAL` | #81 | waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963). |
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
-| `shcore.dll!PathIsRemovableDevice` | `@15` | `PARTIAL` | #81 | PathIsRemovableDevice_WCE (lines 525-539) checks only hard-coded Storage Card prefixes and returns FALSE for all other device paths. |
-| `ws2.dll!WSCEnumProtocols` | `AUTO` | `PARTIAL` | #81 | WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified. |
+| `ws2.dll!WSCEnumProtocols` | `AUTO` | `PARTIAL` | #85 | WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified. |
 
-## Deferred Roadmap APIs (`DEFERRED`) (33)
+## Deferred Roadmap APIs (`DEFERRED`) (59)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
 | `aygshell.dll!SHCreateNewItem` | `@108` | `STUB_FAILURE` | #52 | Always returns E_NOTIMPL |
 | `COREDLL.dll!__GetUserKData` | `@2528` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
+| `COREDLL.dll!AllKeys` | `@1453` | `STUB_SUCCESS` | #52 | Only updates an unused WCE flag; forwarding the hardware-key enable request to desktop Windows is non-applicable, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!BatteryNotifyOfTimeChange` | `@714` | `STUB_SUCCESS` | #51 | Empty no-op; a WinCE battery/clock notification has no safe desktop equivalent, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!CeCreateDatabase` | `@315` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeCreateDatabaseEx` | `@1190` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeCreateDatabaseEx2` | `@1468` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteDatabase` | `@318` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteDatabaseEx` | `@1193` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteRecord` | `@320` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeEventHasOccurred` | `@479` | `STUB_SUCCESS` | #51 | Ignores the event and returns TRUE; WinCE system events have no safe desktop forwarding path, so the safe success stub is retained (audited in #89). |
 | `COREDLL.dll!CeFindFirstDatabase` | `@313` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindFirstDatabaseEx` | `@1196` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindNextDatabase` | `@314` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindNextDatabaseEx` | `@1189` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFlushDBVol` | `@1217` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeGetCurrentTrust` | `@1357` | `STUB_SUCCESS` | #51 | Returns a fixed WCE trust level; desktop process trust is unrelated and forwarding could misrepresent security state, so the safe constant is retained (audited in #89). |
+| `COREDLL.dll!CeLogData` | `@1451` | `STUB_SUCCESS` | #51 | Discards the event and logs nothing; forwarding guest events to a host logger could leak data and CeLog is unavailable, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!CeLogReSync` | `@1467` | `STUB_SUCCESS` | #51 | Returns TRUE without touching any host log; the WinCE CeLog subsystem is unavailable on desktop, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!CeLogSetZones` | `@1452` | `STUB_SUCCESS` | #51 | Empty no-op; WinCE CeLog zones have no desktop equivalent, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!CeMountDBVol` | `@1164` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOidGetInfo` | `@312` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeOidGetInfoEx` | `@1195` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
@@ -246,5 +201,24 @@
 | `COREDLL.dll!CeWriteRecordProps` | `@322` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!GetAPIAddress` | `@32` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
 | `COREDLL.dll!GetGweApiSetTables` | `@1867` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
+| `COREDLL.dll!GetHeapSnapshot` | `@52` | `STUB_FAILURE` | #51 | Rejects instead of exposing host heap internals; WinCE heap snapshots have no desktop equivalent, so the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!GetOwnerProcess` | `@606` | `STUB_SUCCESS` | #51 | Returns the current process as a safe placeholder; resolving the real WinCE owner process has no desktop equivalent, so the stub is retained (audited in #89). |
+| `COREDLL.dll!GetProcessIndexFromID` | `@640` | `STUB_SUCCESS` | #51 | Ignores the handle and returns 0; the WinCE process index has no desktop equivalent, so the safe constant is retained (audited in #89). |
+| `COREDLL.dll!IsAPIReady` | `@30` | `STUB_SUCCESS` | #51 | Always returns TRUE; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
+| `COREDLL.dll!lineAddProvider` | `@375` | `STUB_FAILURE` | #52 | Rejects because the proprietary WinCE TAPI provider model is unavailable on desktop Windows; the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!SetCleanRebootFlag` | `@615` | `STUB_SUCCESS` | #51 | No-op that never sets a host reboot policy; forwarding the WinCE clean-reboot flag to desktop Windows is unsafe, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!SetDaylightTime` | `@547` | `STUB_SUCCESS` | #51 | Only updates an unused WCE counter and never changes host timezone or DST; forwarding WinCE DST state to desktop Windows is unsafe, so the no-op is retained (audited in #89). |
+| `COREDLL.dll!SetKMode` | `@630` | `PARTIAL` | #51 | Only toggles a local flag and cannot enter WinCE kernel mode; forwarding would require host kernel privileges, so the non-privileged partial stub is retained (audited in #89). |
+| `COREDLL.dll!SetSystemPowerState` | `@1582` | `STUB_SUCCESS` | #51 | Returns ERROR_SUCCESS without suspending or rebooting the host OS; forwarding WinCE power-state requests to desktop Windows is unsafe, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!SHShowOutOfMemory` | `@486` | `STUB_SUCCESS` | #52 | Only emits a debug trace instead of showing UI; the proprietary WinCE shell OOM dialog is non-applicable on desktop, so the no-op is retained (audited in #89). |
+| `COREDLL.dll!type_info` | `@1580` | `STUB_FAILURE` | #52 | Rejects because the proprietary WinCE RTTI/type_info ABI has no safe desktop forwarding path; the rejected stub is retained (audited in #89). |
 | `COREDLL.dll!VirtualCopy` | `@560` | `STUB_FAILURE` | #51 | Always fails with ERROR_ACCESS_DENIED (physical memory mapping out of user-mode scope) |
+| `COREDLL.dll!WaitForAPIReady` | `@2562` | `STUB_SUCCESS` | #51 | Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
 | `shcore.dll!PathIsDatabase` | `@9` | `STUB_FAILURE` | #52 | Always returns FALSE because CEDB object store is unimplemented |
+| `winsock.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
+| `winsock.dll!WsControl` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!sethostname` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCDeinstallProvider` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCInstallProvider` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |
+| `ws2.dll!WSCUnInstallNameSpace` | `AUTO` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89). |

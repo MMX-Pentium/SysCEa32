@@ -621,6 +621,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CppOperators"
     },
+    "COREDLL.dll!?_Xlen@std@@YAXXZ": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_StdXlen, #76)"
+    },
+    "COREDLL.dll!?_Xran@std@@YAXXZ": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_StdXran, #76)"
+    },
     "COREDLL.dll!?nothrow@std@@3Unothrow_t@1@B": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
@@ -760,6 +768,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/RT64"
     },
+    "COREDLL.dll!__report_gsfailure": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_ReportGsFailure, #76)"
+    },
     "COREDLL.dll!__rt_sdiv": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G01_ARM_SoftFloat_RT)"
@@ -825,9 +837,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/RT64"
     },
     "COREDLL.dll!__strgtold12": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "__strgtold12_wcecl (lines 443-496) ignores mult12, decpt, and implicit_E, and writes only an 8-byte double into the 12-byte long-double buffer (lines 489-490)."
+      "status": "IMPLEMENTED",
+      "note": "Writes MSVC 12-byte _LDBL12 layout (+0/+2/+10; mult12/decpt/implicit_E unused); verified on real device by pr83_wce_test (T03, #80)"
     },
     "COREDLL.dll!__subd": {
       "status": "IMPLEMENTED",
@@ -872,6 +883,10 @@
     "COREDLL.dll!_copysign": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
+    },
+    "COREDLL.dll!_CxxThrowException": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_CxxThrowException, #76)"
     },
     "COREDLL.dll!_ecvt": {
       "status": "IMPLEMENTED",
@@ -953,9 +968,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!_ld12tod": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "_ld12tod_wcecl (lines 498-506) reads only the first 8 bytes as a double and always returns 0, so the WinCE 12-byte long-double representation is not actually converted."
+      "status": "IMPLEMENTED",
+      "note": "Converts MSVC 12-byte _LDBL12 (+0/+2/+10) with U_XT_12 sticky rounding and Inf/NaN/overflow; verified on real device by pr83_wce_test (T03, #80)"
     },
     "COREDLL.dll!_logb": {
       "status": "IMPLEMENTED",
@@ -985,14 +999,17 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!_purecall": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_Purecall, #76)"
+    },
     "COREDLL.dll!_scalb": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!_setmode": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "_setmode returns 0x8000 (_O_BINARY) for any non-stdio descriptor without calling _setmode, so the requested mode is never applied (phaseh_core_wcecl.cpp:514-536)."
+      "status": "IMPLEMENTED",
+      "note": "Tracks Win32 HANDLE -> host CRT fd across _wfopen/_fileno/fclose/_fcloseall with safe untracked fallback; verified on real device by pr83_wce_test (T04, #80)"
     },
     "COREDLL.dll!_snprintf": {
       "status": "IMPLEMENTED",
@@ -1109,14 +1126,19 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!AddFontResourceW": {
+      "status": "IMPLEMENTED",
+      "note": "Translates WinCE path via WceTranslatePath; verified on real device by api_compat_issue76_test (G4_FontResourceVfsMissing, #76)"
+    },
     "COREDLL.dll!AdjustWindowRectEx": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!AllKeys": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "AllKeys only writes g_allKeys, which no other provided code reads, and returns TRUE (phaseh_core_wcecl.cpp:562-566)."
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Only updates an unused WCE flag; forwarding the hardware-key enable request to desktop Windows is non-applicable, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!AlphaBlend": {
       "status": "IMPLEMENTED",
@@ -1154,8 +1176,9 @@
     },
     "COREDLL.dll!BatteryNotifyOfTimeChange": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "BatteryNotifyOfTimeChange ignores both arguments and has an empty body (phaseh_core_wcecl.cpp:401-405)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Empty no-op; a WinCE battery/clock notification has no safe desktop equivalent, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!BeginDeferWindowPos": {
       "status": "IMPLEMENTED",
@@ -1178,9 +1201,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!CacheSync": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "CacheSync_WCECL (lines 558-562) discards flags and always calls FlushInstructionCache for the whole current process, so flag-specific cache semantics are not implemented."
+      "status": "IMPLEMENTED",
+      "note": "Executes MemoryBarrier() for data-cache sync flags and FlushInstructionCache for instruction/all-cache flags; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!calloc": {
       "status": "IMPLEMENTED",
@@ -1194,7 +1216,7 @@
     },
     "COREDLL.dll!CeClearUserNotification": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250)."
     },
     "COREDLL.dll!CeCreateDatabase": {
@@ -1235,8 +1257,9 @@
     },
     "COREDLL.dll!CeEventHasOccurred": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "CeEventHasOccurred ignores lEvent and pwszEndOfCommandLine and always returns TRUE (phasef_core_wcecl.cpp:504-509)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Ignores the event and returns TRUE; WinCE system events have no safe desktop forwarding path, so the safe success stub is retained (audited in #89)."
     },
     "COREDLL.dll!CeFindFirstDatabase": {
       "status": "STUB_FAILURE",
@@ -1274,12 +1297,13 @@
     },
     "COREDLL.dll!CeGetCurrentTrust": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "CeGetCurrentTrust_WCECL (lines 1019-1022) unconditionally returns the fixed value 2 (OEM_CERTIFY_TRUST) without querying trust."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns a fixed WCE trust level; desktop process trust is unrelated and forwarding could misrepresent security state, so the safe constant is retained (audited in #89)."
     },
     "COREDLL.dll!CeGetFileNotificationInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 88,
       "note": "CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706)."
     },
     "COREDLL.dll!CeGetRandomSeed": {
@@ -1287,18 +1311,17 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
     },
     "COREDLL.dll!CeGetThreadPriority": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "CeGetThreadPriority maps any host priority at or above TIME_CRITICAL to 248, so values set in the 0-247 range cannot round-trip (phasef_core_wcecl.cpp:334-346)."
+      "status": "IMPLEMENTED",
+      "note": "Returns exact tracked WinCE priority (0..255) when host level matches and reflects external Win32 SetThreadPriority changes automatically; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!CeGetUserNotificationPreferences": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 88,
       "note": "CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283)."
     },
     "COREDLL.dll!CeHandleAppNotifications": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271)."
     },
     "COREDLL.dll!ceil": {
@@ -1307,18 +1330,21 @@
     },
     "COREDLL.dll!CeLogData": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "CeLogData casts every argument to void and logs nothing (phasef_core_wcecl.cpp:511-523)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Discards the event and logs nothing; forwarding guest events to a host logger could leak data and CeLog is unavailable, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!CeLogReSync": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "CeLogReSync returns TRUE without performing any resynchronization (other.cpp:368-371)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns TRUE without touching any host log; the WinCE CeLog subsystem is unavailable on desktop, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!CeLogSetZones": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "CeLogSetZones has an empty body with only a '// wtf!?' comment, so no logging zones are configured (other.cpp:216-221)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Empty no-op; WinCE CeLog zones have no desktop equivalent, so the safe no-op is retained (audited in #89)."
     },
     "COREDLL.dll!CeMountDBVol": {
       "status": "STUB_FAILURE",
@@ -1376,7 +1402,7 @@
     },
     "COREDLL.dll!CeRunAppAtTime": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261)."
     },
     "COREDLL.dll!CeSafeCopyMemory": {
@@ -1414,13 +1440,12 @@
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
     },
     "COREDLL.dll!CeSetThreadPriority": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "CeSetThreadPriority maps every WinCE priority from 0 through 247 to THREAD_PRIORITY_TIME_CRITICAL, collapsing 248 distinct levels (phasef_core_wcecl.cpp:316-332)."
+      "status": "IMPLEMENTED",
+      "note": "Applies real host SetThreadPriority and tracks per-TID WinCE priority (0..255) paired with host level under SRWLOCK; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!CeSetUserNotification": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229)."
     },
     "COREDLL.dll!CeUnmountDBVol": {
@@ -1434,6 +1459,10 @@
       "disposition": "DEFERRED",
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!ChangeDisplaySettingsEx": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
     },
     "COREDLL.dll!CharLowerBuffW": {
       "status": "IMPLEMENTED",
@@ -1479,6 +1508,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!ClearCommError": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
     "COREDLL.dll!clearerr": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
@@ -1499,7 +1532,7 @@
     },
     "COREDLL.dll!CloseGestureInfoHandle": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!CloseHandle": {
@@ -1724,22 +1757,22 @@
     },
     "COREDLL.dll!CredDelete": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 86,
       "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
     },
     "COREDLL.dll!CredFree": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 86,
       "note": "Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer"
     },
     "COREDLL.dll!CredRead": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 86,
       "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
     },
     "COREDLL.dll!CredWrite": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 86,
       "note": "WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND"
     },
     "COREDLL.dll!CryptAcquireContextW": {
@@ -1841,6 +1874,18 @@
     "COREDLL.dll!CryptSetKeyParam": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G06_CryptoKeys"
+    },
+    "COREDLL.dll!CryptSetProviderExW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_CryptSet, #76)"
+    },
+    "COREDLL.dll!CryptSetProviderW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_CryptSet, #76)"
+    },
+    "COREDLL.dll!CryptSetProvParam": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_CryptSet, #76)"
     },
     "COREDLL.dll!CryptSignHashW": {
       "status": "IMPLEMENTED",
@@ -2113,6 +2158,14 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
+    "COREDLL.dll!EmptyClipboard": {
+      "status": "IMPLEMENTED",
+      "note": "Verified round-trip on real device by api_compat_issue76_test (G4_Clipboard, #76)"
+    },
+    "COREDLL.dll!EnableEUDC": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
     "COREDLL.dll!EnableMenuItem": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus",
@@ -2134,6 +2187,14 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!EndDoc": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
+    "COREDLL.dll!EndPage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
     },
     "COREDLL.dll!EndPaint": {
       "status": "IMPLEMENTED",
@@ -2200,6 +2261,10 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!ExitThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_ExitThread, #76)"
     },
     "COREDLL.dll!exp": {
       "status": "IMPLEMENTED",
@@ -2402,6 +2467,10 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!FreeLibraryAndExitThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_FreeLibraryAndExitThread, #76)"
+    },
     "COREDLL.dll!frexp": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -2444,7 +2513,7 @@
     },
     "COREDLL.dll!GetAnimateMessageInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetAPIAddress": {
@@ -2544,6 +2613,26 @@
     "COREDLL.dll!GetCommandLineW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G02_ProcessSync"
+    },
+    "COREDLL.dll!GetCommMask": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommModemStatus": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommProperties": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommState": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!GetCommTimeouts": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
     },
     "COREDLL.dll!GetCPInfo": {
       "status": "IMPLEMENTED",
@@ -2693,12 +2782,12 @@
     },
     "COREDLL.dll!GetGestureExtraArguments": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetGestureInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetGweApiSetTables": {
@@ -2709,8 +2798,9 @@
     },
     "COREDLL.dll!GetHeapSnapshot": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects instead of exposing host heap internals; WinCE heap snapshots have no desktop equivalent, so the rejected stub is retained (audited in #89)."
     },
     "COREDLL.dll!GetIconInfo": {
       "status": "IMPLEMENTED",
@@ -2771,9 +2861,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
     },
     "COREDLL.dll!GetMessageSource": {
-      "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "GetMessageSource returns 0 unconditionally without inspecting any message source (other.cpp:363-366)."
+      "status": "IMPLEMENTED",
+      "note": "Inspects host GetMessageExtraInfo() for MI_WP_SIGNATURE (0xFF515700) to report pen/touch vs mouse/keyboard source; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!GetMessageW": {
       "status": "IMPLEMENTED",
@@ -2796,9 +2885,8 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!GetMouseMovePoints": {
-      "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
+      "status": "IMPLEMENTED",
+      "note": "Forwards host user32 GetMouseMovePointsEx (with 16-bit coordinate unwrap) and falls back to live GetCursorPos; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!GetMsgQueueInfo": {
       "status": "PARTIAL",
@@ -2854,8 +2942,9 @@
     },
     "COREDLL.dll!GetOwnerProcess": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "GetOwnerProcess returns GetCurrentProcess() unconditionally instead of resolving the current process's owner process (other.cpp:9-13)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns the current process as a safe placeholder; resolving the real WinCE owner process has no desktop equivalent, so the stub is retained (audited in #89)."
     },
     "COREDLL.dll!GetPaletteEntries": {
       "status": "IMPLEMENTED",
@@ -2897,8 +2986,9 @@
     },
     "COREDLL.dll!GetProcessIndexFromID": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "GetProcessIndexFromID ignores hProc and returns 0 unconditionally (other.cpp:373-377)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Ignores the handle and returns 0; the WinCE process index has no desktop equivalent, so the safe constant is retained (audited in #89)."
     },
     "COREDLL.dll!GetProcessVersion": {
       "status": "IMPLEMENTED",
@@ -2938,9 +3028,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetStdioPathW": {
-      "status": "PARTIAL",
-      "issue": 15,
-      "note": "GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15)"
+      "status": "IMPLEMENTED",
+      "note": "Resolves stdio handle via GetFinalPathNameByHandleW and WceHostToVfs with error/length checks; verified on real device by pr83_wce_test (T01, T02, #15)"
     },
     "COREDLL.dll!GetStockObject": {
       "status": "IMPLEMENTED",
@@ -2949,9 +3038,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!GetStoreInformation": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "GetStoreInformation_WCECL returns TRUE with hard-coded dwStoreSize=256 MiB and dwFreeSize=128 MiB when GetDiskFreeSpaceExW fails (lines 666-671) instead of returning the failure or real data."
+      "status": "IMPLEMENTED",
+      "note": "Forwards host GetDiskFreeSpaceExW on current directory/VFS root and returns FALSE on failure instead of fabricating 256/128 MiB; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!GetStretchBltMode": {
       "status": "IMPLEMENTED",
@@ -3016,9 +3104,8 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
     },
     "COREDLL.dll!GetSystemPowerStatusEx": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "GetSystemPowerStatusEx ignores fUpdate and fabricates backup-battery fields as high/100 percent instead of querying them (phaseh_core_wcecl.cpp:407-446)."
+      "status": "IMPLEMENTED",
+      "note": "Forwards real host GetSystemPowerStatus main battery fields and returns FALSE on failure while preserving WinCE-compatible backup battery defaults (Flag=1, 100%); verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!GetSystemTime": {
       "status": "IMPLEMENTED",
@@ -3142,7 +3229,7 @@
     },
     "COREDLL.dll!GetWindowAutoGesture": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!GetWindowDC": {
@@ -3268,9 +3355,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G07_ImageList_Operations"
     },
     "COREDLL.dll!ImageList_CopyDitherImage": {
-      "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "ImageList_CopyDitherImage is an empty void stub that voids all seven parameters and performs no copy or dither operation (commctrl_wcecl.cpp:225-241)."
+      "status": "IMPLEMENTED",
+      "note": "Composites destination and ILD_BLEND50-dithered source into a 32bpp DIB section with GdiFlush/alpha fixup and ImageList_Replace; verified pixel blend via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!ImageList_Create": {
       "status": "IMPLEMENTED",
@@ -3573,9 +3659,8 @@
       "note": "Verified on real device by api_compat_c_ime_test/I04_Conversion_Open"
     },
     "COREDLL.dll!ImmSetHotKey": {
-      "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "ImmSetHotKey_WCECL casts all four arguments to void and unconditionally returns FALSE without registering any hotkey (imm_wcecl.cpp:38-45)."
+      "status": "IMPLEMENTED",
+      "note": "Thread-safe dynamic forward to host imm32.dll!ImmSetHotKey; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!ImmSetOpenStatus": {
       "status": "IMPLEMENTED",
@@ -3590,9 +3675,8 @@
       "note": "Verified on real device by api_compat_c_ime_test/I06_Messages_Safety"
     },
     "COREDLL.dll!ImmSIPanelState": {
-      "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "ImmSIPanelState is a stub that discards dwCmd and pValue and unconditionally returns FALSE (imm_wcecl.cpp:31-36)."
+      "status": "IMPLEMENTED",
+      "note": "Tracks WinCE SIP panel visibility state across SIP_UP/SIP_DOWN/SIP_STATUS/SIP_INPUTDIALOGINIT with parameter validation; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!ImmUnlockIMC": {
       "status": "IMPLEMENTED",
@@ -3678,8 +3762,9 @@
     },
     "COREDLL.dll!IsAPIReady": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "IsAPIReady_WCECL (lines 1000-1004) ignores hAPI and unconditionally returns TRUE."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Always returns TRUE; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89)."
     },
     "COREDLL.dll!IsBadCodePtr": {
       "status": "IMPLEMENTED",
@@ -3720,9 +3805,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
     "COREDLL.dll!IsProcessDying": {
-      "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "IsProcessDying_WCECL (lines 1014-1017) ignores process state and unconditionally returns FALSE."
+      "status": "IMPLEMENTED",
+      "note": "Checks DLL_PROCESS_DETACH state and GetExitCodeProcess != STILL_ACTIVE; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!IsProcessorFeaturePresent": {
       "status": "IMPLEMENTED",
@@ -3767,9 +3851,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!KernelIoControl": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194)."
+      "status": "IMPLEMENTED",
+      "note": "Implements IOCTL_HAL_GET_UUID, IOCTL_HAL_GET_DEVICEID, and IOCTL_PROCESSOR_INFORMATION using real host MachineGuid, computer name, CentralProcessor registry, and GetNativeSystemInfo (unknown OEM IOCTLs return ERROR_NOT_SUPPORTED); verified on real device by issue87_kio_test (#87)"
     },
     "COREDLL.dll!keybd_event": {
       "status": "IMPLEMENTED",
@@ -3805,8 +3888,9 @@
     },
     "COREDLL.dll!lineAddProvider": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Rejects because the proprietary WinCE TAPI provider model is unavailable on desktop Windows; the rejected stub is retained (audited in #89)."
     },
     "COREDLL.dll!LineTo": {
       "status": "IMPLEMENTED",
@@ -3990,6 +4074,10 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!MessageBeep": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G2_MessageBeep, #76)"
+    },
     "COREDLL.dll!MessageBoxW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G02_MessageBoxes"
@@ -4118,9 +4206,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
     },
     "COREDLL.dll!PostKeybdMessage": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "PostKeybdMessage checks only one shift-state bit and posts synthetic WM_KEYDOWN/WM_KEYUP/WM_CHAR messages, ignoring most KeyStateFlags and WinCE shift-state semantics (phaseh_core_wcecl.cpp:448-485)."
+      "status": "IMPLEMENTED",
+      "note": "Decodes WinCE KeyStateFlags/ShiftState (Down/PrevDown/NoCharacter/Dead) and posts WM_KEYDOWN/WM_KEYUP/WM_CHAR/WM_DEADCHAR with MapVirtualKeyW scancode lParam; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!PostMessageW": {
       "status": "IMPLEMENTED",
@@ -4178,6 +4265,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime"
     },
+    "COREDLL.dll!RaiseException": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_RaiseException, G5_RaiseException_NonCont, #76)"
+    },
     "COREDLL.dll!rand": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTNumbers"
@@ -4188,13 +4279,21 @@
     },
     "COREDLL.dll!RasDial": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 86,
       "note": "RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172)."
     },
     "COREDLL.dll!RasEnumConnections": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 86,
       "note": "RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186)."
+    },
+    "COREDLL.dll!RasHangup": {
+      "status": "IMPLEMENTED",
+      "note": "Forwards HRASCONN to RasHangUpW; verified on real device by api_compat_issue76_test (G6_RasHangupBoth, #76)"
+    },
+    "COREDLL.dll!RasHangUp": {
+      "status": "IMPLEMENTED",
+      "note": "Forwards HRASCONN to RasHangUpW; verified on real device by api_compat_issue76_test (G6_RasHangupBoth, #76)"
     },
     "COREDLL.dll!ReadFile": {
       "status": "IMPLEMENTED",
@@ -4289,7 +4388,7 @@
     },
     "COREDLL.dll!RegisterDefaultGestureHandler": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!RegisterHotKey": {
@@ -4352,6 +4451,10 @@
       "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir, G10_SHCORE_Paths)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!RemoveFontResourceW": {
+      "status": "IMPLEMENTED",
+      "note": "Translates WinCE path via WceTranslatePath; verified on real device by api_compat_issue76_test (G4_FontResourceVfsMissing, #76)"
     },
     "COREDLL.dll!RemoveMenu": {
       "status": "IMPLEMENTED",
@@ -4429,6 +4532,10 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
     },
+    "COREDLL.dll!SetAbortProc": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
     "COREDLL.dll!SetActiveWindow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
@@ -4471,8 +4578,25 @@
     },
     "COREDLL.dll!SetCleanRebootFlag": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "Logs debug trace and no-ops without rebooting host OS"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "No-op that never sets a host reboot policy; forwarding the WinCE clean-reboot flag to desktop Windows is unsafe, so the safe no-op is retained (audited in #89)."
+    },
+    "COREDLL.dll!SetClipboardData": {
+      "status": "IMPLEMENTED",
+      "note": "Verified round-trip on real device by api_compat_issue76_test (G4_Clipboard, #76)"
+    },
+    "COREDLL.dll!SetCommMask": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!SetCommState": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
+    "COREDLL.dll!SetCommTimeouts": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
     },
     "COREDLL.dll!SetCursor": {
       "status": "IMPLEMENTED",
@@ -4484,12 +4608,13 @@
     },
     "COREDLL.dll!SetDaylightTime": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "SetDaylightTime only stores g_wceDst, which no other provided code reads, so no daylight-time adjustment occurs (phaseh_core_wcecl.cpp:381-384)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Only updates an unused WCE counter and never changes host timezone or DST; forwarding WinCE DST state to desktop Windows is unsafe, so the no-op is retained (audited in #89)."
     },
     "COREDLL.dll!SetDialogAutoScrollBar": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
+      "issue": 88,
       "note": "SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355)."
     },
     "COREDLL.dll!SetDIBColorTable": {
@@ -4546,8 +4671,9 @@
     },
     "COREDLL.dll!SetKMode": {
       "status": "PARTIAL",
-      "issue": 81,
-      "note": "SetKMode_WCECL (lines 1008-1012) only swaps a process-global g_wceKMode flag and returns its previous value, without performing any real kernel-mode transition."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Only toggles a local flag and cannot enter WinCE kernel mode; forwarding would require host kernel privileges, so the non-privileged partial stub is retained (audited in #89)."
     },
     "COREDLL.dll!SetLastError": {
       "status": "IMPLEMENTED",
@@ -4558,6 +4684,14 @@
     "COREDLL.dll!SetLayout": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
+    },
+    "COREDLL.dll!SetLocaleInfoW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
+    },
+    "COREDLL.dll!SetLocalTime": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
     },
     "COREDLL.dll!SetMenuItemInfoW": {
       "status": "IMPLEMENTED",
@@ -4618,13 +4752,16 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
     },
     "COREDLL.dll!SetStdioPathW": {
-      "status": "PARTIAL",
-      "issue": 15,
-      "note": "GetStdioPathW/SetStdioPathW error reporting and VFS integration incomplete (#15)"
+      "status": "IMPLEMENTED",
+      "note": "Resolves CE path via WceVfsResolve (including NUL passthrough) before _wfreopen; verified on real device by pr83_wce_test (T02, #15)"
     },
     "COREDLL.dll!SetStretchBltMode": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/OffscreenGDI"
+    },
+    "COREDLL.dll!SetSysColors": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
     },
     "COREDLL.dll!SetSystemMemoryDivision": {
       "status": "IMPLEMENTED",
@@ -4632,8 +4769,13 @@
     },
     "COREDLL.dll!SetSystemPowerState": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns ERROR_SUCCESS without suspending or rebooting the host OS; forwarding WinCE power-state requests to desktop Windows is unsafe, so the safe no-op is retained (audited in #89)."
+    },
+    "COREDLL.dll!SetSystemTime": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G6_SysDisplayLocaleEudc, #76)"
     },
     "COREDLL.dll!SetTextAlign": {
       "status": "IMPLEMENTED",
@@ -4673,7 +4815,7 @@
     },
     "COREDLL.dll!SetWindowAutoGesture": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "StubSilent(): unconditionally returns FALSE/0"
     },
     "COREDLL.dll!SetWindowLongW": {
@@ -4689,9 +4831,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!SetWindowPosOnRotate": {
-      "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "SetWindowPosOnRotate discards all six arguments and returns TRUE without repositioning the window (other.cpp:357-361)."
+      "status": "IMPLEMENTED",
+      "note": "Validates IsWindow and forwards to host SetWindowPos with SWP_NOMOVE/SWP_NOZORDER/SWP_NOACTIVATE; verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!SetWindowRgn": {
       "status": "IMPLEMENTED",
@@ -4704,23 +4845,20 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!SHAddToRecentDocs": {
-      "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "SHAddToRecentDocs_WCECL (lines 515-520) ignores both uFlags and pv and deliberately performs no operation."
+      "status": "IMPLEMENTED",
+      "note": "Translates SHARD_PATHW/SHARD_PATHA paths through WCECL VFS before forwarding to host shell32 (keeps pv==NULL as safe no-op to avoid wiping desktop history); verified via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!SHCreateShortcut": {
-      "status": "STUB_FAILURE",
-      "issue": 80,
-      "note": "Always returns FALSE with ERROR_CALL_NOT_IMPLEMENTED"
+      "status": "IMPLEMENTED",
+      "note": "Writes WinCE <utf8_bytes>#<target> .lnk via WceVfsResolve; verified on real device by pr83_wce_test (T07, #80)"
     },
     "COREDLL.dll!Shell_NotifyIcon": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G08_TrayIcon"
     },
     "COREDLL.dll!ShellExecuteEx": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "ShellExecuteEx_WCECL passes a local copy to ::ShellExecuteExW but copies back only hInstApp and hProcess (lines 54-57), discarding other output fields such as hkeyClass."
+      "status": "IMPLEMENTED",
+      "note": "Validates cbSize and copies back all output fields while preserving caller lpFile/lpDirectory pointers; verified on real device by pr83_wce_test (T06, #80)"
     },
     "COREDLL.dll!SHGetFileInfo": {
       "status": "IMPLEMENTED",
@@ -4758,8 +4896,9 @@
     },
     "COREDLL.dll!SHShowOutOfMemory": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "SHShowOutOfMemory ignores both arguments and only writes a debug string instead of showing the out-of-memory UI (phaseh_core_wcecl.cpp:374-379)."
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Only emits a debug trace instead of showing UI; the proprietary WinCE shell OOM dialog is non-applicable on desktop, so the no-op is retained (audited in #89)."
     },
     "COREDLL.dll!sin": {
       "status": "IMPLEMENTED",
@@ -4806,6 +4945,14 @@
     "COREDLL.dll!sscanf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
+    },
+    "COREDLL.dll!StartDocW": {
+      "status": "IMPLEMENTED",
+      "note": "Forwards DOCINFOW to host StartDocW (lpszOutput not VFS-translated); verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
+    "COREDLL.dll!StartPage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
     },
     "COREDLL.dll!strcat": {
       "status": "IMPLEMENTED",
@@ -5134,13 +5281,24 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!terminate": {
-      "status": "PARTIAL",
-      "issue": 80,
-      "note": "terminate calls exit(0), running normal exit paths instead of std::terminate/abort, as the code comment admits (other.cpp:211-214)."
+      "status": "IMPLEMENTED",
+      "note": "Calls abort() for abnormal termination; verified on real device by pr83_wce_test (T05, #80)"
+    },
+    "COREDLL.dll!TerminateProcess": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_TerminateProcess, #76)"
+    },
+    "COREDLL.dll!TerminateThread": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_TerminateThread, #76)"
     },
     "COREDLL.dll!THCreateSnapshot": {
       "status": "IMPLEMENTED",
       "note": "Masks WinCE-specific snapshot flags, delegates to CreateToolhelp32Snapshot (returning NULL on failure), and returns a handle consumable by toolhelp.dll enumeration APIs. Verified on real device by pr63_coredll_test (P63_03_THCreateSnapshot)."
+    },
+    "COREDLL.dll!ThreadExceptionExit": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G5_ThreadExceptionExit, #76)"
     },
     "COREDLL.dll!TlsCall": {
       "status": "IMPLEMENTED",
@@ -5206,8 +5364,9 @@
     },
     "COREDLL.dll!type_info": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "Rejects because the proprietary WinCE RTTI/type_info ABI has no safe desktop forwarding path; the rejected stub is retained (audited in #89)."
     },
     "COREDLL.dll!ungetc": {
       "status": "IMPLEMENTED",
@@ -5304,10 +5463,15 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
     },
+    "COREDLL.dll!WaitCommEvent": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
+    },
     "COREDLL.dll!WaitForAPIReady": {
       "status": "STUB_SUCCESS",
-      "issue": 81,
-      "note": "WaitForAPIReady discards both arguments and always returns WAIT_OBJECT_0 (other.cpp:327-332)."
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89)."
     },
     "COREDLL.dll!WaitForMultipleObjects": {
       "status": "IMPLEMENTED",
@@ -5321,31 +5485,89 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!waveInAddBuffer": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInClose": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
     "COREDLL.dll!waveInGetDevCaps": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
     },
+    "COREDLL.dll!waveInGetID": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
     "COREDLL.dll!waveInGetNumDevs": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
+    },
+    "COREDLL.dll!waveInGetPosition": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInMessage": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInOpen": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInPrepareHeader": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInReset": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInStart": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInStop": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveInUnprepareHeader": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real capture device by api_compat_issue76_test (G2_WaveIn_11APIs_Opened, #76)"
+    },
+    "COREDLL.dll!waveOutBreakLoop": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutClose": {
       "status": "IMPLEMENTED",
       "note": "Verified by I06_WaveOut_Close_And_Pacing"
     },
     "COREDLL.dll!waveOutGetDevCaps": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "Calls host waveOutGetDevCapsW first, then synthesizes fixed fallback WAVEOUTCAPSW fields with MMSYSERR_NOERROR on failure (mmsystem_wcecl.cpp:932-952)."
+      "status": "IMPLEMENTED",
+      "note": "Direct host winmm waveOutGetDevCapsW forward (removed fabricated WAVEOUTCAPSW fallback); verified real host device & MMSYSERR_BADDEVICEID via issue84_wave1_test (#84)."
     },
     "COREDLL.dll!waveOutGetErrorText": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
     },
+    "COREDLL.dll!waveOutGetID": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
+    },
     "COREDLL.dll!waveOutGetNumDevs": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "waveOutGetNumDevs_WCECL returns a hard-coded 1 whenever the host waveOutGetNumDevs reports 0 devices instead of the real count (mmsystem_wcecl.cpp:959-963)."
+      "status": "IMPLEMENTED",
+      "note": "Direct host winmm waveOutGetNumDevs forward (removed fabricated 1-device fallback); verified on Windows 11 ARMNT via issue84_wave1_test (#84)."
+    },
+    "COREDLL.dll!waveOutGetPitch": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
+    },
+    "COREDLL.dll!waveOutGetPlaybackRate": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutGetPosition": {
       "status": "IMPLEMENTED",
@@ -5354,6 +5576,10 @@
     "COREDLL.dll!waveOutGetVolume": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutMessage": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutOpen": {
       "status": "IMPLEMENTED",
@@ -5374,6 +5600,14 @@
     "COREDLL.dll!waveOutRestart": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
+    },
+    "COREDLL.dll!waveOutSetPitch": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
+    },
+    "COREDLL.dll!waveOutSetPlaybackRate": {
+      "status": "IMPLEMENTED",
+      "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
     "COREDLL.dll!waveOutSetVolume": {
       "status": "IMPLEMENTED",
@@ -5715,9 +5949,8 @@
       "note": "Verified on real device by api_compat_wce_test (G10_SHCORE_Paths)"
     },
     "shcore.dll!PathIsRemovableDevice": {
-      "status": "PARTIAL",
-      "issue": 81,
-      "note": "PathIsRemovableDevice_WCE (lines 525-539) checks only hard-coded Storage Card prefixes and returns FALSE for all other device paths."
+      "status": "IMPLEMENTED",
+      "note": "Checks WinCE Storage Card paths plus host GetDriveTypeW (DRIVE_REMOVABLE/DRIVE_CDROM) on absolute and VFS-resolved paths; verified via issue84_wave1_test (#84)."
     },
     "shcore.dll!PathIsSameDevice": {
       "status": "IMPLEMENTED",
@@ -5969,8 +6202,9 @@
     },
     "winsock.dll!sethostname": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89)."
     },
     "winsock.dll!setsockopt": {
       "status": "IMPLEMENTED",
@@ -6006,8 +6240,9 @@
     },
     "winsock.dll!WsControl": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!__WSAFDIsSet": {
       "status": "IMPLEMENTED",
@@ -6143,8 +6378,9 @@
     },
     "ws2.dll!sethostname": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!setsockopt": {
       "status": "IMPLEMENTED",
@@ -6168,7 +6404,7 @@
     },
     "ws2.dll!WSAAsyncGetAddrInfo": {
       "status": "STUB_FAILURE",
-      "issue": 81,
+      "issue": 85,
       "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
     },
     "ws2.dll!WSAAsyncGetHostByName": {
@@ -6309,28 +6545,32 @@
     },
     "ws2.dll!WSCDeinstallProvider": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCEnumProtocols": {
       "status": "PARTIAL",
-      "issue": 81,
+      "issue": 85,
       "note": "WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified."
     },
     "ws2.dll!WSCInstallNameSpace": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock namespace catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCInstallProvider": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of modifying the host Winsock catalog; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCUnInstallNameSpace": {
       "status": "STUB_FAILURE",
-      "issue": 81,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "Rejects with WSAEOPNOTSUPP instead of removing host Winsock namespaces; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     }
   }
 }

@@ -646,11 +646,38 @@ extern "C" BOOL WINAPI SetEndOfFile_WCECL(HANDLE hFile)
     return ::SetEndOfFile(hFile);
 }
 
+// WinCE passes its own guest paths to SHAddToRecentDocs. A NULL pv is a
+// request to clear the Recent Docs list; never forward that, because it would
+// wipe the user's real desktop list. Path payloads are resolved through the
+// VFS and forwarded as host SHARD_PATHW entries.
 extern "C" void WINAPI SHAddToRecentDocs_WCECL(UINT uFlags, LPCVOID pv)
 {
-    (void)uFlags;
-    (void)pv;
-    // No-op on desktop Windows to avoid WinCE path/SHARD_PATH flag mismatches.
+    if (!pv)
+        return;
+
+    if (uFlags == 0x00000003u) // SHARD_PATHW
+    {
+        VfsResult resolved = WceVfsResolve(static_cast<LPCWSTR>(pv), VfsIntent::Lookup);
+        if (!resolved.hostPath.empty())
+            ::SHAddToRecentDocs(0x00000003u, resolved.hostPath.c_str());
+        return;
+    }
+
+    if (uFlags == 0x00000002u) // SHARD_PATHA
+    {
+        LPCSTR ansiPath = static_cast<LPCSTR>(pv);
+        int wlen = ::MultiByteToWideChar(CP_ACP, 0, ansiPath, -1, NULL, 0);
+        if (wlen <= 0)
+            return;
+
+        std::wstring widePath(static_cast<size_t>(wlen), L'\0');
+        if (::MultiByteToWideChar(CP_ACP, 0, ansiPath, -1, &widePath[0], wlen) <= 0)
+            return;
+
+        VfsResult resolved = WceVfsResolve(widePath.c_str(), VfsIntent::Lookup);
+        if (!resolved.hostPath.empty())
+            ::SHAddToRecentDocs(0x00000003u, resolved.hostPath.c_str());
+    }
 }
 
 extern "C" BOOL WINAPI UnregisterHotKey_WCECL(HWND hWnd, int id)
@@ -695,11 +722,20 @@ extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcNa
     return fp;
 }
 
-// WinCE CacheSync flushes the instruction cache after self-modifying code.
+// WinCE CacheSync flushes the caches after self-modifying/generated code.
+// Flags (WinCE cache.h): CACHE_SYNC_DISCARD=0x01, CACHE_SYNC_INSTRUCTIONS=0x02,
+// CACHE_SYNC_WRITEBACK=0x04, CACHE_SYNC_L2_WRITEBACK=0x10, CACHE_SYNC_L2_DISCARD=0x20,
+// CACHE_SYNC_ALL=0x07F. flags == 0 means "sync everything".
 extern "C" void WINAPI CacheSync_WCECL(int flags)
 {
-    (void)flags;
-    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+    const unsigned int kDataCacheMask = 0x01u | 0x04u | 0x10u | 0x20u;
+    const unsigned int kSyncInstructions = 0x02u;
+    unsigned int uFlags = static_cast<unsigned int>(flags);
+
+    if (flags == 0 || (uFlags & kDataCacheMask) != 0)
+        MemoryBarrier();
+    if (flags == 0 || (uFlags & kSyncInstructions) != 0)
+        ::FlushInstructionCache(::GetCurrentProcess(), NULL, 0);
 }
 
 // --- Phase B: High-frequency Win32 Kernel / Sync / GDI / User wrappers ---
@@ -1152,8 +1188,19 @@ extern "C" BOOL WINAPI SetKMode_WCECL(BOOL fMode)
     return prev ? TRUE : FALSE;
 }
 
+extern "C" BOOL WceclIsProcessDetaching(void);
+
 extern "C" BOOL WINAPI IsProcessDying_WCECL(void)
 {
+    if (WceclIsProcessDetaching())
+        return TRUE;
+
+    // A guest thread still running during ExitProcess sees the process exit
+    // code set to the final value before all threads are torn down.
+    DWORD ec = STILL_ACTIVE;
+    if (::GetExitCodeProcess(::GetCurrentProcess(), &ec) && ec != STILL_ACTIVE)
+        return TRUE;
+
     return FALSE;
 }
 
