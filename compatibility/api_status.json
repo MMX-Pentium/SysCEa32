@@ -3862,9 +3862,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!KernelIoControl": {
-      "status": "PARTIAL",
-      "issue": 87,
-      "note": "KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194)."
+      "status": "IMPLEMENTED",
+      "note": "Implements IOCTL_HAL_GET_UUID, IOCTL_HAL_GET_DEVICEID, and IOCTL_PROCESSOR_INFORMATION using real host MachineGuid, computer name, CentralProcessor registry, and GetNativeSystemInfo (unknown OEM IOCTLs return ERROR_NOT_SUPPORTED); verified on real device by issue87_kio_test (#87)"
     },
     "COREDLL.dll!keybd_event": {
       "status": "IMPLEMENTED",

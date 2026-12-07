@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1027 | 26 | 26 | 52 | 0 | 0 | 50 | 90.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1028 | 25 | 26 | 52 | 0 | 0 | 50 | 90.9% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
@@ -21,7 +21,7 @@
 | `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 5 | 91.1% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1281** | **65** | **51** | **68** | **0** | **0** | **59** | **87.4%** |
+| **Total** | **8 shims** | **1465** | **2** | **1282** | **64** | **51** | **68** | **0** | **0** | **59** | **87.5%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -108,7 +108,7 @@
 | `COREDLL.dll!SetWindowAutoGesture` | `@2870` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
 | `ws2.dll!WSAAsyncGetAddrInfo` | `AUTO` | `STUB_FAILURE` | #85 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (64)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (63)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -162,7 +162,6 @@
 | `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
 | `COREDLL.dll!GetStoreInformation` | `@323` | `PARTIAL` | #84 | GetStoreInformation_WCECL returns TRUE with hard-coded dwStoreSize=256 MiB and dwFreeSize=128 MiB when GetDiskFreeSpaceExW fails (lines 666-671) instead of returning the failure or real data. |
 | `COREDLL.dll!GetSystemPowerStatusEx` | `@715` | `PARTIAL` | #84 | GetSystemPowerStatusEx ignores fUpdate and fabricates backup-battery fields as high/100 percent instead of querying them (phaseh_core_wcecl.cpp:407-446). |
-| `COREDLL.dll!KernelIoControl` | `@557` | `PARTIAL` | #87 | KernelIoControl implements only three hard-coded IOCTLs and returns ERROR_NOT_SUPPORTED for every other WinCE IOCTL (phasef_core_wcecl.cpp:87-194). |
 | `COREDLL.dll!OpenMsgQueue` | `@1536` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!PostKeybdMessage` | `@832` | `PARTIAL` | #84 | PostKeybdMessage checks only one shift-state bit and posts synthetic WM_KEYDOWN/WM_KEYUP/WM_CHAR messages, ignoring most KeyStateFlags and WinCE shift-state semantics (phaseh_core_wcecl.cpp:448-485). |
 | `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #86 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
