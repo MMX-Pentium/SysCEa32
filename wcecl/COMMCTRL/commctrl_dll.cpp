@@ -1319,13 +1319,20 @@ extern "C" HWND WINAPI CommandBands_Create_WCE(
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_BAR_CLASSES | ICC_COOL_CLASSES };
     InitCommonControlsEx(&icc);
 
+    RECT rcParent = { };
+    int initWidth = 0;
+    if (hwndParent && GetClientRect(hwndParent, &rcParent))
+        initWidth = rcParent.right - rcParent.left;
+    if (initWidth <= 0)
+        initWidth = 640;
+
     HWND hwndRB = CreateWindowExW(
         WS_EX_TOOLWINDOW,
         REBARCLASSNAMEW,
         NULL,
         WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | CCS_TOP |
             (dwStyles & ~static_cast<DWORD>(WS_POPUP)),
-        0, 0, 0, 0,
+        0, 0, initWidth, 28,
         hwndParent,
         reinterpret_cast<HMENU>(static_cast<UINT_PTR>(wID)),
         hInst ? hInst : GetModuleHandleW(NULL),
@@ -1374,22 +1381,50 @@ extern "C" BOOL WINAPI CommandBands_AddBands_WCE(HWND hwndCmdBands, HINSTANCE hI
     WceCommandBandsState* st = GetCmdBandsState(hwndCmdBands);
     for (UINT i = 0; i < cBands; ++i)
     {
-        REBARBANDINFOW rbi = { };
+        REBARBANDINFOW raw = { };
         UINT copySize = static_cast<UINT>(sizeof(REBARBANDINFOW));
         if (stride < copySize)
             copySize = stride;
-        memcpy(&rbi,
+        memcpy(&raw,
                static_cast<const BYTE*>(prbbi) + static_cast<size_t>(i) * static_cast<size_t>(stride),
                copySize);
 
+        // WinCE callers (e.g. ImgVuePT) often allocate REBARBANDINFOW on the
+        // stack without zero-initializing fields whose RBBIM_* bits are unset.
+        // Copy only masked fields into a zeroed struct so adding RBBIM_CHILD |
+        // RBBIM_CHILDSIZE never exposes garbage cxMinChild/cyMinChild/cyChild
+        // values to ReBarWindow32.
+        const UINT origMask = raw.fMask;
+        REBARBANDINFOW rbi = { };
+        rbi.fMask = origMask;
+        if (origMask & RBBIM_STYLE)      rbi.fStyle = raw.fStyle;
+        if (origMask & RBBIM_COLORS)     { rbi.clrFore = raw.clrFore; rbi.clrBack = raw.clrBack; }
+        if (origMask & RBBIM_TEXT)       { rbi.lpText = raw.lpText; rbi.cch = raw.cch; }
+        if (origMask & RBBIM_IMAGE)      rbi.iImage = raw.iImage;
+        if (origMask & RBBIM_CHILD)      rbi.hwndChild = raw.hwndChild;
+        if (origMask & RBBIM_CHILDSIZE)
+        {
+            rbi.cxMinChild = raw.cxMinChild;
+            rbi.cyMinChild = raw.cyMinChild;
+            rbi.cyChild    = raw.cyChild;
+            rbi.cyMaxChild = raw.cyMaxChild;
+            rbi.cyIntegral = raw.cyIntegral;
+        }
+        if (origMask & RBBIM_SIZE)       rbi.cx = raw.cx;
+        if (origMask & RBBIM_BACKGROUND) rbi.hbmBack = raw.hbmBack;
+        if (origMask & RBBIM_ID)         rbi.wID = raw.wID;
+        if (origMask & RBBIM_IDEALSIZE)  rbi.cxIdeal = raw.cxIdeal;
+        if (origMask & RBBIM_LPARAM)     rbi.lParam = raw.lParam;
+        if (origMask & RBBIM_HEADERSIZE) rbi.cxHeader = raw.cxHeader;
+
         BOOL createdCB = FALSE;
         HWND hwndCB = NULL;
-        if (!(rbi.fMask & RBBIM_CHILD) || rbi.hwndChild == NULL)
+        if (!(origMask & RBBIM_CHILD) || rbi.hwndChild == NULL)
         {
             hwndCB = CommandBar_Create_WCE(
                 hInst,
                 hwndCmdBands,
-                static_cast<int>(rbi.wID ? rbi.wID : (0x6000u + i)));
+                static_cast<int>((origMask & RBBIM_ID) && rbi.wID ? rbi.wID : (0x6000u + i)));
             if (!hwndCB)
                 return FALSE;
             ConfigureBandCommandBar(hwndCB, st);
@@ -1397,11 +1432,15 @@ extern "C" BOOL WINAPI CommandBands_AddBands_WCE(HWND hwndCmdBands, HINSTANCE hI
             rbi.fMask |= RBBIM_CHILD | RBBIM_CHILDSIZE;
             if (rbi.cyMinChild == 0)
                 rbi.cyMinChild = 26;
+            if (rbi.cyChild == 0)
+                rbi.cyChild = rbi.cyMinChild;
             createdCB = TRUE;
         }
-        else if ((rbi.fMask & RBBIM_CHILDSIZE) && rbi.cyMinChild == 0)
+        else if ((origMask & RBBIM_CHILDSIZE) && rbi.cyMinChild == 0)
         {
             rbi.cyMinChild = 26;
+            if (rbi.cyChild == 0)
+                rbi.cyChild = rbi.cyMinChild;
         }
 
         if (!InsertBandCompat(hwndCmdBands, &rbi))
@@ -1507,6 +1546,8 @@ extern "C" BOOL WINAPI CommandBands_Show_WCE(HWND hwndCmdBands, BOOL fShow)
         return CommandBar_Show_WCE(hwndCmdBands, fShow);
 
     ShowWindow(hwndCmdBands, fShow ? SW_SHOW : SW_HIDE);
+    if (fShow)
+        SendMessageW(hwndCmdBands, WM_SIZE, 0, 0);
     for (int i = 0; i < st->ownedCount; ++i)
     {
         if (IsWindow(st->ownedBars[i]))
@@ -1514,6 +1555,8 @@ extern "C" BOOL WINAPI CommandBands_Show_WCE(HWND hwndCmdBands, BOOL fShow)
     }
     if (st->hwndAdornBandCB && IsWindow(st->hwndAdornBandCB))
         CommandBar_Show_WCE(st->hwndAdornBandCB, fShow && st->adornmentFlags != 0);
+    if (fShow)
+        SendMessageW(hwndCmdBands, WM_SIZE, 0, 0);
     return TRUE;
 }
 
