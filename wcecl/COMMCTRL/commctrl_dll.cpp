@@ -1225,6 +1225,7 @@ struct WceCommandBandsState
     int ownedCount;
     int ownedCap;
     BOOL adornmentInserted;
+    BOOL adornmentHidden;
 };
 
 static const WCHAR kCmdBandsPropName[] = L"WCE_CMDBANDS_STATE";
@@ -1333,7 +1334,11 @@ extern "C" HWND WINAPI CommandBands_Create_WCE(
         WS_EX_TOOLWINDOW,
         REBARCLASSNAMEW,
         NULL,
-        WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | CCS_TOP |
+        // CE CommandBands_Create creates a visible child control;
+        // dwStyles carries only RBS_*/CCS_* styles (PWORD passes
+        // 0x1600), so WS_CHILD|WS_VISIBLE must be added here or the
+        // whole bands control (and its toolbar) stays invisible.
+        WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | CCS_TOP |
             (dwStyles & ~static_cast<DWORD>(WS_POPUP)),
         0, 0, initWidth, 28,
         hwndParent,
@@ -1453,7 +1458,14 @@ extern "C" BOOL WINAPI CommandBands_AddBands_WCE(HWND hwndCmdBands, HINSTANCE hI
             return FALSE;
         }
         if (createdCB)
+        {
             AddOwnedCommandBar(st, hwndCB);
+            // The default command bar of a CE band is visible unless
+            // the band itself is hidden; CommandBar_Create leaves it
+            // hidden and desktop rebar does not show it for us.
+            if (!(rbi.fStyle & RBBS_HIDDEN))
+                ShowWindow(hwndCB, SW_SHOW);
+        }
     }
     return TRUE;
 }
@@ -1530,12 +1542,18 @@ extern "C" BOOL WINAPI CommandBands_AddAdornments_WCE(HWND hwndCmdBands, HINSTAN
             rbi.wID = 0x6FFF;
             if (!InsertBandCompat(hwndCmdBands, &rbi))
                 return FALSE;
+            st->adornmentHidden = (rbi.fStyle & RBBS_HIDDEN) != 0;
             st->adornmentInserted = TRUE;
         }
+        // Re-show on every call: a previous AddAdornments(0) or
+        // CommandBands_Show round-trip may have hidden the band bar.
+        if (!st->adornmentHidden)
+            ShowWindow(st->hwndAdornBandCB, SW_SHOW);
     }
     else if (st->hwndAdornBandCB != NULL)
     {
         CommandBar_AddAdornments_WCE(st->hwndAdornBandCB, 0, 0);
+        ShowWindow(st->hwndAdornBandCB, SW_HIDE);
     }
     return TRUE;
 }
