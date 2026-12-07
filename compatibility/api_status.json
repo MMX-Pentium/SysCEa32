@@ -274,29 +274,24 @@
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
     "commctrl.dll!CommandBands_AddAdornments": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "CommandBands_AddAdornments_WCE (lines 406-411) discards hInst and prbbi and just calls CommandBar_AddAdornments_WCE."
+      "status": "IMPLEMENTED",
+      "note": "Creates/updates right-aligned adornment CommandBar band (CMDBAR_HELP/CMDBAR_OK) with optional prbbi style/colors forwarding to top-level parent; verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!CommandBands_AddBands": {
-      "status": "STUB_SUCCESS",
-      "issue": 77,
-      "note": "CommandBands_AddBands_WCE (lines 391-398) discards all arguments and returns TRUE without creating any bands."
+      "status": "IMPLEMENTED",
+      "note": "Parses WinCE REBARBANDINFOW stride, creates child CommandBar bands (CCS_NOPARENTALIGN/NORESIZE, parent forwarded), and inserts via RB_INSERTBANDW (V6->V3 fallback); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!CommandBands_Create": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "CommandBands_Create_WCE (lines 379-389) discards dwStyles and himl and merely delegates to CommandBar_Create_WCE."
+      "status": "IMPLEMENTED",
+      "note": "Creates real host ReBarWindow32 honoring dwStyles and RB_SETBARINFO himl with per-rebar state; verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!CommandBands_GetCommandBar": {
-      "status": "STUB_SUCCESS",
-      "issue": 77,
-      "note": "CommandBands_GetCommandBar_WCE (lines 400-404) discards uBand and returns hwndCmdBands itself as a dummy handle."
+      "status": "IMPLEMENTED",
+      "note": "Queries live ReBarWindow32 RB_GETBANDINFOW(RBBIM_CHILD) and returns band child CommandBar HWND or NULL out of range; verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!CommandBands_GetRestoreInformation": {
-      "status": "STUB_FAILURE",
-      "issue": 77,
-      "note": "CommandBands_GetRestoreInformation_WCE (lines 418-424) discards all arguments and returns FALSE without filling restore information."
+      "status": "IMPLEMENTED",
+      "note": "Populates 20-byte WinCE COMMANDBANDSRESTOREINFO from live ReBarWindow32 RB_GETBANDINFOW + RB_GETRECT; verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!CommandBands_Show": {
       "status": "IMPLEMENTED",
@@ -403,9 +398,8 @@
       "note": "Verified on real device by api_compat_wce_test (G11_COMMCTRL_Controls)"
     },
     "commctrl.dll!DPA_Grow": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "DPA_Grow_WCE (lines 785-800) reallocates to cp and never updates d->grow, so it does not implement DPA_Grow's growth-increment semantics."
+      "status": "IMPLEMENTED",
+      "note": "Rejects negative cp, rounds allocation up to multiples of d->grow with overflow guards, zero-fills new slots, and doubles d->grow up to 256; verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!DPA_InsertPtr": {
       "status": "IMPLEMENTED",
@@ -480,19 +474,16 @@
       "note": "Verified on real device by api_compat_subsystems_test/Arrays"
     },
     "commctrl.dll!Header_Init": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers SysHeader32 via InitCommonControlsEx(ICC_LISTVIEW_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitAnimateClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers SysAnimate32 via InitCommonControlsEx(ICC_ANIMATE_CLASS); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitCapEdit": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers global WinCE CAPEDIT control class aliased from EDIT; verified window creation via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitCommonControls": {
       "status": "IMPLEMENTED",
@@ -503,64 +494,52 @@
       "note": "Verified on real device by api_compat_wce_test (G11_COMMCTRL_Controls)"
     },
     "commctrl.dll!InitDateClasses": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers SysDateTimePick32/SysMonthCal32 via InitCommonControlsEx(ICC_DATE_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitLabelEditClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers global WinCE LABELEDIT control class aliased from EDIT; verified window creation via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitProgressClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers msctls_progress32 via InitCommonControlsEx(ICC_PROGRESS_CLASS); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitReBarClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers ReBarWindow32 via InitCommonControlsEx(ICC_COOL_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitSBEdit": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers global WinCE SBEDIT control class aliased from EDIT; verified window creation via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitStatusClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers msctls_statusbar32 via InitCommonControlsEx(ICC_BAR_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitToolbarClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers ToolbarWindow32 via InitCommonControlsEx(ICC_BAR_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitToolTipsClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers tooltips_class32 via InitCommonControlsEx(ICC_BAR_CLASSES|ICC_TAB_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitTrackBar": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers msctls_trackbar32 via InitCommonControlsEx(ICC_BAR_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitTTButton": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers global WinCE TTBUTTON control class aliased from BUTTON; verified window creation via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitTTStatic": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers global WinCE TTSTATIC control class aliased from STATIC; verified window creation via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InitUpDownClass": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers msctls_updown32 via InitCommonControlsEx(ICC_UPDOWN_CLASS); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!InvertRect": {
       "status": "IMPLEMENTED",
@@ -571,9 +550,8 @@
       "note": "Handles keys addressed to bar/descendants (including Enter/Esc/WM_CHAR 'p'..'z'), cycles inserted controls on Tab in visual order, and leaves Alt/F-keys to accelerators; verified via pr90_cmdbar_test (PR #90, #77)."
     },
     "commctrl.dll!ListView_Init": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers SysListView32 via InitCommonControlsEx(ICC_LISTVIEW_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!ListView_SetItemSpacing": {
       "status": "IMPLEMENTED",
@@ -600,14 +578,12 @@
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
     },
     "commctrl.dll!Tab_Init": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers SysTabControl32 via InitCommonControlsEx(ICC_TAB_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "commctrl.dll!TV_Init": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes"
+      "status": "IMPLEMENTED",
+      "note": "Registers SysTreeView32 via InitCommonControlsEx(ICC_TREEVIEW_CLASSES); verified via issue77_commctrl_test (#77)."
     },
     "COREDLL.dll!??2@YAPAXIABUnothrow_t@std@@@Z": {
       "status": "IMPLEMENTED",
@@ -2007,9 +1983,8 @@
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
     },
     "COREDLL.dll!DPA_CreateEx": {
-      "status": "PARTIAL",
-      "issue": 77,
-      "note": "DPA_CreateEx_WCECL (lines 295-299) explicitly discards hheap via (void)hheap and delegates to DPA_Create_WCECL, so allocations always use the CRT heap instead of the caller-specified heap."
+      "status": "IMPLEMENTED",
+      "note": "Stores and allocates from caller-specified hheap (defaulting to GetProcessHeap) across CreateEx/Grow/Clone/Destroy; verified private HeapCreate+HeapSize on Windows 11 ARMNT via issue77_commctrl_test (#77)."
     },
     "COREDLL.dll!DPA_DeleteAllPtrs": {
       "status": "IMPLEMENTED",

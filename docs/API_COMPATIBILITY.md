@@ -13,15 +13,15 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1051 | 17 | 21 | 42 | 0 | 0 | 50 | 92.9% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1052 | 16 | 21 | 42 | 0 | 0 | 50 | 93.0% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
-| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 55 | 21 | 2 | 1 | 0 | 0 | 0 | 69.6% |
+| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 79 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 79 | 0 | 74 | 0 | 0 | 5 | 0 | 0 | 5 | 93.7% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1316** | **48** | **45** | **56** | **0** | **0** | **59** | **89.8%** |
+| **Total** | **8 shims** | **1465** | **2** | **1341** | **26** | **43** | **55** | **0** | **0** | **59** | **91.5%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -37,7 +37,7 @@
 | `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
 | **Total** | **1465** | **1145** | **320** | **226** | **12** | **0** | **1227** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (28)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -59,8 +59,6 @@
 | `aygshell.dll!SHRecognizeGesture` | `@40` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSetInputContext` | `@231` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSipPreference` | `@21` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `commctrl.dll!CommandBands_AddBands` | `@37` | `STUB_SUCCESS` | #77 | CommandBands_AddBands_WCE (lines 391-398) discards all arguments and returns TRUE without creating any bands. |
-| `commctrl.dll!CommandBands_GetCommandBar` | `@38` | `STUB_SUCCESS` | #77 | CommandBands_GetCommandBar_WCE (lines 400-404) discards uBand and returns hwndCmdBands itself as a dummy handle. |
 | `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #88 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
 | `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #88 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
 | `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #88 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
@@ -72,7 +70,7 @@
 | `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
-## Active Failure Stubs (`STUB_FAILURE`) (13)
+## Active Failure Stubs (`STUB_FAILURE`) (12)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -80,7 +78,6 @@
 | `aygshell.dll!SHGetAutoRunPath` | `@90` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHGetInputContext` | `@232` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHNotificationGetData` | `AUTO` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
-| `commctrl.dll!CommandBands_GetRestoreInformation` | `@41` | `STUB_FAILURE` | #77 | CommandBands_GetRestoreInformation_WCE (lines 418-424) discards all arguments and returns FALSE without filling restore information. |
 | `COREDLL.dll!__CxxFrameHandler` | `@1550` | `STUB_FAILURE` | #39 | __CxxFrameHandler discards all four arguments and always returns ExceptionContinueSearch without handling the exception (phaseh_core_wcecl.cpp:613-624). |
 | `COREDLL.dll!_except_handler4_common` | `@87` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
@@ -90,7 +87,7 @@
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (47)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -102,33 +99,11 @@
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
-| `commctrl.dll!CommandBands_AddAdornments` | `@39` | `PARTIAL` | #77 | CommandBands_AddAdornments_WCE (lines 406-411) discards hInst and prbbi and just calls CommandBar_AddAdornments_WCE. |
-| `commctrl.dll!CommandBands_Create` | `@36` | `PARTIAL` | #77 | CommandBands_Create_WCE (lines 379-389) discards dwStyles and himl and merely delegates to CommandBar_Create_WCE. |
-| `commctrl.dll!DPA_Grow` | `@54` | `PARTIAL` | #77 | DPA_Grow_WCE (lines 785-800) reallocates to cp and never updates d->grow, so it does not implement DPA_Grow's growth-increment semantics. |
-| `commctrl.dll!Header_Init` | `@34` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitAnimateClass` | `@64` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitCapEdit` | `@65` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitDateClasses` | `@66` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitLabelEditClass` | `@67` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitProgressClass` | `@68` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitReBarClass` | `@69` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitSBEdit` | `@70` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitStatusClass` | `@71` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitToolbarClass` | `@75` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitToolTipsClass` | `@74` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitTrackBar` | `@76` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitTTButton` | `@72` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitTTStatic` | `@73` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!InitUpDownClass` | `@77` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!ListView_Init` | `@49` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!Tab_Init` | `@79` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
-| `commctrl.dll!TV_Init` | `@63` | `PARTIAL` | #77 | Calls InitCommonControlsEx rather than registering individual WinCE-specific control classes |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
 | `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
-| `COREDLL.dll!DPA_CreateEx` | `@1838` | `PARTIAL` | #77 | DPA_CreateEx_WCECL (lines 295-299) explicitly discards hheap via (void)hheap and delegates to DPA_Create_WCECL, so allocations always use the CRT heap instead of the caller-specified heap. |
 | `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |

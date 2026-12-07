@@ -507,6 +507,123 @@ extern "C" void WINAPI InitClassStub_WCE(void)
     InitCommonControls_WCE();
 }
 
+static BOOL InitIccClass(DWORD dwICC)
+{
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), dwICC };
+    return InitCommonControlsEx(&icc);
+}
+
+static BOOL RegisterControlAliasClass(LPCWSTR baseClass, LPCWSTR aliasClass)
+{
+    WNDCLASSEXW existing = { };
+    existing.cbSize = sizeof(existing);
+    if (GetClassInfoExW(NULL, aliasClass, &existing))
+        return TRUE;
+
+    WNDCLASSEXW wc = { };
+    wc.cbSize = sizeof(wc);
+    if (!GetClassInfoExW(NULL, baseClass, &wc))
+        return FALSE;
+
+    wc.cbSize = sizeof(WNDCLASSEXW);
+    wc.lpszClassName = aliasClass;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.style |= CS_GLOBALCLASS;
+    if (RegisterClassExW(&wc))
+        return TRUE;
+    return GetLastError() == ERROR_CLASS_ALREADY_EXISTS ? TRUE : FALSE;
+}
+
+extern "C" BOOL WINAPI Header_Init_WCE(void)
+{
+    return InitIccClass(ICC_LISTVIEW_CLASSES);
+}
+
+extern "C" BOOL WINAPI ListView_Init_WCE(void)
+{
+    return InitIccClass(ICC_LISTVIEW_CLASSES);
+}
+
+extern "C" BOOL WINAPI TV_Init_WCE(void)
+{
+    return InitIccClass(ICC_TREEVIEW_CLASSES);
+}
+
+extern "C" BOOL WINAPI Tab_Init_WCE(void)
+{
+    return InitIccClass(ICC_TAB_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitAnimateClass_WCE(void)
+{
+    return InitIccClass(ICC_ANIMATE_CLASS);
+}
+
+extern "C" BOOL WINAPI InitDateClasses_WCE(void)
+{
+    return InitIccClass(ICC_DATE_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitProgressClass_WCE(void)
+{
+    return InitIccClass(ICC_PROGRESS_CLASS);
+}
+
+extern "C" BOOL WINAPI InitReBarClass_WCE(void)
+{
+    return InitIccClass(ICC_COOL_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitStatusClass_WCE(void)
+{
+    return InitIccClass(ICC_BAR_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitToolTipsClass_WCE(void)
+{
+    return InitIccClass(ICC_BAR_CLASSES | ICC_TAB_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitToolbarClass_WCE(void)
+{
+    return InitIccClass(ICC_BAR_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitTrackBar_WCE(void)
+{
+    return InitIccClass(ICC_BAR_CLASSES);
+}
+
+extern "C" BOOL WINAPI InitUpDownClass_WCE(void)
+{
+    return InitIccClass(ICC_UPDOWN_CLASS);
+}
+
+extern "C" BOOL WINAPI InitCapEdit_WCE(void)
+{
+    return RegisterControlAliasClass(L"EDIT", L"CAPEDIT");
+}
+
+extern "C" BOOL WINAPI InitSBEdit_WCE(void)
+{
+    return RegisterControlAliasClass(L"EDIT", L"SBEDIT");
+}
+
+extern "C" BOOL WINAPI InitLabelEditClass_WCE(void)
+{
+    return RegisterControlAliasClass(L"EDIT", L"LABELEDIT");
+}
+
+extern "C" BOOL WINAPI InitTTButton_WCE(void)
+{
+    return RegisterControlAliasClass(L"BUTTON", L"TTBUTTON");
+}
+
+extern "C" BOOL WINAPI InitTTStatic_WCE(void)
+{
+    return RegisterControlAliasClass(L"STATIC", L"TTSTATIC");
+}
+
 // --- CommandBar APIs (@3..@13, @42..@44) ---
 
 extern "C" HWND WINAPI CommandBar_Create_WCE(HINSTANCE hInst, HWND hwndParent, int idCmdBar)
@@ -1082,7 +1199,115 @@ extern "C" BOOL WINAPI CommandBar_AlignAdornments_WCE(HWND hwndCB)
     return TRUE;
 }
 
-// --- CommandBands minimal wrappers (@36..@41) ---
+// --- CommandBands implementation on top of RebarWindow32 (@36..@41) ---
+
+struct WCE_COMMANDBANDSRESTOREINFO
+{
+    UINT cbSize;
+    UINT wID;
+    UINT fStyle;
+    UINT cxRestored;
+    BOOL fMaximized;
+};
+static_assert(sizeof(WCE_COMMANDBANDSRESTOREINFO) == 20, "WCE_COMMANDBANDSRESTOREINFO must be 20 bytes");
+
+struct WceCommandBandsState
+{
+    HWND hwndParent;
+    WNDPROC origProc;
+    HINSTANCE hInst;
+    HWND hwndAdornBandCB;
+    DWORD adornmentFlags;
+    HWND* ownedBars;
+    int ownedCount;
+    int ownedCap;
+    BOOL adornmentInserted;
+};
+
+static const WCHAR kCmdBandsPropName[] = L"WCE_CMDBANDS_STATE";
+
+static WceCommandBandsState* GetCmdBandsState(HWND hwndRB)
+{
+    if (!hwndRB)
+        return NULL;
+    return reinterpret_cast<WceCommandBandsState*>(GetPropW(hwndRB, kCmdBandsPropName));
+}
+
+static LRESULT CALLBACK CommandBandsSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    WceCommandBandsState* st = GetCmdBandsState(hwnd);
+    WNDPROC orig = (st && st->origProc) ? st->origProc : DefWindowProcW;
+    if (msg == WM_NCDESTROY)
+    {
+        if (st)
+        {
+            RemovePropW(hwnd, kCmdBandsPropName);
+            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
+        }
+        LRESULT result = CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+        if (st)
+        {
+            free(st->ownedBars);
+            free(st);
+        }
+        return result;
+    }
+    return CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+}
+
+static void ConfigureBandCommandBar(HWND hwndCB, WceCommandBandsState* bandsSt)
+{
+    if (!hwndCB)
+        return;
+    LONG_PTR style = GetWindowLongPtrW(hwndCB, GWL_STYLE);
+    style = (style | CCS_NOPARENTALIGN | CCS_NORESIZE | CCS_NODIVIDER) &
+            ~static_cast<LONG_PTR>(CCS_TOP);
+    SetWindowLongPtrW(hwndCB, GWL_STYLE, style);
+    if (bandsSt && bandsSt->hwndParent)
+    {
+        WceCommandBarState* cbSt = GetCmdBarState(hwndCB);
+        if (cbSt)
+            cbSt->hwndParent = bandsSt->hwndParent;
+    }
+}
+
+static void AddOwnedCommandBar(WceCommandBandsState* st, HWND hwndCB)
+{
+    if (!st || !hwndCB)
+        return;
+    if (st->ownedCount == st->ownedCap)
+    {
+        int newCap = st->ownedCap > 0 ? st->ownedCap * 2 : 8;
+        HWND* bars = static_cast<HWND*>(realloc(st->ownedBars, static_cast<size_t>(newCap) * sizeof(HWND)));
+        if (!bars)
+            return;
+        st->ownedBars = bars;
+        st->ownedCap = newCap;
+    }
+    st->ownedBars[st->ownedCount++] = hwndCB;
+}
+
+static BOOL QueryBandInfo(HWND hwndRB, UINT uBand, REBARBANDINFOW* outRbi)
+{
+    outRbi->cbSize = static_cast<UINT>(REBARBANDINFO_V6_SIZE);
+    if (!SendMessageW(hwndRB, RB_GETBANDINFOW, static_cast<WPARAM>(uBand), reinterpret_cast<LPARAM>(outRbi)))
+    {
+        outRbi->cbSize = static_cast<UINT>(REBARBANDINFO_V3_SIZE);
+        return SendMessageW(hwndRB, RB_GETBANDINFOW, static_cast<WPARAM>(uBand), reinterpret_cast<LPARAM>(outRbi)) != 0;
+    }
+    return TRUE;
+}
+
+static BOOL InsertBandCompat(HWND hwndRB, REBARBANDINFOW* rbi)
+{
+    rbi->cbSize = static_cast<UINT>(REBARBANDINFO_V6_SIZE);
+    if (!SendMessageW(hwndRB, RB_INSERTBANDW, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(rbi)))
+    {
+        rbi->cbSize = static_cast<UINT>(REBARBANDINFO_V3_SIZE);
+        return SendMessageW(hwndRB, RB_INSERTBANDW, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(rbi)) != 0;
+    }
+    return TRUE;
+}
 
 extern "C" HWND WINAPI CommandBands_Create_WCE(
     HINSTANCE hInst,
@@ -1091,44 +1316,234 @@ extern "C" HWND WINAPI CommandBands_Create_WCE(
     DWORD dwStyles,
     HIMAGELIST himl)
 {
-    (void)dwStyles;
-    (void)himl;
-    return CommandBar_Create_WCE(hInst, hwndParent, static_cast<int>(wID));
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_BAR_CLASSES | ICC_COOL_CLASSES };
+    InitCommonControlsEx(&icc);
+
+    HWND hwndRB = CreateWindowExW(
+        WS_EX_TOOLWINDOW,
+        REBARCLASSNAMEW,
+        NULL,
+        WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | CCS_TOP |
+            (dwStyles & ~static_cast<DWORD>(WS_POPUP)),
+        0, 0, 0, 0,
+        hwndParent,
+        reinterpret_cast<HMENU>(static_cast<UINT_PTR>(wID)),
+        hInst ? hInst : GetModuleHandleW(NULL),
+        NULL);
+    if (!hwndRB)
+        return NULL;
+
+    REBARINFO rbi = { };
+    rbi.cbSize = static_cast<UINT>(sizeof(rbi));
+    rbi.fMask = himl ? RBIM_IMAGELIST : 0;
+    rbi.himl = himl;
+    SendMessageW(hwndRB, RB_SETBARINFO, 0, reinterpret_cast<LPARAM>(&rbi));
+
+    WceCommandBandsState* st = static_cast<WceCommandBandsState*>(calloc(1, sizeof(WceCommandBandsState)));
+    if (!st)
+    {
+        DestroyWindow(hwndRB);
+        return NULL;
+    }
+    st->hwndParent = hwndParent;
+    st->hInst = hInst ? hInst : GetModuleHandleW(NULL);
+    if (!SetPropW(hwndRB, kCmdBandsPropName, reinterpret_cast<HANDLE>(st)))
+    {
+        free(st);
+        DestroyWindow(hwndRB);
+        return NULL;
+    }
+    st->origProc = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrW(hwndRB, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(CommandBandsSubclassProc)));
+    if (!st->origProc)
+        st->origProc = DefWindowProcW;
+
+    return hwndRB;
 }
 
 extern "C" BOOL WINAPI CommandBands_AddBands_WCE(HWND hwndCmdBands, HINSTANCE hInst, UINT cBands, LPVOID prbbi)
 {
-    (void)hwndCmdBands;
-    (void)hInst;
-    (void)cBands;
-    (void)prbbi;
+    if (!hwndCmdBands || !IsWindow(hwndCmdBands) || cBands == 0 || prbbi == NULL)
+        return FALSE;
+
+    const UINT stride = *reinterpret_cast<const UINT*>(prbbi);
+    if (stride < static_cast<UINT>(REBARBANDINFO_V3_SIZE) ||
+        stride > static_cast<UINT>(sizeof(REBARBANDINFOW)))
+        return FALSE;
+
+    WceCommandBandsState* st = GetCmdBandsState(hwndCmdBands);
+    for (UINT i = 0; i < cBands; ++i)
+    {
+        REBARBANDINFOW rbi = { };
+        UINT copySize = static_cast<UINT>(sizeof(REBARBANDINFOW));
+        if (stride < copySize)
+            copySize = stride;
+        memcpy(&rbi,
+               static_cast<const BYTE*>(prbbi) + static_cast<size_t>(i) * static_cast<size_t>(stride),
+               copySize);
+
+        BOOL createdCB = FALSE;
+        HWND hwndCB = NULL;
+        if (!(rbi.fMask & RBBIM_CHILD) || rbi.hwndChild == NULL)
+        {
+            hwndCB = CommandBar_Create_WCE(
+                hInst,
+                hwndCmdBands,
+                static_cast<int>(rbi.wID ? rbi.wID : (0x6000u + i)));
+            if (!hwndCB)
+                return FALSE;
+            ConfigureBandCommandBar(hwndCB, st);
+            rbi.hwndChild = hwndCB;
+            rbi.fMask |= RBBIM_CHILD | RBBIM_CHILDSIZE;
+            if (rbi.cyMinChild == 0)
+                rbi.cyMinChild = 26;
+            createdCB = TRUE;
+        }
+        else if ((rbi.fMask & RBBIM_CHILDSIZE) && rbi.cyMinChild == 0)
+        {
+            rbi.cyMinChild = 26;
+        }
+
+        if (!InsertBandCompat(hwndCmdBands, &rbi))
+        {
+            if (createdCB)
+                DestroyWindow(hwndCB);
+            return FALSE;
+        }
+        if (createdCB)
+            AddOwnedCommandBar(st, hwndCB);
+    }
     return TRUE;
 }
 
 extern "C" HWND WINAPI CommandBands_GetCommandBar_WCE(HWND hwndCmdBands, UINT uBand)
 {
-    (void)uBand;
-    return hwndCmdBands;
+    if (!hwndCmdBands || !IsWindow(hwndCmdBands))
+        return NULL;
+    REBARBANDINFOW rbi = { };
+    rbi.fMask = RBBIM_CHILD;
+    if (!QueryBandInfo(hwndCmdBands, uBand, &rbi))
+        return NULL;
+    return rbi.hwndChild;
 }
 
 extern "C" BOOL WINAPI CommandBands_AddAdornments_WCE(HWND hwndCmdBands, HINSTANCE hInst, DWORD dwFlags, LPVOID prbbi)
 {
-    (void)hInst;
-    (void)prbbi;
-    return CommandBar_AddAdornments_WCE(hwndCmdBands, dwFlags, 0);
+    if (!hwndCmdBands || !IsWindow(hwndCmdBands))
+        return FALSE;
+    WceCommandBandsState* st = GetCmdBandsState(hwndCmdBands);
+    if (!st)
+        return CommandBar_AddAdornments_WCE(hwndCmdBands, dwFlags, 0);
+
+    DWORD effectiveFlags = dwFlags & (CMDBAR_HELP | CMDBAR_OK);
+    st->adornmentFlags = effectiveFlags;
+    if (effectiveFlags != 0)
+    {
+        if (!st->hwndAdornBandCB)
+        {
+            st->hwndAdornBandCB = CommandBar_Create_WCE(hInst, hwndCmdBands, 0x6FFF);
+            if (!st->hwndAdornBandCB)
+                return FALSE;
+            ConfigureBandCommandBar(st->hwndAdornBandCB, st);
+        }
+        CommandBar_AddAdornments_WCE(st->hwndAdornBandCB, effectiveFlags, 0);
+
+        if (!st->adornmentInserted)
+        {
+            REBARBANDINFOW styleSrc = { };
+            BOOL haveSrc = FALSE;
+            if (prbbi)
+            {
+                UINT stride = *reinterpret_cast<const UINT*>(prbbi);
+                if (stride >= static_cast<UINT>(REBARBANDINFO_V3_SIZE) &&
+                    stride <= static_cast<UINT>(sizeof(REBARBANDINFOW)))
+                {
+                    UINT copySize = static_cast<UINT>(sizeof(REBARBANDINFOW));
+                    if (stride < copySize)
+                        copySize = stride;
+                    memcpy(&styleSrc, prbbi, copySize);
+                    haveSrc = TRUE;
+                }
+            }
+
+            REBARBANDINFOW rbi = { };
+            rbi.cbSize = static_cast<UINT>(sizeof(REBARBANDINFOW));
+            rbi.fMask = RBBIM_CHILD | RBBIM_CHILDSIZE | RBBIM_STYLE | RBBIM_SIZE | RBBIM_ID;
+            rbi.fStyle = RBBS_NOGRIPPER;
+            if (haveSrc)
+            {
+                if (styleSrc.fMask & RBBIM_STYLE)
+                    rbi.fStyle |= styleSrc.fStyle;
+                if (styleSrc.fMask & RBBIM_COLORS)
+                {
+                    rbi.fMask |= RBBIM_COLORS;
+                    rbi.clrFore = styleSrc.clrFore;
+                    rbi.clrBack = styleSrc.clrBack;
+                }
+            }
+            rbi.hwndChild = st->hwndAdornBandCB;
+            rbi.cxMinChild = 76;
+            rbi.cyMinChild = 26;
+            rbi.cx = 76;
+            rbi.wID = 0x6FFF;
+            if (!InsertBandCompat(hwndCmdBands, &rbi))
+                return FALSE;
+            st->adornmentInserted = TRUE;
+        }
+    }
+    else if (st->hwndAdornBandCB != NULL)
+    {
+        CommandBar_AddAdornments_WCE(st->hwndAdornBandCB, 0, 0);
+    }
+    return TRUE;
 }
 
 extern "C" BOOL WINAPI CommandBands_Show_WCE(HWND hwndCmdBands, BOOL fShow)
 {
-    return CommandBar_Show_WCE(hwndCmdBands, fShow);
+    if (!hwndCmdBands || !IsWindow(hwndCmdBands))
+        return FALSE;
+    WceCommandBandsState* st = GetCmdBandsState(hwndCmdBands);
+    if (!st)
+        return CommandBar_Show_WCE(hwndCmdBands, fShow);
+
+    ShowWindow(hwndCmdBands, fShow ? SW_SHOW : SW_HIDE);
+    for (int i = 0; i < st->ownedCount; ++i)
+    {
+        if (IsWindow(st->ownedBars[i]))
+            CommandBar_Show_WCE(st->ownedBars[i], fShow);
+    }
+    if (st->hwndAdornBandCB && IsWindow(st->hwndAdornBandCB))
+        CommandBar_Show_WCE(st->hwndAdornBandCB, fShow && st->adornmentFlags != 0);
+    return TRUE;
 }
 
 extern "C" BOOL WINAPI CommandBands_GetRestoreInformation_WCE(HWND hwndCmdBands, UINT uBand, LPVOID pcbri)
 {
-    (void)hwndCmdBands;
-    (void)uBand;
-    (void)pcbri;
-    return FALSE;
+    if (!hwndCmdBands || !IsWindow(hwndCmdBands) || !pcbri)
+        return FALSE;
+    WCE_COMMANDBANDSRESTOREINFO* ri = static_cast<WCE_COMMANDBANDSRESTOREINFO*>(pcbri);
+    if (ri->cbSize != sizeof(WCE_COMMANDBANDSRESTOREINFO))
+        return FALSE;
+
+    REBARBANDINFOW rbi = { };
+    rbi.fMask = RBBIM_ID | RBBIM_STYLE | RBBIM_SIZE | RBBIM_IDEALSIZE;
+    if (!QueryBandInfo(hwndCmdBands, uBand, &rbi))
+        return FALSE;
+
+    ri->wID = rbi.wID;
+    ri->fStyle = rbi.fStyle;
+    ri->cxRestored = rbi.cx;
+
+    RECT rcBand = { };
+    RECT rcBar = { };
+    BOOL hasRect = SendMessageW(hwndCmdBands, RB_GETRECT, static_cast<WPARAM>(uBand),
+                                reinterpret_cast<LPARAM>(&rcBand)) != 0;
+    GetClientRect(hwndCmdBands, &rcBar);
+    int bandCount = static_cast<int>(SendMessageW(hwndCmdBands, RB_GETBANDCOUNT, 0, 0));
+    ri->fMaximized = (hasRect && bandCount > 1 &&
+                      (rcBar.right - rcBar.left) > 0 &&
+                      (rcBand.right - rcBand.left) >= (rcBar.right - rcBar.left) - 8) ? TRUE : FALSE;
+    return TRUE;
 }
 
 // --- Misc helpers (@22, @33, @35, @78) ---
@@ -1493,17 +1908,36 @@ extern "C" void WINAPI DPA_DestroyCallback_WCE(HDPA hdpa, PFNDAENUMCALLBACK pfnC
 extern "C" BOOL WINAPI DPA_Grow_WCE(HDPA hdpa, int cp)
 {
     WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d)
+    if (!d || cp < 0)
         return FALSE;
     if (cp <= d->alloc)
         return TRUE;
+
+    const int grow = d->grow > 0 ? d->grow : 1;
     int nextAlloc = cp;
+    // Round up to the next multiple of grow without overflowing int.
+    if (cp <= 0x7FFFFFFF - (grow - 1))
+    {
+        nextAlloc = ((cp + grow - 1) / grow) * grow;
+        if (nextAlloc < cp)
+            nextAlloc = cp;
+    }
+
+    if (static_cast<size_t>(nextAlloc) > static_cast<size_t>(-1) / sizeof(void*))
+        return FALSE;
+
     void** ni = static_cast<void**>(realloc(d->items, static_cast<size_t>(nextAlloc) * sizeof(void*)));
     if (!ni)
         return FALSE;
     memset(ni + d->alloc, 0, static_cast<size_t>(nextAlloc - d->alloc) * sizeof(void*));
     d->items = ni;
     d->alloc = nextAlloc;
+
+    if (d->grow < 256)
+    {
+        int g2 = d->grow * 2;
+        d->grow = g2 < 256 ? g2 : 256;
+    }
     return TRUE;
 }
 

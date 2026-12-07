@@ -20,6 +20,7 @@ struct WceCoreDpa
 	int alloc;
 	int grow;
 	void** items;
+	HANDLE hheap;
 };
 
 extern "C" HDSA WINAPI DSA_Create_WCECL(int cbItem, int cItemGrow)
@@ -283,19 +284,20 @@ extern "C" int WINAPI DSA_Search_WCECL(
 	return -1;
 }
 
-extern "C" HDPA WINAPI DPA_Create_WCECL(int cpGrow)
+extern "C" HDPA WINAPI DPA_CreateEx_WCECL(int cpGrow, HANDLE hheap)
 {
-	WceCoreDpa* d = static_cast<WceCoreDpa*>(calloc(1, sizeof(WceCoreDpa)));
+	HANDLE heap = hheap ? hheap : ::GetProcessHeap();
+	WceCoreDpa* d = static_cast<WceCoreDpa*>(::HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(WceCoreDpa)));
 	if (!d)
 		return NULL;
 	d->grow = cpGrow > 0 ? cpGrow : 8;
+	d->hheap = heap;
 	return reinterpret_cast<HDPA>(d);
 }
 
-extern "C" HDPA WINAPI DPA_CreateEx_WCECL(int cpGrow, HANDLE hheap)
+extern "C" HDPA WINAPI DPA_Create_WCECL(int cpGrow)
 {
-	(void)hheap;
-	return DPA_Create_WCECL(cpGrow);
+	return DPA_CreateEx_WCECL(cpGrow, NULL);
 }
 
 extern "C" BOOL WINAPI DPA_Destroy_WCECL(HDPA hdpa)
@@ -303,8 +305,10 @@ extern "C" BOOL WINAPI DPA_Destroy_WCECL(HDPA hdpa)
 	if (!hdpa)
 		return TRUE;
 	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
-	free(d->items);
-	free(d);
+	HANDLE heap = d->hheap ? d->hheap : ::GetProcessHeap();
+	if (d->items)
+		::HeapFree(heap, 0, d->items);
+	::HeapFree(heap, 0, d);
 	return TRUE;
 }
 
@@ -339,16 +343,37 @@ extern "C" void WINAPI DPA_EnumCallback_WCECL(HDPA hdpa, PFNDAENUMCALLBACK pfnCB
 extern "C" BOOL WINAPI DPA_Grow_WCECL(HDPA hdpa, int cp)
 {
 	WceCoreDpa* d = reinterpret_cast<WceCoreDpa*>(hdpa);
-	if (!d)
+	if (!d || cp < 0)
 		return FALSE;
 	if (cp <= d->alloc)
 		return TRUE;
-	void** ni = static_cast<void**>(realloc(d->items, static_cast<size_t>(cp) * sizeof(void*)));
+
+	if (d->grow <= 0)
+		d->grow = 8;
+
+	size_t cpSize = static_cast<size_t>(cp);
+	size_t growSize = static_cast<size_t>(d->grow);
+	size_t nextAlloc = ((cpSize + growSize - 1) / growSize) * growSize;
+	if (nextAlloc < cpSize)
+		nextAlloc = cpSize;
+	if (nextAlloc > static_cast<size_t>(-1) / sizeof(void*))
+		return FALSE;
+
+	size_t bytes = nextAlloc * sizeof(void*);
+	HANDLE heap = d->hheap ? d->hheap : ::GetProcessHeap();
+	void** ni = d->items
+		? static_cast<void**>(::HeapReAlloc(heap, HEAP_ZERO_MEMORY, d->items, bytes))
+		: static_cast<void**>(::HeapAlloc(heap, HEAP_ZERO_MEMORY, bytes));
 	if (!ni)
 		return FALSE;
-	memset(ni + d->alloc, 0, static_cast<size_t>(cp - d->alloc) * sizeof(void*));
 	d->items = ni;
-	d->alloc = cp;
+	d->alloc = static_cast<int>(nextAlloc);
+
+	if (d->grow < 256)
+	{
+		int g2 = d->grow * 2;
+		d->grow = g2 < 256 ? g2 : 256;
+	}
 	return TRUE;
 }
 
@@ -357,7 +382,7 @@ extern "C" HDPA WINAPI DPA_Clone_WCECL(const HDPA hdpaSource, HDPA hdpaNew)
 	WceCoreDpa* src = reinterpret_cast<WceCoreDpa*>(hdpaSource);
 	if (!src)
 		return NULL;
-	HDPA dstH = hdpaNew ? hdpaNew : DPA_Create_WCECL(src->grow);
+	HDPA dstH = hdpaNew ? hdpaNew : DPA_CreateEx_WCECL(src->grow, src->hheap);
 	if (!dstH)
 		return NULL;
 	WceCoreDpa* dst = reinterpret_cast<WceCoreDpa*>(dstH);
