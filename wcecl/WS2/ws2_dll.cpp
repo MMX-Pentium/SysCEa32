@@ -162,7 +162,24 @@ extern const struct in6_addr in6addr_any_WCE = IN6ADDR_ANY_INIT;
 extern const struct in6_addr in6addr_loopback_WCE = IN6ADDR_LOOPBACK_INIT;
 
 // Core Winsock / Winsock2 functions forwarded to ws2_32.dll
-int WINAPI WSAStartup_WCE(WORD wVersionRequested, LPWSADATA lpWSAData) { return ::WSAStartup(wVersionRequested, lpWSAData); }
+int WINAPI WSAStartup_WCE(WORD wVersionRequested, LPWSADATA lpWSAData)
+{
+    // CE ws2.dll provides Winsock2 entry points (getaddrinfo, WSAEventSelect,
+    // ...) even when the application negotiates Winsock 1.1, as Opera Mini
+    // does. Negotiate 2.2 with the host so those entry points are fully
+    // available, and report the requested version back to the guest.
+    WORD hostVersion = wVersionRequested;
+    if (hostVersion < MAKEWORD(2, 2))
+        hostVersion = MAKEWORD(2, 2);
+    const int rc = ::WSAStartup(hostVersion, lpWSAData);
+    if (rc == 0 && lpWSAData != NULL)
+    {
+        lpWSAData->wVersion = wVersionRequested;
+        if (lpWSAData->wHighVersion > wVersionRequested)
+            lpWSAData->wHighVersion = wVersionRequested;
+    }
+    return rc;
+}
 int WINAPI WSACleanup_WCE(void) { return ::WSACleanup(); }
 int WINAPI WSAGetLastError_WCE(void) { return ::WSAGetLastError(); }
 void WINAPI WSASetLastError_WCE(int iError) { ::WSASetLastError(iError); }
