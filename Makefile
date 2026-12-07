@@ -153,7 +153,7 @@ CELLCORE_OBJ       := $(CELLCORE_BUILD)/cellcore_dll.o
 CELLCORE_DEF       := $(BUILD_DIR)/cellcore_armnt.def
 CELLCORE_VENEERS_S := $(BUILD_DIR)/cellcore_a32_veneers.S
 CELLCORE_VENEERS_O := $(BUILD_DIR)/cellcore_a32_veneers.o
-CELLCORE_LIBS      := -lkernel32
+CELLCORE_LIBS      := -lkernel32 -luser32
 
 SHLWAPI_DIR        := wcecl/SHLWAPI
 SHLWAPI_BUILD      := $(BUILD_DIR)/shlwapi_obj

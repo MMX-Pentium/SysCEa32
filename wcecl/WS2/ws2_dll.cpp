@@ -168,15 +168,15 @@ int WINAPI WSAStartup_WCE(WORD wVersionRequested, LPWSADATA lpWSAData)
     // ...) even when the application negotiates Winsock 1.1, as Opera Mini
     // does. Negotiate 2.2 with the host so those entry points are fully
     // available, and report the requested version back to the guest.
-    WORD hostVersion = wVersionRequested;
-    if (hostVersion < MAKEWORD(2, 2))
-        hostVersion = MAKEWORD(2, 2);
+    // MAKEWORD packs major in the low byte, so compare major-first.
+    const bool upgrade = ((LOBYTE(wVersionRequested) << 8) | HIBYTE(wVersionRequested)) < 0x0202;
+    const WORD hostVersion = upgrade ? MAKEWORD(2, 2) : wVersionRequested;
     const int rc = ::WSAStartup(hostVersion, lpWSAData);
-    if (rc == 0 && lpWSAData != NULL)
+    if (rc == 0 && upgrade && lpWSAData != NULL)
     {
+        // Report the negotiated version the guest asked for; wHighVersion
+        // stays at the host's highest supported version, as on real CE.
         lpWSAData->wVersion = wVersionRequested;
-        if (lpWSAData->wHighVersion > wVersionRequested)
-            lpWSAData->wHighVersion = wVersionRequested;
     }
     return rc;
 }

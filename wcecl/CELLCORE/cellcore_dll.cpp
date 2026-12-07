@@ -252,12 +252,17 @@ extern "C" HRESULT WINAPI ConnMgrEstablishConnection(
 {
     HRESULT hr = EstablishConnection(pConnInfo, phConnection);
     if (SUCCEEDED(hr) &&
-        pConnInfo->cbSize >= offsetof(ConnMgrConnectionInfo, lParam) &&
+        pConnInfo->cbSize >= offsetof(ConnMgrConnectionInfo, uMsg) + sizeof(UINT) &&
         pConnInfo->hWnd != NULL && pConnInfo->uMsg != 0)
     {
+        // CE notification contract: wParam is the connection status,
+        // lParam is the caller's own CONNMGR_CONNECTIONINFO.lParam.
+        const LPARAM notifyLParam =
+            pConnInfo->cbSize >= offsetof(ConnMgrConnectionInfo, lParam) + sizeof(LPARAM)
+                ? pConnInfo->lParam : 0;
         if (!::PostMessageW(pConnInfo->hWnd, pConnInfo->uMsg,
-                            reinterpret_cast<WPARAM>(*phConnection),
-                            static_cast<LPARAM>(kConnMgrStatusConnected)))
+                            static_cast<WPARAM>(kConnMgrStatusConnected),
+                            notifyLParam))
         {
             // The caller may wait only for this message; fail instead of
             // leaving it waiting on a notification that will never come.
@@ -305,7 +310,9 @@ extern "C" HRESULT WINAPI ConnMgrEnumDestinations(
     pDestinationInfo->guid = kDestNetInternet;
     ::lstrcpynW(pDestinationInfo->szDescription, L"Internet",
                 static_cast<int>(sizeof(pDestinationInfo->szDescription) / sizeof(WCHAR)));
-    pDestinationInfo->fSecure = FALSE;
+    // fSecure is a WM5.0+ tail field; older callers allocate 4 bytes less,
+    // and this API carries no buffer size, so leave it untouched rather
+    // than write past a PPC2002/2003 caller's allocation.
     return S_OK;
 }
 
