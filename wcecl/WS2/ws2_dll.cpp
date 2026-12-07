@@ -173,6 +173,195 @@ DWORD WINAPI AsyncAddrInfoWorker(LPVOID param)
     return 0;
 }
 
+
+// Legacy gethostbyname/gethostbyaddr/WSAAsyncGetHostByName are implemented
+// on top of getaddrinfo: the host legacy resolver path fails with
+// WSAHOST_NOT_FOUND in this process (NetSurf, which resolves only via
+// gethostbyname, cannot connect), while getaddrinfo works.
+struct WceHostentStorage
+{
+    hostent  ent;
+    char     name[256];
+    char*    aliases[1];
+    in_addr  addrs[16];
+    char*    addrList[17];
+};
+thread_local WceHostentStorage g_hostentStorage;
+
+hostent* FillHostent(const char* name, const in_addr* addrs, int count)
+{
+    WceHostentStorage& st = g_hostentStorage;
+    if (count > 16)
+        count = 16;
+    ::lstrcpynA(st.name, name != NULL ? name : "", sizeof(st.name));
+    st.aliases[0] = NULL;
+    for (int i = 0; i < count; ++i)
+    {
+        st.addrs[i] = addrs[i];
+        st.addrList[i] = reinterpret_cast<char*>(&st.addrs[i]);
+    }
+    st.addrList[count] = NULL;
+    st.ent.h_name = st.name;
+    st.ent.h_aliases = st.aliases;
+    st.ent.h_addrtype = AF_INET;
+    st.ent.h_length = sizeof(in_addr);
+    st.ent.h_addr_list = st.addrList;
+    return &st.ent;
+}
+
+// Resolve name to up to 16 unique IPv4 addresses. Returns 0 or a WSA error.
+int ResolveIPv4(const char* name, in_addr* addrs, int* outCount)
+{
+    *outCount = 0;
+    const unsigned long literal = ::inet_addr(name);
+    if (literal != INADDR_NONE)
+    {
+        addrs[0].s_addr = literal;
+        *outCount = 1;
+        return 0;
+    }
+    struct addrinfo hints;
+    ::memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    struct addrinfo* res = NULL;
+    const int rc = ::getaddrinfo(name, NULL, &hints, &res);
+    if (rc != 0 || res == NULL)
+    {
+        if (res != NULL)
+            ::freeaddrinfo(res);
+        return rc != 0 ? rc : WSAHOST_NOT_FOUND;
+    }
+    int count = 0;
+    for (struct addrinfo* ai = res; ai != NULL && count < 16; ai = ai->ai_next)
+    {
+        if (ai->ai_family != AF_INET || ai->ai_addr == NULL ||
+            ai->ai_addrlen < sizeof(sockaddr_in))
+            continue;
+        const in_addr a = reinterpret_cast<sockaddr_in*>(ai->ai_addr)->sin_addr;
+        bool dup = false;
+        for (int i = 0; i < count; ++i)
+            if (addrs[i].s_addr == a.s_addr)
+                dup = true;
+        if (!dup)
+            addrs[count++] = a;
+    }
+    ::freeaddrinfo(res);
+    if (count == 0)
+        return WSAHOST_NOT_FOUND;
+    *outCount = count;
+    return 0;
+}
+
+struct WCEAsyncHostTask
+{
+    WCEAsyncHostTask* next;
+    HANDLE            handle;
+    HWND              hWnd;
+    u_int             wMsg;
+    char*             name;
+    char*             buf;
+    int               buflen;
+    LONG              cancelled;
+};
+WCEAsyncHostTask* g_asyncHostTaskHead = NULL;
+
+// Caller must hold g_asyncTaskLock exclusively.
+WCEAsyncHostTask* FindHostTaskLocked(HANDLE h)
+{
+    for (WCEAsyncHostTask* t = g_asyncHostTaskHead; t != NULL; t = t->next)
+    {
+        if (t->handle == h)
+            return t;
+    }
+    return NULL;
+}
+
+void UnlinkHostTaskLocked(WCEAsyncHostTask* task)
+{
+    for (WCEAsyncHostTask** pp = &g_asyncHostTaskHead; *pp != NULL; pp = &(*pp)->next)
+    {
+        if (*pp == task)
+        {
+            *pp = task->next;
+            task->next = NULL;
+            return;
+        }
+    }
+}
+
+DWORD WINAPI AsyncHostWorker(LPVOID param)
+{
+    WCEAsyncHostTask* task = static_cast<WCEAsyncHostTask*>(param);
+    in_addr addrs[16];
+    int count = 0;
+    const int rc = ResolveIPv4(task->name, addrs, &count);
+
+    ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+    const LONG cancelled = task->cancelled;
+    if (!cancelled)
+        UnlinkHostTaskLocked(task);
+    ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+
+    if (!cancelled)
+    {
+        LPARAM reply;
+        if (rc != 0)
+        {
+            reply = static_cast<LPARAM>(WSAMAKEASYNCREPLY(0, static_cast<WORD>(rc & 0xFFFF)));
+        }
+        else
+        {
+            // Pack hostent + name + alias list + address list + addresses
+            // into the caller's buffer, pointers aimed inside it.
+            const size_t nameLen = ::strlen(task->name) + 1;
+            const size_t need = sizeof(hostent) + nameLen + sizeof(char*) +
+                                sizeof(char*) * (count + 1) + sizeof(in_addr) * count;
+            if (need > static_cast<size_t>(task->buflen))
+            {
+                reply = static_cast<LPARAM>(WSAMAKEASYNCREPLY(
+                    static_cast<WORD>(need), WSAENOBUFS));
+            }
+            else
+            {
+                // Aligned fields first, variable-length name last, so
+                // aliases/addrList/addrs stay 4-byte aligned for ARMv4
+                // callers regardless of the name length.
+                char* p = task->buf;
+                hostent* ent = reinterpret_cast<hostent*>(p);
+                p += sizeof(hostent);
+                char** aliases = reinterpret_cast<char**>(p);
+                aliases[0] = NULL;
+                p += sizeof(char*);
+                char** addrList = reinterpret_cast<char**>(p);
+                p += sizeof(char*) * (count + 1);
+                for (int i = 0; i < count; ++i)
+                {
+                    ::memcpy(p, &addrs[i], sizeof(in_addr));
+                    addrList[i] = p;
+                    p += sizeof(in_addr);
+                }
+                addrList[count] = NULL;
+                char* nameCopy = p;
+                ::memcpy(p, task->name, nameLen);
+                p += nameLen;
+                ent->h_name = nameCopy;
+                ent->h_aliases = aliases;
+                ent->h_addrtype = AF_INET;
+                ent->h_length = sizeof(in_addr);
+                ent->h_addr_list = addrList;
+                reply = static_cast<LPARAM>(WSAMAKEASYNCREPLY(
+                    static_cast<WORD>(need), 0));
+            }
+        }
+        ::PostMessageW(task->hWnd, task->wMsg,
+                       reinterpret_cast<WPARAM>(task->handle), reply);
+    }
+    ::free(task->name);
+    ::free(task);
+    return 0;
+}
+
 } // namespace
 
 extern "C" {
@@ -313,8 +502,49 @@ int WINAPI WSANtohs_WCE(SOCKET s, u_short netshort, u_short* lphostshort) { retu
 unsigned long WINAPI inet_addr_WCE(const char* cp) { return ::inet_addr(cp); }
 char* WINAPI inet_ntoa_WCE(struct in_addr in) { return ::inet_ntoa(in); }
 int WINAPI gethostname_WCE(char* name, int namelen) { return ::gethostname(name, namelen); }
-struct hostent* WINAPI gethostbyname_WCE(const char* name) { return ::gethostbyname(name); }
-struct hostent* WINAPI gethostbyaddr_WCE(const char* addr, int len, int type) { return ::gethostbyaddr(addr, len, type); }
+struct hostent* WINAPI gethostbyname_WCE(const char* name)
+{
+    // NULL/empty name resolves the local host, per Winsock semantics.
+    char localHost[256];
+    if (name == NULL || name[0] == '\0')
+    {
+        if (::gethostname(localHost, sizeof(localHost)) != 0)
+            return NULL; // WSAGetLastError already set
+        name = localHost;
+    }
+    in_addr addrs[16];
+    int count = 0;
+    const int rc = ResolveIPv4(name, addrs, &count);
+    if (rc != 0)
+    {
+        ::WSASetLastError(rc);
+        return NULL;
+    }
+    return FillHostent(name, addrs, count);
+}
+struct hostent* WINAPI gethostbyaddr_WCE(const char* addr, int len, int type)
+{
+    if (addr == NULL || len < static_cast<int>(sizeof(in_addr)) || type != AF_INET)
+    {
+        ::WSASetLastError(WSAEINVAL);
+        return NULL;
+    }
+    in_addr a;
+    ::memcpy(&a, addr, sizeof(a));
+    char name[256];
+    sockaddr_in sin;
+    ::memset(&sin, 0, sizeof(sin));
+    sin.sin_family = AF_INET;
+    sin.sin_addr = a;
+    const int rc = ::getnameinfo(reinterpret_cast<sockaddr*>(&sin), sizeof(sin),
+                                 name, sizeof(name), NULL, 0, NI_NAMEREQD);
+    if (rc != 0)
+    {
+        ::WSASetLastError(rc);
+        return NULL;
+    }
+    return FillHostent(name, &a, 1);
+}
 struct protoent* WINAPI getprotobyname_WCE(const char* name) { return ::getprotobyname(name); }
 struct protoent* WINAPI getprotobynumber_WCE(int number) { return ::getprotobynumber(number); }
 struct servent* WINAPI getservbyname_WCE(const char* name, const char* proto) { return ::getservbyname(name, proto); }
@@ -359,7 +589,66 @@ BOOL WINAPI WSAGetOverlappedResult_WCE(SOCKET s, LPWSAOVERLAPPED lpOverlapped, L
 }
 HANDLE WINAPI WSAAsyncGetHostByName_WCE(HWND hWnd, u_int wMsg, const char* name, char* buf, int buflen)
 {
-    return ::WSAAsyncGetHostByName(hWnd, wMsg, name, buf, buflen);
+    if (!hWnd || !::IsWindow(hWnd) || name == NULL || buf == NULL || buflen <= 0)
+    {
+        ::WSASetLastError(WSAEINVAL);
+        return NULL;
+    }
+    WCEAsyncHostTask* task = static_cast<WCEAsyncHostTask*>(::calloc(1, sizeof(WCEAsyncHostTask)));
+    if (task == NULL)
+    {
+        ::WSASetLastError(WSAENOBUFS);
+        return NULL;
+    }
+    const size_t n = ::strlen(name) + 1;
+    task->name = static_cast<char*>(::malloc(n));
+    if (task->name == NULL)
+    {
+        ::free(task);
+        ::WSASetLastError(WSAENOBUFS);
+        return NULL;
+    }
+    ::memcpy(task->name, name, n);
+    task->hWnd = hWnd;
+    task->wMsg = wMsg;
+    task->buf = buf;
+    task->buflen = buflen;
+
+    HANDLE handle = NULL;
+    ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+    for (ULONG_PTR attempt = 0; attempt <= (kWCEAsyncHandleMax - kWCEAsyncHandleBase); ++attempt)
+    {
+        handle = NextSyntheticAsyncHandle();
+        if (FindTaskLocked(handle) == NULL && FindHostTaskLocked(handle) == NULL)
+            break;
+        handle = NULL;
+    }
+    if (handle == NULL)
+    {
+        ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+        ::free(task->name);
+        ::free(task);
+        ::WSASetLastError(WSAENOBUFS);
+        return NULL;
+    }
+    task->handle = handle;
+    task->next = g_asyncHostTaskHead;
+    g_asyncHostTaskHead = task;
+    ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+
+    const HANDLE hThread = ::CreateThread(NULL, 0, AsyncHostWorker, task, 0, NULL);
+    if (hThread == NULL)
+    {
+        ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+        UnlinkHostTaskLocked(task);
+        ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+        ::free(task->name);
+        ::free(task);
+        ::WSASetLastError(WSAEWOULDBLOCK);
+        return NULL;
+    }
+    ::CloseHandle(hThread);
+    return handle;
 }
 int WINAPI WSACancelAsyncRequest_WCE(HANDLE hAsyncTaskHandle)
 {
@@ -369,6 +658,14 @@ int WINAPI WSACancelAsyncRequest_WCE(HANDLE hAsyncTaskHandle)
     {
         task->cancelled = 1;
         UnlinkTaskLocked(task); // worker still owns the memory
+        ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+        return 0;
+    }
+    WCEAsyncHostTask* hostTask = FindHostTaskLocked(hAsyncTaskHandle);
+    if (hostTask != NULL)
+    {
+        hostTask->cancelled = 1;
+        UnlinkHostTaskLocked(hostTask); // worker still owns the memory
         ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
         return 0;
     }
@@ -479,7 +776,7 @@ HANDLE WINAPI WSAAsyncGetAddrInfo_WCE(HWND hWnd, u_int wMsg, const char* nodenam
     for (ULONG_PTR attempt = 0; attempt <= (kWCEAsyncHandleMax - kWCEAsyncHandleBase); ++attempt)
     {
         handle = NextSyntheticAsyncHandle();
-        if (FindTaskLocked(handle) == NULL)
+        if (FindTaskLocked(handle) == NULL && FindHostTaskLocked(handle) == NULL)
             break;
         handle = NULL;
     }
