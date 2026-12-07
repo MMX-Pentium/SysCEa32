@@ -53,7 +53,10 @@ struct WcePeShimRedirect
 static constexpr WcePeShimRedirect WCE_PE_SHIM_REDIRECTS[] = {
     { "shcore.dll", "wceshc.dll", L"shcore.dll", L"wceshc.dll" },
     { "iphlpapi.dll", "wceiphlp.dll", L"iphlpapi.dll", L"wceiphlp.dll" },
-    { "wininet.dll", "wceinet.dll", L"wininet.dll", L"wceinet.dll" }
+    { "wininet.dll", "wceinet.dll", L"wininet.dll", L"wceinet.dll" },
+    { "shlwapi.dll", "wceshlw.dll", L"shlwapi.dll", L"wceshlw.dll" },
+    { "ole32.dll", "wce32.dll", L"ole32.dll", L"wce32.dll" },
+    { "oleaut32.dll", "wceoleau.dll", L"oleaut32.dll", L"wceoleau.dll" }
 };
 
 // Equal-length replacements preserve import RVAs, the terminator and adjacent data.

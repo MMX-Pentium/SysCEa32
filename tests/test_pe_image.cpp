@@ -359,8 +359,29 @@ static void TestBuiltInShimImportRewrites()
         { "CESHELL", "CESHELL", true },
         { "cellcore.dll", "cellcore.dll", true },
         { "CELLCORE", "CELLCORE", true },
+        { "shlwapi.dll", "wceshlw.dll", true },
+        { "shlwapi", "wceshlw", true },
+        { "ShLwApi.DlL", "wceshlw.dll", true },
+        { "SHLWAPI", "wceshlw", true },
+        { "wceshlw.dll", "wceshlw.dll", true },
+        { "wceshlw", "wceshlw", true },
+        { "ole32.dll", "wce32.dll", true },
+        { "ole32", "wce32", true },
+        { "Ole32.DlL", "wce32.dll", true },
+        { "OLE32", "wce32", true },
+        { "wce32.dll", "wce32.dll", true },
+        { "wce32", "wce32", true },
+        { "oleaut32.dll", "wceoleau.dll", true },
+        { "oleaut32", "wceoleau", true },
+        { "OleAut32.DlL", "wceoleau.dll", true },
+        { "OLEAUT32", "wceoleau", true },
+        { "wceoleau.dll", "wceoleau.dll", true },
+        { "wceoleau", "wceoleau", true },
         { "iphlpapi.dll.extra", "iphlpapi.dll.extra", false },
-        { "wininet2.dll", "wininet2.dll", false }
+        { "wininet2.dll", "wininet2.dll", false },
+        { "ole32x.dll", "ole32x.dll", false },
+        { "shlwapi2.dll", "shlwapi2.dll", false },
+        { "oleaut32x.dll", "oleaut32x.dll", false }
     };
 
     for (const auto& test : cases)
@@ -425,7 +446,13 @@ static void TestBuiltInShimNames()
         { L"iphlpapi", L"wceiphlp.dll" },
         { L"wceiphlp", L"wceiphlp.dll" },
         { L"wininet", L"wceinet.dll" },
-        { L"wceinet", L"wceinet.dll" }
+        { L"wceinet", L"wceinet.dll" },
+        { L"shlwapi", L"wceshlw.dll" },
+        { L"wceshlw", L"wceshlw.dll" },
+        { L"ole32", L"wce32.dll" },
+        { L"wce32", L"wce32.dll" },
+        { L"oleaut32", L"wceoleau.dll" },
+        { L"wceoleau", L"wceoleau.dll" }
     };
     for (const auto& redirect : redirects)
         for (const wchar_t* ext : { L"", L".dll", L".DLL" })
@@ -438,7 +465,8 @@ static void TestBuiltInShimNames()
         }
     for (const wchar_t* name : { L"ceshell", L"CESHELL.DLL", L"cellcore", L"CELLCORE.DLL" })
         CHECK(WcePeIsBuiltInShim(name));
-    for (const wchar_t* name : { L"", L"iphlpapi.dll.extra", L"wininet2.dll", L"ceshell.exe" })
+    for (const wchar_t* name : { L"", L"iphlpapi.dll.extra", L"wininet2.dll", L"ceshell.exe",
+        L"ole32x.dll", L"shlwapi2.dll", L"oleaut32x.dll" })
     {
         CHECK(!WcePeIsBuiltInShim(name));
         CHECK(!WcePeRedirectShimName(name));

@@ -155,6 +155,30 @@ CELLCORE_VENEERS_S := $(BUILD_DIR)/cellcore_a32_veneers.S
 CELLCORE_VENEERS_O := $(BUILD_DIR)/cellcore_a32_veneers.o
 CELLCORE_LIBS      := -lkernel32
 
+SHLWAPI_DIR        := wcecl/SHLWAPI
+SHLWAPI_BUILD      := $(BUILD_DIR)/shlwapi_obj
+SHLWAPI_OBJ        := $(SHLWAPI_BUILD)/shlwapi_dll.o
+SHLWAPI_DEF        := $(BUILD_DIR)/wceshlw_armnt.def
+SHLWAPI_VENEERS_S  := $(BUILD_DIR)/wceshlw_a32_veneers.S
+SHLWAPI_VENEERS_O  := $(BUILD_DIR)/wceshlw_a32_veneers.o
+SHLWAPI_LIBS       := -lkernel32
+
+OLE32_DIR          := wcecl/OLE32
+OLE32_BUILD        := $(BUILD_DIR)/ole32_obj
+OLE32_OBJ          := $(OLE32_BUILD)/ole32_dll.o
+OLE32_DEF          := $(BUILD_DIR)/wce32_armnt.def
+OLE32_VENEERS_S    := $(BUILD_DIR)/wce32_a32_veneers.S
+OLE32_VENEERS_O    := $(BUILD_DIR)/wce32_a32_veneers.o
+OLE32_LIBS         := -lkernel32
+
+OLEAUT32_DIR       := wcecl/OLEAUT32
+OLEAUT32_BUILD     := $(BUILD_DIR)/oleaut32_obj
+OLEAUT32_OBJ       := $(OLEAUT32_BUILD)/oleaut32_dll.o
+OLEAUT32_DEF       := $(BUILD_DIR)/wceoleau_armnt.def
+OLEAUT32_VENEERS_S := $(BUILD_DIR)/wceoleau_a32_veneers.S
+OLEAUT32_VENEERS_O := $(BUILD_DIR)/wceoleau_a32_veneers.o
+OLEAUT32_LIBS      := -lkernel32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
@@ -168,6 +192,9 @@ TARGETS := \
 	$(OUT_DIR)/wceinet.dll \
 	$(OUT_DIR)/ceshell.dll \
 	$(OUT_DIR)/cellcore.dll \
+	$(OUT_DIR)/wceshlw.dll \
+	$(OUT_DIR)/wce32.dll \
+	$(OUT_DIR)/wceoleau.dll \
 	$(OUT_DIR)/pelauncher_stub.exe \
 	$(OUT_DIR)/pelauncher.exe \
 	$(OUT_DIR)/pelauncher_cli.exe
@@ -406,6 +433,57 @@ $(CELLCORE_VENEERS_O): $(CELLCORE_DEF)
 $(OUT_DIR)/cellcore.dll: $(CELLCORE_OBJ) $(CELLCORE_VENEERS_O) $(CELLCORE_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(CELLCORE_OBJ) $(CELLCORE_VENEERS_O) $(CELLCORE_DEF) -o $@ $(CELLCORE_LIBS)
+
+# --- wceshlw.dll (WinCE shlwapi.dll shim) ---
+$(SHLWAPI_OBJ): $(SHLWAPI_DIR)/shlwapi_dll.cpp
+	@mkdir -p $(SHLWAPI_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(SHLWAPI_DEF): $(SHLWAPI_DIR)/Exports.def $(SHLWAPI_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(SHLWAPI_VENEERS_S) \
+		$(NM) $(CXXFILT) $(SHLWAPI_DIR)/Exports.def $(SHLWAPI_DEF) $(SHLWAPI_OBJ)
+
+$(SHLWAPI_VENEERS_O): $(SHLWAPI_DEF)
+	$(CXX) -c $(SHLWAPI_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceshlw.dll: $(SHLWAPI_OBJ) $(SHLWAPI_VENEERS_O) $(SHLWAPI_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(SHLWAPI_OBJ) $(SHLWAPI_VENEERS_O) $(SHLWAPI_DEF) -o $@ $(SHLWAPI_LIBS)
+
+# --- wce32.dll (WinCE ole32.dll shim) ---
+$(OLE32_OBJ): $(OLE32_DIR)/ole32_dll.cpp
+	@mkdir -p $(OLE32_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(OLE32_DEF): $(OLE32_DIR)/Exports.def $(OLE32_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(OLE32_VENEERS_S) \
+		$(NM) $(CXXFILT) $(OLE32_DIR)/Exports.def $(OLE32_DEF) $(OLE32_OBJ)
+
+$(OLE32_VENEERS_O): $(OLE32_DEF)
+	$(CXX) -c $(OLE32_VENEERS_S) -o $@
+
+$(OUT_DIR)/wce32.dll: $(OLE32_OBJ) $(OLE32_VENEERS_O) $(OLE32_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(OLE32_OBJ) $(OLE32_VENEERS_O) $(OLE32_DEF) -o $@ $(OLE32_LIBS)
+
+# --- wceoleau.dll (WinCE oleaut32.dll shim) ---
+$(OLEAUT32_OBJ): $(OLEAUT32_DIR)/oleaut32_dll.cpp
+	@mkdir -p $(OLEAUT32_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(OLEAUT32_DEF): $(OLEAUT32_DIR)/Exports.def $(OLEAUT32_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(OLEAUT32_VENEERS_S) \
+		$(NM) $(CXXFILT) $(OLEAUT32_DIR)/Exports.def $(OLEAUT32_DEF) $(OLEAUT32_OBJ)
+
+$(OLEAUT32_VENEERS_O): $(OLEAUT32_DEF)
+	$(CXX) -c $(OLEAUT32_VENEERS_S) -o $@
+
+$(OUT_DIR)/wceoleau.dll: $(OLEAUT32_OBJ) $(OLEAUT32_VENEERS_O) $(OLEAUT32_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(OLEAUT32_OBJ) $(OLEAUT32_VENEERS_O) $(OLEAUT32_DEF) -o $@ $(OLEAUT32_LIBS)
 
 test: tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h
 	@mkdir -p $(BUILD_DIR)

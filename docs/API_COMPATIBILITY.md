@@ -25,7 +25,10 @@
 | `wininet.dll` | `wceinet.dll` | 167 | 0 | 166 | 0 | 0 | 1 | 0 | 0 | 1 | 99.4% |
 | `ceshell.dll` | `ceshell.dll` | 86 | 0 | 66 | 0 | 0 | 20 | 0 | 0 | 20 | 76.7% |
 | `cellcore.dll` | `cellcore.dll` | 101 | 0 | 0 | 0 | 0 | 101 | 0 | 0 | 101 | 0.0% |
-| **Total** | **8 shims** | **3039** | **2** | **1890** | **26** | **45** | **1078** | **0** | **0** | **1082** | **62.2%** |
+| `shlwapi.dll` | `wceshlw.dll` | 172 | 0 | 0 | 172 | 0 | 0 | 0 | 0 | 0 | 0.0% |
+| `ole32.dll` | `wce32.dll` | 41 | 0 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0.0% |
+| `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0.0% |
+| **Total** | **8 shims** | **3483** | **2** | **1890** | **470** | **45** | **1078** | **0** | **0** | **1082** | **54.3%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -45,7 +48,10 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `wininet.dll` | 167 | 167 | 0 | 0 | 0 | 100.0% |
 | `ceshell.dll` | 86 | 86 | 0 | 0 | 0 | 100.0% |
 | `cellcore.dll` | 101 | 101 | 0 | 0 | 0 | 100.0% |
-| **Total** | **2995** | **2995** | **0** | **0** | **0** | **100.0%** |
+| `shlwapi.dll` | 172 | 172 | 0 | 0 | 0 | 100.0% |
+| `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 100.0% |
+| `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 100.0% |
+| **Total** | **3439** | **3439** | **0** | **0** | **0** | **100.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -63,7 +69,10 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `wininet.dll` | 167 | 167 | 0 | 0 | 0 | 0 | 167 |
 | `ceshell.dll` | 86 | 86 | 0 | 0 | 0 | 0 | 86 |
 | `cellcore.dll` | 101 | 0 | 101 | 0 | 0 | 0 | 101 |
-| **Total** | **3039** | **2617** | **422** | **226** | **12** | **0** | **2801** |
+| `shlwapi.dll` | 172 | 172 | 0 | 0 | 0 | 0 | 172 |
+| `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
+| `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
+| **Total** | **3483** | **3061** | **422** | **226** | **12** | **0** | **3245** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
@@ -117,7 +126,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (469)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -146,6 +155,450 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
+| `ole32.dll!CLSIDFromProgID` | `@1` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CLSIDFromString` | `@2` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoCreateGuid` | `AUTO` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoCreateInstance` | `@3` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoFreeLibrary` | `@4` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoFreeUnusedLibraries` | `@5` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoFreeUnusedLibrariesEx` | `@6` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoGetClassObject` | `@7` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoInitializeEx` | `@8` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoLoadLibrary` | `@9` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoSetState` | `@10` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoTaskMemAlloc` | `@11` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoTaskMemFree` | `@12` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoTaskMemRealloc` | `@13` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoTaskMemSize` | `@14` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CoUninitialize` | `@15` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CreateBindCtx` | `@16` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CreateOleAdviseHolder` | `@17` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!CreateStreamOnHGlobal` | `@18` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!GetClassFile` | `@19` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!GetHGlobalFromStream` | `@20` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleCreate` | `@21` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleDraw` | `@22` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleIsRunning` | `@23` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleRun` | `@24` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleSave` | `@25` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleSetContainedObject` | `@26` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!OleSetMenuDescriptor` | `@27` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!ProgIDFromCLSID` | `@28` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!ReadClassStg` | `@29` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!ReadClassStm` | `@30` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!ReleaseStgMedium` | `@31` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StgCreateDocfile` | `@32` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StgCreateDocfileOnILockBytes` | `@33` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StgOpenStorage` | `@34` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StgOpenStorageOnILockBytes` | `@35` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StringFromCLSID` | `@36` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StringFromGUID2` | `@37` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!StringFromIID` | `@38` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!WriteClassStg` | `@39` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `ole32.dll!WriteClassStm` | `@40` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 ole32.dll with CoTaskMemSize/CoLoadLibrary/VFS bridges (pending ARMNT verification) |
+| `oleaut32.dll!BstrFromVector` | `@1` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!CreateErrorInfo` | `@2` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!CreateTypeLib2` | `@3` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DispCallFunc` | `@4` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DispGetIDsOfNames` | `@5` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DispGetParam` | `@6` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DispInvoke` | `@7` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DllCanUnloadNow` | `@8` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DllGetClassObject` | `@9` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DllRegisterServer` | `@10` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!DllUnregisterServer` | `@11` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!FreePropVariantArray` | `@12` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!GetErrorInfo` | `@13` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!LoadRegTypeLib` | `@14` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!LoadTypeLib` | `@15` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!OACreateTypeLib2` | `@16` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!PropVariantClear` | `@17` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!PropVariantCopy` | `@18` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!RegisterTypeLib` | `@19` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayAccessData` | `@20` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayAllocData` | `@21` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayAllocDescriptor` | `@22` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayCopy` | `@23` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayCopyData` | `@24` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayCreate` | `@25` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayCreateVector` | `@26` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayDestroy` | `@27` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayDestroyData` | `@28` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayDestroyDescriptor` | `@29` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayGetDim` | `@30` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayGetElement` | `@31` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayGetElemsize` | `@32` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayGetLBound` | `@33` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayGetUBound` | `@34` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayLock` | `@35` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayPtrOfIndex` | `@36` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayPutElement` | `@37` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayRedim` | `@38` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayUnaccessData` | `@39` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SafeArrayUnlock` | `@40` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SetErrorInfo` | `@41` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysAllocString` | `@42` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysAllocStringByteLen` | `@43` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysAllocStringLen` | `@44` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysFreeString` | `@45` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysReAllocString` | `@46` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysReAllocStringLen` | `@47` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysStringByteLen` | `@48` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SysStringLen` | `@49` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!SystemTimeToVariantTime` | `@50` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromCy` | `@51` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromDate` | `@52` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromDec` | `@53` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromDisp` | `@54` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromI1` | `@55` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromI2` | `@56` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromI4` | `@57` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromR4` | `@58` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromR8` | `@59` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromStr` | `@60` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromUI1` | `@61` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromUI2` | `@62` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBoolFromUI4` | `@63` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromBool` | `@64` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromCy` | `@65` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromDate` | `@66` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromDec` | `@67` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromDisp` | `@68` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromI1` | `@69` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromI2` | `@70` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromI4` | `@71` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromR4` | `@72` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromR8` | `@73` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromUI1` | `@74` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromUI2` | `@75` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarBstrFromUI4` | `@76` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromBool` | `@77` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromDate` | `@78` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromDec` | `@79` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromDisp` | `@80` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromI1` | `@81` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromI2` | `@82` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromI4` | `@83` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromR4` | `@84` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromR8` | `@85` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromStr` | `@86` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromUI1` | `@87` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromUI2` | `@88` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarCyFromUI4` | `@89` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromBool` | `@90` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromCy` | `@91` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromDec` | `@92` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromDisp` | `@93` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromI1` | `@94` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromI2` | `@95` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromI4` | `@96` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromR4` | `@97` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromR8` | `@98` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromStr` | `@99` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromUdate` | `@103` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromUI1` | `@100` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromUI2` | `@101` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDateFromUI4` | `@102` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromBool` | `@104` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromCy` | `@105` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromDate` | `@106` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromDisp` | `@107` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromI1` | `@108` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromI2` | `@109` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromI4` | `@110` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromR4` | `@111` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromR8` | `@112` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromStr` | `@113` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromUI1` | `@114` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromUI2` | `@115` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarDecFromUI4` | `@116` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromBool` | `@117` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromCy` | `@118` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromDate` | `@119` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromDec` | `@120` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromDisp` | `@121` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromI2` | `@122` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromI4` | `@123` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromR4` | `@124` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromR8` | `@125` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromStr` | `@126` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromUI1` | `@127` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromUI2` | `@128` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI1FromUI4` | `@129` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromBool` | `@130` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromCy` | `@131` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromDate` | `@132` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromDec` | `@133` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromDisp` | `@134` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromI1` | `@135` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromI4` | `@136` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromR4` | `@137` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromR8` | `@138` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromStr` | `@139` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromUI1` | `@140` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromUI2` | `@141` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI2FromUI4` | `@142` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromBool` | `@143` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromCy` | `@144` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromDate` | `@145` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromDec` | `@146` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromDisp` | `@147` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromI1` | `@148` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromI2` | `@149` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromR4` | `@150` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromR8` | `@151` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromStr` | `@152` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromUI1` | `@153` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromUI2` | `@154` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarI4FromUI4` | `@155` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantChangeType` | `@224` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantChangeTypeEx` | `@225` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantClear` | `@226` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantCopy` | `@227` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantCopyInd` | `@228` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantInit` | `@229` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VariantTimeToSystemTime` | `@230` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarNumFromParseNum` | `@156` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarParseNumFromStr` | `@157` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromBool` | `@158` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromCy` | `@159` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromDate` | `@160` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromDec` | `@161` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromDisp` | `@162` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromI1` | `@163` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromI2` | `@164` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromI4` | `@165` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromR8` | `@166` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromStr` | `@167` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromUI1` | `@168` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromUI2` | `@169` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR4FromUI4` | `@170` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromBool` | `@171` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromCy` | `@172` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromDate` | `@173` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromDec` | `@174` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromDisp` | `@175` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromI1` | `@176` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromI2` | `@177` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromI4` | `@178` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromR4` | `@179` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromStr` | `@180` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromUI1` | `@181` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromUI2` | `@182` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarR8FromUI4` | `@183` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUdateFromDate` | `@223` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromBool` | `@184` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromCy` | `@185` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromDate` | `@186` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromDec` | `@187` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromDisp` | `@188` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromI1` | `@189` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromI2` | `@190` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromI4` | `@191` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromR4` | `@192` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromR8` | `@193` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromStr` | `@194` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromUI2` | `@195` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI1FromUI4` | `@196` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromBool` | `@197` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromCy` | `@198` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromDate` | `@199` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromDec` | `@200` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromDisp` | `@201` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromI1` | `@202` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromI2` | `@203` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromI4` | `@204` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromR4` | `@205` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromR8` | `@206` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromStr` | `@207` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromUI1` | `@208` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI2FromUI4` | `@209` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromBool` | `@210` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromCy` | `@211` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromDate` | `@212` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromDec` | `@213` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromDisp` | `@214` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromI1` | `@215` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromI2` | `@216` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromI4` | `@217` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromR4` | `@218` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromR8` | `@219` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromStr` | `@220` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromUI1` | `@221` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VarUI4FromUI2` | `@222` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `oleaut32.dll!VectorFromBstr` | `@231` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 oleaut32/ole32 with ARMv4 soft-float<->VFP ABI bridges (pending ARMNT verification) |
+| `shlwapi.dll!ConnectToConnectionPoint` | `@168` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!CreateAllAccessSecurityAttributes` | `@356` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!GetAcceptLanguagesW` | `@15` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!GUIDFromStringA` | `@269` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!GUIDFromStringW` | `@270` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IConnectionPoint_InvokeWithCancel` | `@283` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IConnectionPoint_SimpleInvoke` | `@284` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IsCharBlankW` | `@30` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IsCharCntrlW` | `@32` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IsCharDigitW` | `@33` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IsCharSpaceW` | `@29` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IsCharXDigitW` | `@34` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IStream_Read` | `@184` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IStream_Write` | `@212` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_AtomicRelease` | `@169` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_CPContainerInvokeParam` | `@286` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_CPContainerOnChanged` | `@287` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_EnableModless` | `@355` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_Exec` | `@164` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_GetClassID` | `@175` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_GetWindow` | `@172` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_OnFocusOCS` | `@189` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_QueryService` | `@176` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_QueryStatus` | `@163` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_Set` | `@199` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_SetOwner` | `@173` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_SetSite` | `@174` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!IUnknown_TranslateAcceleratorOCS` | `@188` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!MIME_GetExtensionW` | `@331` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!MLBuildResURLW` | `@406` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!MLFreeLibrary` | `@418` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!MLLoadLibraryW` | `@378` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!ParseURLA` | `@1` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!ParseURLW` | `@2` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathAddBackslashW` | `@3` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathCanonicalizeW` | `@4` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathCombineW` | `@5` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathCommonPrefixW` | `@6` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathCreateFromUrlA` | `@7` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathCreateFromUrlW` | `@8` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathFileExistsA` | `@9` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathFileExistsW` | `@10` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathFindExtensionA` | `@11` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathFindExtensionW` | `@12` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathFindFileNameW` | `@14` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathGetArgsW` | `@16` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathIsUNCServerA` | `@17` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathIsUNCW` | `@18` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathIsURLW` | `@19` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathQuoteSpacesW` | `@20` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRemoveArgsW` | `@21` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRemoveBackslashA` | `@22` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRemoveBackslashW` | `@23` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRemoveExtensionW` | `@25` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRemoveFileSpecA` | `@26` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRemoveFileSpecW` | `@27` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathRenameExtensionW` | `@28` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathUndecorateW` | `@31` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!PathUnquoteSpacesW` | `@35` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!QISearch` | `@219` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegCreateKeyExA` | `@36` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegDeleteKeyA` | `@37` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegDeleteValueA` | `@38` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegEnumKeyA` | `@39` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegEnumKeyExA` | `@40` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegEnumKeyW` | `@41` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegEnumValueA` | `@42` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegisterDefaultAcceptHeaders` | `@13` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegOpenKeyExA` | `@43` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegQueryValueA` | `@44` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegQueryValueExA` | `@45` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!RegSetValueExA` | `@46` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHAnsiToUnicode` | `@215` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHAnsiToUnicodeCP` | `@216` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHChangeNotifyWrap` | `@394` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHDefWindowProc` | `@240` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHDeleteValueW` | `@47` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHGetInverseCMAP` | `@48` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHGetObjectCompatFlags` | `@476` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHGetPathFromIDListWrapW` | `@334` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHGetValueA` | `@49` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHGetValueW` | `@50` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHInterlockedCompareExchange` | `@342` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHIsChildOrSelf` | `@204` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHIsSameObject` | `@171` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHPackDispParams` | `@282` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHPackDispParamsV` | `@281` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHPropagateMessage` | `@178` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHQueryValueExA` | `@51` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHQueryValueExW` | `@52` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHRegGetUSValueW` | `@53` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHRegisterClassW` | `@237` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHRegOpenUSKeyW` | `@54` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHRemoveDefaultDialogFont` | `@221` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHRestrictedMessageBox` | `@384` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHRestrictionLookup` | `@266` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSearchMapInt` | `@198` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSetDefaultDialogFont` | `@220` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSetParentHwnd` | `@167` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSetValueA` | `@55` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSetValueW` | `@56` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSimulateDrop` | `@186` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHSkipJunction` | `@57` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHStrDupW` | `@58` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHStringFromGUIDW` | `@24` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHUnicodeToAnsi` | `@217` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHUnicodeToAnsiCP` | `@218` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHUnicodeToUnicode` | `@346` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!SHUnregisterClassesW` | `@239` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCatBuffA` | `@59` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCatBuffW` | `@60` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCatW` | `@61` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrChrA` | `@62` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrChrIW` | `@63` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrChrW` | `@64` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpCA` | `@155` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpCW` | `@156` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpICW` | `@158` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpIW` | `@65` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNA` | `@66` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNCA` | `@151` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNIA` | `@67` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNICA` | `@153` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNICW` | `@154` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNIW` | `@68` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpNW` | `@69` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCmpW` | `@70` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCpyNW` | `@71` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrCpyW` | `@72` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrDupA` | `@73` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrDupW` | `@74` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrFormatByteSizeW` | `@75` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrFromTimeIntervalW` | `@76` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrNCatA` | `@77` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrPBrkW` | `@78` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrRChrA` | `@79` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrRChrW` | `@80` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrRetToBufW` | `@81` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrStrA` | `@82` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrStrIA` | `@83` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrStrIW` | `@84` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrStrW` | `@85` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrToIntA` | `@86` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrToIntW` | `@87` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!StrTrimW` | `@88` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!TermPalette` | `@89` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlApplySchemeW` | `@90` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCanonicalizeA` | `@91` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCanonicalizeW` | `@92` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCombineA` | `@93` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCombineW` | `@94` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCompareW` | `@95` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCrackW` | `@480` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlCreateFromPathW` | `@96` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlEscapeW` | `@97` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlFixupW` | `@462` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlGetLocationA` | `@98` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlGetLocationW` | `@99` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlGetPartW` | `@100` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlIsNoHistoryW` | `@101` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlIsOpaqueW` | `@102` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlIsW` | `@103` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlUnescapeA` | `@104` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!UrlUnescapeW` | `@105` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!WhichPlatform` | `@276` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!wnsprintfA` | `@106` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!wnsprintfW` | `@107` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!wvnsprintfA` | `@108` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!ZoneCheckHost` | `@234` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!ZoneCheckUrlExW` | `@231` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!ZoneComputePaneSize` | `@382` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
+| `shlwapi.dll!ZoneConfigureW` | `@383` | `PARTIAL` | - | Phase 5 Wave 2: dynamically forwarded to SysArm32 shlwapi/advapi32/wininet with VFS & varargs bridges (pending ARMNT verification) |
 
 ## Deferred Roadmap APIs (`DEFERRED`) (1082)
 

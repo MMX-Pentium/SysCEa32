@@ -1,0 +1,2559 @@
+{
+  "schema_version": 1,
+  "wince_dll": "oleaut32.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "oleaut32.def",
+      "sha256": "689e3b64723f0731a659daf270f68baa85ff83c97f639950673791c6d3429f8a",
+      "entry_count": 227
+    },
+    {
+      "id": "ce6-arm-rom",
+      "kind": "pe",
+      "filename": "oleaut32.dll",
+      "sha256": "e1185dd68dea8ed6011d40ffbcb0eb0178718833c2bbfdab6376ce095c5d5994",
+      "entry_count": 231
+    },
+    {
+      "id": "cegcc",
+      "kind": "ar",
+      "filename": "liboleaut32.a",
+      "sha256": "2f0ac762854e9e47e7783c4c27240db31ec3c71d697d21b9e4cdcdce3cd0ea35",
+      "entry_count": 224
+    }
+  ],
+  "exports": [
+    {
+      "name": "BstrFromVector",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateErrorInfo",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "CreateTypeLib2",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DispCallFunc",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DispGetIDsOfNames",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DispGetParam",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DispInvoke",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "DllCanUnloadNow",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "DllGetClassObject",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "DllRegisterServer",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "DllUnregisterServer",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "FreePropVariantArray",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "GetErrorInfo",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "LoadRegTypeLib",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "LoadTypeLib",
+      "ordinal": 15,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "OACreateTypeLib2",
+      "ordinal": 16,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "PropVariantClear",
+      "ordinal": 17,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "PropVariantCopy",
+      "ordinal": 18,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom"
+      ]
+    },
+    {
+      "name": "RegisterTypeLib",
+      "ordinal": 19,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayAccessData",
+      "ordinal": 20,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayAllocData",
+      "ordinal": 21,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayAllocDescriptor",
+      "ordinal": 22,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayCopy",
+      "ordinal": 23,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayCopyData",
+      "ordinal": 24,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayCreate",
+      "ordinal": 25,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayCreateVector",
+      "ordinal": 26,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayDestroy",
+      "ordinal": 27,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayDestroyData",
+      "ordinal": 28,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayDestroyDescriptor",
+      "ordinal": 29,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayGetDim",
+      "ordinal": 30,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayGetElement",
+      "ordinal": 31,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayGetElemsize",
+      "ordinal": 32,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayGetLBound",
+      "ordinal": 33,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayGetUBound",
+      "ordinal": 34,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayLock",
+      "ordinal": 35,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayPtrOfIndex",
+      "ordinal": 36,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayPutElement",
+      "ordinal": 37,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayRedim",
+      "ordinal": 38,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayUnaccessData",
+      "ordinal": 39,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SafeArrayUnlock",
+      "ordinal": 40,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SetErrorInfo",
+      "ordinal": 41,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysAllocString",
+      "ordinal": 42,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysAllocStringByteLen",
+      "ordinal": 43,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysAllocStringLen",
+      "ordinal": 44,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysFreeString",
+      "ordinal": 45,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysReAllocString",
+      "ordinal": 46,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysReAllocStringLen",
+      "ordinal": 47,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysStringByteLen",
+      "ordinal": 48,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SysStringLen",
+      "ordinal": 49,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "SystemTimeToVariantTime",
+      "ordinal": 50,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromCy",
+      "ordinal": 51,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromDate",
+      "ordinal": 52,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromDec",
+      "ordinal": 53,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromDisp",
+      "ordinal": 54,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromI1",
+      "ordinal": 55,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromI2",
+      "ordinal": 56,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromI4",
+      "ordinal": 57,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromR4",
+      "ordinal": 58,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromR8",
+      "ordinal": 59,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromStr",
+      "ordinal": 60,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromUI1",
+      "ordinal": 61,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromUI2",
+      "ordinal": 62,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBoolFromUI4",
+      "ordinal": 63,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromBool",
+      "ordinal": 64,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromCy",
+      "ordinal": 65,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromDate",
+      "ordinal": 66,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromDec",
+      "ordinal": 67,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromDisp",
+      "ordinal": 68,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromI1",
+      "ordinal": 69,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromI2",
+      "ordinal": 70,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromI4",
+      "ordinal": 71,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromR4",
+      "ordinal": 72,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromR8",
+      "ordinal": 73,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromUI1",
+      "ordinal": 74,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromUI2",
+      "ordinal": 75,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarBstrFromUI4",
+      "ordinal": 76,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromBool",
+      "ordinal": 77,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromDate",
+      "ordinal": 78,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromDec",
+      "ordinal": 79,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromDisp",
+      "ordinal": 80,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromI1",
+      "ordinal": 81,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromI2",
+      "ordinal": 82,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromI4",
+      "ordinal": 83,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromR4",
+      "ordinal": 84,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromR8",
+      "ordinal": 85,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromStr",
+      "ordinal": 86,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromUI1",
+      "ordinal": 87,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromUI2",
+      "ordinal": 88,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarCyFromUI4",
+      "ordinal": 89,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromBool",
+      "ordinal": 90,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromCy",
+      "ordinal": 91,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromDec",
+      "ordinal": 92,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromDisp",
+      "ordinal": 93,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromI1",
+      "ordinal": 94,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromI2",
+      "ordinal": 95,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromI4",
+      "ordinal": 96,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromR4",
+      "ordinal": 97,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromR8",
+      "ordinal": 98,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromStr",
+      "ordinal": 99,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromUI1",
+      "ordinal": 100,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromUI2",
+      "ordinal": 101,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromUI4",
+      "ordinal": 102,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDateFromUdate",
+      "ordinal": 103,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromBool",
+      "ordinal": 104,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromCy",
+      "ordinal": 105,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromDate",
+      "ordinal": 106,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromDisp",
+      "ordinal": 107,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromI1",
+      "ordinal": 108,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromI2",
+      "ordinal": 109,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromI4",
+      "ordinal": 110,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromR4",
+      "ordinal": 111,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromR8",
+      "ordinal": 112,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromStr",
+      "ordinal": 113,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromUI1",
+      "ordinal": 114,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromUI2",
+      "ordinal": 115,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarDecFromUI4",
+      "ordinal": 116,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromBool",
+      "ordinal": 117,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromCy",
+      "ordinal": 118,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromDate",
+      "ordinal": 119,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromDec",
+      "ordinal": 120,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromDisp",
+      "ordinal": 121,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromI2",
+      "ordinal": 122,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromI4",
+      "ordinal": 123,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromR4",
+      "ordinal": 124,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromR8",
+      "ordinal": 125,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromStr",
+      "ordinal": 126,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromUI1",
+      "ordinal": 127,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromUI2",
+      "ordinal": 128,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI1FromUI4",
+      "ordinal": 129,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromBool",
+      "ordinal": 130,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromCy",
+      "ordinal": 131,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromDate",
+      "ordinal": 132,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromDec",
+      "ordinal": 133,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromDisp",
+      "ordinal": 134,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromI1",
+      "ordinal": 135,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromI4",
+      "ordinal": 136,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromR4",
+      "ordinal": 137,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromR8",
+      "ordinal": 138,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromStr",
+      "ordinal": 139,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromUI1",
+      "ordinal": 140,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromUI2",
+      "ordinal": 141,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI2FromUI4",
+      "ordinal": 142,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromBool",
+      "ordinal": 143,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromCy",
+      "ordinal": 144,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromDate",
+      "ordinal": 145,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromDec",
+      "ordinal": 146,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromDisp",
+      "ordinal": 147,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromI1",
+      "ordinal": 148,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromI2",
+      "ordinal": 149,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromR4",
+      "ordinal": 150,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromR8",
+      "ordinal": 151,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromStr",
+      "ordinal": 152,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromUI1",
+      "ordinal": 153,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromUI2",
+      "ordinal": 154,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarI4FromUI4",
+      "ordinal": 155,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarNumFromParseNum",
+      "ordinal": 156,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarParseNumFromStr",
+      "ordinal": 157,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromBool",
+      "ordinal": 158,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromCy",
+      "ordinal": 159,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromDate",
+      "ordinal": 160,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromDec",
+      "ordinal": 161,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromDisp",
+      "ordinal": 162,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromI1",
+      "ordinal": 163,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromI2",
+      "ordinal": 164,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromI4",
+      "ordinal": 165,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromR8",
+      "ordinal": 166,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromStr",
+      "ordinal": 167,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromUI1",
+      "ordinal": 168,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromUI2",
+      "ordinal": 169,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR4FromUI4",
+      "ordinal": 170,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromBool",
+      "ordinal": 171,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromCy",
+      "ordinal": 172,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromDate",
+      "ordinal": 173,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromDec",
+      "ordinal": 174,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromDisp",
+      "ordinal": 175,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromI1",
+      "ordinal": 176,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromI2",
+      "ordinal": 177,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromI4",
+      "ordinal": 178,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromR4",
+      "ordinal": 179,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromStr",
+      "ordinal": 180,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromUI1",
+      "ordinal": 181,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromUI2",
+      "ordinal": 182,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarR8FromUI4",
+      "ordinal": 183,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromBool",
+      "ordinal": 184,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromCy",
+      "ordinal": 185,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromDate",
+      "ordinal": 186,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromDec",
+      "ordinal": 187,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromDisp",
+      "ordinal": 188,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromI1",
+      "ordinal": 189,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromI2",
+      "ordinal": 190,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromI4",
+      "ordinal": 191,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromR4",
+      "ordinal": 192,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromR8",
+      "ordinal": 193,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromStr",
+      "ordinal": 194,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromUI2",
+      "ordinal": 195,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI1FromUI4",
+      "ordinal": 196,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromBool",
+      "ordinal": 197,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromCy",
+      "ordinal": 198,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromDate",
+      "ordinal": 199,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromDec",
+      "ordinal": 200,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromDisp",
+      "ordinal": 201,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromI1",
+      "ordinal": 202,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromI2",
+      "ordinal": 203,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromI4",
+      "ordinal": 204,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromR4",
+      "ordinal": 205,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromR8",
+      "ordinal": 206,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromStr",
+      "ordinal": 207,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromUI1",
+      "ordinal": 208,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI2FromUI4",
+      "ordinal": 209,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromBool",
+      "ordinal": 210,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromCy",
+      "ordinal": 211,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromDate",
+      "ordinal": 212,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromDec",
+      "ordinal": 213,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromDisp",
+      "ordinal": 214,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromI1",
+      "ordinal": 215,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromI2",
+      "ordinal": 216,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromI4",
+      "ordinal": 217,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromR4",
+      "ordinal": 218,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromR8",
+      "ordinal": 219,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromStr",
+      "ordinal": 220,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromUI1",
+      "ordinal": 221,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUI4FromUI2",
+      "ordinal": 222,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VarUdateFromDate",
+      "ordinal": 223,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantChangeType",
+      "ordinal": 224,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantChangeTypeEx",
+      "ordinal": 225,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantClear",
+      "ordinal": 226,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantCopy",
+      "ordinal": 227,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantCopyInd",
+      "ordinal": 228,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantInit",
+      "ordinal": 229,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VariantTimeToSystemTime",
+      "ordinal": 230,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    },
+    {
+      "name": "VectorFromBstr",
+      "ordinal": 231,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "ce6-arm-rom",
+        "cegcc"
+      ]
+    }
+  ]
+}

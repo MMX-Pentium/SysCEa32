@@ -17,6 +17,9 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 | `wceinet.dll` | Native ARMNT replacement shim for WinCE `wininet.dll` (167 exports), rewriting `wininet.dll` imports in-place and dynamically forwarding to Desktop `SysArm32\wininet.dll` with A32 veneers. |
 | `ceshell.dll` | Native ARMNT WinCE shell shim (86 exports: A32-interworking `IMalloc`, PIDL / `IL*` helpers, `wceshc.dll` + `COREDLL.dll` + VFS bridges). |
 | `cellcore.dll` | Native ARMNT safe-failure stub shim for WinCE `cellcore.dll` (101 fixed-ordinal RIL / Connection Manager exports). |
+| `wceshlw.dll` | Native ARMNT replacement shim for WinCE `shlwapi.dll` (172 exports: string/URL/path/registry/IE-ordinal helpers), rewriting `shlwapi.dll` imports in-place with VFS/advapi32/varargs bridges. |
+| `wce32.dll` | Native ARMNT replacement shim for WinCE `ole32.dll` (41 exports: COM/GUID/CoTaskMem/Storage forwarding + `CoTaskMemSize` + VFS/WinCE PE `CoLoadLibrary`), rewriting `ole32.dll` imports in-place. |
+| `wceoleau.dll` | Native ARMNT replacement shim for WinCE `oleaut32.dll` (231 exports: `BSTR`/`VARIANT`/`SAFEARRAY`/`PropVariant` + 38 soft-float↔VFP ABI bridges), rewriting `oleaut32.dll` imports in-place. |
 | `ws2.dll` / `winsock.dll` | Native ARMNT Winsock / Winsock2 shims forwarding to `ws2_32.dll` with A32 entry veneers. |
 | `toolhelp.dll` | Native ARMNT WinCE ToolHelp process/thread/heap snapshot shim. |
 | `pelauncher.exe` | GUI PE loader (ARMNT port of [PELauncher](https://github.com/dz333n/pelauncher)) with `Use DLL cache` / `Clear DLL Cache` controls and CLI flag support. |
@@ -59,9 +62,12 @@ dist/
 ├── pelauncher_cli.exe
 ├── pelauncher_stub.exe
 ├── toolhelp.dll
+├── wce32.dll
 ├── wceinet.dll
 ├── wceiphlp.dll
+├── wceoleau.dll
 ├── wceshc.dll
+├── wceshlw.dll
 ├── winsock.dll
 └── ws2.dll
 ```
