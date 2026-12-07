@@ -2165,3 +2165,14 @@ extern "C" int WINAPI SHGetSystemMetrics_WCE(int nIndex)
 {
     return GetSystemMetrics(nIndex);
 }
+
+// WinCE legacy toolbar creation helper: on WinCE this was a thin wrapper around
+// CreateToolbarEx with the Pocket PC default button/bitmap metrics. Desktop
+// comctl32 provides the same entry point, so forward with those metrics.
+extern "C" HWND WINAPI CreateToolbar_WCE(HWND hwnd, DWORD ws, UINT wID, int nBitmaps,
+                                         HINSTANCE hBMInst, UINT wBMID,
+                                         LPCTBBUTTON lpButtons, int iNumButtons)
+{
+    return ::CreateToolbarEx(hwnd, ws, wID, nBitmaps, hBMInst, wBMID, lpButtons,
+                             iNumButtons, 16, 15, 16, 15, sizeof(TBBUTTON));
+}

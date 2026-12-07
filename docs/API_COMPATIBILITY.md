@@ -13,15 +13,15 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1052 | 16 | 21 | 42 | 0 | 0 | 50 | 93.0% |
-| `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
-| `commctrl.dll` | `commctrl.dll` | 79 | 0 | 79 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
+| `COREDLL.dll` | `COREDLL.dll` | 1323 | 2 | 1052 | 65 | 22 | 184 | 0 | 0 | 192 | 79.5% |
+| `aygshell.dll` | `aygshell.dll` | 70 | 0 | 28 | 11 | 18 | 13 | 0 | 0 | 9 | 40.0% |
+| `commctrl.dll` | `commctrl.dll` | 80 | 0 | 79 | 1 | 0 | 0 | 0 | 0 | 0 | 98.8% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 14 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1469** | **2** | **1343** | **26** | **43** | **57** | **0** | **0** | **61** | **91.4%** |
+| **Total** | **8 shims** | **1673** | **2** | **1343** | **79** | **44** | **207** | **0** | **0** | **211** | **80.3%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -29,31 +29,31 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | WinCE DLL | Ref Exports | Matched | Missing Exports | Missing Ordinals | Ordinal Mismatches | Surface % |
 |---|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1875 | 1116 | 759 | 0 | 0 | 59.5% |
-| `aygshell.dll` | 429 | 59 | 370 | 0 | 0 | 13.8% |
-| `commctrl.dll` | 102 | 78 | 24 | 0 | 0 | 76.5% |
+| `COREDLL.dll` | 1875 | 1308 | 567 | 0 | 0 | 69.8% |
+| `aygshell.dll` | 429 | 70 | 359 | 0 | 0 | 16.3% |
+| `commctrl.dll` | 102 | 79 | 23 | 0 | 0 | 77.5% |
 | `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
 | `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
 | `winsock.dll` | 33 | 33 | 0 | 0 | 0 | 100.0% |
 | `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 100.0% |
-| **Total** | **2578** | **1425** | **1153** | **0** | **0** | **55.3%** |
+| **Total** | **2578** | **1629** | **949** | **0** | **0** | **63.2%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1131 | 818 | 313 | 226 | 12 | 0 | 893 |
-| `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
-| `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
+| `COREDLL.dll` | 1323 | 1010 | 313 | 226 | 12 | 0 | 1085 |
+| `aygshell.dll` | 70 | 70 | 0 | 0 | 0 | 0 | 70 |
+| `commctrl.dll` | 80 | 73 | 7 | 0 | 0 | 0 | 80 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
 | `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 14 | 14 | 0 | 0 | 0 | 0 | 14 |
-| **Total** | **1469** | **1149** | **320** | **226** | **12** | **0** | **1231** |
+| **Total** | **1673** | **1353** | **320** | **226** | **12** | **0** | **1435** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (28)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (29)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -80,6 +80,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CeRunAppAtTime` | `@475` | `STUB_SUCCESS` | #88 | CeRunAppAtTime ignores lpTime and returns TRUE without scheduling the application (phaseh_core_wcecl.cpp:252-261). |
 | `COREDLL.dll!CeSetUserNotification` | `@473` | `STUB_SUCCESS` | #88 | CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229). |
 | `COREDLL.dll!RasEnumConnections` | `@353` | `STUB_SUCCESS` | #86 | RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186). |
+| `COREDLL.dll!RectangleAnimation` | `@294` | `STUB_SUCCESS` | #93 | Visual zoom-rect animation no-op returning TRUE on ARMNT host |
 | `COREDLL.dll!SetDialogAutoScrollBar` | `@2705` | `STUB_SUCCESS` | #88 | SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355). |
 | `gx.dll!?GXCloseInput@@YAHXZ` | `@3` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!?GXOpenInput@@YAHXZ` | `@9` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
@@ -103,7 +104,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (78)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -111,50 +112,126 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHCreateWorkerWindow` | `@35` | `PARTIAL` | #78 | SHCreateWorkerWindow_WCE (lines 1355-1371) discards lParam and passes NULL as CreateWindowExW's lpParam, so creation data never reaches the window procedure. |
 | `aygshell.dll!SHDoneButton` | `@69` | `PARTIAL` | #78 | SHDoneButton_WCE (lines 1123-1132) only adds WS_SYSMENU for SHDB_SHOW and SHDB_SHOWCANCEL; SHDB_HIDE never clears the style and the call still returns TRUE. |
 | `aygshell.dll!Shell_LoadStringAlloc` | `@19` | `PARTIAL` | #78 | Shell_LoadStringAlloc_WCE (lines 1427-1433) loads into a fixed 512-character buffer, so resource strings longer than 511 characters are truncated before allocation. |
+| `aygshell.dll!SHGetDeviceFeatureLevel` | `@96` | `PARTIAL` | #93 | Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHHandleActivate` | `@31` | `PARTIAL` | #78 | SHHandleActivate_WCE (line 1436) forwards to SHHandleWMActivate_WCE, which ignores lParam and dwFlags and never updates psai->fSipUp or fSipOnDeactivation (lines 1188-1209). |
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
+| `aygshell.dll!SHLoadFormattedImageFile` | `@89` | `PARTIAL` | #93 | Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
+| `aygshell.dll!SubClassThisWindow` | `@47` | `PARTIAL` | #93 | Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `commctrl.dll!CreateToolbar` | `@15` | `PARTIAL` | #93 | Delegates to host CreateToolbarEx with WinCE default 16x15 metrics; pending ARMNT device verification |
+| `COREDLL.dll!A_SHAFinal` | `@1791` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!A_SHAInit` | `@1789` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!A_SHAUpdate` | `@1790` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CacheRangeFlush` | `@1765` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CeGetCallerTrust` | `@1395` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CeGetCanonicalPathNameW` | `@1957` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CeHeapCreate` | `@1836` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!ClearCommBreak` | `@107` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
+| `COREDLL.dll!CompactAllHeaps` | `@54` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!CountClipboardFormats` | `@674` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
 | `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
+| `COREDLL.dll!EnumFontsW` | `@966` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!EnumSystemCodePagesW` | `@220` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!EscapeCommFunction` | `@109` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
+| `COREDLL.dll!fabsf` | `@1641` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetAsyncShiftFlags` | `@834` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetCallerProcess` | `@607` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetCharABCWidths` | `@1779` | `PARTIAL` | #91 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetCharWidth32` | `@1664` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetCurrentPermissions` | `@612` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetEventData` | `@1527` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetForegroundKeyboardTarget` | `@1225` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
 | `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
+| `COREDLL.dll!GetSystemPowerStatusEx2` | `@1358` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetUserDirectory` | `@1686` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!GetWindowTextWDirect` | `@1454` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!LocalAllocInProcess` | `@41` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!LocalFreeInProcess` | `@42` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!MapCallerPtr` | `@1602` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!MapPtrToProcess` | `@598` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!MapPtrToProcWithSize` | `@1603` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!MapPtrUnsecure` | `@599` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!MatchesWildcardMask` | `@1959` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!OpenMsgQueue` | `@1536` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
+| `COREDLL.dll!PurgeComm` | `@115` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!putchar` | `@1105` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!puts` | `@1107` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #86 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
 | `COREDLL.dll!ReadMsgQueue` | `@1530` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!ReleaseSemaphore` | `@1239` | `PARTIAL` | #82 | ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
+| `COREDLL.dll!RemoteLocalAlloc` | `@37` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!RemoteLocalFree` | `@40` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!scanf` | `@1101` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SendInput` | `@823` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetCommBreak` | `@116` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetEventData` | `@1528` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetProcPermissions` | `@611` | `PARTIAL` | #93 | CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SetupComm` | `@120` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!SHCreateShortcutEx` | `@1488` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
+| `COREDLL.dll!vprintf` | `@1103` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetAddConnection3W` | `@444` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetCancelConnection2W` | `@445` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetCloseEnum` | `@453` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetEnumResourceW` | `@454` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
+| `COREDLL.dll!WNetOpenEnumW` | `@452` | `PARTIAL` | #93 | Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion |
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 
-## Deferred Roadmap APIs (`DEFERRED`) (61)
+## Deferred Roadmap APIs (`DEFERRED`) (211)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
+| `aygshell.dll!DMProcessConfigXML` | `@2021` | `STUB_FAILURE` | #51 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHCheckForContextMenu` | `@48` | `STUB_FAILURE` | #51 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
 | `aygshell.dll!SHCreateNewItem` | `@108` | `STUB_FAILURE` | #52 | Always returns E_NOTIMPL |
+| `aygshell.dll!SHFontMgrCreate` | `@71` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHFontMgrDestroy` | `@73` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHFontMgrManageFonts` | `@72` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHFreeContextMenuExtensions` | `@102` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHInvokeContextMenuCommand` | `@101` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
+| `aygshell.dll!SHLoadContextMenuExtensions` | `@100` | `STUB_FAILURE` | #52 | WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure |
 | `COREDLL.dll!__GetUserKData` | `@2528` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
+| `COREDLL.dll!AccessibilitySoundSentryEvent` | `@1540` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!ActivateDevice` | `@1179` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ActivateDeviceEx` | `@1494` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!AdvertiseInterface` | `@1687` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!AllKeys` | `@1453` | `STUB_SUCCESS` | #52 | Only updates an unused WCE flag; forwarding the hardware-key enable request to desktop Windows is non-applicable, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!AllocPhysMem` | `@1486` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!BatteryNotifyOfTimeChange` | `@714` | `STUB_SUCCESS` | #51 | Empty no-op; a WinCE battery/clock notification has no safe desktop equivalent, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!CeClearReplChangeBitsEx` | `@328` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeCreateDatabase` | `@315` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeCreateDatabaseEx` | `@1190` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeCreateDatabaseEx2` | `@1468` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeCreateDatabaseWithProps` | `@1897` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeDeleteDatabase` | `@318` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteDatabaseEx` | `@1193` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeDeleteRecord` | `@320` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeEnumDBVolumes` | `@1165` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeEventHasOccurred` | `@479` | `STUB_SUCCESS` | #51 | Ignores the event and returns TRUE; WinCE system events have no safe desktop forwarding path, so the safe success stub is retained (audited in #89). |
 | `COREDLL.dll!CeFindFirstDatabase` | `@313` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindFirstDatabaseEx` | `@1196` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindNextDatabase` | `@314` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFindNextDatabaseEx` | `@1189` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeFlushDBVol` | `@1217` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeFreeNotification` | `@1226` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeFsIoControlW` | `@1965` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!CeGetCurrentTrust` | `@1357` | `STUB_SUCCESS` | #51 | Returns a fixed WCE trust level; desktop process trust is unrelated and forwarding could misrepresent security state, so the safe constant is retained (audited in #89). |
+| `COREDLL.dll!CeGetDBInformationByHandle` | `@1473` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetReplChangeBitsEx` | `@326` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetUserNotification` | `@1354` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeGetUserNotificationHandles` | `@1353` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeLogData` | `@1451` | `STUB_SUCCESS` | #51 | Discards the event and logs nothing; forwarding guest events to a host logger could leak data and CeLog is unavailable, so the safe no-op is retained (audited in #89). |
+| `COREDLL.dll!CeLogGetZones` | `@1681` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!CeLogReSync` | `@1467` | `STUB_SUCCESS` | #51 | Returns TRUE without touching any host log; the WinCE CeLog subsystem is unavailable on desktop, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!CeLogSetZones` | `@1452` | `STUB_SUCCESS` | #51 | Empty no-op; WinCE CeLog zones have no desktop equivalent, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!CeMountDBVol` | `@1164` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
@@ -166,28 +243,155 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CeOpenDatabaseEx2` | `@1469` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeReadRecordProps` | `@321` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeReadRecordPropsEx` | `@1194` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeRegisterReplNotification` | `@332` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeRunAppAtEvent` | `@476` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeSeekDatabase` | `@319` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSeekDatabaseEx` | `@1470` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSetDatabaseInfo` | `@316` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSetDatabaseInfoEx` | `@1191` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeSetDatabaseInfoEx2` | `@1471` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CeSetPowerOnEvent` | `@1688` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CeSetReplChangeMask` | `@325` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CeSetThreadQuantum` | `@1244` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CeSetUserNotificationEx` | `@1352` | `STUB_FAILURE` | #52 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!CeUnmountDBVol` | `@1197` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
 | `COREDLL.dll!CeWriteRecordProps` | `@322` | `STUB_FAILURE` | #52 | CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS) |
+| `COREDLL.dll!CheckPassword` | `@182` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!CreateAPIHandle` | `@636` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CreateAPISet` | `@559` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!CreateStaticMapping` | `@1539` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DDKReg_GetIsrInfo` | `@1669` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DDKReg_GetPciInfo` | `@1670` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DDKReg_GetWindowInfo` | `@1668` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeactivateDevice` | `@1180` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeregisterAFS` | `@335` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeregisterAFSName` | `@339` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!DeregisterDevice` | `@236` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!FilterTrackedItem` | `@585` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ForcePageout` | `@540` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!FreeIntChainHandler` | `@1476` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!FreePhysMem` | `@1487` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!GetAPIAddress` | `@32` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
+| `COREDLL.dll!GetDeviceHandleFromContext` | `@1961` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!GetDeviceInformationByDeviceHandle` | `@1870` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!GetDevicePower` | `@1679` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!GetGweApiSetTables` | `@1867` | `STUB_FAILURE` | #51 | StubSilent(): unconditionally returns FALSE/0 without kernel table lookup |
 | `COREDLL.dll!GetHeapSnapshot` | `@52` | `STUB_FAILURE` | #51 | Rejects instead of exposing host heap internals; WinCE heap snapshots have no desktop equivalent, so the rejected stub is retained (audited in #89). |
 | `COREDLL.dll!GetOwnerProcess` | `@606` | `STUB_SUCCESS` | #51 | Returns the current process as a safe placeholder; resolving the real WinCE owner process has no desktop equivalent, so the stub is retained (audited in #89). |
+| `COREDLL.dll!GetPasswordActive` | `@239` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!GetProcessIndexFromID` | `@640` | `STUB_SUCCESS` | #51 | Ignores the handle and returns 0; the WinCE process index has no desktop equivalent, so the safe constant is retained (audited in #89). |
+| `COREDLL.dll!GetServiceHandle` | `@1518` | `STUB_FAILURE` | #51 | WinCE services.exe API (#91 Opera Mini); no services.exe host on ARMNT, returns safe failure (INVALID_HANDLE_VALUE / FALSE) |
+| `COREDLL.dll!GwesPowerOffSystem` | `@296` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptDisable` | `@629` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptDone` | `@628` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptInitialize` | `@627` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!InterruptMask` | `@1797` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!IsAPIReady` | `@30` | `STUB_SUCCESS` | #51 | Always returns TRUE; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
+| `COREDLL.dll!KernelLibIoControl` | `@1489` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!lineAddProvider` | `@375` | `STUB_FAILURE` | #52 | Rejects because the proprietary WinCE TAPI provider model is unavailable on desktop Windows; the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!lineAnswer` | `@1248` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineClose` | `@358` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineConfigDialogEdit` | `@374` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineDeallocateCall` | `@359` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineDrop` | `@360` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetCallInfo` | `@1260` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetDevCaps` | `@361` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetDevConfig` | `@362` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetID` | `@372` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineGetTranslateCaps` | `@363` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineInitialize` | `@364` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineMakeCall` | `@365` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineNegotiateAPIVersion` | `@366` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineOpen` | `@367` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetCallParams` | `@1283` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetDevConfig` | `@368` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetMediaMode` | `@1285` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineSetStatusMessages` | `@369` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineShutdown` | `@370` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!lineTranslateAddress` | `@371` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!LoadDriver` | `@626` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!LoadFSD` | `@237` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!LoadIntChainHandler` | `@1475` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!LockPages` | `@1161` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!NLedGetDeviceInfo` | `@839` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!NLedSetDevice` | `@840` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!OpenDeviceKey` | `@1396` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!PerformCallBack4` | `@1448` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!phoneClose` | `@1293` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneGetDevCaps` | `@1296` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneGetMessage` | `@1301` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneGetVolume` | `@1305` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneInitializeEx` | `@1306` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneNegotiateAPIVersion` | `@1307` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneNegotiateExtVersion` | `@1308` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneOpen` | `@1309` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneSetVolume` | `@1314` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!phoneShutdown` | `@1315` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!PowerOffSystem` | `@617` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!PPSHRestart` | `@638` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!PrintTrackedItem` | `@580` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ProfileStart` | `@82` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ProfileStop` | `@83` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!QueryAPISetID` | `@490` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RasDeleteEntry` | `@351` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasDevConfigDialogEditW` | `@1465` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasEnumDevicesW` | `@1424` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasEnumEntries` | `@345` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetConnectStatus` | `@354` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetEapConnectionData` | `@1675` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasGetEntryProperties` | `@348` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasRenameEntry` | `@352` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasSetEapConnectionData` | `@1676` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasSetEntryProperties` | `@349` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RasValidateEntryName` | `@350` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegCopyFile` | `@465` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterAFSEx` | `@1490` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterAFSName` | `@338` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterAPISet` | `@635` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterDesktop` | `@1507` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterDevice` | `@235` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegisterSIPanel` | `@293` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterTaskBar` | `@892` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!RegisterTrackedItem` | `@584` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RegRestoreFile` | `@466` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!ReleasePowerRequirement` | `@1584` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ReportFault` | `@1964` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RequestDeviceNotifications` | `@1504` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!RequestPowerNotifications` | `@1585` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ResourceRelease` | `@1614` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ResourceRequest` | `@1613` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ResourceRequestEx` | `@1833` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!ServiceIoControl` | `@1514` | `STUB_FAILURE` | #51 | WinCE services.exe API (#91 Opera Mini); no services.exe host on ARMNT, returns safe failure (INVALID_HANDLE_VALUE / FALSE) |
 | `COREDLL.dll!SetCleanRebootFlag` | `@615` | `STUB_SUCCESS` | #51 | No-op that never sets a host reboot policy; forwarding the WinCE clean-reboot flag to desktop Windows is unsafe, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!SetDaylightTime` | `@547` | `STUB_SUCCESS` | #51 | Only updates an unused WCE counter and never changes host timezone or DST; forwarding WinCE DST state to desktop Windows is unsafe, so the no-op is retained (audited in #89). |
+| `COREDLL.dll!SetDbgZone` | `@618` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetDevicePower` | `@1678` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetHandleOwner` | `@625` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetInterruptEvent` | `@158` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetKernelAlarm` | `@586` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!SetKMode` | `@630` | `PARTIAL` | #51 | Only toggles a local flag and cannot enter WinCE kernel mode; forwarding would require host kernel privileges, so the non-privileged partial stub is retained (audited in #89). |
+| `COREDLL.dll!SetOOMEvent` | `@1462` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetPassword` | `@238` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!SetPasswordActive` | `@240` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!SetPowerOffHandler` | `@631` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SetPowerRequirement` | `@1583` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!SetSystemPowerState` | `@1582` | `STUB_SUCCESS` | #51 | Returns ERROR_SUCCESS without suspending or rebooting the host OS; forwarding WinCE power-state requests to desktop Windows is unsafe, so the safe no-op is retained (audited in #89). |
 | `COREDLL.dll!SHShowOutOfMemory` | `@486` | `STUB_SUCCESS` | #52 | Only emits a debug trace instead of showing UI; the proprietary WinCE shell OOM dialog is non-applicable on desktop, so the no-op is retained (audited in #89). |
+| `COREDLL.dll!SignalStarted` | `@639` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!SipShowIM` | `@1171` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
+| `COREDLL.dll!StopDeviceNotifications` | `@1505` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!StopPowerNotifications` | `@1586` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!TouchCalibrate` | `@877` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!type_info` | `@1580` | `STUB_FAILURE` | #52 | Rejects because the proprietary WinCE RTTI/type_info ABI has no safe desktop forwarding path; the rejected stub is retained (audited in #89). |
+| `COREDLL.dll!U_rclose` | `@567` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!U_rlseek` | `@566` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!U_ropen` | `@563` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!U_rwrite` | `@565` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!UnlockPages` | `@1162` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
+| `COREDLL.dll!VerifyUser` | `@1827` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `COREDLL.dll!VirtualCopy` | `@560` | `STUB_FAILURE` | #51 | Always fails with ERROR_ACCESS_DENIED (physical memory mapping out of user-mode scope) |
 | `COREDLL.dll!WaitForAPIReady` | `@2562` | `STUB_SUCCESS` | #51 | Returns WAIT_OBJECT_0 without waiting; WinCE API-set readiness has no desktop equivalent, so the safe success stub is retained (audited in #89). |
+| `COREDLL.dll!waveOutSetProperty` | `@1814` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
 | `shcore.dll!PathIsDatabase` | `@9` | `STUB_FAILURE` | #52 | Always returns FALSE because CEDB object store is unimplemented |
 | `winsock.dll!sethostname` | `@30` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP instead of renaming the host; forwarding would mutate the desktop hostname, so the rejected stub is retained (audited in #89). |
 | `winsock.dll!WsControl` | `@5` | `STUB_FAILURE` | #51 | Rejects with WSAEOPNOTSUPP; forwarding arbitrary WinCE Winsock control requests to the host LSP is unsafe, so the rejected stub is retained (audited in #89). |

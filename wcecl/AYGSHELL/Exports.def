@@ -60,3 +60,16 @@ EXPORTS
     SHSetInputContext = SHSetInputContext_WCE @231
     SHGetInputContext = SHGetInputContext_WCE @232
     ExitWindowsEx = ExitWindowsEx_WCE @2011
+
+    ; --- Phase 2 (#93): testapps corpus aygshell ordinals ---
+    SubClassThisWindow = SubClassThisWindow_WCE @47
+    SHCheckForContextMenu = SHCheckForContextMenu_WCE @48
+    SHFontMgrCreate = SHFontMgrCreate_WCE @71
+    SHFontMgrManageFonts = SHFontMgrManageFonts_WCE @72
+    SHFontMgrDestroy = SHFontMgrDestroy_WCE @73
+    SHLoadFormattedImageFile = SHLoadFormattedImageFile_WCE @89
+    SHGetDeviceFeatureLevel = SHGetDeviceFeatureLevel_WCE @96
+    SHLoadContextMenuExtensions = SHLoadContextMenuExtensions_WCE @100
+    SHInvokeContextMenuCommand = SHInvokeContextMenuCommand_WCE @101
+    SHFreeContextMenuExtensions = SHFreeContextMenuExtensions_WCE @102
+    DMProcessConfigXML = DMProcessConfigXML_WCE @2021

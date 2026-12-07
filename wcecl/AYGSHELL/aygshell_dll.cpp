@@ -1441,4 +1441,92 @@ BOOL WINAPI SHChangeNotifyRegister_WCE(HWND h, void* p) { (void)h; (void)p; retu
 BOOL WINAPI SHChangeNotifyDeregister_WCE(HWND h) { (void)h; return TRUE; }
 void WINAPI SHChangeNotifyFree_WCE(void* p) { if (p) LocalFree(p); }
 
+// Subclassing helper: WinCE signature-compatible wrapper around
+// SetWindowLong(GWLP_WNDPROC). Returns the previous window procedure.
+WNDPROC WINAPI SubClassThisWindow_WCE(HWND hwnd, WNDPROC newProc)
+{
+    if (!hwnd || !newProc) return NULL;
+    return reinterpret_cast<WNDPROC>(
+        ::SetWindowLongW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(newProc)));
+}
+
+// Standard Pocket PC / WinCE feature level reported by aygshell.
+DWORD WINAPI SHGetDeviceFeatureLevel_WCE(void)
+{
+    return 1u;
+}
+
+// Pocket PC had a soft-key context menu helper; no desktop equivalent, and
+// callers treat FALSE as "no context menu handling needed".
+BOOL WINAPI SHCheckForContextMenu_WCE(HWND hwnd, LPARAM lParam, BOOL fShowMenu)
+{
+    (void)hwnd; (void)lParam; (void)fShowMenu;
+    return FALSE;
+}
+
+// The WinCE font manager services are provided by GWES on device only.
+HANDLE WINAPI SHFontMgrCreate_WCE(LPVOID pInfo)
+{
+    (void)pInfo;
+    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+    return NULL;
+}
+
+HRESULT WINAPI SHFontMgrManageFonts_WCE(HANDLE hMgr, DWORD dwOp, LPVOID pData)
+{
+    (void)hMgr; (void)dwOp; (void)pData;
+    return E_NOTIMPL;
+}
+
+BOOL WINAPI SHFontMgrDestroy_WCE(HANDLE hMgr)
+{
+    (void)hMgr;
+    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+    return FALSE;
+}
+
+// WinCE loads a formatted (skinned) image; the desktop shim ignores the
+// formatting flags and falls back to the plain image loader.
+HBITMAP WINAPI SHLoadFormattedImageFile_WCE(LPCWSTR szFileName, UINT uiFlags)
+{
+    (void)uiFlags;
+    if (!szFileName || !szFileName[0])
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+    return SHLoadImageFile_WCE(szFileName);
+}
+
+// Shell context-menu extension hosting is not available off-device.
+HRESULT WINAPI SHLoadContextMenuExtensions_WCE(IUnknown* punkOwner, LPCWSTR pszContext,
+                                               LPCWSTR pszClass, HMENU hmenu, UINT idCmdFirst,
+                                               UINT idCmdLast, HANDLE* phCMExtensions)
+{
+    (void)punkOwner; (void)pszContext; (void)pszClass; (void)hmenu;
+    (void)idCmdFirst; (void)idCmdLast;
+    if (phCMExtensions) *phCMExtensions = NULL;
+    return E_NOTIMPL;
+}
+
+HRESULT WINAPI SHInvokeContextMenuCommand_WCE(HWND hwndOwner, UINT idCmd, HANDLE hCMExtensions)
+{
+    (void)hwndOwner; (void)idCmd; (void)hCMExtensions;
+    return E_NOTIMPL;
+}
+
+HRESULT WINAPI SHFreeContextMenuExtensions_WCE(HANDLE hCMExtensions)
+{
+    (void)hCMExtensions;
+    return E_NOTIMPL;
+}
+
+// Device-provisioning XML processing requires the WinCE DM service.
+HRESULT WINAPI DMProcessConfigXML_WCE(LPCWSTR pszWXMLin, DWORD dwFlags, LPWSTR* ppszwXMLout)
+{
+    (void)pszWXMLin; (void)dwFlags;
+    if (ppszwXMLout) *ppszwXMLout = NULL;
+    return E_NOTIMPL;
+}
+
 } // extern "C"

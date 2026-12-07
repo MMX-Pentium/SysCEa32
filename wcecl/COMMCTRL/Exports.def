@@ -15,6 +15,7 @@ EXPORTS
     CommandBar_Height = CommandBar_Height_WCE @12
     IsCommandBarMessage = IsCommandBarMessage_WCE @13
     CreateUpDownControl @14
+    CreateToolbar = CreateToolbar_WCE @15
     CreateToolbarEx @16
     CreateStatusWindowW @17
     PropertySheetW @18

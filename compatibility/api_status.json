@@ -17,6 +17,39 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B01_Data_Values"
     },
+    "COREDLL.dll!A_SHAFinal": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!A_SHAInit": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!A_SHAUpdate": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!AccessibilitySoundSentryEvent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ActivateDevice": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ActivateDeviceEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!AddFontResourceW": {
       "status": "IMPLEMENTED",
       "note": "Translates WinCE path via WceTranslatePath; verified on real device by api_compat_issue76_test (G4_FontResourceVfsMissing, #76)"
@@ -25,11 +58,23 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!AdvertiseInterface": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!AllKeys": {
       "status": "STUB_SUCCESS",
       "disposition": "DEFERRED",
       "issue": 52,
       "note": "Only updates an unused WCE flag; forwarding the hardware-key enable request to desktop Windows is non-applicable, so the safe no-op is retained (audited in #89)."
+    },
+    "COREDLL.dll!AllocPhysMem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!AlphaBlend": {
       "status": "IMPLEMENTED",
@@ -67,6 +112,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
+    "COREDLL.dll!CacheRangeFlush": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!CacheSync": {
       "status": "IMPLEMENTED",
       "note": "Executes MemoryBarrier() for data-cache sync flags and FlushInstructionCache for instruction/all-cache flags; verified via issue84_wave1_test (#84)."
@@ -76,6 +126,12 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!CeClearReplChangeBitsEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!CeClearUserNotification": {
       "status": "STUB_SUCCESS",
@@ -100,6 +156,12 @@
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
     },
+    "COREDLL.dll!CeCreateDatabaseWithProps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!CeDeleteDatabase": {
       "status": "STUB_FAILURE",
       "disposition": "DEFERRED",
@@ -117,6 +179,12 @@
       "disposition": "DEFERRED",
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
+    },
+    "COREDLL.dll!CeEnumDBVolumes": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!CeEventHasOccurred": {
       "status": "STUB_SUCCESS",
@@ -154,15 +222,43 @@
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
     },
+    "COREDLL.dll!CeFreeNotification": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!CeFsIoControlW": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!CeGenRandom": {
       "status": "IMPLEMENTED",
       "note": "Verified by I05_CeGenRandom_NoRandInterference"
+    },
+    "COREDLL.dll!CeGetCallerTrust": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!CeGetCanonicalPathNameW": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!CeGetCurrentTrust": {
       "status": "STUB_SUCCESS",
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "Returns a fixed WCE trust level; desktop process trust is unrelated and forwarding could misrepresent security state, so the safe constant is retained (audited in #89)."
+    },
+    "COREDLL.dll!CeGetDBInformationByHandle": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!CeGetFileNotificationInfo": {
       "status": "STUB_FAILURE",
@@ -173,9 +269,27 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
     },
+    "COREDLL.dll!CeGetReplChangeBitsEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!CeGetThreadPriority": {
       "status": "IMPLEMENTED",
       "note": "Returns exact tracked WinCE priority (0..255) when host level matches and reflects external Win32 SetThreadPriority changes automatically; verified via issue84_wave1_test (#84)."
+    },
+    "COREDLL.dll!CeGetUserNotification": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!CeGetUserNotificationHandles": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!CeGetUserNotificationPreferences": {
       "status": "STUB_FAILURE",
@@ -187,11 +301,22 @@
       "issue": 88,
       "note": "CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271)."
     },
+    "COREDLL.dll!CeHeapCreate": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!CeLogData": {
       "status": "STUB_SUCCESS",
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "Discards the event and logs nothing; forwarding guest events to a host logger could leak data and CeLog is unavailable, so the safe no-op is retained (audited in #89)."
+    },
+    "COREDLL.dll!CeLogGetZones": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!CeLogReSync": {
       "status": "STUB_SUCCESS",
@@ -259,6 +384,18 @@
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
     },
+    "COREDLL.dll!CeRegisterReplNotification": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!CeRunAppAtEvent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!CeRunAppAtTime": {
       "status": "STUB_SUCCESS",
       "issue": 88,
@@ -298,14 +435,38 @@
       "issue": 52,
       "note": "CEDB stub returning failure (ERROR_NOT_SUPPORTED / ERROR_NO_MORE_ITEMS)"
     },
+    "COREDLL.dll!CeSetPowerOnEvent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!CeSetReplChangeMask": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!CeSetThreadPriority": {
       "status": "IMPLEMENTED",
       "note": "Applies real host SetThreadPriority and tracks per-TID WinCE priority (0..255) paired with host level under SRWLOCK; verified via issue84_wave1_test (#84)."
+    },
+    "COREDLL.dll!CeSetThreadQuantum": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!CeSetUserNotification": {
       "status": "STUB_SUCCESS",
       "issue": 88,
       "note": "CeSetUserNotification ignores lpTime and lpUserNotification and returns a synthetic 0xCE473000-based handle without scheduling anything (phaseh_core_wcecl.cpp:191-229)."
+    },
+    "COREDLL.dll!CeSetUserNotificationEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!CeUnmountDBVol": {
       "status": "STUB_FAILURE",
@@ -359,6 +520,12 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
     },
+    "COREDLL.dll!CheckPassword": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!CheckRadioButton": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
@@ -366,6 +533,11 @@
     "COREDLL.dll!ChildWindowFromPoint": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!ClearCommBreak": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!ClearCommError": {
       "status": "IMPLEMENTED",
@@ -406,6 +578,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!CompactAllHeaps": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!CompareFileTime": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G01_KernelMemory"
@@ -433,6 +610,23 @@
     "COREDLL.dll!CopyRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!CountClipboardFormats": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!CreateAPIHandle": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!CreateAPISet": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!CreateAcceleratorTableW": {
       "status": "IMPLEMENTED",
@@ -587,6 +781,12 @@
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!CreateStaticMapping": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!CreateThread": {
       "status": "IMPLEMENTED",
@@ -745,6 +945,24 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G07_CryptoProvidersSign"
     },
+    "COREDLL.dll!DDKReg_GetIsrInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!DDKReg_GetPciInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!DDKReg_GetWindowInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!DPA_Clone": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G08_DPACallbacks"
@@ -861,6 +1079,12 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G09_DSACallbacks"
     },
+    "COREDLL.dll!DeactivateDevice": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!DefDlgProcW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
@@ -908,6 +1132,24 @@
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn, G11_COMMCTRL_Controls)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!DeregisterAFS": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!DeregisterAFSName": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!DeregisterDevice": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!DestroyAcceleratorTable": {
       "status": "IMPLEMENTED",
@@ -1061,6 +1303,16 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
     },
+    "COREDLL.dll!EnumFontsW": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!EnumSystemCodePagesW": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!EnumSystemLocalesW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G10_AudioLocaleMetadata"
@@ -1082,6 +1334,11 @@
     "COREDLL.dll!EqualRgn": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
+    },
+    "COREDLL.dll!EscapeCommFunction": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!EventModify": {
       "status": "IMPLEMENTED",
@@ -1141,6 +1398,12 @@
     "COREDLL.dll!FillRgn": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
+    },
+    "COREDLL.dll!FilterTrackedItem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!FindClose": {
       "status": "IMPLEMENTED",
@@ -1202,11 +1465,23 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G03_FilesMapping"
     },
+    "COREDLL.dll!ForcePageout": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!FormatMessageW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion",
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!FreeIntChainHandler": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!FreeLibrary": {
       "status": "IMPLEMENTED",
@@ -1217,6 +1492,12 @@
     "COREDLL.dll!FreeLibraryAndExitThread": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_issue76_test (G5_FreeLibraryAndExitThread, #76)"
+    },
+    "COREDLL.dll!FreePhysMem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!GetACP": {
       "status": "IMPLEMENTED",
@@ -1244,6 +1525,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G06_CursorAndInput"
     },
+    "COREDLL.dll!GetAsyncShiftFlags": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetBkColor": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing, api_compat_gui_gdi_test/G02_GDI_Text_Fonts",
@@ -1260,6 +1546,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
+    "COREDLL.dll!GetCallerProcess": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetCapture": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
@@ -1272,9 +1563,19 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!GetCharABCWidths": {
+      "status": "PARTIAL",
+      "issue": 91,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetCharABCWidthsI": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
+    "COREDLL.dll!GetCharWidth32": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetClassInfoW": {
       "status": "IMPLEMENTED",
@@ -1366,6 +1667,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!GetCurrentPermissions": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetCurrentPositionEx": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
@@ -1406,6 +1712,24 @@
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!GetDeviceHandleFromContext": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!GetDeviceInformationByDeviceHandle": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!GetDevicePower": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!GetDialogBaseUnits": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
@@ -1439,6 +1763,11 @@
     "COREDLL.dll!GetDoubleClickTime": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
+    },
+    "COREDLL.dll!GetEventData": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetExitCodeProcess": {
       "status": "IMPLEMENTED",
@@ -1489,6 +1818,11 @@
     "COREDLL.dll!GetFontData": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B07_GDI_ReadOnly"
+    },
+    "COREDLL.dll!GetForegroundKeyboardTarget": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetForegroundWindow": {
       "status": "IMPLEMENTED",
@@ -1668,6 +2002,12 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!GetPasswordActive": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!GetPixel": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
@@ -1738,6 +2078,12 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!GetServiceHandle": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE services.exe API (#91 Opera Mini); no services.exe host on ARMNT, returns safe failure (INVALID_HANDLE_VALUE / FALSE)"
     },
     "COREDLL.dll!GetStdioPathW": {
       "status": "IMPLEMENTED",
@@ -1818,6 +2164,11 @@
     "COREDLL.dll!GetSystemPowerStatusEx": {
       "status": "IMPLEMENTED",
       "note": "Forwards real host GetSystemPowerStatus main battery fields and returns FALSE on failure while preserving WinCE-compatible backup battery defaults (Flag=1, 100%); verified via issue84_wave1_test (#84)."
+    },
+    "COREDLL.dll!GetSystemPowerStatusEx2": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!GetSystemTime": {
       "status": "IMPLEMENTED",
@@ -1913,6 +2264,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/NLSChars"
     },
+    "COREDLL.dll!GetUserDirectory": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetUserNameExW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B09_Shell_Identity"
@@ -1979,6 +2335,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!GetWindowTextWDirect": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!GetWindowThreadProcessId": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows",
@@ -2004,6 +2365,12 @@
     "COREDLL.dll!GradientFill": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
+    },
+    "COREDLL.dll!GwesPowerOffSystem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!HeapAlloc": {
       "status": "IMPLEMENTED",
@@ -2447,6 +2814,30 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!InterruptDisable": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!InterruptDone": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!InterruptInitialize": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!InterruptMask": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!IntersectClipRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
@@ -2555,6 +2946,12 @@
       "status": "IMPLEMENTED",
       "note": "Implements IOCTL_HAL_GET_UUID, IOCTL_HAL_GET_DEVICEID, and IOCTL_PROCESSOR_INFORMATION using real host MachineGuid, computer name, CentralProcessor registry, and GetNativeSystemInfo (unknown OEM IOCTLs return ERROR_NOT_SUPPORTED); verified on real device by issue87_kio_test (#87)"
     },
+    "COREDLL.dll!KernelLibIoControl": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!KillTimer": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)",
@@ -2589,6 +2986,18 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
+    "COREDLL.dll!LoadDriver": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!LoadFSD": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!LoadIconW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
@@ -2598,6 +3007,12 @@
       "note": "Resolves WinCE VFS paths via WceclResolveReadPathW when LR_LOADFROMFILE is set and rejects NULL/IS_INTRESOURCE file names with ERROR_INVALID_PARAMETER. Verified on real device by pr63_coredll_test (P63_02_LoadImageW_VFS, P63_06_LoadImageW_IntResourceGuard).",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!LoadIntChainHandler": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!LoadLibraryExW": {
       "status": "IMPLEMENTED",
@@ -2633,6 +3048,11 @@
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!LocalAllocInProcess": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!LocalFileTimeToFileTime": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CoreRuntime"
@@ -2642,6 +3062,11 @@
       "note": "Verified on real device by api_compat_wce_test (G05_Memory_Sync_Thread_TLS)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!LocalFreeInProcess": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!LocalReAlloc": {
       "status": "IMPLEMENTED",
@@ -2655,6 +3080,12 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!LockPages": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!MD5Final": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
@@ -2667,9 +3098,29 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G09_Crypto_DPA_DSA_Shell_Wave)"
     },
+    "COREDLL.dll!MapCallerPtr": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!MapDialogRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
+    },
+    "COREDLL.dll!MapPtrToProcWithSize": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!MapPtrToProcess": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!MapPtrUnsecure": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!MapViewOfFile": {
       "status": "IMPLEMENTED",
@@ -2690,6 +3141,11 @@
     "COREDLL.dll!MaskBlt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
+    },
+    "COREDLL.dll!MatchesWildcardMask": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!MessageBeep": {
       "status": "IMPLEMENTED",
@@ -2745,6 +3201,18 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B03_Debug_Returns"
     },
+    "COREDLL.dll!NLedGetDeviceInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!NLedSetDevice": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!OffsetRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
@@ -2758,6 +3226,12 @@
     "COREDLL.dll!OpenClipboard": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
+    },
+    "COREDLL.dll!OpenDeviceKey": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!OpenEventW": {
       "status": "IMPLEMENTED",
@@ -2776,6 +3250,12 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B03_Debug_Returns"
     },
+    "COREDLL.dll!PPSHRestart": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!PatBlt": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing"
@@ -2785,6 +3265,12 @@
       "note": "Verified on real device by api_compat_wce_test (G08_Windowing_Messages)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!PerformCallBack4": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!PlayEnhMetaFile": {
       "status": "IMPLEMENTED",
@@ -2822,6 +3308,30 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
     },
+    "COREDLL.dll!PowerOffSystem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!PrintTrackedItem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ProfileStart": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ProfileStop": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!PtInRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries",
@@ -2833,6 +3343,17 @@
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!PurgeComm": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!QueryAPISetID": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!QueryInstructionSet": {
       "status": "IMPLEMENTED",
@@ -2854,6 +3375,18 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_b_core_ws_test/B02_Random_CRT"
     },
+    "COREDLL.dll!RasDeleteEntry": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasDevConfigDialogEditW": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!RasDial": {
       "status": "PARTIAL",
       "issue": 86,
@@ -2864,6 +3397,36 @@
       "issue": 86,
       "note": "RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186)."
     },
+    "COREDLL.dll!RasEnumDevicesW": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasEnumEntries": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasGetConnectStatus": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasGetEapConnectionData": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasGetEntryProperties": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!RasHangUp": {
       "status": "IMPLEMENTED",
       "note": "Forwards HRASCONN to RasHangUpW; verified on real device by api_compat_issue76_test (G6_RasHangupBoth, #76)"
@@ -2871,6 +3434,30 @@
     "COREDLL.dll!RasHangup": {
       "status": "IMPLEMENTED",
       "note": "Forwards HRASCONN to RasHangUpW; verified on real device by api_compat_issue76_test (G6_RasHangupBoth, #76)"
+    },
+    "COREDLL.dll!RasRenameEntry": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasSetEapConnectionData": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasSetEntryProperties": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RasValidateEntryName": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!ReadFile": {
       "status": "IMPLEMENTED",
@@ -2903,6 +3490,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)"
     },
+    "COREDLL.dll!RectangleAnimation": {
+      "status": "STUB_SUCCESS",
+      "issue": 93,
+      "note": "Visual zoom-rect animation no-op returning TRUE on ARMNT host"
+    },
     "COREDLL.dll!RedrawWindow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
@@ -2912,6 +3504,12 @@
       "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!RegCopyFile": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!RegCreateKeyExW": {
       "status": "IMPLEMENTED",
@@ -2965,11 +3563,35 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!RegRestoreFile": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!RegSetValueExW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G06_Registry_Module)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!RegisterAFSEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RegisterAFSName": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RegisterAPISet": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!RegisterClassW": {
       "status": "IMPLEMENTED",
@@ -2985,9 +3607,39 @@
       "status": "IMPLEMENTED",
       "note": "Validates window handle and forwards to host user32!SetGestureConfig (GC_ALLGESTURES want/block); verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
+    "COREDLL.dll!RegisterDesktop": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RegisterDevice": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!RegisterHotKey": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
+    },
+    "COREDLL.dll!RegisterSIPanel": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RegisterTaskBar": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RegisterTrackedItem": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!RegisterWindowMessageW": {
       "status": "IMPLEMENTED",
@@ -3009,12 +3661,28 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!ReleasePowerRequirement": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!ReleaseSemaphore": {
       "status": "PARTIAL",
       "issue": 82,
       "note": "ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72)",
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!RemoteLocalAlloc": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!RemoteLocalFree": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!RemoveDirectoryW": {
       "status": "IMPLEMENTED",
@@ -3038,6 +3706,42 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!ReportFault": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RequestDeviceNotifications": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!RequestPowerNotifications": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ResourceRelease": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ResourceRequest": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!ResourceRequestEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!RestoreDC": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G01_GDI_DC_State_Drawing, api_compat_gui_gdi_test/G02_GDI_Text_Fonts"
@@ -3057,6 +3761,11 @@
     "COREDLL.dll!SHCreateShortcut": {
       "status": "IMPLEMENTED",
       "note": "Writes WinCE <utf8_bytes>#<target> .lnk via WceVfsResolve; verified on real device by pr83_wce_test (T07, #80)"
+    },
+    "COREDLL.dll!SHCreateShortcutEx": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!SHGetFileInfo": {
       "status": "IMPLEMENTED",
@@ -3122,6 +3831,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G01_DialogControls"
     },
+    "COREDLL.dll!SendInput": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SendMessageTimeout": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
@@ -3135,6 +3849,12 @@
     "COREDLL.dll!SendNotifyMessageW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G06_Messages"
+    },
+    "COREDLL.dll!ServiceIoControl": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE services.exe API (#91 Opera Mini); no services.exe host on ARMNT, returns safe failure (INVALID_HANDLE_VALUE / FALSE)"
     },
     "COREDLL.dll!SetAbortProc": {
       "status": "IMPLEMENTED",
@@ -3190,6 +3910,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified round-trip on real device by api_compat_issue76_test (G4_Clipboard, #76)"
     },
+    "COREDLL.dll!SetCommBreak": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SetCommMask": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_issue76_test (G1_Comm_InvalidHandle, #76)"
@@ -3224,6 +3949,18 @@
       "issue": 51,
       "note": "Only updates an unused WCE counter and never changes host timezone or DST; forwarding WinCE DST state to desktop Windows is unsafe, so the no-op is retained (audited in #89)."
     },
+    "COREDLL.dll!SetDbgZone": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SetDevicePower": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!SetDialogAutoScrollBar": {
       "status": "STUB_SUCCESS",
       "issue": 88,
@@ -3247,6 +3984,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!SetEventData": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!SetFileAttributesW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G04_VFS_File_Dir)"
@@ -3269,11 +4011,29 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
+    "COREDLL.dll!SetHandleOwner": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SetInterruptEvent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!SetKMode": {
       "status": "PARTIAL",
       "disposition": "DEFERRED",
       "issue": 51,
       "note": "Only toggles a local flag and cannot enter WinCE kernel mode; forwarding would require host kernel privileges, so the non-privileged partial stub is retained (audited in #89)."
+    },
+    "COREDLL.dll!SetKernelAlarm": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!SetLastError": {
       "status": "IMPLEMENTED",
@@ -3297,17 +4057,52 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_gui_gdi_test/G05_Menus"
     },
+    "COREDLL.dll!SetOOMEvent": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!SetParent": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!SetPassword": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SetPasswordActive": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!SetPixel": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!SetPowerOffHandler": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SetPowerRequirement": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SetProcPermissions": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "CE 6.0 flat-address-space compatibility shim; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!SetPropW": {
       "status": "IMPLEMENTED",
@@ -3443,6 +4238,11 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!SetupComm": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!ShellExecuteEx": {
       "status": "IMPLEMENTED",
       "note": "Validates cbSize and copies back all output fields while preserving caller lpFile/lpDirectory pointers; verified on real device by pr83_wce_test (T06, #80)"
@@ -3464,6 +4264,18 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!SignalStarted": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!SipShowIM": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
     },
     "COREDLL.dll!SizeofResource": {
       "status": "IMPLEMENTED",
@@ -3488,6 +4300,18 @@
     "COREDLL.dll!StartPage": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_issue76_test (G3_Print_MemDC_And_Null, #76)"
+    },
+    "COREDLL.dll!StopDeviceNotifications": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!StopPowerNotifications": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!StretchBlt": {
       "status": "IMPLEMENTED",
@@ -3757,6 +4581,12 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!TouchCalibrate": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!TrackPopupMenuEx": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G03_PopupMenus"
@@ -3785,11 +4615,41 @@
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
+    "COREDLL.dll!U_rclose": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!U_rlseek": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!U_ropen": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
+    "COREDLL.dll!U_rwrite": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
+    },
     "COREDLL.dll!UnionRect": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G07_GDI_Drawing_Rgn)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!UnlockPages": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!UnmapViewOfFile": {
       "status": "IMPLEMENTED",
@@ -3821,6 +4681,12 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_kernel_crypto_test/G05_ResourcesVersion"
     },
+    "COREDLL.dll!VerifyUser": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!VirtualAlloc": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G05_Memory_Sync_Thread_TLS)",
@@ -3851,6 +4717,31 @@
       "note": "Verified on real device by api_compat_wce_test (G05_Memory_Sync_Thread_TLS)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!WNetAddConnection3W": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetCancelConnection2W": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetCloseEnum": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetEnumResourceW": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!WNetOpenEnumW": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!WaitCommEvent": {
       "status": "IMPLEMENTED",
@@ -4466,6 +5357,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
+    "COREDLL.dll!fabsf": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!fclose": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
@@ -4608,6 +5504,126 @@
       "issue": 52,
       "note": "Rejects because the proprietary WinCE TAPI provider model is unavailable on desktop Windows; the rejected stub is retained (audited in #89)."
     },
+    "COREDLL.dll!lineAnswer": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineClose": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineConfigDialogEdit": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineDeallocateCall": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineDrop": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineGetCallInfo": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineGetDevCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineGetDevConfig": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineGetID": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineGetTranslateCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineInitialize": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineMakeCall": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineNegotiateAPIVersion": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineOpen": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineSetCallParams": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineSetDevConfig": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineSetMediaMode": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineSetStatusMessages": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineShutdown": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!lineTranslateAddress": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!log": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
@@ -4690,6 +5706,66 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CppOperators"
     },
+    "COREDLL.dll!phoneClose": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneGetDevCaps": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneGetMessage": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneGetVolume": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneInitializeEx": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneNegotiateAPIVersion": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneNegotiateExtVersion": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneOpen": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneSetVolume": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
+    "COREDLL.dll!phoneShutdown": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!pow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)"
@@ -4697,6 +5773,16 @@
     "COREDLL.dll!printf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
+    },
+    "COREDLL.dll!putchar": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
+    "COREDLL.dll!puts": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!putwchar": {
       "status": "IMPLEMENTED",
@@ -4715,6 +5801,11 @@
       "note": "Verified on real device by api_compat_wce_test (G02_CRT_Math_String)",
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!scanf": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "COREDLL.dll!setjmp": {
       "status": "IMPLEMENTED",
@@ -4884,6 +5975,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/StdioFiles"
     },
+    "COREDLL.dll!vprintf": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 host-forwarded / real implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "COREDLL.dll!vsprintf": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_crt_rt_test/CRTFormatting"
@@ -5020,6 +6116,12 @@
       "status": "IMPLEMENTED",
       "note": "Unwraps WceSoftWaveOut handle via FindSoftWaveOut; verified on real device by api_compat_issue76_test (G2_WaveOut_7APIs, #76)"
     },
+    "COREDLL.dll!waveOutSetProperty": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+    },
     "COREDLL.dll!waveOutSetVolume": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_bc_audio_test/WaveMono, WaveStereo"
@@ -5145,6 +6247,12 @@
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
     },
+    "aygshell.dll!DMProcessConfigXML": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
     "aygshell.dll!ExitWindowsEx": {
       "status": "STUB_FAILURE",
       "issue": 47,
@@ -5197,6 +6305,12 @@
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
     },
+    "aygshell.dll!SHCheckForContextMenu": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 51,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
     "aygshell.dll!SHCloseApps": {
       "status": "STUB_SUCCESS",
       "issue": 47,
@@ -5247,10 +6361,34 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
+    "aygshell.dll!SHFontMgrCreate": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
+    "aygshell.dll!SHFontMgrDestroy": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
+    "aygshell.dll!SHFontMgrManageFonts": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
     "aygshell.dll!SHForceBaseState": {
       "status": "STUB_SUCCESS",
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHFreeContextMenuExtensions": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
     },
     "aygshell.dll!SHFullScreen": {
       "status": "STUB_SUCCESS",
@@ -5265,6 +6403,11 @@
       "status": "STUB_FAILURE",
       "issue": 47,
       "note": "No-op compatibility stub returning failure/FALSE/empty (#47)"
+    },
+    "aygshell.dll!SHGetDeviceFeatureLevel": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHGetInputContext": {
       "status": "STUB_FAILURE",
@@ -5309,6 +6452,23 @@
       "status": "STUB_SUCCESS",
       "issue": 47,
       "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+    },
+    "aygshell.dll!SHInvokeContextMenuCommand": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
+    "aygshell.dll!SHLoadContextMenuExtensions": {
+      "status": "STUB_FAILURE",
+      "disposition": "DEFERRED",
+      "issue": 52,
+      "note": "WM/Pocket PC aygshell extension/service API unavailable on desktop ARMNT; returns safe failure"
+    },
+    "aygshell.dll!SHLoadFormattedImageFile": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion"
     },
     "aygshell.dll!SHLoadImageFile": {
       "status": "IMPLEMENTED",
@@ -5408,6 +6568,11 @@
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
+    "aygshell.dll!SubClassThisWindow": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Phase 2 aygshell implementation; pending ARMNT device verification before IMPLEMENTED promotion"
+    },
     "commctrl.dll!CenterWindow": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
@@ -5495,6 +6660,11 @@
     "commctrl.dll!CreateStatusWindowW": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_subsystems_test/Controls"
+    },
+    "commctrl.dll!CreateToolbar": {
+      "status": "PARTIAL",
+      "issue": 93,
+      "note": "Delegates to host CreateToolbarEx with WinCE default 16x15 metrics; pending ARMNT device verification"
     },
     "commctrl.dll!CreateToolbarEx": {
       "status": "IMPLEMENTED",
