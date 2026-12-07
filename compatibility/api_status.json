@@ -11734,46 +11734,32 @@
       "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
     },
     "cellcore.dll!ConnMgrApiReadyEvent": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrConnectionStatus": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrEnumDestinations": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrEstablishConnection": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrEstablishConnectionSync": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrMapConRef": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrMapURL": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrProviderMessage": {
       "status": "STUB_FAILURE",
@@ -11800,16 +11786,12 @@
       "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
     },
     "cellcore.dll!ConnMgrReleaseConnection": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrSetConnectionPriority": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!ConnMgrUnregisterScheduledConnection": {
       "status": "STUB_FAILURE",
@@ -11824,10 +11806,8 @@
       "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
     },
     "cellcore.dll!IsAlwaysOnConnection": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE cellular RIL / Connection Manager stack (hardware-specific, safe failure stub)"
+      "status": "IMPLEMENTED",
+      "note": "Always-connected Internet ConnMgr semantics; device-verified with Opera Mini (PR #100)"
     },
     "cellcore.dll!IsSuspendResumeConnection": {
       "status": "STUB_FAILURE",
