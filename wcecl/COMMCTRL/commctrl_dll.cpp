@@ -152,7 +152,7 @@ static DWORD_PTR NextItemToken(WceCommandBarState* st)
 }
 
 static BOOL InsertPlaceholder(HWND hwndCB, WceCommandBarState* st, WORD iButton,
-                              int width, DWORD_PTR token, int* insertedCeIndex)
+                              int width, DWORD_PTR token)
 {
     int count = CommandBarButtonCount(hwndCB);
     int index = CeIndexToToolbarIndex(st, iButton);
@@ -172,8 +172,14 @@ static BOOL InsertPlaceholder(HWND hwndCB, WceCommandBarState* st, WORD iButton,
     --st->internalButtonOp;
     if (!ok)
         return FALSE;
-    if (insertedCeIndex)
-        *insertedCeIndex = ToolbarIndexToCeIndex(st, index);
+    // Inserting at or before the menu slot shifts the menu right by
+    // one CE item. Judge by the pre-insert CE index: converting the
+    // toolbar index back would report menuIndex + 1 for an insert
+    // exactly at the menu slot and the shift would be missed. A menu
+    // index beyond the current item count is still pending at the
+    // end, so inserts before it do not shift it.
+    if (st->hasMenubar && st->menuIndex <= count && iButton <= st->menuIndex)
+        ++st->menuIndex;
     return TRUE;
 }
 
@@ -182,10 +188,12 @@ static void DeletePlaceholder(HWND hwndCB, WceCommandBarState* st, DWORD_PTR tok
     int index = FindPlaceholderIndex(hwndCB, token);
     if (index < 0)
         return;
+    int count = CommandBarButtonCount(hwndCB);
     ++st->internalButtonOp;
     SendMessageW(hwndCB, TB_DELETEBUTTON, static_cast<WPARAM>(index), 0);
     --st->internalButtonOp;
-    if (st->hasMenubar && ToolbarIndexToCeIndex(st, index) < st->menuIndex)
+    if (st->hasMenubar && st->menuIndex <= count &&
+        ToolbarIndexToCeIndex(st, index) < st->menuIndex)
         --st->menuIndex;
 }
 
@@ -359,7 +367,7 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
         return TRUE;
     }
 
-    if (msg == WM_COMMAND && st && lParam)
+    if (msg == WM_COMMAND && st && lParam && HIWORD(wParam) == BN_CLICKED)
     {
         HWND hwndParent = st->hwndParent ? st->hwndParent : GetParent(hwnd);
         if (reinterpret_cast<HWND>(lParam) == st->hwndOk && hwndParent)
@@ -369,35 +377,21 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
         }
         if (reinterpret_cast<HWND>(lParam) == st->hwndHelp && hwndParent)
         {
-            PostMessageW(hwndParent, WM_HELP, 0, 0);
+            // WM_HELP carries an LPHELPINFO; sending NULL would crash
+            // apps that dereference it. Send synchronously so the
+            // stack HELPINFO stays valid.
+            HELPINFO hi = { };
+            hi.cbSize = sizeof(HELPINFO);
+            hi.iContextType = HELPINFO_WINDOW;
+            hi.iCtrlId = GetDlgCtrlID(st->hwndHelp);
+            hi.hItemHandle = st->hwndHelp;
+            hi.dwContextId = 0;
+            GetCursorPos(&hi.MousePos);
+            SendMessageW(hwndParent, WM_HELP, 0, reinterpret_cast<LPARAM>(&hi));
             return 0;
         }
     }
 
-    if (msg == TB_ADDBUTTONSW || msg == TB_INSERTBUTTONW || msg == TB_ADDBUTTONSA || msg == TB_INSERTBUTTONA)
-    {
-        if (st)
-            st->hasButtons = TRUE;
-    }
-
-    if (st && st->internalButtonOp == 0 && st->hasMenubar)
-    {
-        int oldCount = CommandBarButtonCount(hwnd);
-        if ((msg == TB_INSERTBUTTONW || msg == TB_INSERTBUTTONA) &&
-            st->menuIndex <= oldCount && static_cast<int>(wParam) < st->menuIndex)
-            ++st->menuIndex;
-        else if (msg == TB_DELETEBUTTON && static_cast<int>(wParam) < st->menuIndex)
-            --st->menuIndex;
-        else if (msg == TB_MOVEBUTTON)
-        {
-            int from = static_cast<int>(wParam);
-            int to = static_cast<int>(lParam);
-            if (from < st->menuIndex && to >= st->menuIndex)
-                --st->menuIndex;
-            else if (from >= st->menuIndex && to < st->menuIndex)
-                ++st->menuIndex;
-        }
-    }
 
     BOOL layoutAfter = (msg == WM_SIZE || msg == WM_WINDOWPOSCHANGED ||
                         msg == TB_ADDBUTTONSW || msg == TB_ADDBUTTONSA ||
@@ -409,7 +403,42 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
                         msg == TB_SETMETRICS || msg == TB_SETIMAGELIST);
     if (layoutAfter && msg != WM_NCDESTROY)
     {
+        int oldCount = CommandBarButtonCount(hwnd);
         LRESULT result = CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+        if (result && st)
+        {
+            if (msg == TB_ADDBUTTONSW || msg == TB_INSERTBUTTONW ||
+                msg == TB_ADDBUTTONSA || msg == TB_INSERTBUTTONA)
+                st->hasButtons = TRUE;
+            // Keep the recorded menu index in sync with external
+            // button changes, but only for operations that actually
+            // succeeded and whose indexes are in range (wParam == -1
+            // means append for TB_INSERTBUTTON and failure for
+            // TB_DELETEBUTTON; neither shifts the menu).
+            if (st->internalButtonOp == 0 && st->hasMenubar &&
+                st->menuIndex <= oldCount)
+            {
+                int idx = static_cast<int>(wParam);
+                if ((msg == TB_INSERTBUTTONW || msg == TB_INSERTBUTTONA) &&
+                    idx >= 0 && idx <= oldCount && idx < st->menuIndex)
+                    ++st->menuIndex;
+                else if (msg == TB_DELETEBUTTON &&
+                         idx >= 0 && idx < oldCount && idx < st->menuIndex)
+                    --st->menuIndex;
+                else if (msg == TB_MOVEBUTTON)
+                {
+                    int from = idx;
+                    int to = static_cast<int>(lParam);
+                    if (from >= 0 && from < oldCount && to >= 0 && to < oldCount)
+                    {
+                        if (from < st->menuIndex && to >= st->menuIndex)
+                            --st->menuIndex;
+                        else if (from >= st->menuIndex && to < st->menuIndex)
+                            ++st->menuIndex;
+                    }
+                }
+            }
+        }
         LayoutCommandBarItems(hwnd);
         return result;
     }
@@ -631,11 +660,8 @@ extern "C" HWND WINAPI CommandBar_InsertComboBox_WCE(
 
     int width = iWidth > 0 ? iWidth : 100;
     DWORD_PTR token = NextItemToken(st);
-    int insertedCeIndex = -1;
-    if (!InsertPlaceholder(hwndCB, st, iButton, width, token, &insertedCeIndex))
+    if (!InsertPlaceholder(hwndCB, st, iButton, width, token))
         return NULL;
-    if (st->hasMenubar && insertedCeIndex <= st->menuIndex)
-        ++st->menuIndex;
 
     // WS_VISIBLE and WS_CHILD are applied automatically (WinCE docs);
     // a popup style from the caller must not leak into the child combo.
@@ -728,12 +754,8 @@ extern "C" BOOL WINAPI CommandBar_InsertControl_WCE(HWND hwndCB, HWND hwndCtrl, 
                      ? HIWORD(static_cast<DWORD>(buttonSize)) : 24;
 
     DWORD_PTR token = NextItemToken(st);
-    int insertedCeIndex = -1;
-    if (!InsertPlaceholder(hwndCB, st, static_cast<WORD>(effectiveButton), width, token,
-                           &insertedCeIndex))
+    if (!InsertPlaceholder(hwndCB, st, static_cast<WORD>(effectiveButton), width, token))
         return FALSE;
-    if (st->hasMenubar && insertedCeIndex <= st->menuIndex)
-        ++st->menuIndex;
 
     LONG_PTR style = GetWindowLongPtrW(hwndCtrl, GWL_STYLE);
     LONG_PTR childStyle = (style | WS_CHILD) & ~static_cast<LONG_PTR>(WS_POPUP);
@@ -944,8 +966,14 @@ extern "C" BOOL WINAPI IsCommandBarMessage_WCE(HWND hwndCB, LPMSG lpMsg)
                        (lpMsg->hwnd == hwndCB || IsChild(hwndCB, lpMsg->hwnd));
     if (!targetInBar)
         return FALSE;
-    if (GetKeyState(VK_MENU) < 0 ||
-        (lpMsg->wParam >= VK_F1 && lpMsg->wParam <= VK_F24))
+    if (GetKeyState(VK_MENU) < 0)
+        return FALSE;
+    // wParam is a virtual-key code only for WM_KEYDOWN/WM_KEYUP; for
+    // WM_CHAR/WM_DEADCHAR it is a character code ('p'..'z', '{'..'~'
+    // overlap VK_F1..VK_F24), so the function-key exclusion must not
+    // apply there.
+    if ((lpMsg->message == WM_KEYDOWN || lpMsg->message == WM_KEYUP) &&
+        lpMsg->wParam >= VK_F1 && lpMsg->wParam <= VK_F24)
         return FALSE;
 
     HWND hwndFocus = GetFocus();
