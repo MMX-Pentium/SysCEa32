@@ -21,9 +21,12 @@ from wce_compat import (  # noqa: E402
     A32_VENEER_WORDS,
     SHIM_SPECS,
     VALID_STATUSES,
+    ReferenceAuditResult,
     ResolvedApi,
     ShimSpec,
+    audit_catalog_against_reference,
     load_catalog,
+    load_reference_manifests,
     read_pe_exports_and_veneers,
 )
 
@@ -108,7 +111,10 @@ def find_stub_candidates(entries: list[ResolvedApi], repo_root: str, spec: ShimS
     return warnings
 
 
-def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
+def render_report(
+    catalog: dict[str, list[ResolvedApi]],
+    ref_results: dict[str, ReferenceAuditResult] | None = None,
+) -> str:
     summary_keys = (
         *VALID_STATUSES,
         "wince_total",
@@ -194,6 +200,39 @@ def render_report(catalog: dict[str, list[ResolvedApi]]) -> str:
         f"**{totals['STUB_FAILURE']}** | **{totals['MISSING']}** | **{totals['UNKNOWN']}** | **{totals['deferred']}** | **{tot_pct}** |"
     )
 
+    if ref_results:
+        lines.extend([
+            "",
+            "## Reference Export Coverage (vs WinCE Reference Manifests)",
+            "",
+            "Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compatibility/reference_exports/README.md) (mingw-w64 `libce` + CE 6.0 ARM ROM EAT + CeGCC). Run `python3 scripts/api_audit.py --check-reference` for details.",
+            "",
+            "| WinCE DLL | Ref Exports | Matched | Missing Exports | Missing Ordinals | Ordinal Mismatches | Surface % |",
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ])
+        ref_tot = ref_match = ref_miss = ref_mord = ref_mmis = 0
+        for spec in SHIM_SPECS:
+            rr = ref_results.get(spec.wince_dll)
+            if rr is None:
+                continue
+            ref_tot += rr.ref_total
+            ref_match += rr.matched
+            ref_miss += len(rr.missing_exports)
+            ref_mord += len(rr.missing_ordinals)
+            ref_mmis += len(rr.ordinal_mismatches)
+            present = rr.ref_total - len(rr.missing_exports)
+            pct = f"{(100.0 * present / rr.ref_total):.1f}%" if rr.ref_total else "N/A"
+            lines.append(
+                f"| `{spec.wince_dll}` | {rr.ref_total} | {rr.matched} | {len(rr.missing_exports)} | "
+                f"{len(rr.missing_ordinals)} | {len(rr.ordinal_mismatches)} | {pct} |"
+            )
+        tot_present = ref_tot - ref_miss
+        tot_ref_pct = f"{(100.0 * tot_present / ref_tot):.1f}%" if ref_tot else "N/A"
+        lines.append(
+            f"| **Total** | **{ref_tot}** | **{ref_match}** | **{ref_miss}** | "
+            f"**{ref_mord}** | **{ref_mmis}** | **{tot_ref_pct}** |"
+        )
+
     lines.extend([
         "",
         "## Implementation Kind & Differential Verification Summary",
@@ -244,11 +283,20 @@ def main() -> int:
     parser.add_argument("--report-out", default="docs/API_COMPATIBILITY.md", help="Report path (default: docs/API_COMPATIBILITY.md)")
     parser.add_argument("--write-report", action="store_true", help="Regenerate Markdown compatibility report")
     parser.add_argument("--check-report", action="store_true", help="Fail if Markdown compatibility report is missing or stale")
+    parser.add_argument("--reference-dir", help="Path to WinCE reference export manifests (default: compatibility/reference_exports)")
+    parser.add_argument("--check-reference", action="store_true", help="Report missing exports and ordinal discrepancies vs reference manifests")
+    parser.add_argument("--strict-reference", action="store_true", help="Fail (exit 1) if any missing exports or ordinal discrepancies exist vs reference manifests")
+    parser.add_argument("--list-missing", type=int, default=0, metavar="N", help="With --check-reference, print up to N missing exports and ordinal issues per DLL")
     args = parser.parse_args()
 
     catalog, errors = load_catalog(args.repo_root, args.status)
     dist_dir = os.path.join(args.repo_root, args.dist) if args.dist and not os.path.isabs(args.dist) else args.dist
     report_path = os.path.join(args.repo_root, args.report_out) if not os.path.isabs(args.report_out) else args.report_out
+    ref_dir = (
+        os.path.join(args.repo_root, args.reference_dir)
+        if args.reference_dir and not os.path.isabs(args.reference_dir)
+        else args.reference_dir
+    )
 
     warnings: list[str] = []
     if dist_dir:
@@ -259,8 +307,55 @@ def main() -> int:
         for spec in SHIM_SPECS:
             warnings.extend(find_stub_candidates(catalog[spec.wince_dll], args.repo_root, spec))
 
+    ref_results: dict[str, ReferenceAuditResult] = {}
+    need_ref = args.check_reference or args.strict_reference or args.write_report or args.check_report or bool(args.reference_dir)
+    if need_ref:
+        manifests, ref_errors = load_reference_manifests(args.repo_root, ref_dir)
+        errors.extend(ref_errors)
+        for spec in SHIM_SPECS:
+            manifest = manifests.get(spec.wince_dll)
+            if manifest is not None:
+                ref_results[spec.wince_dll] = audit_catalog_against_reference(catalog[spec.wince_dll], manifest)
+
+    if args.check_reference or args.strict_reference:
+        if not ref_results:
+            errors.append("no reference export manifests found")
+        else:
+            print("Reference export audit:")
+            print(f"  {'DLL':<14} {'Ref':>5} {'Match':>6} {'MissExp':>8} {'MissOrd':>8} {'OrdMis':>7}")
+            tot_ref = tot_match = tot_miss = tot_mord = tot_mmis = 0
+            for spec in SHIM_SPECS:
+                rr = ref_results.get(spec.wince_dll)
+                if rr is None:
+                    continue
+                tot_ref += rr.ref_total
+                tot_match += rr.matched
+                tot_miss += len(rr.missing_exports)
+                tot_mord += len(rr.missing_ordinals)
+                tot_mmis += len(rr.ordinal_mismatches)
+                print(
+                    f"  {spec.wince_dll:<14} {rr.ref_total:>5} {rr.matched:>6} "
+                    f"{len(rr.missing_exports):>8} {len(rr.missing_ordinals):>8} {len(rr.ordinal_mismatches):>7}"
+                )
+                if args.list_missing > 0:
+                    for rexp in rr.missing_exports[: args.list_missing]:
+                        ord_s = f"@{rexp.ordinal}" if rexp.ordinal is not None else "-"
+                        print(f"    MISSING_EXPORT   {spec.wince_dll}!{rexp.name or ord_s} ({ord_s})")
+                    for rexp, entry in rr.missing_ordinals[: args.list_missing]:
+                        print(f"    ORDINAL_MISSING  {entry.key} (ref @{rexp.ordinal} [{rexp.ordinal_kind}])")
+                    for rexp, entry in rr.ordinal_mismatches[: args.list_missing]:
+                        print(f"    ORDINAL_MISMATCH {entry.key} (wcecl @{entry.ordinal}, ref @{rexp.ordinal} [{rexp.ordinal_kind}])")
+                if args.strict_reference:
+                    if rr.missing_exports:
+                        errors.append(f"{spec.wince_dll}: {len(rr.missing_exports)} missing reference export(s)")
+                    if rr.missing_ordinals:
+                        errors.append(f"{spec.wince_dll}: {len(rr.missing_ordinals)} missing reference ordinal(s)")
+                    if rr.ordinal_mismatches:
+                        errors.append(f"{spec.wince_dll}: {len(rr.ordinal_mismatches)} ordinal mismatch(es) vs reference")
+            print(f"  {'TOTAL':<14} {tot_ref:>5} {tot_match:>6} {tot_miss:>8} {tot_mord:>8} {tot_mmis:>7}")
+
     if args.write_report or args.check_report:
-        rendered = render_report(catalog)
+        rendered = render_report(catalog, ref_results=ref_results or None)
         if args.write_report and not errors:
             with open(report_path, "w", encoding="utf-8") as f:
                 f.write(rendered)

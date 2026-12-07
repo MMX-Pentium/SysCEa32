@@ -23,6 +23,22 @@
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | **Total** | **8 shims** | **1465** | **2** | **1341** | **26** | **43** | **55** | **0** | **0** | **59** | **91.5%** |
 
+## Reference Export Coverage (vs WinCE Reference Manifests)
+
+Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compatibility/reference_exports/README.md) (mingw-w64 `libce` + CE 6.0 ARM ROM EAT + CeGCC). Run `python3 scripts/api_audit.py --check-reference` for details.
+
+| WinCE DLL | Ref Exports | Matched | Missing Exports | Missing Ordinals | Ordinal Mismatches | Surface % |
+|---|---:|---:|---:|---:|---:|---:|
+| `COREDLL.dll` | 1875 | 1115 | 759 | 0 | 1 | 59.5% |
+| `aygshell.dll` | 429 | 56 | 370 | 3 | 0 | 13.8% |
+| `commctrl.dll` | 102 | 59 | 23 | 7 | 13 | 77.5% |
+| `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
+| `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
+| `ws2.dll` | 82 | 0 | 3 | 79 | 0 | 96.3% |
+| `winsock.dll` | 33 | 0 | 0 | 4 | 29 | 100.0% |
+| `toolhelp.dll` | 14 | 0 | 1 | 13 | 0 | 92.9% |
+| **Total** | **2578** | **1273** | **1156** | **106** | **43** | **55.2%** |
+
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |

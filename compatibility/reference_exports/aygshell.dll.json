@@ -1,0 +1,3993 @@
+{
+  "schema_version": 1,
+  "wince_dll": "aygshell.dll",
+  "sources": [
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "aygshell.def",
+      "sha256": "79aa0e4c009f18336b0b9501b8b96f295c720fd7e252540a05e7a401ff9c04cd",
+      "entry_count": 425,
+      "origin": "https://github.com/mingw-w64/mingw-w64 (v5.x mingw-w64-crt/libce/aygshell.def, ZPL-2.1)"
+    },
+    {
+      "id": "cegcc-wm",
+      "kind": "ar",
+      "filename": "libaygshell.a",
+      "sha256": "5a7a2fa8ca63379832192d52222251a7bf38c889bc02f3017cbd1e9820187dbc",
+      "entry_count": 79,
+      "origin": "arm-mingw32ce libaygshell.a"
+    }
+  ],
+  "exports": [
+    {
+      "name": "SHGetAppKeyAssoc",
+      "ordinal": 2,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHSetAppKeyWndAssoc",
+      "ordinal": 3,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHSipInfo",
+      "ordinal": 4,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "IsPhoneAppWindow",
+      "ordinal": 5,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHImListPopup",
+      "ordinal": 8,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHInitExtraControls",
+      "ordinal": 9,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCloseApps",
+      "ordinal": 10,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "GetRegisteredAppInfo",
+      "ordinal": 11,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SetRegisteredAppInfo",
+      "ordinal": 12,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "FreeRegisteredAppInfo",
+      "ordinal": 13,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_HeapCreate",
+      "ordinal": 14,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_Alloc",
+      "ordinal": 15,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_Free",
+      "ordinal": 16,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_AllocString",
+      "ordinal": 17,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_CatStrAlloc",
+      "ordinal": 18,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_LoadStringAlloc",
+      "ordinal": 19,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "Shell_RegAllocString",
+      "ordinal": 20,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHSipPreference",
+      "ordinal": 21,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHAppNotifyDone",
+      "ordinal": 22,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathFindExtension",
+      "ordinal": 23,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ],
+      "raw_name": "?PathFindExtension@@YAPAGPBG@Z"
+    },
+    {
+      "name": "PathAddBackslash",
+      "ordinal": 24,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathRemoveBackslash",
+      "ordinal": 25,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathCombine",
+      "ordinal": 26,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathFindFileName",
+      "ordinal": 27,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathIsRelative",
+      "ordinal": 28,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "ComboEditAutoComplete",
+      "ordinal": 29,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHHandleSipChange",
+      "ordinal": 30,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHHandleActivate",
+      "ordinal": 31,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHMessageBox",
+      "ordinal": 32,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHForceBaseState",
+      "ordinal": 33,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCreateMenuBar",
+      "ordinal": 34,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCreateWorkerWindow",
+      "ordinal": 35,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCommandBar_GetCommandBarByID",
+      "ordinal": 36,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCommandBar_EnableCommand",
+      "ordinal": 37,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCommandBar_GetClientRect",
+      "ordinal": 38,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHInputDialog",
+      "ordinal": 39,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHRecognizeGesture",
+      "ordinal": 40,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCreateContextMenu",
+      "ordinal": 41,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathRemoveBlanks",
+      "ordinal": 42,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCreateMainWindow",
+      "ordinal": 43,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "EditSubProc",
+      "ordinal": 44,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "ComboSubProc",
+      "ordinal": 45,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "ComboBoxEditSubProc",
+      "ordinal": 46,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SubClassThisWindow",
+      "ordinal": 47,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCheckForContextMenu",
+      "ordinal": 48,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEnableEditMenu",
+      "ordinal": 49,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHRunCpl",
+      "ordinal": 50,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "StrStrI",
+      "ordinal": 51,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "CancelSIPUp",
+      "ordinal": 52,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCreateSystemFont",
+      "ordinal": 53,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHFillRectClr",
+      "ordinal": 54,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHColorDisplay",
+      "ordinal": 55,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHInitDialog",
+      "ordinal": 56,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHTrackPopupMenu",
+      "ordinal": 57,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHDrawUnderline",
+      "ordinal": 58,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetWindowBits",
+      "ordinal": 59,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IsSANMessage",
+      "ordinal": 62,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "MinPowerOff",
+      "ordinal": 63,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?MinPowerOff@@YAHXZ"
+    },
+    {
+      "name": "SHLoadImageResource",
+      "ordinal": 64,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFullScreen",
+      "ordinal": 65,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHMenuBar_GetMenu",
+      "ordinal": 66,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SHMenuBar_GetMenu@@YAPAUHMENU__@@PAUHWND__@@H@Z"
+    },
+    {
+      "name": "SHShowContextMenu",
+      "ordinal": 67,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHAnimationSequenceIsAnimating",
+      "ordinal": 68,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDoneButton",
+      "ordinal": 69,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "LFHeightForPoint",
+      "ordinal": 70,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFontMgrCreate",
+      "ordinal": 71,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFontMgrManageFonts",
+      "ordinal": 72,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFontMgrDestroy",
+      "ordinal": 73,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCreateMenuBarInternal",
+      "ordinal": 74,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadImageFile",
+      "ordinal": 75,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHHdrGrpSepLineDraw",
+      "ordinal": 76,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSignalDone",
+      "ordinal": 79,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNewProfileObj",
+      "ordinal": 80,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEndProfileObj",
+      "ordinal": 81,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRunFontManager",
+      "ordinal": 82,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHHandleWMSettingChange",
+      "ordinal": 83,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHHandleWMActivate",
+      "ordinal": 84,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHStartIfNeeded",
+      "ordinal": 85,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHClearStartedBit",
+      "ordinal": 86,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHStartProfile",
+      "ordinal": 87,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetNavBarText",
+      "ordinal": 88,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHLoadFormattedImageFile",
+      "ordinal": 89,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetAutoRunPath",
+      "ordinal": 90,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHLoadMenuPopup",
+      "ordinal": 91,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IsFullScreenWindow",
+      "ordinal": 92,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHStartAndBlock",
+      "ordinal": 93,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHIsPreRapierApp",
+      "ordinal": 94,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSavePWWarning",
+      "ordinal": 95,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetDeviceFeatureLevel",
+      "ordinal": 96,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSendBackToFocusWindow",
+      "ordinal": 97,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHEnumPropSheetHandlers",
+      "ordinal": 98,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHForceBaseStateEx",
+      "ordinal": 99,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadContextMenuExtensions",
+      "ordinal": 100,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHInvokeContextMenuCommand",
+      "ordinal": 101,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFreeContextMenuExtensions",
+      "ordinal": 102,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHBoxEx",
+      "ordinal": 103,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHBox",
+      "ordinal": 104,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHTextBox",
+      "ordinal": 105,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PhoneGetCallPropertyBag",
+      "ordinal": 106,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PhoneGetCallProperties",
+      "ordinal": 107,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHCreateNewItem",
+      "ordinal": 108,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHDocManagerCreate",
+      "ordinal": 109,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDocManagerRegister",
+      "ordinal": 110,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDocManagerQuery",
+      "ordinal": 111,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDocManagerDestroy",
+      "ordinal": 112,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHChangeNotifyRegister",
+      "ordinal": 113,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHChangeNotifyDeregister",
+      "ordinal": 114,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHChangeNotifyFree",
+      "ordinal": 115,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "PathIsPrefix",
+      "ordinal": 116,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimateRects",
+      "ordinal": 117,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHScanBuffer",
+      "ordinal": 118,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHScanFile",
+      "ordinal": 119,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFreeScanners",
+      "ordinal": 120,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLock",
+      "ordinal": 121,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHUnlock",
+      "ordinal": 122,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHIsLocked",
+      "ordinal": 123,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHWriteLockState",
+      "ordinal": 124,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetEmergencyCallList",
+      "ordinal": 128,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHInvalidateScreen",
+      "ordinal": 129,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHBoldFontAllowed",
+      "ordinal": 130,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetForegroundLastActivePopup",
+      "ordinal": 131,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFindForegroundMenuBar",
+      "ordinal": 132,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetKOBits",
+      "ordinal": 133,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetKOBits",
+      "ordinal": 134,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHOnFullScreenAppActivate",
+      "ordinal": 135,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawUnderlineColor",
+      "ordinal": 136,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "GetProtocol",
+      "ordinal": 137,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHMakeCall",
+      "ordinal": 138,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "DrawFocusRectColor",
+      "ordinal": 139,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "AssociateNoteWithCall",
+      "ordinal": 143,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHGetTimeFormat",
+      "ordinal": 144,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "GetStandardFont",
+      "ordinal": 145,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?GetStandardFont@@YAJW4eFontID@@PAPAUHFONT__@@@Z"
+    },
+    {
+      "name": "ClearFontManager",
+      "ordinal": 146,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?ClearFontManager@@YAXXZ"
+    },
+    {
+      "name": "OnSettingChange",
+      "ordinal": 147,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?OnSettingChange@@YAHIJ@Z"
+    },
+    {
+      "name": "GetAppMetric",
+      "ordinal": 148,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?GetAppMetric@@YAHW4_enAppMetricID@@@Z"
+    },
+    {
+      "name": "SHInitPresetMessages",
+      "ordinal": 149,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHReleasePresetMessages",
+      "ordinal": 150,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRunPresetMessagesEdit",
+      "ordinal": 151,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHPopulatePresetMessageMenu",
+      "ordinal": 152,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetPresetMessage",
+      "ordinal": 153,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetPresetMessage",
+      "ordinal": 154,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotificationAdd",
+      "ordinal": 155,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotificationUpdate",
+      "ordinal": 156,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotificationRemove",
+      "ordinal": 157,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimateListviewOpen",
+      "ordinal": 158,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "PathFindNextComponent",
+      "ordinal": 160,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetBubbleRegion",
+      "ordinal": 161,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHPaintBubbleFrame",
+      "ordinal": 162,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetPowerOnTime",
+      "ordinal": 163,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCreateCOleWindow",
+      "ordinal": 164,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotifyAppsOnDock",
+      "ordinal": 165,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CreateBackgroundSpec",
+      "ordinal": 166,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?CreateBackgroundSpec@@YAJPAPAVIBackgroundSpec@@@Z"
+    },
+    {
+      "name": "SHGetMessageBoxIcon",
+      "ordinal": 167,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFadeImage",
+      "ordinal": 168,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetAsWatermark",
+      "ordinal": 169,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetSimToolkitMenu",
+      "ordinal": 170,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHToolkitQueryShell",
+      "ordinal": 171,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetNavBarItemRect",
+      "ordinal": 172,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotificationGetData",
+      "ordinal": 173,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSameWindowProcesses",
+      "ordinal": 174,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHPreProcessLogFont",
+      "ordinal": 175,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRegSetValueEx",
+      "ordinal": 176,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetStyleBkColor",
+      "ordinal": 177,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetStyleColor",
+      "ordinal": 178,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetStyleFont",
+      "ordinal": 179,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "NotifyAppsOnEvent",
+      "ordinal": 180,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHInsertPresetMessage",
+      "ordinal": 181,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHHandleHotkey",
+      "ordinal": 182,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNavigateBack",
+      "ordinal": 183,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetBack",
+      "ordinal": 184,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFindMenuBar",
+      "ordinal": 188,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHDrawGradientBubbleTitle",
+      "ordinal": 189,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SHDrawGradientBubbleTitle@@YAXPAUtagGRADIENTTITLEINFO@@@Z"
+    },
+    {
+      "name": "CreateImageCache",
+      "ordinal": 190,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DrawAlignedIcon",
+      "ordinal": 191,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEnableRadio",
+      "ordinal": 192,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHKeyToVerb",
+      "ordinal": 193,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHProcessVerb",
+      "ordinal": 194,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotifyAppsOnHeadset",
+      "ordinal": 195,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "TZFindOpen",
+      "ordinal": 196,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "TZFindNext",
+      "ordinal": 197,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "TZGetData",
+      "ordinal": 198,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "TZFindClose",
+      "ordinal": 199,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEscapeBubbleHtml",
+      "ordinal": 201,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHOriginalClassNameFromATL",
+      "ordinal": 202,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEscapeAccelerators",
+      "ordinal": 203,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetSimToolkitMenu",
+      "ordinal": 204,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSoundManGetDisplayNameList",
+      "ordinal": 205,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSoundManGetFileName",
+      "ordinal": 206,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSoundManGetDisplayName",
+      "ordinal": 207,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotifyAppsOnCallConnect",
+      "ordinal": 208,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFindPreviousInstance",
+      "ordinal": 209,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotifyAppsOnCarkit",
+      "ordinal": 210,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotifyAppsOnSpeakerPhone",
+      "ordinal": 211,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFindPreviousInstanceEx",
+      "ordinal": 212,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetLastActiveWindow",
+      "ordinal": 213,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHNotifyAppsOnIncomingCall",
+      "ordinal": 214,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRegGetHLMDWValue",
+      "ordinal": 215,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadSKFromReg",
+      "ordinal": 216,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetSystemDefaultLCID",
+      "ordinal": 217,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetFontHeight",
+      "ordinal": 218,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetUiInfo",
+      "ordinal": 219,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGradientInit",
+      "ordinal": 220,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGradientDeInit",
+      "ordinal": 221,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGradientDraw",
+      "ordinal": 222,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCopyBitmap",
+      "ordinal": 223,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetCarrierBrandingFlag",
+      "ordinal": 224,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetCarrierBranding",
+      "ordinal": 225,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DoEditContextMenu",
+      "ordinal": 226,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHOnVoiceMailCountChange",
+      "ordinal": 227,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadMenuExtensions",
+      "ordinal": 228,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHQueryMenuExtensions",
+      "ordinal": 229,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadFileContextMenuExtensions",
+      "ordinal": 230,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetInputContext",
+      "ordinal": 231,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHGetInputContext",
+      "ordinal": 232,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHDrawBranding",
+      "ordinal": 233,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawClippedText",
+      "ordinal": 234,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHMakeValidFilename",
+      "ordinal": 235,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "VerifyTrust",
+      "ordinal": 236,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DisplayNotRunnableAppDialog",
+      "ordinal": 237,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHOnMissedCallCountChange",
+      "ordinal": 238,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRunSafeApplet",
+      "ordinal": 239,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHUnEscapeAccelerators",
+      "ordinal": 240,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "LoadStringEtcOver",
+      "ordinal": 241,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetLocaleInfo",
+      "ordinal": 242,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLucySendMsg",
+      "ordinal": 243,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLucyGetTestMode",
+      "ordinal": 244,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHResizeDialogProc",
+      "ordinal": 245,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "Dbg_DumpMenu",
+      "ordinal": 246,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?Dbg_DumpMenu@@YAXPBGPAUHMENU__@@@Z"
+    },
+    {
+      "name": "Dbg_DumpGUID",
+      "ordinal": 247,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?Dbg_DumpGUID@@YAXPAGABU_GUID@@@Z"
+    },
+    {
+      "name": "Dbg_MaskToMneStr",
+      "ordinal": 248,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?Dbg_MaskToMneStr@@YAPAGIPAG@Z"
+    },
+    {
+      "name": "GetMenuItemCountEM",
+      "ordinal": 249,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "GetMenuItemIDEM",
+      "ordinal": 250,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "GetMenuStateEM",
+      "ordinal": 251,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "InsertMenuItemEM",
+      "ordinal": 252,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegOpenKeyEM",
+      "ordinal": 253,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegQueryValueEM",
+      "ordinal": 254,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CreateFontVariant",
+      "ordinal": 255,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGUIDFromStringW",
+      "ordinal": 256,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IUnknown_Set",
+      "ordinal": 257,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IUnknown_SetOwner",
+      "ordinal": 258,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IUnknown_GetObjectOfPDP",
+      "ordinal": 259,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "InitializeKH",
+      "ordinal": 260,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "TranslateMessageKH",
+      "ordinal": 261,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SetKeyHoldableKH",
+      "ordinal": 262,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "Shell_MergeMenus",
+      "ordinal": 263,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "Shell_UnMergeMenus",
+      "ordinal": 264,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFixMenuIndex",
+      "ordinal": 266,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetMenuItemData",
+      "ordinal": 267,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetMenuItemData",
+      "ordinal": 268,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHOnSAN_NOTIFY",
+      "ordinal": 269,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCleanMenu",
+      "ordinal": 270,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "GetNextSpan",
+      "ordinal": 271,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "GetAppHWND",
+      "ordinal": 272,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ClearAppHWND",
+      "ordinal": 273,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SetForegroundApp",
+      "ordinal": 274,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSubclassWindow",
+      "ordinal": 275,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDialogAutoClose",
+      "ordinal": 276,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSendShellMessage",
+      "ordinal": 277,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetShellWindow",
+      "ordinal": 278,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "HomeHideOwnedWindows",
+      "ordinal": 279,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHMapCallerPtrArray",
+      "ordinal": 280,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetMetric",
+      "ordinal": 281,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetScreenOrientation",
+      "ordinal": 282,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHFindMenuBarInternal",
+      "ordinal": 283,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHStretchBitmap",
+      "ordinal": 284,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetBitmapLogPixels",
+      "ordinal": 285,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "HIDPI_ImageList_LoadImage",
+      "ordinal": 286,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "HIDPI_ImageList_ReplaceIcon",
+      "ordinal": 287,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHBorderRectangle",
+      "ordinal": 288,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHBorderPolyline",
+      "ordinal": 289,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHStretchBltBitmap",
+      "ordinal": 290,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHStretchBltBitmapEx",
+      "ordinal": 291,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetDPISpecificRegKey",
+      "ordinal": 292,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRectangle",
+      "ordinal": 293,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHPolyline",
+      "ordinal": 294,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHIsPreOzoneUpdate",
+      "ordinal": 295,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SetWindowPosOnRotate",
+      "ordinal": 296,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRCMLDialogProc",
+      "ordinal": 297,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetDisplayRotation",
+      "ordinal": 298,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetDisplayRotation",
+      "ordinal": 299,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetStretchMode",
+      "ordinal": 300,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SetDialogAutoScrollBar",
+      "ordinal": 301,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHRegGetHKCUDWValue",
+      "ordinal": 304,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetLandscapeRotationSettings",
+      "ordinal": 305,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCopyIcon",
+      "ordinal": 306,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHStretchIcon",
+      "ordinal": 307,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSkipDialogInitialFocus",
+      "ordinal": 308,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DPI_LoadLibraryRes",
+      "ordinal": 310,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DPI_LoadImageFile",
+      "ordinal": 311,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetUIMetrics",
+      "ordinal": 312,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadFontFromResource",
+      "ordinal": 313,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSipMightBlockUI",
+      "ordinal": 314,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DelMRUString",
+      "ordinal": 315,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CreateMRUListA",
+      "ordinal": 316,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CreateMRUListW",
+      "ordinal": 317,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FreeMRUList",
+      "ordinal": 318,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "AddMRUStringA",
+      "ordinal": 319,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "AddMRUStringW",
+      "ordinal": 320,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FindMRUStringA",
+      "ordinal": 321,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FindMRUStringW",
+      "ordinal": 322,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "EnumMRUListA",
+      "ordinal": 323,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "EnumMRUListW",
+      "ordinal": 324,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "AddMRUData",
+      "ordinal": 325,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FindMRUData",
+      "ordinal": 326,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "PopulateComboWithMRU",
+      "ordinal": 327,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "PopulateMenuWithMRU",
+      "ordinal": 328,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDeleteTodayWallpaper",
+      "ordinal": 329,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DPI_ExtractIconEx",
+      "ordinal": 330,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawTextOverImage",
+      "ordinal": 331,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEnableSoftkey",
+      "ordinal": 332,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryGetDWORD",
+      "ordinal": 333,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryGetString",
+      "ordinal": 334,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistrySetDWORD",
+      "ordinal": 335,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistrySetString",
+      "ordinal": 336,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryTestExchangeDWORD",
+      "ordinal": 337,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryNotifyApp",
+      "ordinal": 338,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryNotifyWindow",
+      "ordinal": 339,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryNotifyMsgQueue",
+      "ordinal": 340,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryCloseNotification",
+      "ordinal": 341,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryStopNotification",
+      "ordinal": 342,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryBatchNotification",
+      "ordinal": 343,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "RegistryNotifyCallback",
+      "ordinal": 344,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetLegacySupportWindow",
+      "ordinal": 345,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHReleaseLegacySupportWindow",
+      "ordinal": 346,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IsModulePreWinCE421",
+      "ordinal": 347,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHInitDialerClass",
+      "ordinal": 348,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAppendAutorunPath",
+      "ordinal": 349,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmIsDRM",
+      "ordinal": 350,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmCreateFile",
+      "ordinal": 351,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmCreateForwardableContent",
+      "ordinal": 352,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmNotifyEnable",
+      "ordinal": 353,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmNotifyDisable",
+      "ordinal": 354,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmShowLicenseInfo",
+      "ordinal": 355,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmHandleError",
+      "ordinal": 356,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmRenewRights",
+      "ordinal": 357,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmGetMetric",
+      "ordinal": 358,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmVerifyRights",
+      "ordinal": 359,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmCommitRights",
+      "ordinal": 360,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmDeleteFile",
+      "ordinal": 361,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmStoreContent",
+      "ordinal": 362,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "IsScreenRotationSupported",
+      "ordinal": 363,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?IsScreenRotationSupported@@YAHXZ"
+    },
+    {
+      "name": "QueryPolicy",
+      "ordinal": 364,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SKDrawGradientBackgroundEx",
+      "ordinal": 365,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SKDrawGradientBackgroundEx@@YAXPAUHDC__@@UtagRECT@@HHHH@Z"
+    },
+    {
+      "name": "CheckPhoneFeatureLevel",
+      "ordinal": 366,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHLoadHelperObject",
+      "ordinal": 367,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawMultipleGradientBackground",
+      "ordinal": 368,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetGradientColor",
+      "ordinal": 369,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawMultipleGradient",
+      "ordinal": 370,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHUpdateSysColors",
+      "ordinal": 371,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ActiveSyncStart",
+      "ordinal": 372,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ActiveSyncStop",
+      "ordinal": 373,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHVerifyBackgroundImageRights",
+      "ordinal": 374,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimationSequenceInit",
+      "ordinal": 375,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimationSequenceFree",
+      "ordinal": 376,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimationSequenceLaunch",
+      "ordinal": 377,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimationSequenceHandleTimer",
+      "ordinal": 378,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHAnimationSequenceHalt",
+      "ordinal": 379,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "OnDefTalkButton",
+      "ordinal": 380,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "PopulateAndLaunchDialer",
+      "ordinal": 381,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHUpdateBaseHue",
+      "ordinal": 382,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawIconEx",
+      "ordinal": 383,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawIcon",
+      "ordinal": 384,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHDrawIconColor",
+      "ordinal": 385,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "FileDrmVerifyRightsEx",
+      "ordinal": 386,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SndGetSoundDirectoriesList",
+      "ordinal": 387,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SndGetSoundFileList",
+      "ordinal": 388,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SndSetSound",
+      "ordinal": 389,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SndGetSound",
+      "ordinal": 390,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "LoadStringEtcOverNoCache",
+      "ordinal": 391,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCameraCapture",
+      "ordinal": 392,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHVerifyEventSoundRights",
+      "ordinal": 393,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHTranslateQwertyToPhone",
+      "ordinal": 394,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SndSetSoundI",
+      "ordinal": 395,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SndSetSoundI@@YAJW4tagSND_EVENT@@PBUtagSNDFILEINFO@@HK@Z"
+    },
+    {
+      "name": "RegistryDeleteValue",
+      "ordinal": 423,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHTurnScreenOn",
+      "ordinal": 1000,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHSetSoftKey",
+      "ordinal": 1003,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHShowSoftKeys",
+      "ordinal": 1004,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "UIHGetTextToStruct",
+      "ordinal": 1005,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "UIHSetTextFromStruct",
+      "ordinal": 1006,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "UIHLimitTextControls",
+      "ordinal": 1007,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "UIHSetHWNDToStruct",
+      "ordinal": 1008,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHVoiceTagTrain",
+      "ordinal": 2000,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHVoiceTagRecognize",
+      "ordinal": 2001,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHVoiceTagPlayback",
+      "ordinal": 2002,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHVoiceTagDelete",
+      "ordinal": 2003,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetStartMRU",
+      "ordinal": 2004,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SHGetStartMRU@@YAJPAPAVIStartMRU@@@Z"
+    },
+    {
+      "name": "SHStartMRUHookProc",
+      "ordinal": 2005,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SHStartMRUHookProc@@YAXPBU_SHELLEXECUTEINFO@@@Z"
+    },
+    {
+      "name": "SHIdleTimerReset",
+      "ordinal": 2006,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCreateBannerDisplay",
+      "ordinal": 2007,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SHCreateBannerDisplay@@YAJPAPAVIBannerDisplay@@@Z"
+    },
+    {
+      "name": "SHOnPluginDataChange",
+      "ordinal": 2008,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "RegisterBackgroundControl",
+      "ordinal": 2009,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?RegisterBackgroundControl@@YAJPAUHINSTANCE__@@@Z"
+    },
+    {
+      "name": "AMIgnoreMetricChanges",
+      "ordinal": 2010,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?AMIgnoreMetricChanges@@YAXXZ"
+    },
+    {
+      "name": "ExitWindowsEx",
+      "ordinal": 2011,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "STHStreamBackgroundSpec",
+      "ordinal": 2012,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?STHStreamBackgroundSpec@@YAJKPAUIStream@@PAXJPAI@Z"
+    },
+    {
+      "name": "SHEnumFiles",
+      "ordinal": 2013,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetSoundFileList",
+      "ordinal": 2014,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "Vibrate",
+      "ordinal": 2015,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?Vibrate@@YAJKPBUVIBRATENOTE@@HK@Z"
+    },
+    {
+      "name": "VibrateStop",
+      "ordinal": 2016,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?VibrateStop@@YAJXZ"
+    },
+    {
+      "name": "VibrateGetDeviceCaps",
+      "ordinal": 2017,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?VibrateGetDeviceCaps@@YAHW4VIBRATEDEVICECAPS@@@Z"
+    },
+    {
+      "name": "SHShowSimToolkitUI",
+      "ordinal": 2018,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "VerifyFileTrust",
+      "ordinal": 2019,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHEnumFolders",
+      "ordinal": 2020,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "DMProcessConfigXML",
+      "ordinal": 2021,
+      "ordinal_kind": "FIXED",
+      "noname": false,
+      "sources": [
+        "mingw-w64-v5.x-libce",
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "SHRefreshStartMenu",
+      "ordinal": 2022,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetDeviceStateInfo",
+      "ordinal": 2023,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SystemStatusDisplay_Create",
+      "ordinal": 2024,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_Create@@YAJKKHPAPAX@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_Destroy",
+      "ordinal": 2025,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_Destroy@@YAJPAX@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_SetAppType",
+      "ordinal": 2026,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_SetAppType@@YAJPAXW4_SSDAPPTYPE@@PAIPAPBK@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_GetWidth",
+      "ordinal": 2027,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_GetWidth@@YAJPAXIPBU_CEPROPVAL@@PAH@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_Draw",
+      "ordinal": 2028,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_Draw@@YAJPAXPAUHDC__@@PBUtagRECT@@IPBU_CEPROPVAL@@K@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_LoadIconCache",
+      "ordinal": 2029,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_LoadIconCache@@YAJPAXIPBU_CEPROPVAL@@K@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_ColorChange",
+      "ordinal": 2030,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_ColorChange@@YAJPAXKK@Z"
+    },
+    {
+      "name": "SystemStatusDisplay_GetBlinkRequirements",
+      "ordinal": 2031,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_GetBlinkRequirements@@YAJPAXIPBU_CEPROPVAL@@PAH@Z"
+    },
+    {
+      "name": "SHCHGetCOLORREF",
+      "ordinal": 2032,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCHSetColorFromAttribute",
+      "ordinal": 2033,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHCHSetColorFromString",
+      "ordinal": 2034,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHImeOnKeyPress",
+      "ordinal": 2035,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHImeGetClearMessage",
+      "ordinal": 2037,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHImeSetModeIcon",
+      "ordinal": 2038,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHImeSetCustomInputIcons",
+      "ordinal": 2039,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SystemStatusDisplay_SetCustomInputIcons",
+      "ordinal": 2040,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ],
+      "raw_name": "?SystemStatusDisplay_SetCustomInputIcons@@YAJPAXPAUHBITMAP__@@@Z"
+    },
+    {
+      "name": "GetOpenFileNameEx",
+      "ordinal": 2042,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "SHGetSaveFileName",
+      "ordinal": 2043,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "CalendarNewAppointment",
+      "ordinal": 2044,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ContactsNewContact",
+      "ordinal": 2045,
+      "ordinal_kind": "FIXED",
+      "noname": true,
+      "sources": [
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "ADChgTaskList",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "ADChgTrustedSrcList",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "ADRegisterCallback",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-wm"
+      ]
+    },
+    {
+      "name": "ADTaskInfo",
+      "ordinal": null,
+      "ordinal_kind": "NONE",
+      "noname": false,
+      "sources": [
+        "cegcc-wm"
+      ]
+    }
+  ]
+}

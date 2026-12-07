@@ -1,0 +1,931 @@
+{
+  "schema_version": 1,
+  "wince_dll": "ws2.dll",
+  "sources": [
+    {
+      "id": "wince6-arm-rom",
+      "kind": "pe",
+      "filename": "ws2.dll",
+      "sha256": "a482ee51682ade6b2014db1408f8c16f7ce81d372bc09acc4565cbefc9a6a25d",
+      "entry_count": 82,
+      "origin": "Windows CE 6.0 ARM ROM EAT metadata (ws2.dll)"
+    },
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "ws2.def",
+      "sha256": "c994b83c6a51b7367632976482a38ce25321b379738ee01e0d718b5e42782117",
+      "entry_count": 82,
+      "origin": "https://github.com/mingw-w64/mingw-w64 (v5.x mingw-w64-crt/libce/ws2.def, ZPL-2.1)"
+    },
+    {
+      "id": "cegcc-ce",
+      "kind": "ar",
+      "filename": "libws2.a",
+      "sha256": "72640e0c17e17db426e3b767add3486b95a7d335014fb13d40891796bbae8501",
+      "entry_count": 79,
+      "origin": "arm-mingw32ce libws2.a"
+    }
+  ],
+  "exports": [
+    {
+      "name": "WPUCompleteOverlappedRequest",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "WSAAccept",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAAddressToStringW",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAAsyncGetAddrInfo",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAAsyncGetHostByName",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAAsyncSelect",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSACancelAsyncRequest",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSACleanup",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSACloseEvent",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAConnect",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAControl",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "WSACreateEvent",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAEnumNameSpaceProvidersW",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAEnumNetworkEvents",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAEnumProtocolsW",
+      "ordinal": 15,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAEventSelect",
+      "ordinal": 16,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAGetLastError",
+      "ordinal": 17,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAGetOverlappedResult",
+      "ordinal": 18,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAHtonl",
+      "ordinal": 19,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAHtons",
+      "ordinal": 20,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAIoctl",
+      "ordinal": 21,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAJoinLeaf",
+      "ordinal": 22,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSALookupServiceBeginW",
+      "ordinal": 23,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSALookupServiceEnd",
+      "ordinal": 24,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSALookupServiceNextW",
+      "ordinal": 25,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSANSPIoctl",
+      "ordinal": 26,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce"
+      ]
+    },
+    {
+      "name": "WSANtohl",
+      "ordinal": 27,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSANtohs",
+      "ordinal": 28,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSARecv",
+      "ordinal": 29,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSARecvFrom",
+      "ordinal": 30,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAResetEvent",
+      "ordinal": 31,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSASend",
+      "ordinal": 32,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSASendTo",
+      "ordinal": 33,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSASetEvent",
+      "ordinal": 34,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSASetLastError",
+      "ordinal": 35,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSASetServiceW",
+      "ordinal": 36,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSASocketW",
+      "ordinal": 37,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAStartup",
+      "ordinal": 38,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAStringToAddressW",
+      "ordinal": 39,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSAWaitForMultipleEvents",
+      "ordinal": 40,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSCDeinstallProvider",
+      "ordinal": 41,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSCEnumProtocols",
+      "ordinal": 42,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSCInstallNameSpace",
+      "ordinal": 43,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSCInstallProvider",
+      "ordinal": 44,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "WSCUnInstallNameSpace",
+      "ordinal": 45,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "__WSAFDIsSet",
+      "ordinal": 46,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "accept",
+      "ordinal": 47,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "bind",
+      "ordinal": 48,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "closesocket",
+      "ordinal": 49,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "connect",
+      "ordinal": 50,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "freeaddrinfo",
+      "ordinal": 51,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getaddrinfo",
+      "ordinal": 52,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "gethostbyaddr",
+      "ordinal": 53,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "gethostbyname",
+      "ordinal": 54,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "gethostname",
+      "ordinal": 55,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getnameinfo",
+      "ordinal": 56,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getpeername",
+      "ordinal": 57,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getprotobyname",
+      "ordinal": 58,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getprotobynumber",
+      "ordinal": 59,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getservbyname",
+      "ordinal": 60,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getservbyport",
+      "ordinal": 61,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getsockname",
+      "ordinal": 62,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "getsockopt",
+      "ordinal": 63,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "htonl",
+      "ordinal": 64,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "htons",
+      "ordinal": 65,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "in6addr_any",
+      "ordinal": 66,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "in6addr_loopback",
+      "ordinal": 67,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "inet_addr",
+      "ordinal": 68,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "inet_ntoa",
+      "ordinal": 69,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "ioctlsocket",
+      "ordinal": 70,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "listen",
+      "ordinal": 71,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "ntohl",
+      "ordinal": 72,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "ntohs",
+      "ordinal": 73,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "recv",
+      "ordinal": 74,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "recvfrom",
+      "ordinal": 75,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "select",
+      "ordinal": 76,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "send",
+      "ordinal": 77,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "sendto",
+      "ordinal": 78,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "sethostname",
+      "ordinal": 79,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "setsockopt",
+      "ordinal": 80,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "shutdown",
+      "ordinal": 81,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "socket",
+      "ordinal": 82,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    }
+  ]
+}

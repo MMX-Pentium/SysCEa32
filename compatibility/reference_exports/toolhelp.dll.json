@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "wince_dll": "toolhelp.dll",
+  "sources": [
+    {
+      "id": "wince6-arm-rom",
+      "kind": "pe",
+      "filename": "toolhelp.dll",
+      "sha256": "47da9a5dda091b758eaf7a16ed58840538ac0bdc008e211ba0d538e82930e13e",
+      "entry_count": 14,
+      "origin": "Windows CE 6.0 ARM ROM EAT metadata (toolhelp.dll)"
+    },
+    {
+      "id": "mingw-w64-v5.x-libce",
+      "kind": "def",
+      "filename": "toolhelp.def",
+      "sha256": "53f6e9b377df3b4ba08538ba16838e00bd82fc32c1107db0c56e57c923b3db34",
+      "entry_count": 14,
+      "origin": "https://github.com/mingw-w64/mingw-w64 (v5.x mingw-w64-crt/libce/toolhelp.def, ZPL-2.1)"
+    },
+    {
+      "id": "cegcc-ce",
+      "kind": "ar",
+      "filename": "libtoolhelp.a",
+      "sha256": "a7905b47e0c100fbe4c3b6eeaa90aadc598e7e64e46ccce467100d612a335c74",
+      "entry_count": 14,
+      "origin": "arm-mingw32ce libtoolhelp.a"
+    }
+  ],
+  "exports": [
+    {
+      "name": "CloseToolhelp32Snapshot",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "CreateToolhelp32Snapshot",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "DllMain",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Heap32First",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Heap32ListFirst",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Heap32ListNext",
+      "ordinal": 6,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Heap32Next",
+      "ordinal": 7,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Module32First",
+      "ordinal": 8,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Module32Next",
+      "ordinal": 9,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Process32First",
+      "ordinal": 10,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Process32Next",
+      "ordinal": 11,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Thread32First",
+      "ordinal": 12,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Thread32Next",
+      "ordinal": 13,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    },
+    {
+      "name": "Toolhelp32ReadProcessMemory",
+      "ordinal": 14,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince6-arm-rom",
+        "mingw-w64-v5.x-libce",
+        "cegcc-ce"
+      ]
+    }
+  ]
+}
