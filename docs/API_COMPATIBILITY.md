@@ -13,21 +13,21 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1044 | 17 | 21 | 49 | 0 | 0 | 50 | 92.3% |
+| `COREDLL.dll` | `COREDLL.dll` | 1131 | 2 | 1051 | 17 | 21 | 42 | 0 | 0 | 50 | 92.9% |
 | `aygshell.dll` | `aygshell.dll` | 59 | 0 | 28 | 8 | 18 | 5 | 0 | 0 | 1 | 47.5% |
 | `commctrl.dll` | `commctrl.dll` | 79 | 0 | 47 | 27 | 3 | 2 | 0 | 0 | 0 | 59.5% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
-| `ws2.dll` | `ws2.dll` | 79 | 0 | 72 | 1 | 0 | 6 | 0 | 0 | 5 | 91.1% |
+| `ws2.dll` | `ws2.dll` | 79 | 0 | 74 | 0 | 0 | 5 | 0 | 0 | 5 | 93.7% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
 | `toolhelp.dll` | `toolhelp.dll` | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **8 shims** | **1465** | **2** | **1299** | **55** | **46** | **65** | **0** | **0** | **59** | **88.7%** |
+| **Total** | **8 shims** | **1465** | **2** | **1308** | **54** | **46** | **57** | **0** | **0** | **59** | **89.3%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1131 | 815 | 316 | 226 | 12 | 0 | 893 |
+| `COREDLL.dll` | 1131 | 818 | 313 | 226 | 12 | 0 | 893 |
 | `aygshell.dll` | 59 | 59 | 0 | 0 | 0 | 0 | 59 |
 | `commctrl.dll` | 79 | 72 | 7 | 0 | 0 | 0 | 79 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
@@ -35,7 +35,7 @@
 | `ws2.dll` | 79 | 79 | 0 | 0 | 0 | 0 | 79 |
 | `winsock.dll` | 35 | 35 | 0 | 0 | 0 | 0 | 35 |
 | `toolhelp.dll` | 13 | 13 | 0 | 0 | 0 | 0 | 13 |
-| **Total** | **1465** | **1142** | **323** | **226** | **12** | **0** | **1227** |
+| **Total** | **1465** | **1145** | **320** | **226** | **12** | **0** | **1227** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (31)
 
@@ -73,7 +73,7 @@
 | `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
 | `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
-## Active Failure Stubs (`STUB_FAILURE`) (22)
+## Active Failure Stubs (`STUB_FAILURE`) (14)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -88,19 +88,11 @@
 | `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!CeGetFileNotificationInfo` | `@1798` | `STUB_FAILURE` | #88 | CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706). |
 | `COREDLL.dll!CeGetUserNotificationPreferences` | `@478` | `STUB_FAILURE` | #88 | CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283). |
-| `COREDLL.dll!CloseGestureInfoHandle` | `@2924` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
 | `COREDLL.dll!CredDelete` | `@1881` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
-| `COREDLL.dll!GetAnimateMessageInfo` | `@2871` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetGestureExtraArguments` | `@2926` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetGestureInfo` | `@2925` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!GetWindowAutoGesture` | `@2869` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!RegisterDefaultGestureHandler` | `@2928` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `COREDLL.dll!SetWindowAutoGesture` | `@2870` | `STUB_FAILURE` | #85 | StubSilent(): unconditionally returns FALSE/0 |
-| `ws2.dll!WSAAsyncGetAddrInfo` | `AUTO` | `STUB_FAILURE` | #85 | Returns SOCKET_ERROR / WSAEOPNOTSUPP stub |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (54)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (53)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -157,7 +149,6 @@
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
-| `ws2.dll!WSCEnumProtocols` | `AUTO` | `PARTIAL` | #85 | WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified. |
 
 ## Deferred Roadmap APIs (`DEFERRED`) (59)
 

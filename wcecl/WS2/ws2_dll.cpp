@@ -6,15 +6,154 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <ws2spi.h>
 #include <windows.h>
+#include <stdlib.h>
+#include <string.h>
+
+// WinCE's winsock headers spell WSAEALREADY as WSAALREADY; mingw-w64 only
+// provides the desktop spelling.
+#ifndef WSAALREADY
+#define WSAALREADY WSAEALREADY
+#endif
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 {
     (void)hModule;
     (void)reason;
     (void)reserved;
+    // No blocking joins here: the Windows loader lock forbids waiting on
+    // threads from DllMain (DLL_PROCESS_DETACH). Pending async tasks simply
+    // die with the process.
     return TRUE;
 }
+
+// ---------------------------------------------------------------------------
+// Emulation of WSAAsyncGetAddrInfo() on top of a worker thread.
+//
+// WinCE's ws2.dll provided WSAAsyncGetAddrInfo(), which does not exist in
+// desktop Windows. It is emulated with the same completion semantics as the
+// other WSAAsyncGetXByY() helpers: the worker posts wMsg to hWnd with
+// wParam = the request handle, lParam = WSAMAKEASYNCREPLY(buflen, error).
+// ---------------------------------------------------------------------------
+namespace {
+
+const ULONG_PTR kWCEAsyncHandleBase = 0x57530001u;
+const ULONG_PTR kWCEAsyncHandleMax  = 0x5753FFFFu;
+
+struct WCEAsyncAddrInfoTask
+{
+    WCEAsyncAddrInfoTask* next;
+    HANDLE                handle;
+    HWND                  hWnd;
+    u_int                 wMsg;
+    struct addrinfo**     res;
+    char*                 nodename;
+    char*                 servname;
+    struct addrinfo       hints;
+    BOOL                  hasHints;
+    LONG                  cancelled;
+};
+
+SRWLOCK                 g_asyncTaskLock    = SRWLOCK_INIT;
+WCEAsyncAddrInfoTask*   g_asyncTaskHead    = NULL;
+volatile LONG           g_asyncHandleSeq   = (LONG)(kWCEAsyncHandleBase - 1u);
+
+bool IsSyntheticAsyncHandle(HANDLE h)
+{
+    const ULONG_PTR v = reinterpret_cast<ULONG_PTR>(h);
+    return v >= kWCEAsyncHandleBase && v <= kWCEAsyncHandleMax;
+}
+
+// Monotonic synthetic handle generator, wrapped inside the reserved range.
+HANDLE NextSyntheticAsyncHandle(void)
+{
+    for (;;)
+    {
+        const LONG cur = g_asyncHandleSeq;
+        const LONG next = (cur >= (LONG)kWCEAsyncHandleMax) ? (LONG)kWCEAsyncHandleBase : (cur + 1);
+        if (::InterlockedCompareExchange(&g_asyncHandleSeq, next, cur) == cur)
+            return reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(next));
+    }
+}
+
+// Caller must hold g_asyncTaskLock exclusively.
+WCEAsyncAddrInfoTask* FindTaskLocked(HANDLE h)
+{
+    for (WCEAsyncAddrInfoTask* t = g_asyncTaskHead; t != NULL; t = t->next)
+    {
+        if (t->handle == h)
+            return t;
+    }
+    return NULL;
+}
+
+// Caller must hold g_asyncTaskLock exclusively. Safe to call twice.
+void UnlinkTaskLocked(WCEAsyncAddrInfoTask* task)
+{
+    for (WCEAsyncAddrInfoTask** pp = &g_asyncTaskHead; *pp != NULL; pp = &(*pp)->next)
+    {
+        if (*pp == task)
+        {
+            *pp = task->next;
+            task->next = NULL;
+            return;
+        }
+    }
+}
+
+void FreeTask(WCEAsyncAddrInfoTask* task)
+{
+    ::free(task->nodename);
+    ::free(task->servname);
+    ::free(task);
+}
+
+DWORD WINAPI AsyncAddrInfoWorker(LPVOID param)
+{
+    WCEAsyncAddrInfoTask* task = static_cast<WCEAsyncAddrInfoTask*>(param);
+
+    struct addrinfo* outRes = NULL;
+    const int rc = ::getaddrinfo(task->nodename,
+                                 task->servname,
+                                 task->hasHints ? &task->hints : NULL,
+                                 &outRes);
+
+    ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+    const LONG cancelled = task->cancelled;
+    if (!cancelled)
+        UnlinkTaskLocked(task);
+    ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+
+    if (cancelled)
+    {
+        // Request was cancelled: never touch *res and never post a message.
+        if (rc == 0 && outRes != NULL)
+            ::freeaddrinfo(outRes);
+        FreeTask(task);
+        return 0;
+    }
+
+    LPARAM reply;
+    if (rc == 0)
+    {
+        *task->res = outRes;
+        reply = static_cast<LPARAM>(WSAMAKEASYNCREPLY(0, 0));
+    }
+    else
+    {
+        *task->res = NULL;
+        const WORD errCode = static_cast<WORD>(rc & 0xFFFF);
+        reply = static_cast<LPARAM>(WSAMAKEASYNCREPLY(0, errCode));
+    }
+
+    ::PostMessageW(task->hWnd, task->wMsg,
+                   reinterpret_cast<WPARAM>(task->handle), reply);
+    FreeTask(task);
+    return 0;
+}
+
+} // namespace
 
 extern "C" {
 
@@ -151,7 +290,28 @@ HANDLE WINAPI WSAAsyncGetHostByName_WCE(HWND hWnd, u_int wMsg, const char* name,
 {
     return ::WSAAsyncGetHostByName(hWnd, wMsg, name, buf, buflen);
 }
-int WINAPI WSACancelAsyncRequest_WCE(HANDLE hAsyncTaskHandle) { return ::WSACancelAsyncRequest(hAsyncTaskHandle); }
+int WINAPI WSACancelAsyncRequest_WCE(HANDLE hAsyncTaskHandle)
+{
+    ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+    WCEAsyncAddrInfoTask* task = FindTaskLocked(hAsyncTaskHandle);
+    if (task != NULL)
+    {
+        task->cancelled = 1;
+        UnlinkTaskLocked(task); // worker still owns the memory
+        ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+        return 0;
+    }
+    ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+
+    if (IsSyntheticAsyncHandle(hAsyncTaskHandle))
+    {
+        // Handle came from WSAAsyncGetAddrInfo_WCE but is no longer pending.
+        ::WSASetLastError(WSAALREADY);
+        return SOCKET_ERROR;
+    }
+
+    return ::WSACancelAsyncRequest(hAsyncTaskHandle);
+}
 SOCKET WINAPI WSAJoinLeaf_WCE(SOCKET s, const struct sockaddr* name, int namelen, LPWSABUF lpCallerData, LPWSABUF lpCalleeData, LPQOS lpSQOS, LPQOS lpGQOS, DWORD dwFlags)
 {
     return ::WSAJoinLeaf(s, name, namelen, lpCallerData, lpCalleeData, lpSQOS, lpGQOS, dwFlags);
@@ -189,9 +349,94 @@ int WINAPI sethostname_WCE(const char* name, int namelen)
 
 HANDLE WINAPI WSAAsyncGetAddrInfo_WCE(HWND hWnd, u_int wMsg, const char* nodename, const char* servname, const struct addrinfo* hints, struct addrinfo** res)
 {
-    (void)hWnd; (void)wMsg; (void)nodename; (void)servname; (void)hints; (void)res;
-    ::WSASetLastError(WSAEOPNOTSUPP);
-    return NULL;
+    if (!hWnd || !::IsWindow(hWnd) || !res || (!nodename && !servname))
+    {
+        ::WSASetLastError(WSAEINVAL);
+        return NULL;
+    }
+
+    WCEAsyncAddrInfoTask* task = static_cast<WCEAsyncAddrInfoTask*>(::calloc(1, sizeof(WCEAsyncAddrInfoTask)));
+    if (task == NULL)
+    {
+        ::WSASetLastError(WSAENOBUFS);
+        return NULL;
+    }
+
+    task->hWnd = hWnd;
+    task->wMsg = wMsg;
+    task->res  = res;
+
+    if (nodename != NULL)
+    {
+        const size_t n = ::strlen(nodename) + 1;
+        task->nodename = static_cast<char*>(::malloc(n));
+        if (task->nodename == NULL)
+        {
+            FreeTask(task);
+            ::WSASetLastError(WSAENOBUFS);
+            return NULL;
+        }
+        ::memcpy(task->nodename, nodename, n);
+    }
+
+    if (servname != NULL)
+    {
+        const size_t n = ::strlen(servname) + 1;
+        task->servname = static_cast<char*>(::malloc(n));
+        if (task->servname == NULL)
+        {
+            FreeTask(task);
+            ::WSASetLastError(WSAENOBUFS);
+            return NULL;
+        }
+        ::memcpy(task->servname, servname, n);
+    }
+
+    if (hints != NULL)
+    {
+        task->hints = *hints;
+        task->hints.ai_canonname = NULL;
+        task->hints.ai_addr      = NULL;
+        task->hints.ai_next      = NULL;
+        task->hasHints = TRUE;
+    }
+
+    // Hand the task its synthetic handle and publish it atomically, retrying
+    // if the counter wrapped onto a handle that is still pending.
+    HANDLE handle = NULL;
+    ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+    for (ULONG_PTR attempt = 0; attempt <= (kWCEAsyncHandleMax - kWCEAsyncHandleBase); ++attempt)
+    {
+        handle = NextSyntheticAsyncHandle();
+        if (FindTaskLocked(handle) == NULL)
+            break;
+        handle = NULL;
+    }
+    if (handle == NULL)
+    {
+        ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+        FreeTask(task);
+        ::WSASetLastError(WSAENOBUFS);
+        return NULL;
+    }
+    task->handle    = handle;
+    task->next      = g_asyncTaskHead;
+    g_asyncTaskHead = task;
+    ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+
+    const HANDLE hThread = ::CreateThread(NULL, 0, AsyncAddrInfoWorker, task, 0, NULL);
+    if (hThread == NULL)
+    {
+        ::AcquireSRWLockExclusive(&g_asyncTaskLock);
+        UnlinkTaskLocked(task);
+        ::ReleaseSRWLockExclusive(&g_asyncTaskLock);
+        FreeTask(task);
+        ::WSASetLastError(WSAEWOULDBLOCK);
+        return NULL;
+    }
+    ::CloseHandle(hThread);
+
+    return handle;
 }
 
 DWORD WINAPI WsControl_WCE(DWORD proto, DWORD action, LPVOID pReqInfo, LPDWORD pcbReqInfoLen, LPVOID pRespInfo, LPDWORD pcbRespInfoLen)
@@ -212,11 +457,16 @@ int WINAPI WSCDeinstallProvider_WCE(LPGUID lpProviderId, LPINT lpErrno)
     return SOCKET_ERROR;
 }
 
+// SPI variant: forwards to the host provider-enumeration entry point and
+// reports failures through the WinCE-style lpErrno out-parameter.
 int WINAPI WSCEnumProtocols_WCE(LPINT lpiProtocols, LPWSAPROTOCOL_INFOW lpProtocolBuffer, LPDWORD lpdwBufferLength, LPINT lpErrno)
 {
-    int r = ::WSAEnumProtocolsW(lpiProtocols, lpProtocolBuffer, lpdwBufferLength);
-    if (r == SOCKET_ERROR && lpErrno)
-        *lpErrno = ::WSAGetLastError();
+    int localErr = 0;
+    const int r = ::WSCEnumProtocols(lpiProtocols, lpProtocolBuffer, lpdwBufferLength, &localErr);
+    if (r == SOCKET_ERROR && localErr == 0)
+        localErr = ::WSAGetLastError();
+    if (lpErrno != NULL)
+        *lpErrno = localErr;
     return r;
 }
 

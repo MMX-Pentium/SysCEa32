@@ -839,9 +839,9 @@ EXPORTS
     SetDialogAutoScrollBar @2705
     SetWindowPosOnRotate @2706
     GetLayeredWindowAttributes @2715
-    GetWindowAutoGesture @2869
-    SetWindowAutoGesture @2870
-    GetAnimateMessageInfo @2871
+    GetWindowAutoGesture = GetWindowAutoGesture_WCECL @2869
+    SetWindowAutoGesture = SetWindowAutoGesture_WCECL @2870
+    GetAnimateMessageInfo = GetAnimateMessageInfo_WCECL @2871
 
     ; Phase B: Soft-float CRT math & FP conversion (arm_rt_wcecl.cpp)
     acos = acos_wcecl @989

@@ -1531,9 +1531,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G07_ClipboardReadOnly"
     },
     "COREDLL.dll!CloseGestureInfoHandle": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Validates handle and forwards directly to host user32!CloseGestureInfoHandle; verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!CloseHandle": {
       "status": "IMPLEMENTED",
@@ -2512,9 +2511,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!GetAnimateMessageInfo": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Populates 16-byte ANIMATEMESSAGEINFO from live host GetScrollInfo scaled by WAGINFO item dimensions (or lParam coordinate fallback); verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!GetAPIAddress": {
       "status": "STUB_FAILURE",
@@ -2781,14 +2779,12 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G05_WindowManagement"
     },
     "COREDLL.dll!GetGestureExtraArguments": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Validates handle/buffer and forwards directly to host user32!GetGestureExtraArgs; verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!GetGestureInfo": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Validates handle/cbSize and forwards directly to host user32!GetGestureInfo; verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!GetGweApiSetTables": {
       "status": "STUB_FAILURE",
@@ -3228,9 +3224,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows"
     },
     "COREDLL.dll!GetWindowAutoGesture": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Returns stored per-HWND WAGINFO or queries live host user32!GetGestureConfig (GID_PAN) defaults; verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!GetWindowDC": {
       "status": "IMPLEMENTED",
@@ -4387,9 +4382,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries"
     },
     "COREDLL.dll!RegisterDefaultGestureHandler": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Validates window handle and forwards to host user32!SetGestureConfig (GC_ALLGESTURES want/block); verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!RegisterHotKey": {
       "status": "IMPLEMENTED",
@@ -4814,9 +4808,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
     },
     "COREDLL.dll!SetWindowAutoGesture": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "StubSilent(): unconditionally returns FALSE/0"
+      "status": "IMPLEMENTED",
+      "note": "Maps WinCE 32-byte WAGINFO flags to host user32!SetGestureConfig (GID_PAN/GC_PAN_*) and stores per-HWND WinCE WAGINFO metadata under SRWLOCK; verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "COREDLL.dll!SetWindowLongW": {
       "status": "IMPLEMENTED",
@@ -6403,9 +6396,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/WS2_LocalServices"
     },
     "ws2.dll!WSAAsyncGetAddrInfo": {
-      "status": "STUB_FAILURE",
-      "issue": 85,
-      "note": "Returns SOCKET_ERROR / WSAEOPNOTSUPP stub"
+      "status": "IMPLEMENTED",
+      "note": "Worker-thread bridge executing host getaddrinfo and posting WSAMAKEASYNCREPLY completion messages with SRWLOCK-protected WSACancelAsyncRequest cancellation; verified on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "ws2.dll!WSAAsyncGetHostByName": {
       "status": "IMPLEMENTED",
@@ -6550,9 +6542,8 @@
       "note": "Rejects with WSAEOPNOTSUPP instead of removing host Winsock providers; forwarding would mutate system LSP state, so the rejected stub is retained (audited in #89)."
     },
     "ws2.dll!WSCEnumProtocols": {
-      "status": "PARTIAL",
-      "issue": 85,
-      "note": "WSCEnumProtocols_WCE (lines 215-221) delegates to WSAEnumProtocolsW instead of the SPI WSCEnumProtocols, so hidden/provider-reserved protocols are omitted and SPI enumeration semantics are simplified."
+      "status": "IMPLEMENTED",
+      "note": "Direct host ws2_32!WSCEnumProtocols SPI forward with NULL-safe lpErrno handling; verified real 14-provider host catalog on Windows 11 ARMNT via issue85_wave2a_test (#85)."
     },
     "ws2.dll!WSCInstallNameSpace": {
       "status": "STUB_FAILURE",

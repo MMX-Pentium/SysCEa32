@@ -105,7 +105,7 @@ WS2_VENEERS_O      := $(BUILD_DIR)/ws2_a32_veneers.o
 WINSOCK_DEF        := $(BUILD_DIR)/winsock_armnt.def
 WINSOCK_VENEERS_S  := $(BUILD_DIR)/winsock_a32_veneers.S
 WINSOCK_VENEERS_O  := $(BUILD_DIR)/winsock_a32_veneers.o
-WS2_LIBS           := -lkernel32 -lws2_32
+WS2_LIBS           := -lkernel32 -lws2_32 -luser32
 
 TOOLHELP_DIR       := wcecl/TOOLHELP
 TOOLHELP_BUILD     := $(BUILD_DIR)/toolhelp_obj
