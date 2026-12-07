@@ -317,19 +317,19 @@ DWORD WINAPI AsyncHostWorker(LPVOID param)
             const size_t nameLen = ::strlen(task->name) + 1;
             const size_t need = sizeof(hostent) + nameLen + sizeof(char*) +
                                 sizeof(char*) * (count + 1) + sizeof(in_addr) * count;
-            if (task->buflen < static_cast<int>(need))
+            if (need > static_cast<size_t>(task->buflen))
             {
                 reply = static_cast<LPARAM>(WSAMAKEASYNCREPLY(
                     static_cast<WORD>(need), WSAENOBUFS));
             }
             else
             {
+                // Aligned fields first, variable-length name last, so
+                // aliases/addrList/addrs stay 4-byte aligned for ARMv4
+                // callers regardless of the name length.
                 char* p = task->buf;
                 hostent* ent = reinterpret_cast<hostent*>(p);
                 p += sizeof(hostent);
-                char* nameCopy = p;
-                ::memcpy(p, task->name, nameLen);
-                p += nameLen;
                 char** aliases = reinterpret_cast<char**>(p);
                 aliases[0] = NULL;
                 p += sizeof(char*);
@@ -342,6 +342,9 @@ DWORD WINAPI AsyncHostWorker(LPVOID param)
                     p += sizeof(in_addr);
                 }
                 addrList[count] = NULL;
+                char* nameCopy = p;
+                ::memcpy(p, task->name, nameLen);
+                p += nameLen;
                 ent->h_name = nameCopy;
                 ent->h_aliases = aliases;
                 ent->h_addrtype = AF_INET;
@@ -501,10 +504,13 @@ char* WINAPI inet_ntoa_WCE(struct in_addr in) { return ::inet_ntoa(in); }
 int WINAPI gethostname_WCE(char* name, int namelen) { return ::gethostname(name, namelen); }
 struct hostent* WINAPI gethostbyname_WCE(const char* name)
 {
-    if (name == NULL)
+    // NULL/empty name resolves the local host, per Winsock semantics.
+    char localHost[256];
+    if (name == NULL || name[0] == '\0')
     {
-        ::WSASetLastError(WSAEINVAL);
-        return NULL;
+        if (::gethostname(localHost, sizeof(localHost)) != 0)
+            return NULL; // WSAGetLastError already set
+        name = localHost;
     }
     in_addr addrs[16];
     int count = 0;
@@ -530,12 +536,12 @@ struct hostent* WINAPI gethostbyaddr_WCE(const char* addr, int len, int type)
     ::memset(&sin, 0, sizeof(sin));
     sin.sin_family = AF_INET;
     sin.sin_addr = a;
-    if (::getnameinfo(reinterpret_cast<sockaddr*>(&sin), sizeof(sin),
-                      name, sizeof(name), NULL, 0, NI_NAMEREQD) != 0)
+    const int rc = ::getnameinfo(reinterpret_cast<sockaddr*>(&sin), sizeof(sin),
+                                 name, sizeof(name), NULL, 0, NI_NAMEREQD);
+    if (rc != 0)
     {
-        ::wsprintfA(name, "%u.%u.%u.%u",
-                    a.S_un.S_un_b.s_b1, a.S_un.S_un_b.s_b2,
-                    a.S_un.S_un_b.s_b3, a.S_un.S_un_b.s_b4);
+        ::WSASetLastError(rc);
+        return NULL;
     }
     return FillHostent(name, &a, 1);
 }
