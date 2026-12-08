@@ -66,7 +66,7 @@ pelauncher.exe "C:\path\to\MyWinCEApp.exe"
 2. **WinCE 固有のカーネル／ドライバ／未移植サブシステムに依存するもの**
    - `COREDLL.dll`, `commctrl.dll`, `aygshell.dll`, `gx.dll`, `ws2.dll`, `winsock.dll`, `toolhelp.dll`
    - `ceshell.dll`（実 CE6 ROM 版が CEDB 等の未移植 API に依存するためシム提供 — Phase 5 Wave 1）
-   - `cellcore.dll`（実機のセルラー RIL ドライバ依存のため安全な失敗スタブをシム提供 — Phase 5 Wave 1）
+   - `cellcore.dll`（Connection Manager は常時接続 NIC としてエミュレーション実装済み、実機セルラー RIL 依存 API は安全な失敗スタブをシム提供 — Phase 5 Wave 1 / PR #100 / Issue #101）
    - カーネルドライバ系（`ceddk.dll`, `ndis.dll`, `pm.dll`, `usbd.dll` 等 → [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51)）
 3. **セキュリティ・暗号スタック上のリスクから当面後回し（低優先）としているもの**
    - `crypt32.dll`, `secur32.dll`（依存アプリ数が少なく、古い CE の暗号・証明書／TLS スタックの持ち込みや不完全な ABI ブリッジはリスクが高いため、Phase 5 の後続フェーズで慎重に検討予定）

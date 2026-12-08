@@ -14,10 +14,10 @@ Windows on ARM64 の **SysArm32** サブシステムは 32-bit ARM コードを�
 | PE `Subsystem` / Ver | `9` (`WINDOWS_CE_GUI`), `OSVer`/`SubsysVer` < 6.0 | `2` (`WINDOWS_GUI`), DLL の `SEC_IMAGE` 検証は `>= 6.0` + `DYNAMIC_BASE` + `NX_COMPAT` 必須 | ヘッダ・特性フラグを ARMNT 適合値へパッチ |
 | 例外テーブル (`.pdata`) | WinCE 固有 8-byte `{begin, end}` 配列 | ARMNT 形式 `.pdata`/`.xdata`（未変換だと例外ディスパッチで破損） | インメモリ／永続ストアから `ExceptionDirectory` をクリア |
 | 実行命令セット (ISA) | EXE エントリや関数は **A32 (ARM)**（`bit0 == 0`）が多い | ユーザーモード ABI・コンパイラ生成コード・`DllMain` 呼び出しが **Thumb-2**（`bit0 == 1`） | エントリ／`DllMain` トランポリン ＋ 全 DLL エクスポートに **12 バイト A32 veneer** を付与 |
-| スタックアライメント (`SP`) | ARMv4 (`0x01C0`) は 4 バイト境界保証のみ | ARMNT 側 NEON 64-bit メモリ命令は **8 バイト境界 `SP`** を要求（`0x80000002`） | 全 8 シム DLL を `-mstackrealign` でビルドし、キャッシュ共通部から `libc++` `to_wstring`/`<sstream>` を排除 |
+| スタックアライメント (`SP`) | ARMv4 (`0x01C0`) は 4 バイト境界保証のみ | ARMNT 側 NEON 64-bit メモリ命令は **8 バイト境界 `SP`** を要求（`0x80000002`） | 全 16 シム DLL を `-mstackrealign` でビルドし、キャッシュ共通部から `libc++` `to_wstring`/`<sstream>` を排除 |
 | 廃止命令・カーネル領域 | `SWP`/`SWPB`（ARMv8 で廃止）、`MRC p15`、KData (`0xFFFFC800`)、終了トラップ `0xF000F7F8` | ハードウェア例外 `0xC000001D` / `0xC0000005` が発生 | `COREDLL.dll` の **VEH**（`WceA32VehHandler`）で命令エミュレーション |
 | 固定ロードアドレス | 多くの EXE が `RELOCS_STRIPPED=1` で `ImageBase=0x00010000` 固定 | ASLR により低位アドレスが埋まっていると配置失敗 (`487`) | `pelauncher_stub.exe` を `0x10000000` に置き、衝突時は最大 12 回リトライ |
-| PE フォーマット互換 | UPX 圧縮 EXE の空 IAT（ILT のみ有効）、拡張子なし `COREDLL`、Desktop `SHCore.dll` との名前衝突 | ntdll / 解決診断で不整合 | 空 IAT 補完（`FixWceEmptyIat`）、`shcore[.dll] -> wceshc[.dll]` インプレース書換 |
+| PE フォーマット互換 | UPX 圧縮 EXE の空 IAT（ILT のみ有効）、拡張子なし `COREDLL`、Desktop 同名システム DLL（7 種）との名前衝突 | ntdll / 解決診断で不整合 | 空 IAT 補完（`FixWceEmptyIat`）、7 DLL（`shcore`/`iphlpapi`/`wininet`/`shlwapi`/`ole32`/`oleaut32`/`urlmon`）の等長インプレース書換 |
 
 ---
 
@@ -34,7 +34,7 @@ sequenceDiagram
     participant W as "WCECL (COREDLL/wceshc/...) + App"
 
     L->>L: "PE読み込み・CLR(.NET CF)/非ARM早期拒否 (R5)"
-    L->>L: "メモリ上でEXEパッチ (0x01C4, Subsys=2, .pdata消去, 空IAT補完, shcore書換)"
+    L->>L: "メモリ上でEXEパッチ (0x01C4, Subsys=2, .pdata消去, 空IAT補完, 7 DLL衝突書換)"
     L->>C: "store参照/変換 + hardlinkでapps/gen生成 + stub複製 (0 DLL時は省略)"
     L->>S: "CreateProcessW(CREATE_SUSPENDED, WCECL_*環境変数)"
     S-->>L: "0x10000空き確認 (RELOCS_STRIPPED=1時 最大12回リトライ R6)"
@@ -46,26 +46,26 @@ sequenceDiagram
     W->>W: "WinMain(hInst, 0, lpCmdLine, 1) -> 12-byte A32 Veneer経由でWCECL実行"
 ```
 
-### 2.1 早期フォーマット検証（R5）
+### 2.1 早期フォーマット検証（R5 / [pe_image.cpp](../pelauncher/pelauncher/pe_image.cpp)）
 `RunPortableExecutable`（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）はセクション展開・プロセス生成前に PE ヘッダを検証します。
 - `IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR`（CLR ヘッダ）が存在する場合は **`.NET / .NET Compact Framework` アセンブリ**と判定し、`ERROR_NOT_SUPPORTED` を返して即座に中断します。
 - ARMNT 環境で `is64` または `Machine` が `0x01C0` / `0x01C2` / `0x01C4` 以外の場合も `ERROR_IMAGE_MACHINE_TYPE_MISMATCH` を返します。
 
-### 2.2 メモリ上での EXE 変換 (`PatchWcePe32Image`)
-元ファイルを一切改変せず、ローカルバッファ上の展開イメージに対して以下を実施します（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）。
+### 2.2 メモリ上での EXE 変換 (`PatchWcePe32Image` / [pe_image.cpp](../pelauncher/pelauncher/pe_image.cpp))
+元ファイルを一切改変せず、ローカルバッファ上の展開イメージに対して以下を実施します。
 1. `FileHeader.Machine` を `0x01C0` / `0x01C2` → `0x01C4` (`IMAGE_FILE_MACHINE_ARMNT`) へ変更。
 2. `OptionalHeader.Subsystem` を `9` (`WINDOWS_CE_GUI`) → `2` (`WINDOWS_GUI`) へ変更。
 3. `DllCharacteristics` から `GUARD_CF` と `DYNAMIC_BASE` をクリアし、`MajorSubsystemVersion >= 4` を保証。
 4. `IMAGE_DIRECTORY_ENTRY_EXCEPTION`（WinCE 8-byte `.pdata`）と `IMAGE_DIRECTORY_ENTRY_BOUND_IMPORT` をゼロクリア。
 5. 各 `IMAGE_IMPORT_DESCRIPTOR` について：
-   - `"shcore.dll"` → `"wceshc.dll"`（または `"shcore"` → `"wceshc"`）へインプレース書き換え（R4 衝突回避）。
+   - Desktop 同名システム DLL との衝突を避けるため、`shcore`→`wceshc`、`iphlpapi`→`wceiphlp`、`wininet`→`wceinet`、`shlwapi`→`wceshlw`、`ole32`→`wce32`、`oleaut32`→`wceoleau`、`urlmon`→`wceurl`（`.dll` 付き／なし両方）を等長インプレース書き換え。
    - `OriginalFirstThunk`（ILT）がある場合の古い `TimeDateStamp` / `ForwarderChain` をゼロクリア。
 6. `FixWceEmptyIat`: UPX 等で圧縮解除前に `FirstThunk` (IAT) が全ゼロになっている PE に対し、ILT の値を IAT へコピーして事前シードする。
 
 ### 2.3 同梱 WinCE DLL の再帰的事前パッチと `.wce_tr` トランポリン
-WinCE アプリは `zlib.dll`, `mfcce300.dll`, `imgdecmp.dll`, `CEShell.dll` などの WinCE ARM DLL を同梱していることがあります。EXE の `FirstThunk` 経由で `ntdll` が静的ロードする段階ではアプリ側のフックが効かないため、共通ヘッダ [common/wce_pe_patcher.h](../common/wce_pe_patcher.h)（`WceTransformWinCeDllPe`）および [common/wce_dll_cache.h](../common/wce_dll_cache.h)（`WceEnsureDllInStore`）を通じて、`PrePatchTargetWceImports`（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）と実行時 `LoadLibraryW` 側の `WcePatchWinCeDllToCache`（[wce_path.cpp](../wcecl/COREDLL/wce_path.cpp)）がバイト単位で同一の事前・動的変換を行います。
+WinCE アプリは `zlib.dll`, `mfcce300.dll`, `imgdecmp.dll`, `commdlg.dll` などの WinCE ARM DLL を同梱していることがあります。EXE の `FirstThunk` 経由で `ntdll` が静的ロードする段階ではアプリ側のフックが効かないため、共通ヘッダ [common/wce_pe_patcher.h](../common/wce_pe_patcher.h)（`WceTransformWinCeDllPe`）および [common/wce_dll_cache.h](../common/wce_dll_cache.h)（`WceEnsureDllInStore`）を通じて、`PrePatchTargetWceImports`（[wce_staging.cpp](../pelauncher/pelauncher/wce_staging.cpp)）と実行時 `LoadLibraryW` 側の `WcePatchWinCeDllToCache`（[wce_path.cpp](../wcecl/COREDLL/wce_path.cpp)）がバイト単位で同一の事前・動的変換を行います。
 
-- **組み込みシムの保護**: `COREDLL`, `commctrl`, `aygshell`, `gx`, `ws2`, `winsock`, `toolhelp`, `wceshc`（および `shcore`）はシャドウ変換対象から除外し、常に WCECL のネイティブ ARMNT 版を使用します。
+- **組み込みシムの保護**: 全 16 個の組み込みシム（`COREDLL`, `commctrl`, `aygshell`, `gx`, `ws2`, `winsock`, `toolhelp`, `ceshell`, `cellcore`, `wceshc`/`shcore`, `wceiphlp`/`iphlpapi`, `wceinet`/`wininet`, `wceshlw`/`shlwapi`, `wce32`/`ole32`, `wceoleau`/`oleaut32`, `wceurl`/`urlmon`）はシャドウ変換対象から除外し、常に WCECL のネイティブ ARMNT 版を使用します。
 - **ARMNT カーネル `SEC_IMAGE` 要件**: DLL は OS がディスクから `SEC_IMAGE` として直接マップするため、EXE よりも厳格な条件を満たす必要があります。
   - `Machine = 0x01C4`、`Subsystem = 2`
   - `MajorOperatingSystemVersion >= 6`、`MajorSubsystemVersion >= 6`
@@ -96,6 +96,7 @@ WinCE アプリは `zlib.dll`, `mfcce300.dll`, `imgdecmp.dll`, `CEShell.dll` な
 
 ### 2.5 WinCE エントリトランポリン (`PrepareWceEntryTrampoline`)
 ARMNT のスレッド開始サンクは `ENTRY_REG (R0)` を引数なしスレッドエントリとして呼び出しますが、WinCE の標準エントリは `int WINAPI WinMain(HINSTANCE, HINSTANCE, LPWSTR, int)`（4 引数）を期待します。`PrepareWceEntryTrampoline` は子プロセスに 1 ページの実行可能トランポリンを確保し、以下を実行します：
+- `LoadLibraryW(L"COREDLL.dll")` + `GetProcAddress("WceclInitAudioSession")` を解決・実行し、過去起動時のスタブ音声セッションのミュート／ゼロ音量をリセット（Issue #54/#56、失敗時はスキップして続行）
 - `r0 = remoteBase` (`hInstance`), `r1 = 0`, `r2 = trampBase + 0x100` (`lpCmdLine` 文字列), `r3 = 1` (`SW_SHOWNORMAL`) をセット
 - `blx r4` で `remoteBase + entryRVA`（A32 `bit0=0` でも Thumb `bit0=1` でも自動判定）を呼び出し
 - 復帰値 `r0` を使って `kernel32!ExitProcess(r0)` を呼び出し、バックグラウンドスレッド残留を防止
@@ -111,7 +112,7 @@ mov pc, rN     ; ALUWritePC (ARMv7-A では Thumb へ切り替わらず bit0 を
 ```
 を使用します。一方、`llvm-mingw` でビルドされた ARMNT シム DLL の本体コードは Thumb-2（アドレスの `bit0 == 1`）です。そのため、DLL が Thumb-2 アドレスをそのままエクスポートすると、`mov pc, rN` 呼び出し側が先頭命令を A32 として誤解釈し即クラッシュします。
 
-これを解決するため、[scripts/gen_coredll_def.py](../scripts/gen_coredll_def.py)（`--a32-veneers`）は全 8 つのシム DLL の**コードエクスポートすべて**に対して、以下の 12 バイト A32 veneer（`.p2align 2`、`DATA` 指定でエクスポートすることにより LLD が `bit0=1` を立てないようにする）を自動生成します。
+これを解決するため、[scripts/gen_coredll_def.py](../scripts/gen_coredll_def.py)（`--a32-veneers`）は全 16 のシム DLL の**コードエクスポートすべて**に対して、以下の 12 バイト A32 veneer（`.p2align 2`、`DATA` 指定でエクスポートすることにより LLD が `bit0=1` を立てないようにする）を自動生成します。
 
 ```asm
 __a32v_N:
@@ -145,4 +146,4 @@ return EXCEPTION_CONTINUE_EXECUTION;
 | `0xC000001D` (`ILLEGAL_INSTRUCTION`) | `SWP` / `SWPB` (`(insn & 0x0FB00FF0) == 0x01000090`) | ARMv8 ユーザー空間で廃止されたアトミック交換を、`InterlockedExchange` / バイト CAS でロックエミュレーション。 |
 | `0xC000001D` (`ILLEGAL_INSTRUCTION`) | `MRC p15, 0, Rd, c0, c0, 0` (`(insn & 0x0FFF0FFF) == 0x0E100F10`, `Rd != 15`) | CPU ID (MIDR) 読み取りに対し汎用互換値 **`0x41129200` (ARM920T)** を `Rd` にセットし、アプリの汎用ソフトウェアパスを選択させる（R7）。 |
 | `0xC0000005` (`ACCESS_VIOLATION`, exec) | `0xF000F7F8` へのジャンプ | WinCE ARM CRT の `exit()` 等が呼ぶ終了 PSL トラップ（`TerminateProcess(hProc, exitCode)`）。`R0 == 0x42`（カレントプロセス擬似ハンドル）なら即 `ExitProcess(R1)` を実行。 |
-| `0xC0000005` (`ACCESS_VIOLATION`, read/write) | `KDataStruct` (`0xFFFFC800`..`0xFFFFCFFF`) アクセス | スレッド固有 TLS 配列ポインタ (`+0x00`, `TlsCall` `@14`/`@15` と共有の 64 スロット構造体 `WceThreadTlsNode`) や仮想 KData ページへの `LDR`/`STR`（即値／レジスタ／ポスト・プリインデックス含む）をデコード・エミュレーション。 |
+| `0xC0000005` (`ACCESS_VIOLATION`, read/write) | `KDataStruct` (`0xFFFFC800`..`0xFFFFCFFF`) アクセス | スレッド固有 TLS 配列ポインタ (`+0x00`, `TlsCall` `@14`/`@15` と共有の 64 スロット構造体 `WceThreadTlsNode`) や仮想 KData ページ（TID/PID 等含む）への `LDR`/`STR`/`LDRB`/`STRB`/`LDRH`/`STRH`/`LDRD`/`STRD`/`LDM`/`STM`（即値／レジスタ／ポスト・プリインデックス含む）をデコード・エミュレーション。 |

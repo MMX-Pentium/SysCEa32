@@ -197,7 +197,7 @@ def render_report(
         )
     tot_pct = fmt_pct(totals["IMPLEMENTED"], totals["wince_total"], totals["out_of_scope"])
     lines.append(
-        f"| **Total** | **8 shims** | **{totals['wince_total']}** | **{totals['internal']}** | "
+        f"| **Total** | **{len(rows)} shims** | **{totals['wince_total']}** | **{totals['internal']}** | "
         f"**{totals['IMPLEMENTED']}** | **{totals['PARTIAL']}** | **{totals['STUB_SUCCESS']}** | "
         f"**{totals['STUB_FAILURE']}** | **{totals['MISSING']}** | **{totals['UNKNOWN']}** | **{totals['deferred']}** | **{tot_pct}** |"
     )

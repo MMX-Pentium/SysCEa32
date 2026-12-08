@@ -9,19 +9,19 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 | Output (`dist/`) | Description |
 |---|---|
 | `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`): A32 VEH emulation (`KDataStruct` / `SWP` / `MRC p15,0,Rd,c0,c0,0` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, VFS overlay (`WCECL_ROOT`), WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, configurable device info / idle timeout SPIs (`wcecl.ini` / `WCECL_*`), `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and 12-byte A32 interworking entry veneers (`bit0=0`) on all exports. |
-| `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (`CommandBar_*` on Desktop `ToolbarWindow32` + `SetMenu`, self-contained `DSA_*` / `DPA_*`, and standard Common Controls forwarding with A32 veneers). |
+| `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (`CommandBar_*` / `CommandBands_*` on Desktop `ToolbarWindow32` + `ReBarWindow32` + `SetMenu`, self-contained `DSA_*` / `DPA_*`, `Init*` helpers, and standard Common Controls forwarding with A32 veneers). |
 | `aygshell.dll` | Native ARMNT Pocket PC / Windows Mobile shell UI shim (`@2..@232` WinCE ordinal table, `SHCreateMenuBar`, `SHInitDialog`, `SHLoadImageFile`/`SHLoadImageResource` via WIC for BMP/PNG/JPG/GIF). |
 | `gx.dll` | Native ARMNT Game API (GAPI) 16bpp RGB565 DIBSection framebuffer + keyboard mapping shim (including WinCE ARM `R0` struct-return ABI for `GXGetDisplayProperties` / `GXGetDefaultKeys` and `@1..@12` ordinals). |
 | `wceshc.dll` | Native ARMNT replacement shim for WinCE `shcore.dll` (`@1..@31` WinCE `Path*` APIs with VFS support), rewriting `shcore.dll` imports in-place to avoid collisions with Desktop `SysArm32\SHCore.dll`. |
 | `wceiphlp.dll` | Native ARMNT replacement shim for WinCE `iphlpapi.dll` (63 exports), rewriting `iphlpapi.dll` imports in-place and dynamically forwarding to Desktop `SysArm32\iphlpapi.dll` with A32 veneers. |
 | `wceinet.dll` | Native ARMNT replacement shim for WinCE `wininet.dll` (167 exports), rewriting `wininet.dll` imports in-place and dynamically forwarding to Desktop `SysArm32\wininet.dll` with A32 veneers. |
 | `ceshell.dll` | Native ARMNT WinCE shell shim (86 exports: A32-interworking `IMalloc`, PIDL / `IL*` helpers, `wceshc.dll` + `COREDLL.dll` + VFS bridges). |
-| `cellcore.dll` | Native ARMNT safe-failure stub shim for WinCE `cellcore.dll` (101 fixed-ordinal RIL / Connection Manager exports). |
+| `cellcore.dll` | Native ARMNT shim for WinCE `cellcore.dll` (101 fixed-ordinal exports: working Connection Manager emulation reporting an active always-on Internet NIC + safe-failure stubs for cellular RIL APIs). |
 | `wceshlw.dll` | Native ARMNT replacement shim for WinCE `shlwapi.dll` (172 exports: string/URL/path/registry/IE-ordinal helpers), rewriting `shlwapi.dll` imports in-place with VFS/advapi32/varargs bridges. |
 | `wce32.dll` | Native ARMNT replacement shim for WinCE `ole32.dll` (41 exports: COM/GUID/CoTaskMem/Storage forwarding + `CoTaskMemSize` + VFS/WinCE PE `CoLoadLibrary`), rewriting `ole32.dll` imports in-place. |
 | `wceoleau.dll` | Native ARMNT replacement shim for WinCE `oleaut32.dll` (231 exports: `BSTR`/`VARIANT`/`SAFEARRAY`/`PropVariant` + 38 soft-float↔VFP ABI bridges), rewriting `oleaut32.dll` imports in-place. |
 | `wceurl.dll` | Native ARMNT replacement shim for WinCE `urlmon.dll` (54 exports: URL monikers / `CoInternet*` / `URLDownloadToFile*` with VFS path translation), rewriting `urlmon.dll` imports in-place. |
-| `ws2.dll` / `winsock.dll` | Native ARMNT Winsock / Winsock2 shims forwarding to `ws2_32.dll` with A32 entry veneers. |
+| `ws2.dll` / `winsock.dll` | Native ARMNT Winsock / Winsock2 shims forwarding to `ws2_32.dll` with A32 entry veneers, WinCE `IPPROTO_IP` option translation, zero-wire `dnsapi` ALPC warmup on `WSAStartup`, and `getaddrinfo`-backed `gethostbyname` / `gethostbyaddr` / `WSAAsyncGetHostByName`. |
 | `toolhelp.dll` | Native ARMNT WinCE ToolHelp process/thread/heap snapshot shim. |
 | `pelauncher.exe` | GUI PE loader (ARMNT port of [PELauncher](https://github.com/dz333n/pelauncher)) with `Use DLL cache` / `Clear DLL Cache` controls and CLI flag support. |
 | `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer, `--dll-dir` search-path support, and `--no-dll-cache` / `--clear-dll-cache` controls for the persistent WinCE DLL cache. |
@@ -109,7 +109,7 @@ Bundled WinCE DLLs are patched once and reused across launches via a two-layer i
 
 ### Device Information Configuration (`wcecl.ini` / Environment Variables)
 
-`SystemParametersInfoW` exposes configurable WinCE device strings (`SPI_GETPLATFORMTYPE` `257`, `SPI_GETOEMINFO` `258`, `SPI_GETPLATFORMNAME` `260`, `SPI_GETPLATFORMMANUFACTURER` `262`) and per-process idle timeout values (`SPI_GET/SETBATTERYIDLETIMEOUT` `252`/`251`, `SPI_GET/SETEXTERNALIDLETIMEOUT` `254`/`253`, `SPI_GET/SETWAKEUPIDLETIMEOUT` `256`/`255`) without using the Windows Registry.
+`SystemParametersInfoW` exposes configurable WinCE device strings (`SPI_GETPLATFORMTYPE` `257`, `SPI_GETOEMINFO` `258`, `SPI_GETPLATFORMNAME` `260`, `SPI_GETPLATFORMMANUFACTURER` `262`) and per-process idle timeout values (`SPI_GET/SETBATTERYIDLETIMEOUT` `252`/`251`, `SPI_GET/SETEXTERNALIDLETIMEOUT` `254`/`253`, `SPI_GET/SETWAKEUPIDLETIMEOUT` `256`/`255`) without using the Windows Registry. `GetVersionExW` also defaults to **Windows CE 6.0.0** (`dwPlatformId = 3`) and can be overridden via `WCECL_OS_MAJOR` / `WCECL_OS_MINOR` / `WCECL_OS_BUILD` / `WCECL_OS_CSD` or the corresponding `wcecl.ini` keys.
 
 Resolution precedence (key-by-key):
 1. Runtime `SPI_SET*IDLETIMEOUT` (`uiParam > 0`, process-local; `0` is ignored per WinCE spec)
@@ -154,13 +154,20 @@ Confirmed running natively on Windows 11 on ARM (SysArm32):
 - `calc.exe` (ARMv4 `0x01C0`, `CommandBar_*`, soft-float arithmetic & math)
 - `notepad.exe` (UPX-packed ARMv4 `0x01C0`, empty-IAT recovery, `CacheSync`, `CommandBar_*` menu bar, text editing)
 - `tetris-wce-armv4-jp.exe` ([OUCC/tetris](https://github.com/OUCC/tetris) v1.3, ARMv4 `0x01C0`, `CommandBar_InsertMenubarEx`, `QueryPerformanceCounter`/`Frequency`, `__rt_sdiv64by64`, `MM_WOM_DONE`-driven 15 FPS game loop & PCM audio playback via WASAPI)
+- `TCPMP` (multi-DLL WinCE media player, plugin DLL pre-patching/caching, menus & audio playback)
+- `PWORD` (Pocket Word — `CommandBands_*` rebar/toolbar rendering and document UI)
+- `Opera Mini 5` (UPX-packed ARMv4I, `ws2.dll` + `cellcore.dll` ConnMgr + `urlmon.dll` -> `wceurl.dll`, live web browsing over DNS/TCP)
+- `NetSurf CE` (`winsock.dll` `gethostbyname` resolution and live web page rendering)
 
 ## Documentation
 
 - [Documentation Index (Japanese)](docs/README.md)
 - [Windows CE ARM PE Loading & Native Execution Principles](docs/pe_loading_principles.md)
 - [Overall Design & Architecture](docs/architecture.md)
+- [API Compatibility Report (Auto-Generated)](docs/API_COMPATIBILITY.md)
+- [Windows CE Differential Testing Guide](docs/DIFFERENTIAL_TESTING.md)
 - [Bring-Your-Own Real WinCE DLLs Guide (Japanese)](docs/BYOD_WINCE_DLLS.md)
+- [Open Issue Priorities & Difficulty Guide (Japanese)](docs/ISSUE_PRIORITIES.md)
 
 ## Scope & Non-Goals
 
