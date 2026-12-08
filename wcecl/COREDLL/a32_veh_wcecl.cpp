@@ -315,7 +315,7 @@ static int WceCallA32SehFilter(DWORD target, PEXCEPTION_POINTERS excPtrs, DWORD 
 
 static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 {
-	if (size > ~ULONG_PTR(0) - addr)
+	if (size == 0 || size > ~ULONG_PTR(0) - addr)
 		return false;
 	const ULONG_PTR end = addr + size;
 	while (addr < end)
@@ -334,6 +334,56 @@ static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 	}
 	return true;
 }
+
+static bool WceIsWritableRange(ULONG_PTR addr, SIZE_T size)
+{
+	if (size == 0 || size > ~ULONG_PTR(0) - addr)
+		return false;
+	const ULONG_PTR end = addr + size;
+	while (addr < end)
+	{
+		MEMORY_BASIC_INFORMATION mbi;
+		if (!VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) ||
+			mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+			return false;
+		const DWORD baseProt = mbi.Protect & 0xFFu;
+		const bool writable =
+			baseProt == PAGE_READWRITE ||
+			baseProt == PAGE_WRITECOPY ||
+			baseProt == PAGE_EXECUTE_READWRITE ||
+			baseProt == PAGE_EXECUTE_WRITECOPY;
+		if (!writable)
+			return false;
+		const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(mbi.BaseAddress);
+		if (mbi.RegionSize > ~ULONG_PTR(0) - base)
+			return false;
+		const ULONG_PTR next = base + mbi.RegionSize;
+		if (next <= addr)
+			return false;
+		addr = next;
+	}
+	return true;
+}
+
+static bool WceSafeReadA32Insn(DWORD pc, DWORD& outInsn)
+{
+	if ((pc & 3u) != 0 || pc < 0x00010000u || !WceIsReadableRange(pc, sizeof(DWORD)))
+		return false;
+	memcpy(&outInsn, reinterpret_cast<const void*>(static_cast<ULONG_PTR>(pc)), sizeof(DWORD));
+	return true;
+}
+
+// Per-thread reentrancy guard for the A32 instruction emulation path only.
+// Kept separate from WceThreadTlsNode::sehDepth so legitimate nested WinCE SEH
+// filters/finally blocks may still execute emulated SWP/KData instructions,
+// while any secondary fault inside emulation itself immediately returns
+// EXCEPTION_CONTINUE_SEARCH without recursing or masking the original fault.
+static thread_local LONG g_wceVehEmulDepth = 0;
+
+struct WceVehEmulGuard {
+	WceVehEmulGuard() { ++g_wceVehEmulDepth; }
+	~WceVehEmulGuard() { --g_wceVehEmulDepth; }
+};
 
 struct WcePdataRuntimeEntry {
 	DWORD beginAddress;
@@ -665,12 +715,26 @@ static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instruct
 	const unsigned rn = (instruction >> 16) & 0xFu;
 	const unsigned rd = (instruction >> 12) & 0xFu;
 	const unsigned rm = instruction & 0xFu;
+	// Architecturally UNPREDICTABLE when Rn, Rd, or Rm is PC (R15).
+	if (rn == 15u || rd == 15u || rm == 15u)
+	{
+		WceA32Trace(L"[WCE-VEH] SWP rejected PC operand PC=0x%08X insn=0x%08X\n",
+			(unsigned)instructionAddress, (unsigned)instruction);
+		return false;
+	}
 	const bool isByte = (instruction & (1u << 22)) != 0;
 	const DWORD address = WceA32GetReg(context, rn);
 	const DWORD newValue = WceA32GetReg(context, rm);
 
 	if (!isByte)
 	{
+		if ((address & 3u) != 0 || address < 0x00010000u ||
+			!WceIsWritableRange(static_cast<ULONG_PTR>(address), sizeof(LONG)))
+		{
+			WceA32Trace(L"[WCE-VEH] SWP rejected invalid/unaligned/non-writable addr PC=0x%08X addr=0x%08X\n",
+				(unsigned)instructionAddress, (unsigned)address);
+			return false;
+		}
 		const LONG oldValue = InterlockedExchange((volatile LONG*)(ULONG_PTR)address, (LONG)newValue);
 		WceA32SetReg(context, rd, (DWORD)oldValue);
 		WceA32Trace(L"[WCE-VEH] SWP PC=0x%08X addr=0x%08X old=0x%08X new=0x%08X\n",
@@ -681,6 +745,12 @@ static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instruct
 
 	// SWPB: atomically replace one byte inside the containing aligned word.
 	const ULONG_PTR alignedAddress = (ULONG_PTR)address & ~(ULONG_PTR)3u;
+	if (alignedAddress < 0x00010000u || !WceIsWritableRange(alignedAddress, sizeof(LONG)))
+	{
+		WceA32Trace(L"[WCE-VEH] SWPB rejected invalid/non-writable addr PC=0x%08X addr=0x%08X\n",
+			(unsigned)instructionAddress, (unsigned)address);
+		return false;
+	}
 	const unsigned shift = (unsigned)((address & 3u) * 8u);
 	const DWORD mask = 0xFFu << shift;
 	DWORD assumed;
@@ -764,8 +834,15 @@ static unsigned WceA32PopCount16(DWORD value)
 }
 
 static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
-	DWORD instructionAddress, DWORD faultAddress)
+	DWORD instructionAddress, DWORD faultAddress, DWORD accessType)
 {
+	// Only data reads (0) and writes (1) are valid KData accesses; never emulate
+	// instruction fetch faults (accessType == 8) directed at the KData range.
+	if (accessType != 0u && accessType != 1u)
+	{
+		return false;
+	}
+
 	const DWORD kdataOffset = faultAddress - WCE_KDATA_BASE;
 	if (kdataOffset >= WCE_KDATA_SIZE)
 	{
@@ -793,7 +870,9 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		const DWORD accessSize = isByte ? 1u : 4u;
 		const DWORD address = WceA32GetReg(context, rn);
 		const DWORD accessOffset = address - WCE_KDATA_BASE;
-		if (rd == 15u || address < WCE_KDATA_BASE ||
+		if (rn == 15u || rd == 15u || rm == 15u ||
+			(!isByte && (address & 3u) != 0) ||
+			address < WCE_KDATA_BASE ||
 			accessOffset + accessSize > WCE_KDATA_SIZE)
 		{
 			return false;
@@ -821,7 +900,8 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		// The S bit (user-mode registers / SPSR restore) has no safe meaning
 		// here, and a base of PC cannot be written back past the handler's
 		// instruction skip. Leave both to the default exception path.
-		if ((instruction & (1u << 22)) != 0 || rn == 15u)
+		if ((instruction & (1u << 22)) != 0 || rn == 15u ||
+			(isLoad && accessType != 0u) || (!isLoad && accessType != 1u))
 		{
 			return false;
 		}
@@ -990,6 +1070,11 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		return false;
 	}
 
+	if ((isLoad && accessType != 0u) || (!isLoad && accessType != 1u) || (isLoad && rd == 15u))
+	{
+		return false;
+	}
+
 	DWORD offset;
 	if (isSingleTransfer)
 	{
@@ -1133,107 +1218,131 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 		return EXCEPTION_CONTINUE_SEARCH;
 	}
 
-	if (record->ExceptionCode == 0xC000001Du) // STATUS_ILLEGAL_INSTRUCTION
+	// If a secondary exception occurs inside our own instruction emulation
+	// path, bail out immediately so the fault is never recursively masked.
+	if (g_wceVehEmulDepth > 0)
 	{
-		const DWORD instructionAddress = context->Pc & ~1u;
-		const DWORD instruction = *(const DWORD*)(ULONG_PTR)instructionAddress;
-
-		// Evaluate the ARM condition code before doing any emulation. An
-		// instruction whose condition is false must simply be skipped in A32 mode.
-		if (!WceA32ConditionPassed(context->Cpsr, instruction >> 28))
-		{
-			WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
-				(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
-			WceA32SkipInstruction(context);
-			return EXCEPTION_CONTINUE_EXECUTION;
-		}
-
-		if ((instruction & 0x0FB00FF0u) == 0x01000090u)
-		{
-			// A SWP aimed at the KData page must go through the KData
-			// emulation: the page is unmapped, so the direct atomic
-			// exchange would fault again inside the handler.
-			const unsigned swpRn = (instruction >> 16) & 0xFu;
-			const DWORD swpAddress = WceA32GetReg(context, swpRn);
-			if (swpAddress >= WCE_KDATA_BASE &&
-				swpAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE &&
-				WceA32EmulateKdataAccess(context, instruction, instructionAddress, swpAddress))
-			{
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-			if (WceA32EmulateSwp(context, instruction, instructionAddress))
-			{
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-		}
-
-		// MRC<cond> p15, 0, Rd, c0, c0, 0 (MIDR / Main ID Register)
-		if ((instruction & 0x0FFF0FFFu) == 0x0E100F10u)
-		{
-			const DWORD rd = (instruction >> 12) & 0xFu;
-			if (rd != 15u)
-			{
-				const DWORD midr = 0x41129200u; // ARM920T MIDR
-				WceA32SetReg(context, rd, midr);
-				WceA32Trace(L"[WCE-VEH] MRC p15 MIDR PC=0x%08X insn=0x%08X -> r%u=0x%08X\n",
-					(unsigned)instructionAddress, (unsigned)instruction,
-					(unsigned)rd, (unsigned)midr);
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-		}
+		return EXCEPTION_CONTINUE_SEARCH;
 	}
 
-	if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2) // STATUS_ACCESS_VIOLATION
 	{
-		const DWORD accessType = (DWORD)record->ExceptionInformation[0];
-		const DWORD faultAddress = (DWORD)record->ExceptionInformation[1];
+		WceVehEmulGuard emulGuard;
 
-		// WinCE ARM CRT exit() invokes TerminateProcess(GetCurrentProcess()=0x42, exitCode)
-		// via the implicit PSL kernel trap address 0xF000F7F8 (apiSet=2 SH_CURPROC, method=2).
-		if (accessType == 8u && faultAddress == 0xF000F7F8u)
-		{
-			WceA32Trace(L"[WCE-VEH] PSL TerminateProcess(hProc=0x%08X, exitCode=%u) @0xF000F7F8 LR=0x%08X\n",
-				(unsigned)context->R0, (unsigned)context->R1, (unsigned)context->Lr);
-			if (context->R0 == 0x42u)
-			{
-				ExitProcess(context->R1);
-			}
-			else
-			{
-				BOOL ok = TerminateProcess((HANDLE)(ULONG_PTR)context->R0, context->R1);
-				context->R0 = ok ? 1u : 0u;
-				context->Pc = context->Lr;
-				if ((context->Lr & 1u) != 0)
-					context->Cpsr |= 0x20u;
-				else
-					context->Cpsr &= ~0x20u;
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-		}
-
-		if (faultAddress >= WCE_KDATA_BASE && faultAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)
+		if (record->ExceptionCode == 0xC000001Du) // STATUS_ILLEGAL_INSTRUCTION
 		{
 			const DWORD instructionAddress = context->Pc & ~1u;
-			const DWORD instruction = *(const DWORD*)(ULONG_PTR)instructionAddress;
-
-			if (!WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+			DWORD instruction = 0;
+			if (WceSafeReadA32Insn(instructionAddress, instruction))
 			{
-				WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
-					(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
+				const bool isSwp = (instruction & 0x0FB00FF0u) == 0x01000090u;
+				const bool isMidr = (instruction & 0x0FFF0FFFu) == 0x0E100F10u &&
+					(((instruction >> 12) & 0xFu) != 15u);
+
+				// Only consume condition-false illegal instructions for opcodes
+				// we explicitly own (SWP/SWPB, MRC p15 MIDR). Never silently
+				// skip unrelated illegal/UDF opcodes.
+				if ((isSwp || isMidr) && !WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+				{
+					WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
+						(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
+					WceA32SkipInstruction(context);
+					return EXCEPTION_CONTINUE_EXECUTION;
+				}
+
+				if (isSwp)
+				{
+					// A SWP aimed at the KData page must go through the KData
+					// emulation: the page is unmapped, so the direct atomic
+					// exchange would fault again inside the handler.
+					const unsigned swpRn = (instruction >> 16) & 0xFu;
+					if (swpRn != 15u)
+					{
+						const DWORD swpAddress = WceA32GetReg(context, swpRn);
+						if (swpAddress >= WCE_KDATA_BASE &&
+							swpAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)
+						{
+							if (WceA32EmulateKdataAccess(context, instruction, instructionAddress, swpAddress, 1u))
+							{
+								WceA32SkipInstruction(context);
+								return EXCEPTION_CONTINUE_EXECUTION;
+							}
+						}
+						else if (WceA32EmulateSwp(context, instruction, instructionAddress))
+						{
+							WceA32SkipInstruction(context);
+							return EXCEPTION_CONTINUE_EXECUTION;
+						}
+					}
+				}
+
+				// MRC<cond> p15, 0, Rd, c0, c0, 0 (MIDR / Main ID Register)
+				if (isMidr)
+				{
+					const DWORD rd = (instruction >> 12) & 0xFu;
+					const DWORD midr = 0x41129200u; // ARM920T MIDR
+					WceA32SetReg(context, rd, midr);
+					WceA32Trace(L"[WCE-VEH] MRC p15 MIDR PC=0x%08X insn=0x%08X -> r%u=0x%08X\n",
+						(unsigned)instructionAddress, (unsigned)instruction,
+						(unsigned)rd, (unsigned)midr);
+					WceA32SkipInstruction(context);
+					return EXCEPTION_CONTINUE_EXECUTION;
+				}
+			}
+		}
+
+		if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2) // STATUS_ACCESS_VIOLATION
+		{
+			const DWORD accessType = (DWORD)record->ExceptionInformation[0];
+			const DWORD faultAddress = (DWORD)record->ExceptionInformation[1];
+
+			// WinCE ARM CRT exit() invokes TerminateProcess(GetCurrentProcess()=0x42, exitCode)
+			// via the implicit PSL kernel trap address 0xF000F7F8 (apiSet=2 SH_CURPROC, method=2).
+			if (accessType == 8u && faultAddress == 0xF000F7F8u)
+			{
+				WceA32Trace(L"[WCE-VEH] PSL TerminateProcess(hProc=0x%08X, exitCode=%u) @0xF000F7F8 LR=0x%08X\n",
+					(unsigned)context->R0, (unsigned)context->R1, (unsigned)context->Lr);
+				if (context->R0 == 0x42u)
+				{
+					ExitProcess(context->R1);
+				}
+				else
+				{
+					BOOL ok = TerminateProcess((HANDLE)(ULONG_PTR)context->R0, context->R1);
+					context->R0 = ok ? 1u : 0u;
+					context->Pc = context->Lr;
+					if ((context->Lr & 1u) != 0)
+						context->Cpsr |= 0x20u;
+					else
+						context->Cpsr &= ~0x20u;
+					return EXCEPTION_CONTINUE_EXECUTION;
+				}
 			}
 
-			if (WceA32EmulateKdataAccess(context, instruction, instructionAddress, faultAddress))
+			if ((accessType == 0u || accessType == 1u) &&
+				faultAddress >= WCE_KDATA_BASE && faultAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)
 			{
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
+				const DWORD instructionAddress = context->Pc & ~1u;
+				DWORD instruction = 0;
+				if (WceSafeReadA32Insn(instructionAddress, instruction))
+				{
+					if (!WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+					{
+						WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
+							(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
+						WceA32SkipInstruction(context);
+						return EXCEPTION_CONTINUE_EXECUTION;
+					}
+
+					if (WceA32EmulateKdataAccess(context, instruction, instructionAddress, faultAddress, accessType))
+					{
+						WceA32SkipInstruction(context);
+						return EXCEPTION_CONTINUE_EXECUTION;
+					}
+				}
 			}
 		}
 	}
+
 	if (record->ExceptionCode != 0x80000003u && record->ExceptionCode != 0x80000004u &&
 		record->ExceptionCode != 0x40010006u && record->ExceptionCode != 0x4001000Au)
 	{
@@ -1243,8 +1352,17 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 	if (record->ExceptionCode == 0xC000001Du)
 	{
 		const DWORD instructionAddress = context->Pc & ~1u;
-		WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X\n",
-			(unsigned)instructionAddress, (unsigned)*(const DWORD*)(ULONG_PTR)instructionAddress);
+		DWORD insn = 0;
+		if (WceSafeReadA32Insn(instructionAddress, insn))
+		{
+			WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X cpsr=0x%08X\n",
+				(unsigned)instructionAddress, (unsigned)insn, (unsigned)context->Cpsr);
+		}
+		else
+		{
+			WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X (unreadable/unaligned) cpsr=0x%08X\n",
+				(unsigned)instructionAddress, (unsigned)context->Cpsr);
+		}
 	}
 #else
 	(void)exceptionInfo;

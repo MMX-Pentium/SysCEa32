@@ -378,6 +378,200 @@ static bool CheckRemoteRangeFree(HANDLE hProcess, ULONG_PTR base, SIZE_T size)
     return false;
 }
 
+struct WceChildPebInfo
+{
+    ULONG_PTR pebBase = 0;
+    void*     pebImageBaseField = NULL;
+    ULONG_PTR stubImageBase = 0;
+#if !defined(Env64)
+    BOOL      isWow64Known = FALSE;
+    BOOL      isWow64 = FALSE;
+    ULONGLONG peb64ImageBase = 0;
+    ULONG_PTR peb64ImageBaseField = 0;
+    BOOL      peb64Detected = FALSE;
+#endif
+};
+
+static bool InspectChildPeb(
+    HWND hDlg,
+    HANDLE hProcess,
+    const CONTEXT* ctx,
+    int attempt,
+    WceChildPebInfo& out,
+    DWORD& outErr)
+{
+    out = WceChildPebInfo{};
+    outErr = ERROR_SUCCESS;
+
+    // The register pointing at the PEB is not guaranteed to be valid on every
+    // platform (SysArm32 in particular), so ask the kernel and prefer its answer.
+    PROCESS_BASIC_INFORMATION pbi;
+    ULONG pbiLength = 0;
+    SecureZeroMemory(&pbi, sizeof(pbi));
+
+    NTSTATUS pbiStatus = NtQueryInformationProcess(
+        hProcess,
+        ProcessBasicInformation,
+        &pbi,
+        sizeof(pbi),
+        &pbiLength);
+
+    out.pebBase = (ULONG_PTR)pbi.PebBaseAddress;
+    ULONG_PTR ctxPeb = (ULONG_PTR)ctx->PEB_PTR_REG;
+
+    if (attempt == 1)
+    {
+        if (pbiStatus >= 0)
+            Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation): status=0x%08X PEB=0x%08X len=%u",
+                (unsigned)pbiStatus, (unsigned)out.pebBase, (unsigned)pbiLength);
+        else
+            Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation) failed: status=0x%08X",
+                (unsigned)pbiStatus);
+
+        Logf(hDlg, L"PEB check: ctx->PEB_PTR_REG=0x%08X PebBaseAddress=0x%08X %s",
+            (unsigned)ctxPeb, (unsigned)out.pebBase,
+            (pbiStatus >= 0 && out.pebBase == ctxPeb) ? L"(match)" : L"(mismatch)");
+    }
+
+    if (pbiStatus < 0 || out.pebBase == 0)
+        out.pebBase = ctxPeb;
+
+    if (!out.pebBase)
+    {
+        Logf(hDlg, L"PEB address is null; cannot continue");
+        outErr = ERROR_BAD_ENVIRONMENT;
+        return false;
+    }
+
+    out.pebImageBaseField = (void*)(out.pebBase + PEB_IMAGEBASE_OFF);
+    SIZE_T pebRead = 0;
+    if (!ReadProcessMemory(hProcess, out.pebImageBaseField, &out.stubImageBase, sizeof(out.stubImageBase), &pebRead) ||
+        pebRead != sizeof(out.stubImageBase))
+    {
+        outErr = GetLastError();
+        if (!outErr) outErr = ERROR_PARTIAL_COPY;
+        Logf(hDlg, L"ReadProcessMemory(PEB ImageBaseAddress 0x%p) failed: err=%u read=%llu/%llu",
+            out.pebImageBaseField, (unsigned)outErr,
+            (unsigned long long)pebRead, (unsigned long long)sizeof(out.stubImageBase));
+        return false;
+    }
+    if (attempt == 1)
+        Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)out.stubImageBase);
+
+#if !defined(Env64)
+    BOOL childWow64 = FALSE;
+    if (IsWow64Process(hProcess, &childWow64))
+    {
+        out.isWow64Known = TRUE;
+        out.isWow64 = childWow64;
+    }
+    if (out.isWow64Known && !out.isWow64)
+    {
+        // Native 32-bit OS (e.g. Windows RT 8.1): no WOW64 PEB64 exists.
+        if (attempt == 1)
+            Logf(hDlg, L"PEB64 check: native 32-bit child process (non-WOW64); PEB64 update not required");
+    }
+    else if (out.pebBase >= 0x1000)
+    {
+        out.peb64ImageBaseField = out.pebBase - 0x1000 + 0x10;
+        SIZE_T peb64Read = 0;
+        if (ReadProcessMemory(hProcess, (LPCVOID)out.peb64ImageBaseField,
+                &out.peb64ImageBase, sizeof(out.peb64ImageBase), &peb64Read) &&
+            peb64Read == sizeof(out.peb64ImageBase))
+        {
+            if (attempt == 1)
+            {
+                Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX, wow64=%d)",
+                    (unsigned)out.peb64ImageBaseField,
+                    (unsigned long long)out.peb64ImageBase,
+                    (unsigned long long)out.stubImageBase,
+                    out.isWow64Known ? (int)out.isWow64 : -1);
+            }
+            if (out.stubImageBase && (ULONG_PTR)out.peb64ImageBase == out.stubImageBase)
+            {
+                out.peb64Detected = TRUE;
+                if (attempt == 1)
+                    Logf(hDlg, L"PEB64 detected: ImageBaseAddress matches the stub image");
+            }
+        }
+        else if (attempt == 1)
+        {
+            Logf(hDlg, L"PEB64 probe (0x%08X) unreadable: err=%u read=%llu",
+                (unsigned)out.peb64ImageBaseField, (unsigned)GetLastError(),
+                (unsigned long long)peb64Read);
+        }
+    }
+#endif
+    return true;
+}
+
+static bool UpdateChildPebImageBase(
+    HWND hDlg,
+    HANDLE hProcess,
+    const WceChildPebInfo& peb,
+    void* remoteBase,
+    BOOL skipPeb64,
+    DWORD& outErr)
+{
+    outErr = ERROR_SUCCESS;
+    PVOID newBase = remoteBase;
+    SIZE_T written = 0;
+    if (!WriteProcessMemory(hProcess, peb.pebImageBaseField, &newBase, sizeof(newBase), &written) ||
+        written != sizeof(newBase))
+    {
+        outErr = GetLastError();
+        if (!outErr) outErr = ERROR_PARTIAL_COPY;
+        Logf(hDlg, L"Write PEB ImageBase failed: err=%u written=%llu/%llu",
+            (unsigned)outErr, (unsigned long long)written, (unsigned long long)sizeof(newBase));
+        return false;
+    }
+    Logf(hDlg, L"PEB ImageBaseAddress updated: 0x%p -> 0x%p",
+        (void*)peb.stubImageBase, remoteBase);
+
+#if !defined(Env64)
+    if (peb.isWow64Known && !peb.isWow64)
+    {
+        Logf(hDlg, L"PEB64 not applicable on native 32-bit OS; only PEB32 ImageBaseAddress was updated");
+        return true;
+    }
+    if (peb.peb64Detected)
+    {
+        if (skipPeb64)
+        {
+            Logf(hDlg, L"PEB64 ImageBaseAddress update skipped by --skip-peb64 (still 0x%llX)",
+                (unsigned long long)peb.peb64ImageBase);
+            return true;
+        }
+        ULONGLONG newPeb64Base = (ULONGLONG)(ULONG_PTR)remoteBase;
+        SIZE_T peb64Written = 0;
+        if (!WriteProcessMemory(hProcess, (LPVOID)peb.peb64ImageBaseField,
+                &newPeb64Base, sizeof(newPeb64Base), &peb64Written) ||
+            peb64Written != sizeof(newPeb64Base))
+        {
+            outErr = GetLastError();
+            if (!outErr) outErr = ERROR_PARTIAL_COPY;
+            Logf(hDlg, L"WriteProcessMemory(PEB64 ImageBaseAddress 0x%08X) failed: err=%u written=%llu/%llu",
+                (unsigned)peb.peb64ImageBaseField, (unsigned)outErr,
+                (unsigned long long)peb64Written, (unsigned long long)sizeof(newPeb64Base));
+            return false;
+        }
+        Logf(hDlg, L"PEB64 ImageBaseAddress updated: 0x%llX -> 0x%llX",
+            (unsigned long long)peb.peb64ImageBase, (unsigned long long)newPeb64Base);
+    }
+    else if (peb.isWow64Known && peb.isWow64 && !skipPeb64)
+    {
+        Logf(hDlg, L"WARNING: WOW64 child process detected, but PEB64 ImageBaseAddress was not found at PEB32-0x1000+0x10; continuing with PEB32 only");
+    }
+    else
+    {
+        Logf(hDlg, L"PEB64 not detected; only PEB32 ImageBaseAddress was updated");
+    }
+#else
+    (void)skipPeb64;
+#endif
+    return true;
+}
+
 // RAII guard for suspended child process, debug attachment, CONTEXT buffer,
 // and temporary fallback DLL cache cleanup on abort or exit.
 struct ScopedChildLaunch
@@ -708,14 +902,7 @@ int RunPortableExecutable(HWND hDlg)
         envPtr = childEnvBlock.data();
     }
 
-    ULONG_PTR pebBase = 0;
-    void* pebImageBaseField = NULL;
-    ULONG_PTR stubImageBase = 0;
-#if !defined(Env64)
-    ULONGLONG peb64ImageBase = 0;
-    ULONG_PTR peb64ImageBaseField = 0;
-    BOOL peb64Detected = FALSE;
-#endif
+    WceChildPebInfo pebInfo;
     void* remoteBase = NULL;
     BOOL usedRelocationFallback = FALSE;
     const ULONGLONG preferredBase64 = peImg.preferredBase;
@@ -728,14 +915,7 @@ int RunPortableExecutable(HWND hDlg)
         SecureZeroMemory(&startup_info, sizeof(startup_info));
         SecureZeroMemory(&process_info, sizeof(process_info));
         startup_info.cb = sizeof(startup_info);
-        pebBase = 0;
-        pebImageBaseField = NULL;
-        stubImageBase = 0;
-#if !defined(Env64)
-        peb64ImageBase = 0;
-        peb64ImageBaseField = 0;
-        peb64Detected = FALSE;
-#endif
+        pebInfo = WceChildPebInfo{};
         remoteBase = NULL;
         usedRelocationFallback = FALSE;
 
@@ -788,81 +968,11 @@ int RunPortableExecutable(HWND hDlg)
 #endif
         }
 
-        // The register pointing at the PEB is not guaranteed to be valid on every
-        // platform (SysArm32 in particular), so ask the kernel and prefer its answer.
-        PROCESS_BASIC_INFORMATION pbi;
-        ULONG pbiLength = 0;
-        SecureZeroMemory(&pbi, sizeof(pbi));
+        DWORD pebErr = ERROR_SUCCESS;
+        if (!InspectChildPeb(hDlg, launch.pi.hProcess, launch.ctx, attempt, pebInfo, pebErr))
+            return launch.Abort(pebErr);
 
-        NTSTATUS pbiStatus = NtQueryInformationProcess(
-            launch.pi.hProcess,
-            ProcessBasicInformation,
-            &pbi,
-            sizeof(pbi),
-            &pbiLength);
-
-        pebBase = (ULONG_PTR)pbi.PebBaseAddress;
-        ULONG_PTR ctxPeb = (ULONG_PTR)launch.ctx->PEB_PTR_REG;
-
-        if (attempt == 1)
-        {
-            if (pbiStatus >= 0)
-                Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation): status=0x%08X PEB=0x%08X len=%u",
-                    (unsigned)pbiStatus, (unsigned)pebBase, (unsigned)pbiLength);
-            else
-                Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation) failed: status=0x%08X",
-                    (unsigned)pbiStatus);
-
-            Logf(hDlg, L"PEB check: ctx->PEB_PTR_REG=0x%08X PebBaseAddress=0x%08X %s",
-                (unsigned)ctxPeb, (unsigned)pebBase,
-                (pbiStatus >= 0 && pebBase == ctxPeb) ? L"(match)" : L"(mismatch)");
-        }
-
-        if (pbiStatus < 0 || pebBase == 0)
-            pebBase = ctxPeb;
-
-        if (!pebBase)
-        {
-            Logf(hDlg, L"PEB address is null; cannot continue");
-            return launch.Abort(ERROR_BAD_ENVIRONMENT);
-        }
-
-        pebImageBaseField = (void*)(pebBase + PEB_IMAGEBASE_OFF);
-        SIZE_T pebRead = 0;
-        if (ReadProcessMemory(launch.pi.hProcess, pebImageBaseField, &stubImageBase, sizeof(stubImageBase), &pebRead))
-        {
-            if (attempt == 1)
-                Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)stubImageBase);
-        }
-        else if (attempt == 1)
-        {
-            Logf(hDlg, L"ReadProcessMemory(PEB ImageBaseAddress) failed: %u", GetLastError());
-        }
-
-#if !defined(Env64)
-        if (pebBase >= 0x1000)
-        {
-            peb64ImageBaseField = pebBase - 0x1000 + 0x10;
-            SIZE_T peb64Read = 0;
-            if (ReadProcessMemory(launch.pi.hProcess, (LPCVOID)peb64ImageBaseField,
-                    &peb64ImageBase, sizeof(peb64ImageBase), &peb64Read))
-            {
-                if (attempt == 1)
-                {
-                    Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX)",
-                        (unsigned)peb64ImageBaseField,
-                        (unsigned long long)peb64ImageBase,
-                        (unsigned long long)stubImageBase);
-                }
-                if (stubImageBase && (ULONG_PTR)peb64ImageBase == stubImageBase)
-                {
-                    peb64Detected = TRUE;
-                    if (attempt == 1)
-                        Logf(hDlg, L"PEB64 detected: ImageBaseAddress matches the stub image");
-                }
-            }
-        }
-#endif
+        const ULONG_PTR stubImageBase = pebInfo.stubImageBase;
 
         BOOL unmapStub = ForceUnmapStub;
         MEMORY_BASIC_INFORMATION preferredInfo;
@@ -1076,46 +1186,9 @@ int RunPortableExecutable(HWND hDlg)
     else
         Logf(hDlg, L"FlushInstructionCache failed: %u", GetLastError());
 
-    PVOID newBase = remoteBase;
-    if (!WriteProcessMemory(launch.pi.hProcess, pebImageBaseField, &newBase, sizeof(newBase), NULL))
-    {
-        DWORD err = GetLastError();
-        Logf(hDlg, L"Write PEB ImageBase failed: %u", err);
-        return launch.Abort(err);
-    }
-    Logf(hDlg, L"PEB ImageBaseAddress updated: 0x%p -> 0x%p",
-        (void*)stubImageBase, remoteBase);
-
-#if !defined(Env64)
-    if (peb64Detected)
-    {
-        if (SkipPeb64Update)
-        {
-            Logf(hDlg, L"PEB64 ImageBaseAddress update skipped by --skip-peb64 (still 0x%llX)",
-                (unsigned long long)peb64ImageBase);
-        }
-        else
-        {
-            ULONGLONG newPeb64Base = (ULONGLONG)(ULONG_PTR)remoteBase;
-            SIZE_T peb64Written = 0;
-            if (WriteProcessMemory(launch.pi.hProcess, (LPVOID)peb64ImageBaseField,
-                    &newPeb64Base, sizeof(newPeb64Base), &peb64Written))
-            {
-                Logf(hDlg, L"PEB64 ImageBaseAddress updated: 0x%llX -> 0x%llX",
-                    (unsigned long long)peb64ImageBase, (unsigned long long)newPeb64Base);
-            }
-            else
-            {
-                Logf(hDlg, L"WriteProcessMemory(PEB64 ImageBaseAddress 0x%08X) failed: %u",
-                    (unsigned)peb64ImageBaseField, GetLastError());
-            }
-        }
-    }
-    else
-    {
-        Logf(hDlg, L"PEB64 not detected; only PEB32 ImageBaseAddress was updated");
-    }
-#endif
+    DWORD pebWriteErr = ERROR_SUCCESS;
+    if (!UpdateChildPebImageBase(hDlg, launch.pi.hProcess, pebInfo, remoteBase, SkipPeb64Update, pebWriteErr))
+        return launch.Abort(pebWriteErr);
 
     SetStatus(hDlg, L"Setting thread context...");
 
@@ -1157,7 +1230,7 @@ int RunPortableExecutable(HWND hDlg)
     Logf(hDlg, L"ResumeThread: previous suspend count=%u", (unsigned)suspendCount);
 
     if (DebugTraceChild)
-        TraceChildDebugEvents(hDlg, launch.pi.hProcess, launch.pi.dwProcessId, FilePath);
+        TraceChildDebugEvents(hDlg, launch.pi.hProcess, launch.pi.dwProcessId, FilePath, remoteBase);
 
     // In console mode there is no checkbox, so always wait for the child.
     BOOL waitForExit = hDlg

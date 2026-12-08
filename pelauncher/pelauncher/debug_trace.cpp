@@ -63,10 +63,51 @@ static LPCWSTR AccessOperationName(ULONG_PTR Operation)
     }
 }
 
+static VOID LogAddressModuleOwner(
+    HWND hDlg,
+    LPCWSTR label,
+    ULONG_PTR addr,
+    const std::map<LPVOID, std::wstring>& loadedDlls,
+    ULONG_PTR mainImageBase,
+    const std::wstring& mainImagePath)
+{
+    if (!addr)
+        return;
+    ULONG_PTR bestBase = 0;
+    std::wstring bestPath;
+    if (mainImageBase && mainImageBase <= addr && (addr - mainImageBase) < 0x04000000u)
+    {
+        bestBase = mainImageBase;
+        bestPath = mainImagePath;
+    }
+    for (const auto& kv : loadedDlls)
+    {
+        ULONG_PTR b = reinterpret_cast<ULONG_PTR>(kv.first);
+        if (b && b <= addr && (addr - b) < 0x04000000u && b >= bestBase)
+        {
+            bestBase = b;
+            bestPath = kv.second;
+        }
+    }
+    if (!bestPath.empty())
+    {
+        Logf(hDlg, L"  %s 0x%08X -> %s + 0x%X (base=0x%08X)",
+            label, (unsigned)addr, WceCacheBaseNameOf(bestPath).c_str(),
+            (unsigned)(addr - bestBase), (unsigned)bestBase);
+    }
+}
+
 // Read the faulting thread's context while the debug event is still pending,
 // then dump the instruction bytes at the reported PC. The dump makes an
-// unresolved import/blx through a null IAT slot immediately obvious.
-static VOID LogDebugThreadContext(HWND hDlg, HANDLE hProcess, DWORD ThreadId)
+// unresolved import/blx through a null IAT slot or RT 8.1 illegal instruction
+// immediately obvious.
+static VOID LogDebugThreadContext(
+    HWND hDlg,
+    HANDLE hProcess,
+    DWORD ThreadId,
+    const std::map<LPVOID, std::wstring>& loadedDlls,
+    ULONG_PTR mainImageBase,
+    const std::wstring& mainImagePath)
 {
     HANDLE hThread = OpenThread(THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, ThreadId);
     if (!hThread)
@@ -87,12 +128,15 @@ static VOID LogDebugThreadContext(HWND hDlg, HANDLE hProcess, DWORD ThreadId)
     {
         ULONG_PTR pc = 0;
 #if defined(EnvARM)
-        Logf(hDlg, L"  thread %u CONTEXT: R0=0x%08X R1=0x%08X R2=0x%08X R3=0x%08X R11=0x%08X Sp=0x%08X Lr=0x%08X Pc=0x%08X Cpsr=0x%08X",
+        const bool isThumb = (dbgCtx.Cpsr & 0x20u) != 0;
+        Logf(hDlg, L"  thread %u CONTEXT: R0=0x%08X R1=0x%08X R2=0x%08X R3=0x%08X R11=0x%08X Sp=0x%08X Lr=0x%08X Pc=0x%08X Cpsr=0x%08X (%s)",
             (unsigned)ThreadId, (unsigned)dbgCtx.R0, (unsigned)dbgCtx.R1,
             (unsigned)dbgCtx.R2, (unsigned)dbgCtx.R3, (unsigned)dbgCtx.R11,
             (unsigned)dbgCtx.Sp, (unsigned)dbgCtx.Lr, (unsigned)dbgCtx.Pc,
-            (unsigned)dbgCtx.Cpsr);
+            (unsigned)dbgCtx.Cpsr, isThumb ? L"Thumb/T=1" : L"A32/T=0");
         pc = (ULONG_PTR)(dbgCtx.Pc & ~1u);
+        LogAddressModuleOwner(hDlg, L"PC", pc, loadedDlls, mainImageBase, mainImagePath);
+        LogAddressModuleOwner(hDlg, L"LR", (ULONG_PTR)(dbgCtx.Lr & ~1u), loadedDlls, mainImageBase, mainImagePath);
 #elif defined(Env64)
         Logf(hDlg, L"  thread %u CONTEXT: Rip=0x%p Rsp=0x%p Rbp=0x%p Rax=0x%p",
             (unsigned)ThreadId, (void*)dbgCtx.Rip, (void*)dbgCtx.Rsp,
@@ -113,8 +157,27 @@ static VOID LogDebugThreadContext(HWND hDlg, HANDLE hProcess, DWORD ThreadId)
             WCHAR hex[16 * 3 + 1] = { 0 };
             for (SIZE_T i = 0; i < codeRead; ++i)
                 swprintf_s(hex + i * 3, _countof(hex) - i * 3, L"%02X ", code[i]);
-            Logf(hDlg, L"  code @0x%08X (%u bytes): %s",
-                (unsigned)pc, (unsigned)codeRead, hex);
+#if defined(EnvARM)
+            if (codeRead >= 4)
+            {
+                DWORD word0 = 0;
+                WORD hw0 = 0, hw1 = 0;
+                memcpy(&word0, code, sizeof(word0));
+                memcpy(&hw0, code, sizeof(hw0));
+                memcpy(&hw1, code + 2, sizeof(hw1));
+                if (isThumb)
+                    Logf(hDlg, L"  code @0x%08X (%u bytes, Thumb hw0=0x%04X hw1=0x%04X): %s",
+                        (unsigned)pc, (unsigned)codeRead, (unsigned)hw0, (unsigned)hw1, hex);
+                else
+                    Logf(hDlg, L"  code @0x%08X (%u bytes, A32 insn=0x%08X): %s",
+                        (unsigned)pc, (unsigned)codeRead, (unsigned)word0, hex);
+            }
+            else
+#endif
+            {
+                Logf(hDlg, L"  code @0x%08X (%u bytes): %s",
+                    (unsigned)pc, (unsigned)codeRead, hex);
+            }
         }
         else
         {
@@ -651,11 +714,15 @@ static VOID LogDebugStringEvent(HWND hDlg, HANDLE hProcess, DWORD threadId,
     }
 }
 
-VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR targetFilePath)
+VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR targetFilePath, PVOID targetRemoteBase)
 {
     Logf(hDlg, L"Debug trace: waiting for events (initial breakpoint is continued with DBG_CONTINUE)");
     std::map<LPVOID, std::wstring> loadedDlls;
     std::set<std::wstring> reportedMissing;
+    ULONG_PTR mainImageBase = reinterpret_cast<ULONG_PTR>(targetRemoteBase);
+    std::wstring mainImagePath;
+    if (targetFilePath && targetFilePath[0])
+        mainImagePath = targetFilePath;
 
     for (;;)
     {
@@ -682,7 +749,14 @@ VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR 
             Logf(hDlg, L"DEBUG CREATE_PROCESS: pid=%u tid=%u imageBase=0x%p image=0x%p",
                 (unsigned)de.dwProcessId, (unsigned)de.dwThreadId,
                 de.u.CreateProcessInfo.lpBaseOfImage, de.u.CreateProcessInfo.lpStartAddress);
-            LogDebugImagePath(hDlg, de.u.CreateProcessInfo.hFile);
+            if (!mainImageBase)
+                mainImageBase = reinterpret_cast<ULONG_PTR>(de.u.CreateProcessInfo.lpBaseOfImage);
+            {
+                std::wstring stubPath;
+                LogDebugImagePath(hDlg, de.u.CreateProcessInfo.hFile, &stubPath);
+                if (!stubPath.empty())
+                    loadedDlls[de.u.CreateProcessInfo.lpBaseOfImage] = std::move(stubPath);
+            }
             if (de.u.CreateProcessInfo.hFile)
                 CloseHandle(de.u.CreateProcessInfo.hFile);
             continueStatus = DBG_CONTINUE;
@@ -751,7 +825,9 @@ VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR 
                 DiagnoseMissingImports(hDlg, targetFilePath, loadedDlls, reportedMissing);
             }
 
-            LogDebugThreadContext(hDlg, hProcess, de.dwThreadId);
+            LogAddressModuleOwner(hDlg, L"ExceptionAddress",
+                reinterpret_cast<ULONG_PTR>(er->ExceptionAddress), loadedDlls, mainImageBase, mainImagePath);
+            LogDebugThreadContext(hDlg, hProcess, de.dwThreadId, loadedDlls, mainImageBase, mainImagePath);
 
             if (er->ExceptionCode == EXCEPTION_BREAKPOINT)
             {

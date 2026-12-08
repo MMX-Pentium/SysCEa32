@@ -33,7 +33,7 @@ PELAUNCHER_DIR      := pelauncher/pelauncher
 PELAUNCHER_CLI_DIR  := pelauncher/pelauncher_cli
 PELAUNCHER_STUB_DIR := pelauncher/pelauncher_stub
 PELAUNCHER_BUILD    := $(BUILD_DIR)/pelauncher_obj
-PELAUNCHER_CXXFLAGS := -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -I$(PELAUNCHER_DIR) -Icommon
+PELAUNCHER_CXXFLAGS := -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0603 -I$(PELAUNCHER_DIR) -Icommon
 PELAUNCHER_LIBS     := -lcomctl32 -lcomdlg32 -lshell32 -lntdll
 
 PELAUNCHER_CORE_SRCS := \
@@ -62,7 +62,7 @@ COREDLL_DEF       := $(BUILD_DIR)/COREDLL_armnt.def
 COREDLL_VENEERS_S := $(BUILD_DIR)/coredll_a32_veneers.S
 COREDLL_VENEERS_O := $(BUILD_DIR)/coredll_a32_veneers.o
 COREDLL_CXXFLAGS  := -O2 -mstackrealign -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -DCOREDLL_EXPORTS \
-	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0A00 -fms-extensions -Wno-everything -I$(COREDLL_DIR) -Icommon
+	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0603 -fms-extensions -Wno-everything -I$(COREDLL_DIR) -Icommon
 COREDLL_LIBS      := -lkernel32 -luser32 -lgdi32 -lwinspool -lcomdlg32 -ladvapi32 \
 	-lshell32 -lole32 -loleaut32 -luuid -lodbc32 -lodbccp32 -lcomctl32 \
 	-limm32 -lrasapi32 -lcrypt32 -lpsapi -lmsimg32 -lwinmm -lversion -lbcrypt
@@ -74,11 +74,11 @@ COMMCTRL_OBJ       := $(COMMCTRL_BUILD)/commctrl_dll.o
 COMMCTRL_DEF       := $(BUILD_DIR)/commctrl_armnt.def
 COMMCTRL_VENEERS_S := $(BUILD_DIR)/commctrl_a32_veneers.S
 COMMCTRL_VENEERS_O := $(BUILD_DIR)/commctrl_a32_veneers.o
-COMMCTRL_CXXFLAGS  := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
+COMMCTRL_CXXFLAGS  := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions
 COMMCTRL_LIBS      := -lkernel32 -luser32 -lgdi32 -lcomctl32
 
 # --- WCECL Phase D native OS shims (aygshell / gx / ws2 / winsock / toolhelp) ---
-SHIM_CXXFLAGS      := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0A00 -fms-extensions
+SHIM_CXXFLAGS      := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions
 
 AYGSHELL_DIR       := wcecl/AYGSHELL
 AYGSHELL_BUILD     := $(BUILD_DIR)/aygshell_obj
