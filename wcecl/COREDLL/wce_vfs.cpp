@@ -376,8 +376,17 @@ struct DirectMountSpec
 {
 	const WCHAR* name;        // e.g. L"My Documents"
 	const WCHAR* vfsPrefix;   // e.g. L"\\My Documents"
+	size_t       vfsPrefixLen;
 	std::wstring hostRoot;    // backing host directory (no trailing '\')
 	bool         isStorageCard;
+};
+
+struct VfsMountCache
+{
+	std::wstring upperRoot;
+	std::wstring lowerRoot;
+	std::wstring targetExeDir;
+	std::vector<DirectMountSpec> directMounts;
 };
 
 std::wstring StripTrailingSlashesKeepDriveRoot(std::wstring s)
@@ -392,7 +401,7 @@ std::wstring StripTrailingSlashesKeepDriveRoot(std::wstring s)
 	return s;
 }
 
-std::wstring GetSafeDocumentsDir()
+std::wstring ComputeSafeDocumentsDir()
 {
 	const std::wstring& d = WceGetDocumentsDir();
 	if (!d.empty())
@@ -400,7 +409,7 @@ std::wstring GetSafeDocumentsDir()
 	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir()) + L"\\My Documents";
 }
 
-std::wstring GetSafeTempDir()
+std::wstring ComputeSafeTempDir()
 {
 	const std::wstring& t = WceGetTempDir();
 	if (!t.empty())
@@ -408,7 +417,7 @@ std::wstring GetSafeTempDir()
 	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir()) + L"\\Temp";
 }
 
-std::wstring GetSafeWindowsDir()
+std::wstring ComputeSafeWindowsDir()
 {
 	const std::wstring& w = WceGetWindowsDir();
 	if (!w.empty())
@@ -416,17 +425,17 @@ std::wstring GetSafeWindowsDir()
 	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir()) + L"\\Windows";
 }
 
-std::wstring GetSafeProgramFilesDir()
+std::wstring ComputeSafeProgramFilesDir()
 {
 	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir()) + L"\\Program Files";
 }
 
-std::wstring GetSafeAppDataDir()
+std::wstring ComputeSafeAppDataDir()
 {
 	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir()) + L"\\Application Data";
 }
 
-std::wstring GetSafeStorageCardDir()
+std::wstring ComputeSafeStorageCardDir()
 {
 	const std::wstring& sc = WceGetStorageCardDir();
 	if (!sc.empty())
@@ -434,38 +443,55 @@ std::wstring GetSafeStorageCardDir()
 	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir()) + L"\\Storage Card";
 }
 
-std::wstring GetUpperRootDir()
-{
-	return StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir());
-}
+static INIT_ONCE g_vfsMountCacheOnce = INIT_ONCE_STATIC_INIT;
+alignas(VfsMountCache) static unsigned char g_vfsMountCacheStorage[sizeof(VfsMountCache)];
 
-std::wstring GetLowerRootDir()
+static BOOL CALLBACK InitVfsMountCacheOnce(PINIT_ONCE, PVOID, PVOID* context)
 {
-	std::wstring target = StripTrailingSlashesKeepDriveRoot(WceGetTargetExeDir());
-	if (target.empty())
-		return L"";
-	std::wstring upper = GetUpperRootDir();
-	if (EqualsIgnoreCase(NormalizeHostForCompare(target), NormalizeHostForCompare(upper)))
-		return L"";
-	return target;
-}
+	VfsMountCache* cache = new (g_vfsMountCacheStorage) VfsMountCache();
 
-std::vector<DirectMountSpec> GetDirectMounts()
-{
-	return {
-		{ L"My Documents",     L"\\My Documents",     GetSafeDocumentsDir(),    false },
-		{ L"Temp",             L"\\Temp",             GetSafeTempDir(),         false },
-		{ L"Windows",          L"\\Windows",          GetSafeWindowsDir(),      false },
-		{ L"Program Files",    L"\\Program Files",    GetSafeProgramFilesDir(), false },
-		{ L"Application Data", L"\\Application Data", GetSafeAppDataDir(),      false },
-		{ L"Storage Card",     L"\\Storage Card",     GetSafeStorageCardDir(),  true  },
+	cache->upperRoot = StripTrailingSlashesKeepDriveRoot(WceGetVirtualRootDir());
+	cache->targetExeDir = StripTrailingSlashesKeepDriveRoot(WceGetTargetExeDir());
+	if (!cache->targetExeDir.empty() &&
+		!EqualsIgnoreCase(NormalizeHostForCompare(cache->targetExeDir), NormalizeHostForCompare(cache->upperRoot)))
+	{
+		cache->lowerRoot = cache->targetExeDir;
+	}
+
+	cache->directMounts = {
+		{ L"My Documents",     L"\\My Documents",     sizeof(L"\\My Documents") / sizeof(WCHAR) - 1,     ComputeSafeDocumentsDir(),    false },
+		{ L"Temp",             L"\\Temp",             sizeof(L"\\Temp") / sizeof(WCHAR) - 1,             ComputeSafeTempDir(),         false },
+		{ L"Windows",          L"\\Windows",          sizeof(L"\\Windows") / sizeof(WCHAR) - 1,          ComputeSafeWindowsDir(),      false },
+		{ L"Program Files",    L"\\Program Files",    sizeof(L"\\Program Files") / sizeof(WCHAR) - 1,    ComputeSafeProgramFilesDir(), false },
+		{ L"Application Data", L"\\Application Data", sizeof(L"\\Application Data") / sizeof(WCHAR) - 1, ComputeSafeAppDataDir(),      false },
+		{ L"Storage Card",     L"\\Storage Card",     sizeof(L"\\Storage Card") / sizeof(WCHAR) - 1,     ComputeSafeStorageCardDir(),  true  },
 	};
+
+	if (context)
+		*context = cache;
+	return TRUE;
 }
+
+const VfsMountCache& GetVfsMountCache()
+{
+	PVOID ptr = NULL;
+	::InitOnceExecuteOnce(&g_vfsMountCacheOnce, InitVfsMountCacheOnce, NULL, &ptr);
+	return *static_cast<const VfsMountCache*>(ptr);
+}
+
+const std::wstring& GetSafeDocumentsDir()    { return GetVfsMountCache().directMounts[0].hostRoot; }
+const std::wstring& GetSafeTempDir()         { return GetVfsMountCache().directMounts[1].hostRoot; }
+const std::wstring& GetSafeWindowsDir()      { return GetVfsMountCache().directMounts[2].hostRoot; }
+const std::wstring& GetSafeProgramFilesDir() { return GetVfsMountCache().directMounts[3].hostRoot; }
+const std::wstring& GetSafeAppDataDir()      { return GetVfsMountCache().directMounts[4].hostRoot; }
+const std::wstring& GetSafeStorageCardDir()  { return GetVfsMountCache().directMounts[5].hostRoot; }
+const std::wstring& GetUpperRootDir()        { return GetVfsMountCache().upperRoot; }
+const std::wstring& GetLowerRootDir()        { return GetVfsMountCache().lowerRoot; }
+const std::vector<DirectMountSpec>& GetDirectMounts() { return GetVfsMountCache().directMounts; }
 
 // Match component boundary: vfsPath == prefix || vfsPath starts with prefix + '\'
-bool MatchVfsMount(const std::wstring& normVfs, const WCHAR* prefix, std::wstring& outRemainder)
+bool MatchVfsMountLen(const std::wstring& normVfs, const WCHAR* prefix, size_t plen, std::wstring& outRemainder)
 {
-	const size_t plen = wcslen(prefix);
 	if (normVfs.size() < plen)
 		return false;
 	if (_wcsnicmp(normVfs.c_str(), prefix, plen) != 0)
@@ -481,6 +507,11 @@ bool MatchVfsMount(const std::wstring& normVfs, const WCHAR* prefix, std::wstrin
 		return true;
 	}
 	return false;
+}
+
+bool MatchVfsMount(const std::wstring& normVfs, const WCHAR* prefix, std::wstring& outRemainder)
+{
+	return MatchVfsMountLen(normVfs, prefix, wcslen(prefix), outRemainder);
 }
 
 VfsResult MakeDefaultResult()
@@ -574,9 +605,8 @@ PathClass ClassifyPath(LPCWSTR path, std::wstring& outPath, DWORD& outError)
 	//    Resolve against WceGetTargetExeDir() (NEVER host CWD!).
 	if (raw[0] != L'\\' && raw[0] != L'/')
 	{
-		std::wstring baseDir = StripTrailingSlashesKeepDriveRoot(WceGetTargetExeDir());
-		if (baseDir.empty())
-			baseDir = GetUpperRootDir();
+		const VfsMountCache& cache = GetVfsMountCache();
+		const std::wstring& baseDir = !cache.targetExeDir.empty() ? cache.targetExeDir : cache.upperRoot;
 
 		std::wstring combined = baseDir;
 		if (!combined.empty() && combined.back() != L'\\')
@@ -610,7 +640,10 @@ struct OverlayProbe
 	bool parentInLower = false;
 };
 
-OverlayProbe ProbeOverlayPath(const std::wstring& normVfs)
+OverlayProbe ProbeOverlayPath(
+	const std::wstring& normVfs,
+	bool needParentsOnLowerHit = true,
+	bool needParentsOnMiss = true)
 {
 	OverlayProbe p;
 	p.upperRoot = GetUpperRootDir();
@@ -620,28 +653,49 @@ OverlayProbe ProbeOverlayPath(const std::wstring& normVfs)
 	if (!p.lowerRoot.empty())
 		p.lowerPath = p.lowerRoot + normVfs;
 
-	// Walk strict ancestors top-down in Upper to detect regular-file shadowing (P0-3)
+	// Walk strict ancestors top-down in Upper to detect regular-file shadowing (P0-3).
+	// If an Upper ancestor is absent (FILE/PATH_NOT_FOUND), deeper Upper paths cannot
+	// exist either, so skip redundant Upper GetFileAttributesW syscalls.
+	bool upperAncestorMissing = false;
+	bool lastAncestorWasDir = false;
 	std::wstring curUpper = p.upperRoot;
 	for (size_t i = 0; i + 1 < p.components.size(); ++i)
 	{
 		curUpper.push_back(L'\\');
 		curUpper.append(p.components[i]);
 		DWORD attr = ::GetFileAttributesW(curUpper.c_str());
-		if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0)
+		if (attr == INVALID_FILE_ATTRIBUTES)
+		{
+			DWORD err = ::GetLastError();
+			if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND)
+			{
+				upperAncestorMissing = true;
+				break;
+			}
+			lastAncestorWasDir = false;
+		}
+		else if ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0)
 		{
 			p.shadowedByUpperAncestorFile = true;
 			break;
+		}
+		else
+		{
+			lastAncestorWasDir = true;
 		}
 	}
 
 	if (p.shadowedByUpperAncestorFile)
 		return p;
 
-	DWORD upperAttr = ::GetFileAttributesW(p.upperPath.c_str());
-	if (upperAttr != INVALID_FILE_ATTRIBUTES)
+	if (!upperAncestorMissing)
 	{
-		p.existsInUpper = true;
-		p.upperIsDir = (upperAttr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+		DWORD upperAttr = ::GetFileAttributesW(p.upperPath.c_str());
+		if (upperAttr != INVALID_FILE_ATTRIBUTES)
+		{
+			p.existsInUpper = true;
+			p.upperIsDir = (upperAttr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+		}
 	}
 
 	if (!p.lowerPath.empty())
@@ -654,20 +708,32 @@ OverlayProbe ProbeOverlayPath(const std::wstring& normVfs)
 		}
 	}
 
-	// Check parent directory existence in Upper and Lower
-	if (p.components.size() <= 1)
+	// Skip parent directory syscalls completely on Upper hits (and on Lower Lookup/Read hits),
+	// while preserving exact parentInUpper/parentInLower for Create/Open and miss paths.
+	if (p.existsInUpper)
+		return p;
+
+	const bool wantUpperParent = p.existsInLower ? needParentsOnLowerHit : needParentsOnMiss;
+	const bool wantLowerParent = !p.existsInLower && needParentsOnMiss;
+	if (wantUpperParent || wantLowerParent)
 	{
-		p.parentInUpper = DirExistsW(p.upperRoot);
-		p.parentInLower = !p.lowerRoot.empty() && DirExistsW(p.lowerRoot);
-	}
-	else
-	{
-		std::wstring upperParent = DirNameOf(p.upperPath);
-		p.parentInUpper = DirExistsW(upperParent);
-		if (!p.lowerPath.empty())
+		if (p.components.size() <= 1)
 		{
-			std::wstring lowerParent = DirNameOf(p.lowerPath);
-			p.parentInLower = DirExistsW(lowerParent);
+			if (wantUpperParent)
+				p.parentInUpper = DirExistsW(p.upperRoot);
+			if (wantLowerParent)
+				p.parentInLower = !p.lowerRoot.empty() && DirExistsW(p.lowerRoot);
+		}
+		else
+		{
+			// We already checked the immediate Upper parent in the ancestor loop above.
+			if (wantUpperParent)
+				p.parentInUpper = !upperAncestorMissing && lastAncestorWasDir;
+			if (wantLowerParent && !p.lowerPath.empty())
+			{
+				std::wstring lowerParent = DirNameOf(p.lowerPath);
+				p.parentInLower = DirExistsW(lowerParent);
+			}
 		}
 	}
 
@@ -687,11 +753,11 @@ VfsResult ResolveNormalizedVfs(
 		outDirectMountHostRoot->clear();
 
 	// 1. Check reserved Direct mounts
-	const auto mounts = GetDirectMounts();
+	const auto& mounts = GetDirectMounts();
 	for (const auto& m : mounts)
 	{
 		std::wstring rem;
-		if (MatchVfsMount(normVfs, m.vfsPrefix, rem))
+		if (MatchVfsMountLen(normVfs, m.vfsPrefix, m.vfsPrefixLen, rem))
 		{
 			r.mountKind = VfsMountKind::Direct;
 			r.normalizedVfsPath = std::wstring(m.vfsPrefix) + rem;
@@ -805,7 +871,10 @@ VfsResult ResolveNormalizedVfs(
 
 	// 4. Overlay FS: non-root paths
 	r.mountKind = VfsMountKind::Overlay;
-	OverlayProbe p = ProbeOverlayPath(normVfs);
+	OverlayProbe p = ProbeOverlayPath(
+		normVfs,
+		/*needParentsOnLowerHit=*/intent == VfsIntent::Create,
+		/*needParentsOnMiss=*/intent != VfsIntent::Enumerate);
 
 	if (p.shadowedByUpperAncestorFile)
 	{
@@ -1574,7 +1643,7 @@ BOOL WceVfsIsOverlayDirEmpty(const std::wstring& normalizedVfsDir)
 	if (norm.empty() || norm == L"\\")
 		return FALSE;
 
-	OverlayProbe p = ProbeOverlayPath(norm);
+	OverlayProbe p = ProbeOverlayPath(norm, false, false);
 	if (p.shadowedByUpperAncestorFile)
 		return TRUE;
 
@@ -1704,7 +1773,7 @@ HANDLE WceVfsFindFirstFileExW(
 			std::vector<WIN32_FIND_DATA_WCECL> merged;
 
 			// Inject reserved Direct mount points first (suppressing duplicate raw dirs in Upper/Lower)
-			const auto mounts = GetDirectMounts();
+			const auto& mounts = GetDirectMounts();
 			for (const auto& m : mounts)
 			{
 				seenLower.insert(ToLowerStr(m.name));

@@ -892,7 +892,7 @@ int RunPortableExecutable(HWND hDlg)
             std::wstring dllStoreDir = noDllCache ? L"" : wceDllCacheRoot + L"\\store";
             childEnvBlock = BuildWceChildEnvironmentBlock(
                 targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir,
-                wceDllCacheRoot, dllStoreDir, noDllCache, wceclRootDir, extraDirs);
+                wceDllCacheRoot, dllStoreDir, noDllCache, HighDpiMode, wceclRootDir, extraDirs);
             const wchar_t* cacheMode = staging.noDllCache ? (staging.isTempFallback ? L"disabled/temp" : L"disabled") : (staging.isTempFallback ? L"fallback/temp" : L"persistent");
             Logf(hDlg, L"WinCE DLL staging: %u DLL(s) (cache=%s, store hit=%u miss=%u, gen=%s) in %lu ms -> '%s'",
                 staging.stagedCount, cacheMode, staging.storeHits, staging.storeMisses,

@@ -44,6 +44,10 @@ class TestA32Veneers(unittest.TestCase):
         self.assertFalse(wce_compat.is_align_a32_veneer(zero_target))
         self.assertFalse(wce_compat.is_valid_a32_veneer(zero_target))
 
+        # Both __wce_a32_align_call0 and __wce_a32_align_call prologues are recognized.
+        self.assertIn((0xE52DE004, 0xE12FFF3C), wce_compat.A32_ALIGN_HELPER_PROLOGUES)
+        self.assertIn((0xE92D43F0, 0xE28D401C), wce_compat.A32_ALIGN_HELPER_PROLOGUES)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,6 +40,7 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& dllCacheRoot,
     const std::wstring& dllStoreDir,
     bool noDllCache,
+    int highDpiMode,
     const std::wstring& wceclRootDir,
     const std::vector<std::wstring>& extraDirs);
 

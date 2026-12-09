@@ -27,6 +27,8 @@ static VOID PrintUsage()
     fputws(L"  --skip-peb64       Do not update the WOW64 PEB64 ImageBaseAddress\n", stdout);
     fputws(L"  --no-dll-cache     Disable the persistent WinCE DLL cache\n", stdout);
     fputws(L"  --clear-dll-cache  Clear the persistent WinCE DLL cache (may be used alone)\n", stdout);
+    fputws(L"  --high-dpi         Enable Per-Monitor High-DPI awareness (WinCE targets)\n", stdout);
+    fputws(L"  --no-high-dpi      Force DPI-unaware scaling (WinCE targets; overrides env/wcecl.ini)\n", stdout);
     fflush(stdout);
 }
 
@@ -192,6 +194,18 @@ int main()
             continue;
         }
 
+        if (wcscmp(argv[i], L"--high-dpi") == 0)
+        {
+            HighDpiMode = 1;
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--no-high-dpi") == 0)
+        {
+            HighDpiMode = 0;
+            continue;
+        }
+
         Target = argv[i];
     }
 
@@ -281,8 +295,9 @@ int main()
         fwprintf(stdout, L"Target : %s\n", FilePathSafe);
         fwprintf(stdout, L"Stub   : %s\n", StubPath);
         fwprintf(stdout, L"Args   : %s\n", FilePathArgs);
-        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d\n",
-            (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update);
+        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d high-dpi=%s\n",
+            (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update,
+            HighDpiMode < 0 ? L"auto" : (HighDpiMode ? L"on" : L"off"));
         fputws(L"------------------------------\n", stdout);
         fflush(stdout);
     }

@@ -37,6 +37,7 @@ WceOsVersion g_osVersion = {
 std::atomic<DWORD> g_batteryIdleTimeout{0};
 std::atomic<DWORD> g_externalIdleTimeout{0};
 std::atomic<DWORD> g_wakeupIdleTimeout{0};
+bool g_highDpiEnabled = false;
 
 void LogDeviceConfigMsg(const WCHAR* msg)
 {
@@ -154,6 +155,25 @@ bool ParseStrictUInt32(const std::wstring& raw, DWORD* outVal, const WCHAR* srcL
 	}
 	*outVal = static_cast<DWORD>(acc);
 	return true;
+}
+
+bool ParseStrictBool(const std::wstring& raw, bool* outVal, const WCHAR* srcLabel, const WCHAR* keyName)
+{
+	std::wstring low = ToLowerAscii(raw);
+	if (low == L"1" || low == L"true" || low == L"on" || low == L"yes")
+	{
+		*outVal = true;
+		return true;
+	}
+	if (low == L"0" || low == L"false" || low == L"off" || low == L"no")
+	{
+		*outVal = false;
+		return true;
+	}
+	WCHAR msg[256] = {};
+	swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid bool in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+	LogDeviceConfigMsg(msg);
+	return false;
 }
 
 bool ParseBufferUnit(const std::wstring& raw, WceSpiBufferUnit* outUnit, const WCHAR* srcLabel)
@@ -403,6 +423,7 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	DWORD osMajor = 6;
 	DWORD osMinor = 0;
 	DWORD osBuild = 0;
+	bool highDpi = false;
 	g_osCsdVersion.clear();
 
 	std::wstring targetExe = GetEnvTrimmedW(L"WCECL_TARGET_EXE");
@@ -522,6 +543,11 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 		},
 		true);
 	ResolveKeyWithFallback(L"WCECL_OS_CSD", L"oscsdversion", loadedInis, assignStr(g_osCsdVersion), true);
+	ResolveKeyWithFallback(L"WCECL_HIGH_DPI", L"highdpi", loadedInis,
+		[&highDpi](const std::wstring& v, const WCHAR* src) -> bool
+		{
+			return ParseStrictBool(v, &highDpi, src, L"HighDpi");
+		});
 
 	g_deviceStrings.platformType = g_platformType.c_str();
 	g_deviceStrings.oemInfo = g_oemInfo.c_str();
@@ -538,12 +564,13 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	g_batteryIdleTimeout.store(batTimeout, std::memory_order_relaxed);
 	g_externalIdleTimeout.store(extTimeout, std::memory_order_relaxed);
 	g_wakeupIdleTimeout.store(wakeTimeout, std::memory_order_relaxed);
+	g_highDpiEnabled = highDpi;
 
 	WCHAR msg[640] = {};
 	swprintf_s(
 		msg,
 		_countof(msg),
-		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu) os=%lu.%lu.%lu (pid=%lu, csd='%s')\n",
+		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu) os=%lu.%lu.%lu (pid=%lu, csd='%s') highdpi=%d\n",
 		g_deviceStrings.platformType,
 		bufUnit == WceSpiBufferUnit::Chars ? L"Chars" : L"Bytes",
 		g_deviceStrings.oemInfo,
@@ -556,7 +583,8 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 		static_cast<unsigned long>(g_osVersion.minorVersion),
 		static_cast<unsigned long>(g_osVersion.buildNumber),
 		static_cast<unsigned long>(g_osVersion.platformId),
-		g_osVersion.csdVersion);
+		g_osVersion.csdVersion,
+		g_highDpiEnabled ? 1 : 0);
 	LogDeviceConfigMsg(msg);
 
 	::SetLastError(savedErr);
@@ -580,6 +608,12 @@ const WceOsVersion& WceGetOsVersion()
 {
 	EnsureDeviceConfigInit();
 	return g_osVersion;
+}
+
+bool WceIsHighDpiEnabled()
+{
+	EnsureDeviceConfigInit();
+	return g_highDpiEnabled;
 }
 
 DWORD WceGetBatteryIdleTimeout()

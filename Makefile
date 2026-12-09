@@ -51,7 +51,10 @@ PELAUNCHER_UI_SRCS := \
 	$(PELAUNCHER_DIR)/pelauncher.cpp \
 	$(PELAUNCHER_DIR)/ui.cpp
 PELAUNCHER_UI_OBJS := $(patsubst $(PELAUNCHER_DIR)/%.cpp,$(PELAUNCHER_BUILD)/%.o,$(PELAUNCHER_UI_SRCS))
-PELAUNCHER_RES     := $(BUILD_DIR)/pelauncher_res.o
+PELAUNCHER_RES           := $(BUILD_DIR)/pelauncher_res.o
+PELAUNCHER_STUB_RES      := $(BUILD_DIR)/pelauncher_stub_res.o
+PELAUNCHER_MANIFEST      := $(PELAUNCHER_DIR)/app.manifest
+PELAUNCHER_STUB_MANIFEST := $(PELAUNCHER_STUB_DIR)/stub.manifest
 
 # --- WCECL COREDLL.dll ---
 COREDLL_DIR       := wcecl/COREDLL
@@ -61,7 +64,10 @@ COREDLL_OBJS      := $(patsubst $(COREDLL_DIR)/%.cpp,$(COREDLL_BUILD)/%.o,$(CORE
 COREDLL_DEF       := $(BUILD_DIR)/COREDLL_armnt.def
 COREDLL_VENEERS_S := $(BUILD_DIR)/coredll_a32_veneers.S
 COREDLL_VENEERS_O := $(BUILD_DIR)/coredll_a32_veneers.o
-COREDLL_CXXFLAGS  := -O2 -mstackrealign -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -DCOREDLL_EXPORTS \
+# A32 entry veneers enforce 8-byte SP alignment for all WinCE callers, so
+# -mstackrealign is unnecessary and would otherwise force frame pointers/spills
+# into every wrapper function.
+COREDLL_CXXFLAGS  := -O2 -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -DCOREDLL_EXPORTS \
 	-D_WINDOWS -D_USRDLL -D_WIN32_WINNT=0x0603 -fms-extensions -Wno-everything -I$(COREDLL_DIR) -Icommon
 COREDLL_LIBS      := -lkernel32 -luser32 -lgdi32 -lwinspool -lcomdlg32 -ladvapi32 \
 	-lshell32 -lole32 -loleaut32 -luuid -lodbc32 -lodbccp32 -lcomctl32 \
@@ -74,11 +80,11 @@ COMMCTRL_OBJ       := $(COMMCTRL_BUILD)/commctrl_dll.o
 COMMCTRL_DEF       := $(BUILD_DIR)/commctrl_armnt.def
 COMMCTRL_VENEERS_S := $(BUILD_DIR)/commctrl_a32_veneers.S
 COMMCTRL_VENEERS_O := $(BUILD_DIR)/commctrl_a32_veneers.o
-COMMCTRL_CXXFLAGS  := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions -Icommon
+COMMCTRL_CXXFLAGS  := -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions -Icommon
 COMMCTRL_LIBS      := -lkernel32 -luser32 -lgdi32 -lcomctl32
 
 # --- WCECL Phase D native OS shims (aygshell / gx / ws2 / winsock / toolhelp) ---
-SHIM_CXXFLAGS      := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions -Icommon
+SHIM_CXXFLAGS      := -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions -Icommon
 
 AYGSHELL_DIR       := wcecl/AYGSHELL
 AYGSHELL_BUILD     := $(BUILD_DIR)/aygshell_obj
@@ -215,9 +221,13 @@ all: $(TARGETS)
 # --- pelauncher_stub.exe ---
 # Windows ARMNT kernel mandates IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE (0x40).
 # ImageBase=0x10000000 keeps ASLR placement well above WinCE's fixed 0x00010000.
-$(OUT_DIR)/pelauncher_stub.exe: $(PELAUNCHER_STUB_DIR)/main.cpp
+$(PELAUNCHER_STUB_RES): $(PELAUNCHER_STUB_DIR)/stub.rc $(PELAUNCHER_STUB_MANIFEST)
+	@mkdir -p $(BUILD_DIR)
+	$(WINDRES) -I$(PELAUNCHER_STUB_DIR) $< -O coff -o $@
+
+$(OUT_DIR)/pelauncher_stub.exe: $(PELAUNCHER_STUB_DIR)/main.cpp $(PELAUNCHER_STUB_RES)
 	@mkdir -p $(OUT_DIR)
-	$(CXX) $(PELAUNCHER_CXXFLAGS) -mwindows -municode $< -o $@ $(LDFLAGS) \
+	$(CXX) $(PELAUNCHER_CXXFLAGS) -mwindows -municode $< $(PELAUNCHER_STUB_RES) -o $@ $(LDFLAGS) \
 		-Wl,--image-base,0x10000000 -Xlinker --stack -Xlinker 0x100000,0x10000
 
 $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
@@ -227,10 +237,13 @@ $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 $(PELAUNCHER_BUILD)/debug_trace.o: $(PELAUNCHER_DIR)/debug_trace.h common/wce_pe_patcher.h common/wce_dll_cache.h
 $(PELAUNCHER_BUILD)/pe_image.o: $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h
 $(PELAUNCHER_BUILD)/wce_staging.o: $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h
-$(PELAUNCHER_BUILD)/loader.o: $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/debug_trace.h $(PELAUNCHER_DIR)/wce_staging.h common/wce_pe_patcher.h common/wce_dll_cache.h common/wce_host_platform.h
+$(PELAUNCHER_BUILD)/state.o: $(PELAUNCHER_DIR)/state.h
+$(PELAUNCHER_BUILD)/pelauncher.o: $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_DIR)/resource.h
+$(PELAUNCHER_BUILD)/ui.o: $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_DIR)/resource.h
+$(PELAUNCHER_BUILD)/loader.o: $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/debug_trace.h $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h common/wce_host_platform.h
 
 $(PELAUNCHER_RES): $(PELAUNCHER_DIR)/pelauncher.rc $(PELAUNCHER_DIR)/resource.h \
-		$(PELAUNCHER_DIR)/pelauncher.ico $(PELAUNCHER_DIR)/small.ico
+		$(PELAUNCHER_DIR)/pelauncher.ico $(PELAUNCHER_DIR)/small.ico $(PELAUNCHER_MANIFEST)
 	@mkdir -p $(BUILD_DIR)
 	$(WINDRES) -I$(PELAUNCHER_DIR) $< -O coff -o $@
 
@@ -238,7 +251,7 @@ $(OUT_DIR)/pelauncher.exe: $(PELAUNCHER_UI_OBJS) $(PELAUNCHER_CORE_OBJS) $(PELAU
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -mwindows -municode $^ -o $@ $(LDFLAGS) $(PELAUNCHER_LIBS)
 
-$(OUT_DIR)/pelauncher_cli.exe: $(PELAUNCHER_CLI_DIR)/main.cpp $(PELAUNCHER_CORE_OBJS)
+$(OUT_DIR)/pelauncher_cli.exe: $(PELAUNCHER_CLI_DIR)/main.cpp $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_CORE_OBJS)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) $(PELAUNCHER_CXXFLAGS) -mconsole $< $(PELAUNCHER_CORE_OBJS) -o $@ $(LDFLAGS) $(PELAUNCHER_LIBS)
 
@@ -250,6 +263,8 @@ $(COREDLL_BUILD)/%.o: $(COREDLL_DIR)/%.cpp
 $(COREDLL_BUILD)/wce_path.o: common/wce_pe_patcher.h common/wce_dll_cache.h
 $(COREDLL_BUILD)/arm_rt_wcecl.o: common/wce_host_platform.h
 $(COREDLL_BUILD)/dllmain.o: common/wce_host_platform.h
+$(COREDLL_BUILD)/wce_device_config.o: $(COREDLL_DIR)/wce_device_config.h
+$(COREDLL_BUILD)/mmsystem_wcecl.o: $(COREDLL_DIR)/wce_device_config.h
 
 $(COREDLL_DEF): $(COREDLL_DIR)/Exports.def $(COREDLL_OBJS) scripts/gen_coredll_def.py
 	@mkdir -p $(BUILD_DIR)

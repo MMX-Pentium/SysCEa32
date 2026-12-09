@@ -12,6 +12,8 @@ dist/
 *.pdb
 *.ilk
 *.manifest
+!pelauncher/pelauncher/app.manifest
+!pelauncher/pelauncher_stub/stub.manifest
 
 # Python
 __pycache__/

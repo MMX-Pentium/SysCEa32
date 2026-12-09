@@ -290,12 +290,25 @@ static void LayoutCommandBarItems(HWND hwndCB)
     // control could destroy the command bar (freeing st) while handling
     // them. Never touch st after a MoveWindow without revalidating it.
     int count = st->itemCount;
-    WceCommandBarItem* snapshot = count > 0
-        ? static_cast<WceCommandBarItem*>(malloc(count * sizeof(WceCommandBarItem))) : NULL;
-    if (count > 0 && !snapshot)
+    WceCommandBarItem stackSnapshot[16];
+    WceCommandBarItem* heapSnapshot = NULL;
+    WceCommandBarItem* snapshot = NULL;
+    if (count > 0)
     {
-        st->inLayout = FALSE;
-        return;
+        if (count <= 16)
+        {
+            snapshot = stackSnapshot;
+        }
+        else
+        {
+            heapSnapshot = static_cast<WceCommandBarItem*>(malloc(count * sizeof(WceCommandBarItem)));
+            if (!heapSnapshot)
+            {
+                st->inLayout = FALSE;
+                return;
+            }
+            snapshot = heapSnapshot;
+        }
     }
     for (int i = 0; i < count; ++i)
         snapshot[i] = st->items[i];
@@ -332,11 +345,11 @@ static void LayoutCommandBarItems(HWND hwndCB)
         MoveWindow(item->hwnd, rcItem.left, y, item->width, height, TRUE);
         if (!IsWindow(hwndCB) || GetCmdBarState(hwndCB) != st)
         {
-            free(snapshot);
+            free(heapSnapshot);
             return;
         }
     }
-    free(snapshot);
+    free(heapSnapshot);
 
     int adornmentHeight = toolbarHeight > 0 ? toolbarHeight : 24;
     int right = clientWidth;
@@ -406,7 +419,11 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
                         msg == TB_SETMETRICS || msg == TB_SETIMAGELIST);
     if (layoutAfter && msg != WM_NCDESTROY)
     {
-        int oldCount = CommandBarButtonCount(hwnd);
+        const BOOL needOldCount =
+            st && st->internalButtonOp == 0 && st->hasMenubar &&
+            (msg == TB_INSERTBUTTONW || msg == TB_INSERTBUTTONA ||
+             msg == TB_DELETEBUTTON || msg == TB_MOVEBUTTON);
+        int oldCount = needOldCount ? CommandBarButtonCount(hwnd) : 0;
         LRESULT result = CallWindowProcW(orig, hwnd, msg, wParam, lParam);
         if (result && st)
         {
@@ -418,8 +435,7 @@ static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wPara
             // succeeded and whose indexes are in range (wParam == -1
             // means append for TB_INSERTBUTTON and failure for
             // TB_DELETEBUTTON; neither shifts the menu).
-            if (st->internalButtonOp == 0 && st->hasMenubar &&
-                st->menuIndex <= oldCount)
+            if (needOldCount && st->menuIndex <= oldCount)
             {
                 int idx = static_cast<int>(wParam);
                 if ((msg == TB_INSERTBUTTONW || msg == TB_INSERTBUTTONA) &&

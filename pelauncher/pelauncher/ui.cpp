@@ -8,6 +8,7 @@
 #include "platform.h"
 
 static HFONT g_hLogFont = NULL;
+static bool g_highDpiExplicit = false;
 
 static VOID UpdatePath(HWND hDlg)
 {
@@ -61,11 +62,16 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_HIGH_DPI), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), FALSE);
 
     SetStatus(hDlg, L"Initializing...");
 
     DisableDllCache = (SendMessage(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), BM_GETCHECK, 0, 0) != BST_CHECKED);
+    if (g_highDpiExplicit)
+        HighDpiMode = (SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
+    else
+        HighDpiMode = -1;
     SetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", DisableDllCache ? L"1" : NULL);
     int result = RunPortableExecutable(hDlg);
     ClearDllCache = FALSE;
@@ -87,6 +93,7 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), WaitForExitPreviousState);
     EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDC_HIGH_DPI), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), TRUE);
 
     SetStatusInitial(hDlg);
@@ -173,6 +180,33 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         if (GetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", noCacheEnv, 8) && wcscmp(noCacheEnv, L"1") == 0) DisableDllCache = TRUE;
         SendMessage(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), BM_SETCHECK, DisableDllCache ? BST_UNCHECKED : BST_CHECKED, 0);
 
+        BOOL initHighDpi = FALSE;
+        g_highDpiExplicit = (HighDpiMode >= 0);
+        if (HighDpiMode >= 0)
+        {
+            initHighDpi = (HighDpiMode != 0);
+        }
+        else
+        {
+            WCHAR highDpiEnv[32] = {};
+            DWORD nDpi = GetEnvironmentVariableW(L"WCECL_HIGH_DPI", highDpiEnv, 32);
+            if (nDpi > 0 && nDpi < 32)
+            {
+                WCHAR* s = highDpiEnv;
+                while (*s == L' ' || *s == L'\t')
+                    ++s;
+                WCHAR* e = s + wcslen(s);
+                while (e > s && (e[-1] == L' ' || e[-1] == L'\t' || e[-1] == L'\r' || e[-1] == L'\n'))
+                    *--e = L'\0';
+                if (_wcsicmp(s, L"1") == 0 || _wcsicmp(s, L"true") == 0 ||
+                    _wcsicmp(s, L"on") == 0 || _wcsicmp(s, L"yes") == 0)
+                {
+                    initHighDpi = TRUE;
+                }
+            }
+        }
+        SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_SETCHECK, initHighDpi ? BST_CHECKED : BST_UNCHECKED, 0);
+
         if (RunArgument)
         {
             SetWindowText(GetDlgItem(hDlg, IDC_EXE_PATH), RunArgumentExe);
@@ -228,6 +262,11 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         if (HIWORD(wParam) == EN_CHANGE && LOWORD(wParam) == IDC_EXE_PATH)
         {
             UpdateButton(hDlg);
+            return TRUE;
+        }
+        else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_HIGH_DPI)
+        {
+            g_highDpiExplicit = true;
             return TRUE;
         }
         else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_DO_NOT_EXIT)

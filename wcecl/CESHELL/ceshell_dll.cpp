@@ -222,26 +222,48 @@ void STDMETHODCALLTYPE ShellMalloc_HeapMinimize(void*)
     HeapCompact(GetProcessHeap(), 0);
 }
 
-#define WCE_A32_VTABLE_VENEER(name) \
-    extern const char __a32_imalloc_##name[]; \
-    __asm__( \
-        ".text\n" \
-        ".p2align 2\n" \
-        "__a32_imalloc_" #name ":\n" \
-        "    .long 0xE59FC000\n" \
-        "    .long 0xE12FFF1C\n" \
-        "    .long ShellMalloc_" #name "\n")
+// All 9 IMalloc COM vtable methods take <= 3 32-bit scalar/pointer args.
+// Emit a contiguous A32 block with a shared 4-instruction 8-byte SP-aligning
+// helper (__a32_imalloc_align_call0) and 20-byte aligning veneers so WinCE
+// ARMv4 callers entering with SP % 8 == 4 reach heap APIs with SP % 8 == 0.
+extern const char __a32_imalloc_QueryInterface[];
+extern const char __a32_imalloc_AddRef[];
+extern const char __a32_imalloc_Release[];
+extern const char __a32_imalloc_Alloc[];
+extern const char __a32_imalloc_Realloc[];
+extern const char __a32_imalloc_Free[];
+extern const char __a32_imalloc_GetSize[];
+extern const char __a32_imalloc_DidAlloc[];
+extern const char __a32_imalloc_HeapMinimize[];
 
-WCE_A32_VTABLE_VENEER(QueryInterface);
-WCE_A32_VTABLE_VENEER(AddRef);
-WCE_A32_VTABLE_VENEER(Release);
-WCE_A32_VTABLE_VENEER(Alloc);
-WCE_A32_VTABLE_VENEER(Realloc);
-WCE_A32_VTABLE_VENEER(Free);
-WCE_A32_VTABLE_VENEER(GetSize);
-WCE_A32_VTABLE_VENEER(DidAlloc);
-WCE_A32_VTABLE_VENEER(HeapMinimize);
-#undef WCE_A32_VTABLE_VENEER
+#define WCE_A32_VTABLE_ENTRY(name, branch_word) \
+    "__a32_imalloc_" #name ":\n" \
+    "    .long 0xE59FC008\n" /* ldr  r12, [pc, #8] */ \
+    "    .long 0xE31D0004\n" /* tst  sp, #4 */ \
+    "    .long 0x012FFF1C\n" /* bxeq r12 */ \
+    "    .long " #branch_word "\n" /* b __a32_imalloc_align_call0 */ \
+    "    .long ShellMalloc_" #name "\n"
+
+__asm__(
+    ".section .text.wce_imalloc_a32,\"ax\"\n"
+    ".p2align 2\n"
+    "__a32_imalloc_align_call0:\n"
+    "    .long 0xE52DE004\n" /* push {lr} */
+    "    .long 0xE12FFF3C\n" /* blx  r12 */
+    "    .long 0xE49DE004\n" /* pop  {lr} */
+    "    .long 0xE12FFF1E\n" /* bx   lr */
+    WCE_A32_VTABLE_ENTRY(QueryInterface, 0xEAFFFFF7)
+    WCE_A32_VTABLE_ENTRY(AddRef,         0xEAFFFFF2)
+    WCE_A32_VTABLE_ENTRY(Release,        0xEAFFFFED)
+    WCE_A32_VTABLE_ENTRY(Alloc,          0xEAFFFFE8)
+    WCE_A32_VTABLE_ENTRY(Realloc,        0xEAFFFFE3)
+    WCE_A32_VTABLE_ENTRY(Free,           0xEAFFFFDE)
+    WCE_A32_VTABLE_ENTRY(GetSize,        0xEAFFFFD9)
+    WCE_A32_VTABLE_ENTRY(DidAlloc,       0xEAFFFFD4)
+    WCE_A32_VTABLE_ENTRY(HeapMinimize,   0xEAFFFFCF)
+    ".text\n"
+);
+#undef WCE_A32_VTABLE_ENTRY
 } // extern "C"
 
 static WceIMallocVtbl g_mallocVtbl;

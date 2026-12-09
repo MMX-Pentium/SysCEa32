@@ -89,6 +89,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     ForceUnmapStub = TRUE;
                 else if (wcscmp(szArglist[i], L"--skip-peb64") == 0)
                     SkipPeb64Update = TRUE;
+                else if (wcscmp(szArglist[i], L"--high-dpi") == 0)
+                    HighDpiMode = 1;
+                else if (wcscmp(szArglist[i], L"--no-high-dpi") == 0)
+                    HighDpiMode = 0;
                 else if (wcscmp(szArglist[i], L"--stub") == 0)
                 {
                     if (i + 1 < pNumArgs)

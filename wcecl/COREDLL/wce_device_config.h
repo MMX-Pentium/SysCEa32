@@ -45,6 +45,9 @@ struct WceOsVersion
 const WceDeviceStrings& WceGetDeviceStrings();
 const WceOsVersion& WceGetOsVersion();
 
+// Runtime High-DPI opt-in (WCECL_HIGH_DPI env var or wcecl.ini HighDpi=1|0, default false).
+bool WceIsHighDpiEnabled();
+
 DWORD WceGetBatteryIdleTimeout();
 DWORD WceGetExternalIdleTimeout();
 DWORD WceGetWakeupIdleTimeout();

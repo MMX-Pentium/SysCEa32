@@ -29,6 +29,7 @@
 #define IDC_LOGBOX                      1015
 #define IDC_USE_DLL_CACHE               1016
 #define IDCLEAR_CACHE                   1017
+#define IDC_HIGH_DPI                    1018
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
@@ -37,7 +38,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        131
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1018
+#define _APS_NEXT_CONTROL_VALUE         1019
 #define _APS_NEXT_SYMED_VALUE           110
 #endif
 #endif

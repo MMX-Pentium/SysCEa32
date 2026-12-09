@@ -63,7 +63,10 @@ ALLOWED_ENTRY_KEYS = frozenset({"status", "disposition", "issue", "note", "diff_
 #   .long target
 A32_VENEER_WORDS = (0xE59FC000, 0xE12FFF1C)
 A32_ALIGN_VENEER_PREFIX = (0xE59FC008, 0xE31D0004, 0x012FFF1C)
-A32_ALIGN_HELPER_PROLOGUE = (0xE92D4070, 0xE28D4010)
+A32_ALIGN_HELPER_PROLOGUES = (
+    (0xE52DE004, 0xE12FFF3C),  # __wce_a32_align_call0: push {lr}; blx r12
+    (0xE92D43F0, 0xE28D401C),  # __wce_a32_align_call:  push {r4-r9, lr}; add r4, sp, #28
+)
 A32_DIRECT_ONLY_REQUIRED = frozenset({"setjmp", "longjmp"})
 
 
@@ -504,7 +507,7 @@ def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry]
                 target_off = rva_to_off(target_rva) if target_rva is not None else None
                 if target_off is not None and target_off + 8 <= len(data):
                     helper_head = struct.unpack_from("<II", data, target_off)
-                    align_target_valid = (helper_head == A32_ALIGN_HELPER_PROLOGUE)
+                    align_target_valid = (helper_head in A32_ALIGN_HELPER_PROLOGUES)
                 else:
                     align_target_valid = False
         name = index_to_name.get(idx)

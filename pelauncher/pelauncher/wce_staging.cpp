@@ -492,6 +492,7 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& dllCacheRoot,
     const std::wstring& dllStoreDir,
     bool noDllCache,
+    int highDpiMode,
     const std::wstring& wceclRootDir,
     const std::vector<std::wstring>& extraDirs)
 {
@@ -540,6 +541,10 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
         for (auto it = vars.begin(); it != vars.end(); ++it)
             if (_wcsicmp(it->first.c_str(), L"WCECL_NO_DLL_CACHE") == 0) { vars.erase(it); break; }
     }
+    if (highDpiMode == 1)
+        setVar(L"WCECL_HIGH_DPI", L"1");
+    else if (highDpiMode == 0)
+        setVar(L"WCECL_HIGH_DPI", L"0");
     if (!wceclRootDir.empty())
         setVar(L"WCECL_ROOT", wceclRootDir);
     if (!extraDirs.empty())

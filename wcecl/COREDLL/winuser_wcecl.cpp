@@ -259,12 +259,6 @@ static void WceStoreCeExStyleBits(HWND hwnd, DWORD dwExStyle)
 	SetPropW(hwnd, kCeExStyleProp, reinterpret_cast<HANDLE>(static_cast<uintptr_t>(bits | 1u)));
 }
 
-static DWORD WceGetCeExStyleBits(HWND hwnd)
-{
-	DWORD raw = static_cast<DWORD>(reinterpret_cast<uintptr_t>(GetPropW(hwnd, kCeExStyleProp)));
-	return raw & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
-}
-
 // While a window is being created on this thread, its CE bits cannot be
 // recorded on the window yet (CheckWsEx runs after creation returns), so
 // for the duration of the host creation call the bits are kept here and
@@ -279,9 +273,11 @@ static thread_local bool g_hasPendingCeExStyleBits = false;
 // while a creation is in progress on this thread, otherwise zero.
 static DWORD WceGetVisibleCeExStyleBits(HWND hwnd)
 {
-	if (GetPropW(hwnd, kCeExStyleProp) != NULL)
+	HANDLE raw = GetPropW(hwnd, kCeExStyleProp);
+	if (raw != NULL)
 	{
-		return WceGetCeExStyleBits(hwnd);
+		return static_cast<DWORD>(reinterpret_cast<uintptr_t>(raw)) &
+			static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
 	}
 	return g_hasPendingCeExStyleBits ? g_pendingCeExStyleBits : 0;
 }
@@ -723,16 +719,28 @@ static void KeepToolbarBitmap(HWND hWnd, HBITMAP hbm)
 	st->bitmaps[st->count++] = hbm;
 }
 
+// Out-of-line slow path for rare CE toolbar messages so PostMessageW_WCECL
+// and SendMessageW_WCECL compile to zero-frame tail-calls on the common path.
+static __attribute__((noinline)) BOOL PostMessageW_ToolbarSlow(
+	HWND hWnd,
+	UINT Msg,
+	WPARAM wParam,
+	LPARAM lParam)
+{
+	if (IsToolbarWindow(hWnd))
+		return TRUE;
+	return PostMessageW(hWnd, Msg, wParam, lParam);
+}
+
 BOOL WINAPI PostMessageW_WCECL(
 	HWND hWnd,
 	UINT Msg,
 	WPARAM wParam,
 	LPARAM lParam)
 {
-	if (Msg == WM_USER + 81 && IsToolbarWindow(hWnd))
-		return TRUE;
-	auto result = PostMessageW(hWnd, Msg, wParam, lParam);
-	return result;
+	if (__builtin_expect(Msg == WM_USER + 81, 0))
+		return PostMessageW_ToolbarSlow(hWnd, Msg, wParam, lParam);
+	return PostMessageW(hWnd, Msg, wParam, lParam);
 }
 
 BOOL WINAPI ValidateRect_WCECL(
@@ -973,7 +981,7 @@ HWND WINAPI SetFocus_WCECL(HWND hWnd)
 	return result;
 }
 
-LRESULT WINAPI SendMessageW_WCECL(
+static __attribute__((noinline)) LRESULT SendMessageW_ToolbarSlow(
 	HWND hWnd,
 	UINT Msg,
 	WPARAM wParam,
@@ -1008,8 +1016,18 @@ LRESULT WINAPI SendMessageW_WCECL(
 			}
 		}
 	}
-	auto result = SendMessageW(hWnd, Msg, wParam, lParam);
-	return result;
+	return SendMessageW(hWnd, Msg, wParam, lParam);
+}
+
+LRESULT WINAPI SendMessageW_WCECL(
+	HWND hWnd,
+	UINT Msg,
+	WPARAM wParam,
+	LPARAM lParam)
+{
+	if (__builtin_expect(Msg == WM_USER + 81 || Msg == WM_USER + 19, 0))
+		return SendMessageW_ToolbarSlow(hWnd, Msg, wParam, lParam);
+	return SendMessageW(hWnd, Msg, wParam, lParam);
 }
 
 HWND WINAPI GetDlgItem_WCECL(

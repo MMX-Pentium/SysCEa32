@@ -19,6 +19,8 @@ extern BOOL SkipPeb64Update;
 extern BOOL QuietMode;
 extern BOOL DisableDllCache;
 extern BOOL ClearDllCache;
+// High-DPI mode for target WinCE process: -1 = inherit env/wcecl.ini (default OFF), 0 = OFF, 1 = ON.
+extern int HighDpiMode;
 BOOL WceClearPersistentDllCache();
 extern DWORD LastChildExitCode;
 extern std::vector<std::wstring> ExtraDllDirs;
