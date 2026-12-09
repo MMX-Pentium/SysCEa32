@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build WinCE ARMv4 (0x01C0) differential probe EXE + helper DLL and ARMNT runners."""
 
+import argparse
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -11,8 +13,8 @@ HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
 DIST = HERE / "dist"
 REPO = HERE.parent.parent
-TESTAPPS = Path("/home/mmxpen/projects/winarm/testapps")
-LLVM = Path("/opt/llvm-mingw/bin")
+LLVM_ROOT = Path(os.environ.get("LLVM_MINGW") or "/opt/llvm-mingw")
+LLVM = LLVM_ROOT / "bin"
 CC = str(LLVM / "armv7-w64-mingw32-clang")
 LD = str(LLVM / "ld.lld")
 
@@ -25,7 +27,7 @@ CFLAGS = [
     "--target=armv4t-none-eabi",
     "-marm", "-march=armv4t", "-mfloat-abi=soft", "-fshort-wchar", "-fms-extensions",
     "-D_WIN32", "-D__MINGW32__", "-D_ARM_", "-DUNICODE", "-D_UNICODE", "-D__USE_MINGW_ANSI_STDIO=0",
-    "-isystem", "/opt/llvm-mingw/armv7-w64-mingw32/include",
+    "-isystem", str(LLVM_ROOT / "armv7-w64-mingw32" / "include"),
     "-O2", "-fno-builtin", "-fno-stack-protector", "-fno-unwind-tables",
     "-fno-asynchronous-unwind-tables", "-fno-common", "-Wall", "-Wextra", "-Werror",
     "-Wno-ignored-attributes", "-Wno-cast-function-type-mismatch",
@@ -112,6 +114,14 @@ def make_simple_menu_rsrc() -> bytes:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--deploy-dir",
+        default=os.environ.get("WCECL_TESTAPPS_DIR", ""),
+        help="Optional directory to copy built probes and runners into (or set WCECL_TESTAPPS_DIR)",
+    )
+    args = ap.parse_args()
+
     BUILD.mkdir(parents=True, exist_ok=True)
     DIST.mkdir(parents=True, exist_ok=True)
     cat, errs = load_catalog(str(REPO))
@@ -187,11 +197,15 @@ def main() -> None:
         raw_resources=raw_resources,
     )
 
-    if TESTAPPS.is_dir():
-        shutil.copy2(probe_exe, TESTAPPS / "ce_diff_probe.exe")
-        shutil.copy2(helper_dll, TESTAPPS / "ce_diff_helper.dll")
-        shutil.copy2(HERE / "run_ce_diff_armnt.cmd", TESTAPPS / "run_ce_diff_armnt.cmd")
-        shutil.copy2(HERE / "run_ce_diff_armnt.ps1", TESTAPPS / "run_ce_diff_armnt.ps1")
+    deploy_dir = Path(args.deploy_dir) if args.deploy_dir else None
+    if deploy_dir:
+        if deploy_dir.is_dir():
+            shutil.copy2(probe_exe, deploy_dir / "ce_diff_probe.exe")
+            shutil.copy2(helper_dll, deploy_dir / "ce_diff_helper.dll")
+            shutil.copy2(HERE / "run_ce_diff_armnt.cmd", deploy_dir / "run_ce_diff_armnt.cmd")
+            shutil.copy2(HERE / "run_ce_diff_armnt.ps1", deploy_dir / "run_ce_diff_armnt.ps1")
+        else:
+            print(f"warning: --deploy-dir does not exist, skipping copy: {deploy_dir}", file=sys.stderr)
 
     run([
         sys.executable,
