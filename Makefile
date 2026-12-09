@@ -74,11 +74,11 @@ COMMCTRL_OBJ       := $(COMMCTRL_BUILD)/commctrl_dll.o
 COMMCTRL_DEF       := $(BUILD_DIR)/commctrl_armnt.def
 COMMCTRL_VENEERS_S := $(BUILD_DIR)/commctrl_a32_veneers.S
 COMMCTRL_VENEERS_O := $(BUILD_DIR)/commctrl_a32_veneers.o
-COMMCTRL_CXXFLAGS  := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions
+COMMCTRL_CXXFLAGS  := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions -Icommon
 COMMCTRL_LIBS      := -lkernel32 -luser32 -lgdi32 -lcomctl32
 
 # --- WCECL Phase D native OS shims (aygshell / gx / ws2 / winsock / toolhelp) ---
-SHIM_CXXFLAGS      := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions
+SHIM_CXXFLAGS      := -O2 -mstackrealign -Wall -Wextra -DUNICODE -D_UNICODE -DWIN32 -DNDEBUG -D_WIN32_WINNT=0x0603 -fms-extensions -Icommon
 
 AYGSHELL_DIR       := wcecl/AYGSHELL
 AYGSHELL_BUILD     := $(BUILD_DIR)/aygshell_obj
@@ -511,10 +511,12 @@ $(OUT_DIR)/wceurl.dll: $(URLMON_OBJ) $(URLMON_VENEERS_O) $(URLMON_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(URLMON_OBJ) $(URLMON_VENEERS_O) $(URLMON_DEF) -o $@ $(URLMON_LIBS)
 
-test: tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h
+test: tests/test_pe_image.cpp tests/test_host_platform.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h common/wce_host_platform.h
 	@mkdir -p $(BUILD_DIR)
 	$(HOST_CXX) -std=c++17 -O2 -Wall -Wextra -I$(PELAUNCHER_DIR) -Icommon tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp -o $(BUILD_DIR)/test_pe_image
 	./$(BUILD_DIR)/test_pe_image
+	$(HOST_CXX) -std=c++17 -O2 -Wall -Wextra -Icommon tests/test_host_platform.cpp -o $(BUILD_DIR)/test_host_platform
+	./$(BUILD_DIR)/test_host_platform
 	$(PYTHON3) -m unittest discover -s tests -p 'test_*.py' -v
 
 clean:

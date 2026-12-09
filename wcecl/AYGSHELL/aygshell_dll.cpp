@@ -1240,9 +1240,14 @@ BOOL WINAPI SHSetAppKeyWndAssoc_WCE(BYTE bVk, HWND hwnd)
     return TRUE;
 }
 
-HWND WINAPI SHGetAppKeyAssoc_WCE(BYTE bVk)
+// WinCE signature: BYTE SHGetAppKeyAssoc(LPCTSTR ptszApp);
+// Returns the hardware app key virtual-key code (VK_APP1..VK_APP6) associated
+// with ptszApp, or 0 if no hardware key is associated.
+BYTE WINAPI SHGetAppKeyAssoc_WCE(LPCWSTR ptszApp)
 {
-    return g_appKeyHwnds[bVk];
+    if (!ptszApp || !ptszApp[0])
+        return 0;
+    return 0;
 }
 
 BOOL WINAPI SHSetNavBarText_WCE(HWND hwndRequester, LPCTSTR pszText)

@@ -15,6 +15,7 @@
 #include "util.h"
 #include "wce_dll_cache.h"
 #include "wce_pe_patcher.h"
+#include "wce_host_platform.h"
 
 // Not declared by the MinGW headers, exported by ntdll.
 extern "C" NTSTATUS NTAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress);
@@ -396,6 +397,7 @@ static bool InspectChildPeb(
     HWND hDlg,
     HANDLE hProcess,
     const CONTEXT* ctx,
+    const WceHostProfile& host,
     int attempt,
     WceChildPebInfo& out,
     DWORD& outErr)
@@ -465,11 +467,15 @@ static bool InspectChildPeb(
         out.isWow64Known = TRUE;
         out.isWow64 = childWow64;
     }
-    if (out.isWow64Known && !out.isWow64)
+    const bool expectPeb64 =
+        host.HasQuirk(WCE_HOST_QUIRK_HAS_WOW64_PEB64) &&
+        !(out.isWow64Known && !out.isWow64);
+    if (!expectPeb64)
     {
-        // Native 32-bit OS (e.g. Windows RT 8.1): no WOW64 PEB64 exists.
+        // Native 32-bit OS (Windows RT 8.x, Windows 10 Mobile/IoT, etc.): no WOW64 PEB64 exists.
         if (attempt == 1)
-            Logf(hDlg, L"PEB64 check: native 32-bit child process (non-WOW64); PEB64 update not required");
+            Logf(hDlg, L"PEB64 check: host profile '%hs' has no WOW64 PEB64 (child wow64=%d); PEB64 update not required",
+                host.name, out.isWow64Known ? (int)out.isWow64 : -1);
     }
     else if (out.pebBase >= 0x1000)
     {
@@ -509,6 +515,7 @@ static bool UpdateChildPebImageBase(
     HWND hDlg,
     HANDLE hProcess,
     const WceChildPebInfo& peb,
+    const WceHostProfile& host,
     void* remoteBase,
     BOOL skipPeb64,
     DWORD& outErr)
@@ -529,9 +536,11 @@ static bool UpdateChildPebImageBase(
         (void*)peb.stubImageBase, remoteBase);
 
 #if !defined(Env64)
-    if (peb.isWow64Known && !peb.isWow64)
+    if (!host.HasQuirk(WCE_HOST_QUIRK_HAS_WOW64_PEB64) ||
+        (peb.isWow64Known && !peb.isWow64))
     {
-        Logf(hDlg, L"PEB64 not applicable on native 32-bit OS; only PEB32 ImageBaseAddress was updated");
+        Logf(hDlg, L"PEB64 not applicable on host profile '%hs'; only PEB32 ImageBaseAddress was updated",
+            host.name);
         return true;
     }
     if (peb.peb64Detected)
@@ -902,11 +911,25 @@ int RunPortableExecutable(HWND hDlg)
         envPtr = childEnvBlock.data();
     }
 
+    const WceHostProfile& host = WceGetCurrentHostProfile();
+    Logf(hDlg, L"Host platform: %hs (OS %u.%u.%u, sku=0x%X, wow64=%d, quirks=0x%08X%hs)",
+        host.name,
+        (unsigned)host.osMajor, (unsigned)host.osMinor, (unsigned)host.osBuild,
+        (unsigned)host.productInfo,
+        host.isWow64Known ? (host.isWow64 ? 1 : 0) : -1,
+        (unsigned)host.quirks,
+        host.overridden ? ", override" : "");
+    if (wcePeImage && host.HasQuirk(WCE_HOST_QUIRK_NEEDS_EXTERNAL_A32_ENABLER))
+    {
+        Logf(hDlg, L"Host platform note: '%hs' requires an external A32 enabler driver for ARM (CPSR.T=0) execution",
+            host.name);
+    }
+
     WceChildPebInfo pebInfo;
     void* remoteBase = NULL;
     BOOL usedRelocationFallback = FALSE;
     const ULONGLONG preferredBase64 = peImg.preferredBase;
-    const int maxLaunchAttempts = (!canRelocate) ? 12 : 1;
+    const int maxLaunchAttempts = (!canRelocate) ? host.fixedBaseMaxLaunchAttempts : 1;
 
     for (int attempt = 1; attempt <= maxLaunchAttempts; ++attempt)
     {
@@ -969,7 +992,7 @@ int RunPortableExecutable(HWND hDlg)
         }
 
         DWORD pebErr = ERROR_SUCCESS;
-        if (!InspectChildPeb(hDlg, launch.pi.hProcess, launch.ctx, attempt, pebInfo, pebErr))
+        if (!InspectChildPeb(hDlg, launch.pi.hProcess, launch.ctx, host, attempt, pebInfo, pebErr))
             return launch.Abort(pebErr);
 
         const ULONG_PTR stubImageBase = pebInfo.stubImageBase;
@@ -1187,7 +1210,7 @@ int RunPortableExecutable(HWND hDlg)
         Logf(hDlg, L"FlushInstructionCache failed: %u", GetLastError());
 
     DWORD pebWriteErr = ERROR_SUCCESS;
-    if (!UpdateChildPebImageBase(hDlg, launch.pi.hProcess, pebInfo, remoteBase, SkipPeb64Update, pebWriteErr))
+    if (!UpdateChildPebImageBase(hDlg, launch.pi.hProcess, pebInfo, host, remoteBase, SkipPeb64Update, pebWriteErr))
         return launch.Abort(pebWriteErr);
 
     SetStatus(hDlg, L"Setting thread context...");

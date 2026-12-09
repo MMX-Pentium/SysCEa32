@@ -3,6 +3,7 @@
 #include "winuser_wcecl.h"
 #include "a32_veh_wcecl.h"
 #include "wce_path.h"
+#include "wce_host_platform.h"
 
 static PVOID g_wceA32VehHandle = NULL;
 
@@ -184,6 +185,20 @@ BOOL __stdcall DllMain(HMODULE hModule,
 #else
 		/* FIXME: No patching code for architectures other than x86. */
 #endif
+
+		{
+			const WceHostProfile& host = WceGetCurrentHostProfile();
+			char hostMsg[192] = {};
+			_snprintf_s(hostMsg, sizeof(hostMsg), _TRUNCATE,
+				"[WCE-HOST] profile=%s os=%u.%u.%u sku=0x%X wow64=%d quirks=0x%08X%s\n",
+				host.name,
+				(unsigned)host.osMajor, (unsigned)host.osMinor, (unsigned)host.osBuild,
+				(unsigned)host.productInfo,
+				host.isWow64Known ? (host.isWow64 ? 1 : 0) : -1,
+				(unsigned)host.quirks,
+				host.overridden ? " (override)" : "");
+			OutputDebugStringA(hostMsg);
+		}
 
 		/* Keep Windows CE A32 (ARM) code running on ARMNT/Thumb-2 hosts.
 		   The handler is first in the chain so SWP and KDataStruct faults
