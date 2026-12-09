@@ -227,7 +227,7 @@ $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 $(PELAUNCHER_BUILD)/debug_trace.o: $(PELAUNCHER_DIR)/debug_trace.h common/wce_pe_patcher.h common/wce_dll_cache.h
 $(PELAUNCHER_BUILD)/pe_image.o: $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h
 $(PELAUNCHER_BUILD)/wce_staging.o: $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h
-$(PELAUNCHER_BUILD)/loader.o: $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/debug_trace.h $(PELAUNCHER_DIR)/wce_staging.h common/wce_pe_patcher.h common/wce_dll_cache.h
+$(PELAUNCHER_BUILD)/loader.o: $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/debug_trace.h $(PELAUNCHER_DIR)/wce_staging.h common/wce_pe_patcher.h common/wce_dll_cache.h common/wce_host_platform.h
 
 $(PELAUNCHER_RES): $(PELAUNCHER_DIR)/pelauncher.rc $(PELAUNCHER_DIR)/resource.h \
 		$(PELAUNCHER_DIR)/pelauncher.ico $(PELAUNCHER_DIR)/small.ico
@@ -248,6 +248,8 @@ $(COREDLL_BUILD)/%.o: $(COREDLL_DIR)/%.cpp
 	$(CXX) -c $(COREDLL_CXXFLAGS) $< -o $@
 
 $(COREDLL_BUILD)/wce_path.o: common/wce_pe_patcher.h common/wce_dll_cache.h
+$(COREDLL_BUILD)/arm_rt_wcecl.o: common/wce_host_platform.h
+$(COREDLL_BUILD)/dllmain.o: common/wce_host_platform.h
 
 $(COREDLL_DEF): $(COREDLL_DIR)/Exports.def $(COREDLL_OBJS) scripts/gen_coredll_def.py
 	@mkdir -p $(BUILD_DIR)

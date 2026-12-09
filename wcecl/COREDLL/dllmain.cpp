@@ -188,15 +188,19 @@ BOOL __stdcall DllMain(HMODULE hModule,
 
 		{
 			const WceHostProfile& host = WceGetCurrentHostProfile();
-			char hostMsg[192] = {};
+			char hostMsg[256] = {};
 			_snprintf_s(hostMsg, sizeof(hostMsg), _TRUNCATE,
-				"[WCE-HOST] profile=%s os=%u.%u.%u sku=0x%X wow64=%d quirks=0x%08X%s\n",
+				"[WCE-HOST] profile=%s os=%u.%u.%u sku=0x%X arch=%s pm=0x%04X nm=0x%04X wow64=%d quirks=0x%08X%s%s\n",
 				host.name,
 				(unsigned)host.osMajor, (unsigned)host.osMinor, (unsigned)host.osBuild,
 				(unsigned)host.productInfo,
-				host.isWow64Known ? (host.isWow64 ? 1 : 0) : -1,
+				WceProcessArchStateName(host.arch.state),
+				(unsigned)host.arch.processMachine,
+				(unsigned)host.arch.nativeMachine,
+				host.arch.isWow64Known ? (host.arch.isWow64 ? 1 : 0) : -1,
 				(unsigned)host.quirks,
-				host.overridden ? " (override)" : "");
+				host.overridden ? " override_from=" : "",
+				host.overridden ? WceHostPlatformName(host.detectedId) : "");
 			OutputDebugStringA(hostMsg);
 		}
 

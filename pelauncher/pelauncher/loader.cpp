@@ -385,8 +385,7 @@ struct WceChildPebInfo
     void*     pebImageBaseField = NULL;
     ULONG_PTR stubImageBase = 0;
 #if !defined(Env64)
-    BOOL      isWow64Known = FALSE;
-    BOOL      isWow64 = FALSE;
+    WceProcessArchFacts childArch;
     ULONGLONG peb64ImageBase = 0;
     ULONG_PTR peb64ImageBaseField = 0;
     BOOL      peb64Detected = FALSE;
@@ -397,7 +396,6 @@ static bool InspectChildPeb(
     HWND hDlg,
     HANDLE hProcess,
     const CONTEXT* ctx,
-    const WceHostProfile& host,
     int attempt,
     WceChildPebInfo& out,
     DWORD& outErr)
@@ -461,21 +459,25 @@ static bool InspectChildPeb(
         Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)out.stubImageBase);
 
 #if !defined(Env64)
-    BOOL childWow64 = FALSE;
-    if (IsWow64Process(hProcess, &childWow64))
+#if defined(EnvARM)
+    constexpr bool kStubIsArmnt = true;
+#else
+    constexpr bool kStubIsArmnt = false;
+#endif
+    // Physical PEB64 eligibility depends strictly on the child's real architecture
+    // (IsWow64Process2 -> GetNativeSystemInfo + IsWow64Process), never on host
+    // profile/quirk overrides.
+    out.childArch = WceProbeProcessArch(hProcess, kStubIsArmnt);
+    const int childWow64Log = out.childArch.isWow64Known ? (out.childArch.isWow64 ? 1 : 0) : -1;
+    if (!out.childArch.ShouldProbePeb64())
     {
-        out.isWow64Known = TRUE;
-        out.isWow64 = childWow64;
-    }
-    const bool expectPeb64 =
-        host.HasQuirk(WCE_HOST_QUIRK_HAS_WOW64_PEB64) &&
-        !(out.isWow64Known && !out.isWow64);
-    if (!expectPeb64)
-    {
-        // Native 32-bit OS (Windows RT 8.x, Windows 10 Mobile/IoT, etc.): no WOW64 PEB64 exists.
+        // Confirmed native non-WOW64 process (e.g. Windows RT 8.x, Win10 Mobile/IoT): no PEB64 exists.
         if (attempt == 1)
-            Logf(hDlg, L"PEB64 check: host profile '%hs' has no WOW64 PEB64 (child wow64=%d); PEB64 update not required",
-                host.name, out.isWow64Known ? (int)out.isWow64 : -1);
+            Logf(hDlg, L"PEB64 check: child arch=%hs (pm=0x%04X nm=0x%04X wow64=%d) has no WOW64 PEB64; PEB64 update not required",
+                WceProcessArchStateName(out.childArch.state),
+                (unsigned)out.childArch.processMachine,
+                (unsigned)out.childArch.nativeMachine,
+                childWow64Log);
     }
     else if (out.pebBase >= 0x1000)
     {
@@ -487,13 +489,16 @@ static bool InspectChildPeb(
         {
             if (attempt == 1)
             {
-                Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX, wow64=%d)",
+                Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX, arch=%hs pm=0x%04X nm=0x%04X wow64=%d)",
                     (unsigned)out.peb64ImageBaseField,
                     (unsigned long long)out.peb64ImageBase,
                     (unsigned long long)out.stubImageBase,
-                    out.isWow64Known ? (int)out.isWow64 : -1);
+                    WceProcessArchStateName(out.childArch.state),
+                    (unsigned)out.childArch.processMachine,
+                    (unsigned)out.childArch.nativeMachine,
+                    childWow64Log);
             }
-            if (out.stubImageBase && (ULONG_PTR)out.peb64ImageBase == out.stubImageBase)
+            if (out.stubImageBase && out.peb64ImageBase == (ULONGLONG)out.stubImageBase)
             {
                 out.peb64Detected = TRUE;
                 if (attempt == 1)
@@ -502,9 +507,13 @@ static bool InspectChildPeb(
         }
         else if (attempt == 1)
         {
-            Logf(hDlg, L"PEB64 probe (0x%08X) unreadable: err=%u read=%llu",
+            Logf(hDlg, L"PEB64 probe (0x%08X) unreadable: err=%u read=%llu (arch=%hs pm=0x%04X nm=0x%04X wow64=%d)",
                 (unsigned)out.peb64ImageBaseField, (unsigned)GetLastError(),
-                (unsigned long long)peb64Read);
+                (unsigned long long)peb64Read,
+                WceProcessArchStateName(out.childArch.state),
+                (unsigned)out.childArch.processMachine,
+                (unsigned)out.childArch.nativeMachine,
+                childWow64Log);
         }
     }
 #endif
@@ -515,7 +524,6 @@ static bool UpdateChildPebImageBase(
     HWND hDlg,
     HANDLE hProcess,
     const WceChildPebInfo& peb,
-    const WceHostProfile& host,
     void* remoteBase,
     BOOL skipPeb64,
     DWORD& outErr)
@@ -536,21 +544,22 @@ static bool UpdateChildPebImageBase(
         (void*)peb.stubImageBase, remoteBase);
 
 #if !defined(Env64)
-    if (!host.HasQuirk(WCE_HOST_QUIRK_HAS_WOW64_PEB64) ||
-        (peb.isWow64Known && !peb.isWow64))
+    switch (WceDecidePeb64Action(peb.childArch, peb.peb64Detected != FALSE, skipPeb64 != FALSE))
     {
-        Logf(hDlg, L"PEB64 not applicable on host profile '%hs'; only PEB32 ImageBaseAddress was updated",
-            host.name);
+    case WcePeb64Action::NotApplicable:
+        Logf(hDlg, L"PEB64 not applicable for child arch=%hs (pm=0x%04X nm=0x%04X); only PEB32 ImageBaseAddress was updated",
+            WceProcessArchStateName(peb.childArch.state),
+            (unsigned)peb.childArch.processMachine,
+            (unsigned)peb.childArch.nativeMachine);
         return true;
-    }
-    if (peb.peb64Detected)
+
+    case WcePeb64Action::SkipRequested:
+        Logf(hDlg, L"PEB64 ImageBaseAddress update skipped by --skip-peb64 (still 0x%llX)",
+            (unsigned long long)peb.peb64ImageBase);
+        return true;
+
+    case WcePeb64Action::Update:
     {
-        if (skipPeb64)
-        {
-            Logf(hDlg, L"PEB64 ImageBaseAddress update skipped by --skip-peb64 (still 0x%llX)",
-                (unsigned long long)peb.peb64ImageBase);
-            return true;
-        }
         ULONGLONG newPeb64Base = (ULONGLONG)(ULONG_PTR)remoteBase;
         SIZE_T peb64Written = 0;
         if (!WriteProcessMemory(hProcess, (LPVOID)peb.peb64ImageBaseField,
@@ -566,14 +575,20 @@ static bool UpdateChildPebImageBase(
         }
         Logf(hDlg, L"PEB64 ImageBaseAddress updated: 0x%llX -> 0x%llX",
             (unsigned long long)peb.peb64ImageBase, (unsigned long long)newPeb64Base);
+        return true;
     }
-    else if (peb.isWow64Known && peb.isWow64 && !skipPeb64)
-    {
-        Logf(hDlg, L"WARNING: WOW64 child process detected, but PEB64 ImageBaseAddress was not found at PEB32-0x1000+0x10; continuing with PEB32 only");
-    }
-    else
-    {
+
+    case WcePeb64Action::WarnMissing:
+        Logf(hDlg, L"WARNING: WOW64 child process detected (arch=%hs pm=0x%04X nm=0x%04X), but PEB64 ImageBaseAddress was not found at PEB32-0x1000+0x10; continuing with PEB32 only",
+            WceProcessArchStateName(peb.childArch.state),
+            (unsigned)peb.childArch.processMachine,
+            (unsigned)peb.childArch.nativeMachine);
+        return true;
+
+    case WcePeb64Action::NotDetected:
+    default:
         Logf(hDlg, L"PEB64 not detected; only PEB32 ImageBaseAddress was updated");
+        return true;
     }
 #else
     (void)skipPeb64;
@@ -912,13 +927,17 @@ int RunPortableExecutable(HWND hDlg)
     }
 
     const WceHostProfile& host = WceGetCurrentHostProfile();
-    Logf(hDlg, L"Host platform: %hs (OS %u.%u.%u, sku=0x%X, wow64=%d, quirks=0x%08X%hs)",
+    Logf(hDlg, L"Host platform: %hs (OS %u.%u.%u, sku=0x%X, arch=%hs pm=0x%04X nm=0x%04X wow64=%d, quirks=0x%08X%hs%hs)",
         host.name,
         (unsigned)host.osMajor, (unsigned)host.osMinor, (unsigned)host.osBuild,
         (unsigned)host.productInfo,
-        host.isWow64Known ? (host.isWow64 ? 1 : 0) : -1,
+        WceProcessArchStateName(host.arch.state),
+        (unsigned)host.arch.processMachine,
+        (unsigned)host.arch.nativeMachine,
+        host.arch.isWow64Known ? (host.arch.isWow64 ? 1 : 0) : -1,
         (unsigned)host.quirks,
-        host.overridden ? ", override" : "");
+        host.overridden ? ", override from " : "",
+        host.overridden ? WceHostPlatformName(host.detectedId) : "");
     if (wcePeImage && host.HasQuirk(WCE_HOST_QUIRK_NEEDS_EXTERNAL_A32_ENABLER))
     {
         Logf(hDlg, L"Host platform note: '%hs' requires an external A32 enabler driver for ARM (CPSR.T=0) execution",
@@ -992,7 +1011,7 @@ int RunPortableExecutable(HWND hDlg)
         }
 
         DWORD pebErr = ERROR_SUCCESS;
-        if (!InspectChildPeb(hDlg, launch.pi.hProcess, launch.ctx, host, attempt, pebInfo, pebErr))
+        if (!InspectChildPeb(hDlg, launch.pi.hProcess, launch.ctx, attempt, pebInfo, pebErr))
             return launch.Abort(pebErr);
 
         const ULONG_PTR stubImageBase = pebInfo.stubImageBase;
@@ -1210,7 +1229,7 @@ int RunPortableExecutable(HWND hDlg)
         Logf(hDlg, L"FlushInstructionCache failed: %u", GetLastError());
 
     DWORD pebWriteErr = ERROR_SUCCESS;
-    if (!UpdateChildPebImageBase(hDlg, launch.pi.hProcess, pebInfo, host, remoteBase, SkipPeb64Update, pebWriteErr))
+    if (!UpdateChildPebImageBase(hDlg, launch.pi.hProcess, pebInfo, remoteBase, SkipPeb64Update, pebWriteErr))
         return launch.Abort(pebWriteErr);
 
     SetStatus(hDlg, L"Setting thread context...");
