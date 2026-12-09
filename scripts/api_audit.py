@@ -18,13 +18,16 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from wce_compat import (  # noqa: E402
-    A32_VENEER_WORDS,
+    A32_DIRECT_ONLY_REQUIRED,
     SHIM_SPECS,
     VALID_STATUSES,
     ReferenceAuditResult,
     ResolvedApi,
     ShimSpec,
     audit_catalog_against_reference,
+    is_align_a32_veneer,
+    is_direct_a32_veneer,
+    is_valid_a32_veneer,
     load_catalog,
     load_reference_manifests,
     read_pe_exports_and_veneers,
@@ -56,12 +59,13 @@ def audit_built_dll(entries: list[ResolvedApi], dll_path: str, spec: ShimSpec) -
             if pe_exp.rva & 1:
                 errors.append(f"{entry.key}: code export RVA=0x{pe_exp.rva:X} has odd bit0 (missing A32 veneer)")
             elif not pe_exp.is_forwarder:
-                if (
-                    pe_exp.first_words is None
-                    or pe_exp.first_words[:2] != A32_VENEER_WORDS
-                    or pe_exp.first_words[2] == 0
-                ):
-                    errors.append(f"{entry.key}: RVA=0x{pe_exp.rva:X} does not start with valid 12-byte A32 veneer")
+                if entry.name in A32_DIRECT_ONLY_REQUIRED:
+                    if not is_direct_a32_veneer(pe_exp.first_words):
+                        errors.append(f"{entry.key}: RVA=0x{pe_exp.rva:X} must use a direct 12-byte A32 veneer")
+                elif not is_valid_a32_veneer(pe_exp.first_words):
+                    errors.append(f"{entry.key}: RVA=0x{pe_exp.rva:X} does not start with valid A32 veneer")
+                elif is_align_a32_veneer(pe_exp.first_words) and pe_exp.align_target_valid is False:
+                    errors.append(f"{entry.key}: RVA=0x{pe_exp.rva:X} aligning veneer branches to invalid helper")
 
     extra_names = sorted(set(by_name.keys()) - expected_names)
     if extra_names:

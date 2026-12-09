@@ -50,10 +50,48 @@ VALID_DISPOSITIONS = ("ACTIVE", "DEFERRED", "OUT_OF_SCOPE", "INTERNAL")
 VALID_DIFF_STATUSES = ("UNTESTED", "CE_MATCH", "CE_MISMATCH", "INTENTIONAL_DIFF")
 ALLOWED_ENTRY_KEYS = frozenset({"status", "disposition", "issue", "note", "diff_status", "ce_version"})
 
-# Armv7 A32 veneer emitted by scripts/gen_coredll_def.py:
+# Armv7 A32 veneers emitted by scripts/gen_coredll_def.py:
+# Direct 12-byte veneer (setjmp/longjmp/__rt_*):
 #   ldr r12, [pc, #0]  -> 0xE59FC000
 #   bx  r12            -> 0xE12FFF1C
+#   .long target
+# Aligning 20-byte veneer (enforces 8-byte SP alignment for ARMNT AAPCS):
+#   ldr  r12, [pc, #8] -> 0xE59FC008
+#   tst  sp, #4        -> 0xE31D0004
+#   bxeq r12           -> 0x012FFF1C
+#   b    __wce_a32_align_call (0xEAxxxxxx)
+#   .long target
 A32_VENEER_WORDS = (0xE59FC000, 0xE12FFF1C)
+A32_ALIGN_VENEER_PREFIX = (0xE59FC008, 0xE31D0004, 0x012FFF1C)
+A32_ALIGN_HELPER_PROLOGUE = (0xE92D4070, 0xE28D4010)
+A32_DIRECT_ONLY_REQUIRED = frozenset({"setjmp", "longjmp"})
+
+
+def is_direct_a32_veneer(words: tuple[int, ...] | None) -> bool:
+    return bool(words and len(words) >= 3 and words[:2] == A32_VENEER_WORDS and words[2] != 0)
+
+
+def is_align_a32_veneer(words: tuple[int, ...] | None) -> bool:
+    return bool(
+        words
+        and len(words) >= 5
+        and words[:3] == A32_ALIGN_VENEER_PREFIX
+        and (words[3] & 0xFF000000) == 0xEA000000
+        and words[4] != 0
+    )
+
+
+def decode_a32_branch_target(branch_rva: int, word: int) -> int | None:
+    if (word & 0xFF000000) != 0xEA000000:
+        return None
+    imm24 = word & 0x00FFFFFF
+    if imm24 & 0x00800000:
+        imm24 -= 0x01000000
+    return (branch_rva + 8 + (imm24 << 2)) & 0xFFFFFFFF
+
+
+def is_valid_a32_veneer(words: tuple[int, ...] | None) -> bool:
+    return is_direct_a32_veneer(words) or is_align_a32_veneer(words)
 
 DEF_LINE_RE = re.compile(r"^(\S+)\s*(?:=\s*(\S+))?\s*(@\d+)?(.*)$")
 
@@ -93,7 +131,8 @@ class PeExportEntry:
     name: str | None
     rva: int
     is_forwarder: bool
-    first_words: tuple[int, int, int] | None
+    first_words: tuple[int, ...] | None
+    align_target_valid: bool | None = None
 
 
 def make_api_key(wince_dll: str, name: str | None, ordinal: int | None) -> str:
@@ -451,11 +490,23 @@ def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry]
             continue
         ordinal = base_ord + idx
         is_fwd = exp_rva <= rva < exp_rva + exp_sz
-        words: tuple[int, int, int] | None = None
+        words: tuple[int, ...] | None = None
+        align_target_valid: bool | None = None
         if not is_fwd:
             code_off = rva_to_off(rva & ~1)
-            if code_off is not None and code_off + 12 <= len(data):
-                words = struct.unpack_from("<III", data, code_off)
+            if code_off is not None:
+                if code_off + 20 <= len(data):
+                    words = struct.unpack_from("<IIIII", data, code_off)
+                elif code_off + 12 <= len(data):
+                    words = struct.unpack_from("<III", data, code_off)
+            if words is not None and is_align_a32_veneer(words):
+                target_rva = decode_a32_branch_target((rva & ~1) + 12, words[3])
+                target_off = rva_to_off(target_rva) if target_rva is not None else None
+                if target_off is not None and target_off + 8 <= len(data):
+                    helper_head = struct.unpack_from("<II", data, target_off)
+                    align_target_valid = (helper_head == A32_ALIGN_HELPER_PROLOGUE)
+                else:
+                    align_target_valid = False
         name = index_to_name.get(idx)
         entry = PeExportEntry(
             ordinal=ordinal,
@@ -463,6 +514,7 @@ def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry]
             rva=rva,
             is_forwarder=is_fwd,
             first_words=words,
+            align_target_valid=align_target_valid,
         )
         by_ordinal[ordinal] = entry
         if name is not None:
