@@ -6,6 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commctrl.h>
+#include <prsht.h>
 #include <stdlib.h>
 #include <new>
 #include <string>
@@ -2203,15 +2204,270 @@ extern "C" int WINAPI SHGetSystemMetrics_WCE(int nIndex)
     return GetSystemMetrics(nIndex);
 }
 
+// Owned bitmap cleanup for toolbars created via CreateToolbarEx_WCE when we
+// pre-load a guest bitmap resource via LoadImageW to avoid comctl32 walking a
+// manually-mapped WinCE PE image.
+static const WCHAR kToolbarOwnedBmpProp[] = L"WCECL_ToolbarOwnedBmp";
+
+struct WceToolbarOwnedBmpState
+{
+    WNDPROC origProc;
+    HBITMAP hbm;
+};
+
+static LRESULT CALLBACK WceToolbarOwnedBmpProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    WceToolbarOwnedBmpState* st = reinterpret_cast<WceToolbarOwnedBmpState*>(
+        GetPropW(hwnd, kToolbarOwnedBmpProp));
+    if (!st)
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    WNDPROC orig = st->origProc;
+    if (msg == WM_NCDESTROY)
+    {
+        RemovePropW(hwnd, kToolbarOwnedBmpProp);
+        SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
+        HBITMAP hbm = st->hbm;
+        delete st;
+        LRESULT res = CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+        if (hbm)
+            DeleteObject(hbm);
+        return res;
+    }
+    return CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+}
+
+static HICON LoadSmallSharedIcon(HINSTANCE hInst, LPCWSTR pszIcon)
+{
+    const int cx = GetSystemMetrics(SM_CXSMICON);
+    const int cy = GetSystemMetrics(SM_CYSMICON);
+    HICON hIcon = static_cast<HICON>(LoadImageW(hInst, pszIcon, IMAGE_ICON, cx, cy, LR_SHARED));
+    if (!hIcon)
+    {
+        HMODULE hSelf = GetModuleHandleW(NULL);
+        if (hInst != hSelf)
+            hIcon = static_cast<HICON>(LoadImageW(hSelf, pszIcon, IMAGE_ICON, cx, cy, LR_SHARED));
+    }
+    return hIcon;
+}
+
+extern "C" HWND WINAPI CreateToolbarEx_WCE(
+    HWND hwnd, DWORD ws, UINT wID, int nBitmaps,
+    HINSTANCE hBMInst, UINT_PTR wBMID,
+    LPCTBBUTTON lpButtons, int iNumButtons,
+    int dxButton, int dyButton, int dxBitmap, int dyBitmap,
+    UINT uStructSize)
+{
+    if (uStructSize == 0)
+        uStructSize = sizeof(TBBUTTON);
+
+    HBITMAP ownedBmp = NULL;
+    if (hBMInst != NULL && hBMInst != HINST_COMMCTRL && wBMID != 0 && wBMID <= 0xFFFFu)
+    {
+        if (nBitmaps <= 0)
+        {
+            // Never let desktop comctl32 walk a manually-mapped guest HINSTANCE.
+            hBMInst = NULL;
+            wBMID = 0;
+        }
+        else
+        {
+            ownedBmp = static_cast<HBITMAP>(LoadImageW(
+                hBMInst, MAKEINTRESOURCEW(wBMID), IMAGE_BITMAP, 0, 0, LR_LOADMAP3DCOLORS));
+            if (!ownedBmp)
+            {
+                HMODULE hSelf = GetModuleHandleW(NULL);
+                if (hBMInst != hSelf)
+                {
+                    ownedBmp = static_cast<HBITMAP>(LoadImageW(
+                        hSelf, MAKEINTRESOURCEW(wBMID), IMAGE_BITMAP, 0, 0, LR_LOADMAP3DCOLORS));
+                }
+            }
+            if (ownedBmp)
+            {
+                hBMInst = NULL;
+                wBMID = reinterpret_cast<UINT_PTR>(ownedBmp);
+            }
+            else
+            {
+                // Avoid letting desktop comctl32 dereference a manually-mapped guest HINSTANCE.
+                nBitmaps = 0;
+                hBMInst = NULL;
+                wBMID = 0;
+            }
+        }
+    }
+
+    HWND hwndTB = ::CreateToolbarEx(
+        hwnd, ws, wID, nBitmaps, hBMInst, wBMID, lpButtons, iNumButtons,
+        dxButton, dyButton, dxBitmap, dyBitmap, uStructSize);
+    if (!hwndTB)
+    {
+        if (ownedBmp)
+        {
+            const DWORD err = GetLastError();
+            DeleteObject(ownedBmp);
+            SetLastError(err);
+        }
+        return NULL;
+    }
+
+    if (ownedBmp)
+    {
+        WceToolbarOwnedBmpState* st = new (std::nothrow) WceToolbarOwnedBmpState();
+        if (st)
+        {
+            st->hbm = ownedBmp;
+            st->origProc = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(hwndTB, GWLP_WNDPROC));
+            if (st->origProc && SetPropW(hwndTB, kToolbarOwnedBmpProp, st))
+            {
+                if (!SetWindowLongPtrW(hwndTB, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(WceToolbarOwnedBmpProc)))
+                {
+                    RemovePropW(hwndTB, kToolbarOwnedBmpProp);
+                    delete st;
+                }
+            }
+            else
+            {
+                delete st;
+                // Keep ownedBmp alive (small leak) rather than blanking toolbar icons.
+            }
+        }
+    }
+    return hwndTB;
+}
+
+extern "C" HPROPSHEETPAGE WINAPI CreatePropertySheetPageW_WCE(LPCPROPSHEETPAGEW lppsp)
+{
+    constexpr DWORD kMaxPropSheetPageSize = 64u * 1024u;
+    if (!lppsp || lppsp->dwSize < PROPSHEETPAGEW_V1_SIZE || lppsp->dwSize > kMaxPropSheetPageSize)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+
+    // Preserve full caller dwSize (including custom trailing fields passed to
+    // WM_INITDIALOG or Vista+ PROPSHEETPAGEW_V4) instead of truncating to sizeof(PROPSHEETPAGEW).
+    std::vector<BYTE> buf(lppsp->dwSize, 0);
+    memcpy(buf.data(), lppsp, lppsp->dwSize);
+    PROPSHEETPAGEW* copy = reinterpret_cast<PROPSHEETPAGEW*>(buf.data());
+
+    // Resolve guest dialog resource into PSP_DLGINDIRECT so desktop comctl32
+    // does not try to walk a manually-mapped WinCE PE image.
+    if (!(copy->dwFlags & PSP_DLGINDIRECT) && copy->pszTemplate != NULL)
+    {
+        HINSTANCE resInst = copy->hInstance;
+        HRSRC hr = FindResourceW(resInst, copy->pszTemplate, RT_DIALOG);
+        if (!hr && resInst != NULL)
+        {
+            HMODULE hSelf = GetModuleHandleW(NULL);
+            if (resInst != hSelf)
+            {
+                resInst = hSelf;
+                hr = FindResourceW(resInst, copy->pszTemplate, RT_DIALOG);
+            }
+        }
+        if (hr)
+        {
+            HGLOBAL hg = LoadResource(resInst, hr);
+            if (hg)
+            {
+                LPCVOID pRes = LockResource(hg);
+                if (pRes)
+                {
+                    copy->dwFlags |= PSP_DLGINDIRECT;
+                    copy->pResource = reinterpret_cast<LPCDLGTEMPLATEW>(pRes);
+                }
+            }
+        }
+    }
+
+    if ((copy->dwFlags & PSP_USEICONID) && !(copy->dwFlags & PSP_USEHICON) &&
+        copy->pszIcon != NULL && copy->hInstance != NULL)
+    {
+        HICON hIcon = LoadSmallSharedIcon(copy->hInstance, copy->pszIcon);
+        if (hIcon)
+        {
+            copy->dwFlags = (copy->dwFlags & ~PSP_USEICONID) | PSP_USEHICON;
+            copy->hIcon = hIcon;
+        }
+    }
+
+    return ::CreatePropertySheetPageW(copy);
+}
+
+extern "C" INT_PTR WINAPI PropertySheetW_WCE(LPCPROPSHEETHEADERW lppsh)
+{
+    if (!lppsh || lppsh->dwSize < PROPSHEETHEADERW_V1_SIZE)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return -1;
+    }
+
+    const DWORD copyLen = (lppsh->dwSize < sizeof(PROPSHEETHEADERW))
+        ? lppsh->dwSize
+        : static_cast<DWORD>(sizeof(PROPSHEETHEADERW));
+    PROPSHEETHEADERW copy = {};
+    memcpy(&copy, lppsh, copyLen);
+    copy.dwSize = copyLen;
+
+    // Strip WinCE-only PSH_MAXIMIZE (0x00002000) which does not exist on desktop.
+    constexpr DWORD kWcePshMaximize = 0x00002000u;
+    copy.dwFlags &= ~kWcePshMaximize;
+
+    if ((copy.dwFlags & PSH_USEICONID) && !(copy.dwFlags & PSH_USEHICON) &&
+        copy.pszIcon != NULL && copy.hInstance != NULL)
+    {
+        HICON hIcon = LoadSmallSharedIcon(copy.hInstance, copy.pszIcon);
+        if (hIcon)
+        {
+            copy.dwFlags = (copy.dwFlags & ~PSH_USEICONID) | PSH_USEHICON;
+            copy.hIcon = hIcon;
+        }
+    }
+
+    // If caller supplied an inline PROPSHEETPAGEW array, materialize each page
+    // through CreatePropertySheetPageW_WCE so guest RT_DIALOG resources are resolved.
+    if ((copy.dwFlags & PSH_PROPSHEETPAGE) && copy.ppsp != NULL && copy.nPages > 0)
+    {
+        std::vector<HPROPSHEETPAGE> pages;
+        pages.reserve(copy.nPages);
+        const BYTE* cur = reinterpret_cast<const BYTE*>(copy.ppsp);
+        for (UINT i = 0; i < copy.nPages; ++i)
+        {
+            const PROPSHEETPAGEW* page = reinterpret_cast<const PROPSHEETPAGEW*>(cur);
+            if (page->dwSize < PROPSHEETPAGEW_V1_SIZE)
+            {
+                for (HPROPSHEETPAGE hp : pages)
+                    ::DestroyPropertySheetPage(hp);
+                SetLastError(ERROR_INVALID_PARAMETER);
+                return -1;
+            }
+            HPROPSHEETPAGE hpage = CreatePropertySheetPageW_WCE(page);
+            if (!hpage)
+            {
+                for (HPROPSHEETPAGE hp : pages)
+                    ::DestroyPropertySheetPage(hp);
+                return -1;
+            }
+            pages.push_back(hpage);
+            cur += page->dwSize;
+        }
+        copy.dwFlags &= ~PSH_PROPSHEETPAGE;
+        copy.phpage = pages.data();
+        return ::PropertySheetW(&copy);
+    }
+
+    return ::PropertySheetW(&copy);
+}
+
 // WinCE legacy toolbar creation helper: on WinCE this was a thin wrapper around
-// CreateToolbarEx with the Pocket PC default button/bitmap metrics. Desktop
-// comctl32 provides the same entry point, so forward with those metrics.
+// CreateToolbarEx with the Pocket PC default button/bitmap metrics.
 extern "C" HWND WINAPI CreateToolbar_WCE(HWND hwnd, DWORD ws, UINT wID, int nBitmaps,
                                          HINSTANCE hBMInst, UINT wBMID,
                                          LPCTBBUTTON lpButtons, int iNumButtons)
 {
-    return ::CreateToolbarEx(hwnd, ws, wID, nBitmaps, hBMInst, wBMID, lpButtons,
-                             iNumButtons, 16, 15, 16, 15, sizeof(TBBUTTON));
+    return CreateToolbarEx_WCE(hwnd, ws, wID, nBitmaps, hBMInst, wBMID, lpButtons,
+                               iNumButtons, 16, 15, 16, 15, sizeof(TBBUTTON));
 }
 
 // --- Remaining WinCE commctrl.dll helper APIs ---
@@ -2328,7 +2584,20 @@ extern "C" int WINAPI SHDrawText_WCE(HDC hdc, LPCWSTR pszText, int cchText, LPRE
 extern "C" BOOL WINAPI SHSetSysColors_WCE(int cElements, const INT* lpaElements,
                                            const COLORREF* lpaRgbValues)
 {
-    return ::SetSysColors(cElements, lpaElements, lpaRgbValues);
+    if (cElements < 0)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (cElements == 0)
+        return TRUE;
+    if (!lpaElements || !lpaRgbValues)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    // Do not mutate global host OS desktop colors from a WinCE guest app.
+    return TRUE;
 }
 
 // WinCE allowed per-display-metric overrides through GWES; the desktop has no

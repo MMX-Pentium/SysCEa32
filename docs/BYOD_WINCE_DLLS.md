@@ -14,7 +14,6 @@ Windows 11 on ARM (**SysArm32 / ARMNT**) 上の `pelauncher` + WCECL 環境で�
 
 | WinCE DLL | 役割 | Desktop ARMNT との衝突 | 実 CE 6.0 ROM 依存分析 / 補足 |
 |---|---|---|---|
-| `commdlg.dll` | コモンダイアログ（ファイル選択・色選択等） | なし（Desktop は `comdlg32.dll`） | `COREDLL.dll` の 138/138 依存がすべて `IMPLEMENTED`（スタブ 0 件）。`COREDLL` 側のファイル選択ダイアログとは別に `commdlg.dll` を直接インポートするアプリで有効。 |
 | `mmtimer.dll` | マルチメディアタイマ（`timeSetEvent` / `timeGetTime` 等） | なし（Desktop は `winmm.dll`） | `COREDLL.dll` への主要依存が実装済み。 |
 | `msasn1.dll` | ASN.1 エンコード／デコードライブラリ | なし（Desktop と別名・アプリ同梱優先） | 純ユーザーモード処理であり `COREDLL.dll` 依存がほぼ完全に実装済み。 |
 | `imgdecmp.dll` | Pocket PC 画像デコーダ（BMP/JPG/GIF 等） | なし | ユーザーモード画像デコーダ。実 WinCE DLL の持ち込みで動作（`COREDLL` / `aygshell` の `SHLoadImageFile` は WCECL 側で WIC 実装済み）。 |
@@ -30,7 +29,7 @@ Windows 11 on ARM (**SysArm32 / ARMNT**) 上の `pelauncher` + WCECL 環境で�
 ```text
 MyWinCEApp/
 ├── MyWinCEApp.exe
-├── commdlg.dll      <-- 実 Windows CE ARMv4/ARMv4I DLL
+├── mmtimer.dll      <-- 実 Windows CE ARMv4/ARMv4I DLL
 └── imgdecmp.dll     <-- 実 Windows CE ARMv4/ARMv4I DLL
 ```
 
@@ -63,8 +62,8 @@ pelauncher.exe "C:\path\to\MyWinCEApp.exe"
    - `ole32.dll` → `wce32.dll`（Phase 5 Wave 2）
    - `oleaut32.dll` → `wceoleau.dll`（Phase 5 Wave 2）
    - `urlmon.dll` → `wceurl.dll`（Issue #101）
-2. **WinCE 固有のカーネル／ドライバ／未移植サブシステムに依存するもの**
-   - `COREDLL.dll`, `commctrl.dll`, `aygshell.dll`, `gx.dll`, `ws2.dll`, `winsock.dll`, `toolhelp.dll`
+2. **WinCE 固有のカーネル／ドライバ／未移植サブシステム／ABI 変換に依存するもの**
+   - `COREDLL.dll`, `commctrl.dll`, `commdlg.dll`, `aygshell.dll`, `gx.dll`, `ws2.dll`, `winsock.dll`, `toolhelp.dll`
    - `ceshell.dll`（実 CE6 ROM 版が CEDB 等の未移植 API に依存するためシム提供 — Phase 5 Wave 1）
    - `cellcore.dll`（Connection Manager は常時接続 NIC としてエミュレーション実装済み、実機セルラー RIL 依存 API は安全な失敗スタブをシム提供 — Phase 5 Wave 1 / PR #100 / Issue #101）
    - カーネルドライバ系（`ceddk.dll`, `ndis.dll`, `pm.dll`, `usbd.dll` 等 → [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51)）
@@ -78,5 +77,5 @@ pelauncher.exe "C:\path\to\MyWinCEApp.exe"
 持ち込んだ WinCE DLL が未実装 API や別 DLL を要求しているかどうかは、ビルドホスト側で `scripts/check_wce_imports.py` を使って事前診断できます。
 
 ```sh
-python3 scripts/check_wce_imports.py --coredll dist/COREDLL.dll /path/to/commdlg.dll
+python3 scripts/check_wce_imports.py --coredll dist/COREDLL.dll /path/to/imgdecmp.dll
 ```

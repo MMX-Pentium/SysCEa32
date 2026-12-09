@@ -6975,6 +6975,11 @@
       "disposition": "INTERNAL",
       "note": "Internal cross-shim VFS read-path helper"
     },
+    "COREDLL.dll!WceclSetCommDlgError": {
+      "status": "IMPLEMENTED",
+      "disposition": "INTERNAL",
+      "note": "Internal helper shared with commdlg.dll to keep CommDlgExtendedError TLS state synchronized across both DLLs"
+    },
     "COREDLL.dll!WideCharToMultiByte": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G03_StrSafe_NLS)",
@@ -13099,6 +13104,42 @@
     "commctrl.dll!Tab_Init": {
       "status": "IMPLEMENTED",
       "note": "Registers SysTabControl32 via InitCommonControlsEx(ICC_TAB_CLASSES); verified via issue77_commctrl_test (#77)."
+    },
+    "commdlg.dll!ChooseColor": {
+      "status": "PARTIAL",
+      "note": "Wraps Desktop ChooseColorW with struct validation, fallback lpCustColors, and hook/template flag sanitization (pending real-device verification)"
+    },
+    "commdlg.dll!ChooseColorW": {
+      "status": "PARTIAL",
+      "note": "Named alias for ChooseColor (pending real-device verification)"
+    },
+    "commdlg.dll!ChooseFontW": {
+      "status": "PARTIAL",
+      "note": "Wraps Desktop ChooseFontW with struct validation, CF_SCREENFONTS default, and hook/template flag sanitization (pending real-device verification)"
+    },
+    "commdlg.dll!CommDlgExtendedError": {
+      "status": "PARTIAL",
+      "note": "Returns shim validation error, delegates to COREDLL.dll for file dialogs, else Desktop CommDlgExtendedError (pending real-device verification)"
+    },
+    "commdlg.dll!GetOpenFileNameW": {
+      "status": "PARTIAL",
+      "note": "Delegates to COREDLL.dll!GetOpenFileNameW (VFS-aware; pending real-device verification via commdlg.dll)"
+    },
+    "commdlg.dll!GetSaveFileNameW": {
+      "status": "PARTIAL",
+      "note": "Delegates to COREDLL.dll!GetSaveFileNameW (VFS-aware; pending real-device verification via commdlg.dll)"
+    },
+    "commdlg.dll!PageSetupDlgW": {
+      "status": "PARTIAL",
+      "note": "Wraps Desktop PageSetupDlgW with struct validation and hook/template flag sanitization (pending real-device verification)"
+    },
+    "commdlg.dll!PrintDlg": {
+      "status": "PARTIAL",
+      "note": "Translates 68-byte WinCE PRINTDLG (and 66-byte Desktop PRINTDLGW) to Desktop PrintDlgW with flag sanitization (pending real-device verification)"
+    },
+    "commdlg.dll!PrintDlgW": {
+      "status": "PARTIAL",
+      "note": "Named alias for PrintDlg (pending real-device verification)"
     },
     "gx.dll!?GXBeginDraw@@YAPAXXZ": {
       "status": "IMPLEMENTED",

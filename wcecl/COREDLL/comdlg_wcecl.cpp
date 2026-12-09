@@ -296,3 +296,13 @@ extern "C" DWORD WINAPI CommDlgExtendedError_WCECL(void)
     }
     return ::CommDlgExtendedError();
 }
+
+// Internal helper shared with commdlg.dll so COREDLL.dll!CommDlgExtendedError
+// and commdlg.dll!CommDlgExtendedError always observe a single TLS error slot.
+extern "C" VOID WINAPI WceclSetCommDlgError(BOOL hasCustom, DWORD err)
+{
+    if (hasCustom)
+        SetCustomCommDlgError(err);
+    else
+        ResetCustomCommDlgError();
+}

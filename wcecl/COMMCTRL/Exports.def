@@ -16,10 +16,10 @@ EXPORTS
     IsCommandBarMessage = IsCommandBarMessage_WCE @13
     CreateUpDownControl @14
     CreateToolbar = CreateToolbar_WCE @15
-    CreateToolbarEx @16
+    CreateToolbarEx = CreateToolbarEx_WCE @16
     CreateStatusWindowW @17
-    PropertySheetW @18
-    CreatePropertySheetPageW @19
+    PropertySheetW = PropertySheetW_WCE @18
+    CreatePropertySheetPageW = CreatePropertySheetPageW_WCE @19
     DestroyPropertySheetPage @20
     DrawStatusTextW @21
     InvertRect = InvertRect_WCE @22

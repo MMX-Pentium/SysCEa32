@@ -1,5 +1,6 @@
 // wingdi_wcecl.cpp : wce/wingdi.h functions
 #include "stdafx.h"
+#include "wce_vfs.h"
 
 // Functions
 int EndDoc_WCECL(HDC hdc)
@@ -364,6 +365,36 @@ BOOL WINAPI SetBrushOrgEx_WCECL(HDC hDc, int x, int y, LPPOINT lppt)
 DWORD WINAPI SetLayout_WCECL(HDC hDc, DWORD l)
 {
 	return SetLayout(hDc, l);
+}
+
+extern "C" HDC WINAPI CreateDCW_WCECL(
+	LPCWSTR pwszDriver,
+	LPCWSTR pwszDevice,
+	LPCWSTR pszPort,
+	const DEVMODEW* pdm)
+{
+	// WinCE apps may pass NULL/NULL or case-variant "DISPLAY" for a display DC.
+	if (!pwszDriver && !pwszDevice)
+		return ::CreateDCW(L"DISPLAY", NULL, NULL, pdm);
+	if (pwszDriver && _wcsicmp(pwszDriver, L"DISPLAY") == 0)
+		return ::CreateDCW(L"DISPLAY", pwszDevice, NULL, pdm);
+
+	std::wstring portPath;
+	if (pszPort && pszPort[0] && (wcschr(pszPort, L'\\') || wcschr(pszPort, L'/')))
+	{
+		VfsResult r = WceVfsResolve(pszPort, VfsIntent::Create);
+		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
+		{
+			if (r.needMaterializeParents)
+				WceVfsMaterializeParents(r.hostPath);
+			portPath = r.hostPath;
+		}
+	}
+	return ::CreateDCW(
+		pwszDriver,
+		pwszDevice,
+		portPath.empty() ? pszPort : portPath.c_str(),
+		pdm);
 }
 // Stubs
 

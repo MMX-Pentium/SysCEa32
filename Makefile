@@ -193,9 +193,18 @@ URLMON_VENEERS_S   := $(BUILD_DIR)/wceurl_a32_veneers.S
 URLMON_VENEERS_O   := $(BUILD_DIR)/wceurl_a32_veneers.o
 URLMON_LIBS        := -lkernel32
 
+COMMDLG_DIR        := wcecl/COMMDLG
+COMMDLG_BUILD      := $(BUILD_DIR)/commdlg_obj
+COMMDLG_OBJ        := $(COMMDLG_BUILD)/commdlg_dll.o
+COMMDLG_DEF        := $(BUILD_DIR)/commdlg_armnt.def
+COMMDLG_VENEERS_S  := $(BUILD_DIR)/commdlg_a32_veneers.S
+COMMDLG_VENEERS_O  := $(BUILD_DIR)/commdlg_a32_veneers.o
+COMMDLG_LIBS       := -lkernel32 -lcomdlg32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
+	$(OUT_DIR)/commdlg.dll \
 	$(OUT_DIR)/aygshell.dll \
 	$(OUT_DIR)/gx.dll \
 	$(OUT_DIR)/ws2.dll \
@@ -527,6 +536,23 @@ $(URLMON_VENEERS_O): $(URLMON_DEF)
 $(OUT_DIR)/wceurl.dll: $(URLMON_OBJ) $(URLMON_VENEERS_O) $(URLMON_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(URLMON_OBJ) $(URLMON_VENEERS_O) $(URLMON_DEF) -o $@ $(URLMON_LIBS)
+
+# --- commdlg.dll ---
+$(COMMDLG_OBJ): $(COMMDLG_DIR)/commdlg_dll.cpp
+	@mkdir -p $(COMMDLG_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(COMMDLG_DEF): $(COMMDLG_DIR)/Exports.def $(COMMDLG_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(COMMDLG_VENEERS_S) \
+		$(NM) $(CXXFILT) $(COMMDLG_DIR)/Exports.def $(COMMDLG_DEF) $(COMMDLG_OBJ)
+
+$(COMMDLG_VENEERS_O): $(COMMDLG_DEF)
+	$(CXX) -c $(COMMDLG_VENEERS_S) -o $@
+
+$(OUT_DIR)/commdlg.dll: $(COMMDLG_OBJ) $(COMMDLG_VENEERS_O) $(COMMDLG_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(COMMDLG_OBJ) $(COMMDLG_VENEERS_O) $(COMMDLG_DEF) -o $@ $(COMMDLG_LIBS)
 
 test: tests/test_pe_image.cpp tests/test_host_platform.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h common/wce_host_platform.h
 	@mkdir -p $(BUILD_DIR)

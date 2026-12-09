@@ -23,6 +23,7 @@ SHIM_SPECS: tuple[ShimSpec, ...] = (
     ShimSpec("COREDLL.dll", "COREDLL.dll", "wcecl/COREDLL/Exports.def", "wcecl/COREDLL"),
     ShimSpec("aygshell.dll", "aygshell.dll", "wcecl/AYGSHELL/Exports.def", "wcecl/AYGSHELL"),
     ShimSpec("commctrl.dll", "commctrl.dll", "wcecl/COMMCTRL/Exports.def", "wcecl/COMMCTRL"),
+    ShimSpec("commdlg.dll", "commdlg.dll", "wcecl/COMMDLG/Exports.def", "wcecl/COMMDLG"),
     ShimSpec("gx.dll", "gx.dll", "wcecl/GX/Exports.def", "wcecl/GX"),
     ShimSpec("shcore.dll", "wceshc.dll", "wcecl/SHCORE/Exports.def", "wcecl/SHCORE"),
     ShimSpec("ws2.dll", "ws2.dll", "wcecl/WS2/ws2_Exports.def", "wcecl/WS2"),

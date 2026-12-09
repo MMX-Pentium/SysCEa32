@@ -13,9 +13,10 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1890 | 2 | 1263 | 16 | 22 | 589 | 0 | 0 | 597 | 66.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1890 | 3 | 1263 | 16 | 22 | 589 | 0 | 0 | 597 | 66.8% |
 | `aygshell.dll` | `aygshell.dll` | 429 | 0 | 47 | 8 | 18 | 356 | 0 | 0 | 352 | 11.0% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
+| `commdlg.dll` | `commdlg.dll` | 9 | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 0 | 0.0% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
@@ -29,7 +30,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **16 shims** | **3537** | **2** | **2401** | **26** | **45** | **1065** | **0** | **0** | **1069** | **67.9%** |
+| **Total** | **17 shims** | **3546** | **3** | **2401** | **35** | **45** | **1065** | **0** | **0** | **1069** | **67.7%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -40,6 +41,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll` | 1875 | 1875 | 0 | 0 | 0 | 100.0% |
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 100.0% |
 | `commctrl.dll` | 102 | 102 | 0 | 0 | 0 | 100.0% |
+| `commdlg.dll` | 5 | 5 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
 | `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
@@ -53,15 +55,16 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 100.0% |
-| **Total** | **3493** | **3493** | **0** | **0** | **0** | **100.0%** |
+| **Total** | **3498** | **3498** | **0** | **0** | **0** | **100.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1890 | 1577 | 313 | 226 | 12 | 0 | 1652 |
+| `COREDLL.dll` | 1890 | 1584 | 306 | 226 | 12 | 0 | 1652 |
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 0 | 429 |
-| `commctrl.dll` | 103 | 96 | 7 | 0 | 0 | 0 | 103 |
+| `commctrl.dll` | 103 | 99 | 4 | 0 | 0 | 0 | 103 |
+| `commdlg.dll` | 9 | 9 | 0 | 0 | 0 | 0 | 9 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
 | `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
@@ -75,7 +78,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
-| **Total** | **3537** | **3115** | **422** | **226** | **12** | **0** | **3299** |
+| **Total** | **3546** | **3134** | **412** | **226** | **12** | **0** | **3308** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
@@ -129,7 +132,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (25)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (34)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -141,6 +144,15 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
 | `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
+| `commdlg.dll!ChooseColor` | `@1` | `PARTIAL` | - | Wraps Desktop ChooseColorW with struct validation, fallback lpCustColors, and hook/template flag sanitization (pending real-device verification) |
+| `commdlg.dll!ChooseColorW` | `AUTO` | `PARTIAL` | - | Named alias for ChooseColor (pending real-device verification) |
+| `commdlg.dll!ChooseFontW` | `@2` | `PARTIAL` | - | Wraps Desktop ChooseFontW with struct validation, CF_SCREENFONTS default, and hook/template flag sanitization (pending real-device verification) |
+| `commdlg.dll!CommDlgExtendedError` | `@3` | `PARTIAL` | - | Returns shim validation error, delegates to COREDLL.dll for file dialogs, else Desktop CommDlgExtendedError (pending real-device verification) |
+| `commdlg.dll!GetOpenFileNameW` | `AUTO` | `PARTIAL` | - | Delegates to COREDLL.dll!GetOpenFileNameW (VFS-aware; pending real-device verification via commdlg.dll) |
+| `commdlg.dll!GetSaveFileNameW` | `AUTO` | `PARTIAL` | - | Delegates to COREDLL.dll!GetSaveFileNameW (VFS-aware; pending real-device verification via commdlg.dll) |
+| `commdlg.dll!PageSetupDlgW` | `@4` | `PARTIAL` | - | Wraps Desktop PageSetupDlgW with struct validation and hook/template flag sanitization (pending real-device verification) |
+| `commdlg.dll!PrintDlg` | `@5` | `PARTIAL` | - | Translates 68-byte WinCE PRINTDLG (and 66-byte Desktop PRINTDLGW) to Desktop PrintDlgW with flag sanitization (pending real-device verification) |
+| `commdlg.dll!PrintDlgW` | `AUTO` | `PARTIAL` | - | Named alias for PrintDlg (pending real-device verification) |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |

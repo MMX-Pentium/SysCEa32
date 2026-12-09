@@ -524,6 +524,113 @@ WNDPROC WceclWrapWndProc(LPCWSTR wszClassName, WNDPROCWCE lpfnWceWndProc)
 	return WndProcWrapper;
 }
 
+// WinCE sets SYS_COLOR_INDEX_FLAG (0x40000000) on COLOR_* constants, so apps pass
+// (HBRUSH)(COLOR_BTNFACE + 1) = 0x40000010 or (HBRUSH)(COLOR_STATIC + 1) = 0x4000001A.
+// Desktop RegisterClassW / SetClassLongW reject values > COLOR_MENUBAR + 1 as invalid HBRUSH handles.
+static HBRUSH NormalizeWceClassBrush(HBRUSH hbr)
+{
+	ULONG_PTR hbrVal = reinterpret_cast<ULONG_PTR>(hbr);
+	if ((hbrVal & 0x40000000u) != 0 && (hbrVal & ~0x40000000u) <= 0x40u)
+	{
+		ULONG_PTR idxPlusOne = hbrVal & ~0x40000000u;
+		if (idxPlusOne == 26u) // WinCE COLOR_STATIC (25) + 1
+			idxPlusOne = COLOR_BTNFACE + 1;
+		else if (idxPlusOne == 27u) // WinCE COLOR_STATICTEXT (26) + 1
+			idxPlusOne = COLOR_WINDOWTEXT + 1;
+		else if (idxPlusOne == 0u || idxPlusOne > 31u)
+			idxPlusOne = COLOR_WINDOW + 1;
+		return reinterpret_cast<HBRUSH>(idxPlusOne);
+	}
+	return hbr;
+}
+
+static HMENU LoadMenuFromModule(HINSTANCE hMod, LPCWSTR lpMenuName)
+{
+	HMENU result = ::LoadMenuW(hMod, lpMenuName);
+	if (!result && hMod != NULL)
+	{
+		// Fallback for manually-mapped guest DLL/EXE resources: FindResourceW + LoadMenuIndirectW
+		HRSRC hRes = ::FindResourceW(hMod, lpMenuName, RT_MENU);
+		if (hRes)
+		{
+			HGLOBAL hGlob = ::LoadResource(hMod, hRes);
+			if (hGlob)
+			{
+				LPCVOID pMenu = ::LockResource(hGlob);
+				if (pMenu)
+					result = ::LoadMenuIndirectW(pMenu);
+			}
+		}
+	}
+	return result;
+}
+
+extern "C" HMENU WINAPI LoadMenuW_WCECL(HINSTANCE hInstance, LPCWSTR lpMenuName)
+{
+	HMENU result = ::LoadMenuW(hInstance, lpMenuName);
+	if (result)
+		return result;
+
+	const DWORD origErr = ::GetLastError();
+	if (hInstance != NULL)
+	{
+		HRSRC hRes = ::FindResourceW(hInstance, lpMenuName, RT_MENU);
+		if (hRes)
+		{
+			HGLOBAL hGlob = ::LoadResource(hInstance, hRes);
+			if (hGlob)
+			{
+				LPCVOID pMenu = ::LockResource(hGlob);
+				if (pMenu)
+					result = ::LoadMenuIndirectW(pMenu);
+			}
+		}
+	}
+	if (!result && hInstance != NULL)
+	{
+		// Fallback to guest main module (consistent with LoadIconW_WCECL / LoadCursorW_WCECL)
+		HMODULE hSelf = ::GetModuleHandleW(NULL);
+		if (hInstance != hSelf)
+			result = LoadMenuFromModule(hSelf, lpMenuName);
+	}
+	if (!result)
+		::SetLastError(origErr);
+	return result;
+}
+
+extern "C" DWORD WINAPI GetClassLongW_WCECL(HWND hWnd, int nIndex)
+{
+	return ::GetClassLongW(hWnd, nIndex);
+}
+
+extern "C" DWORD WINAPI SetClassLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
+{
+	if (nIndex == GCL_HBRBACKGROUND)
+	{
+		HBRUSH normalized = NormalizeWceClassBrush(reinterpret_cast<HBRUSH>(static_cast<ULONG_PTR>(static_cast<DWORD>(dwNewLong))));
+		dwNewLong = static_cast<LONG>(reinterpret_cast<ULONG_PTR>(normalized));
+	}
+	return ::SetClassLongW(hWnd, nIndex, dwNewLong);
+}
+
+extern "C" BOOL WINAPI SetSysColors_WCECL(int cElements, CONST INT* lpaElements, CONST COLORREF* lpaRgbValues)
+{
+	if (cElements < 0)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	if (cElements == 0)
+		return TRUE;
+	if (!lpaElements || !lpaRgbValues)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	// Do not mutate global host OS desktop colors from a WinCE guest app.
+	return TRUE;
+}
+
 ATOM WINAPI RegisterClassW_WCECL(CONST WNDCLASSW_WCECL *lpWndClass)
 {
 	WNDCLASSW wndClass = { };
@@ -541,25 +648,7 @@ ATOM WINAPI RegisterClassW_WCECL(CONST WNDCLASSW_WCECL *lpWndClass)
 	wndClass.hInstance = lpWndClass->hInstance;
 	wndClass.hIcon = lpWndClass->hIcon;
 	wndClass.hCursor = lpWndClass->hCursor;
-	{
-		// WinCE sets SYS_COLOR_INDEX_FLAG (0x40000000) on COLOR_* constants, so apps pass
-		// (HBRUSH)(COLOR_BTNFACE + 1) = 0x40000010 or (HBRUSH)(COLOR_STATIC + 1) = 0x4000001A.
-		// Desktop RegisterClassW rejects values > COLOR_MENUBAR + 1 as invalid HBRUSH handles.
-		HBRUSH hbr = lpWndClass->hbrBackground;
-		ULONG_PTR hbrVal = reinterpret_cast<ULONG_PTR>(hbr);
-		if ((hbrVal & 0x40000000u) != 0 && (hbrVal & ~0x40000000u) <= 0x40u)
-		{
-			ULONG_PTR idxPlusOne = hbrVal & ~0x40000000u;
-			if (idxPlusOne == 26u) // WinCE COLOR_STATIC (25) + 1
-				idxPlusOne = COLOR_BTNFACE + 1;
-			else if (idxPlusOne == 27u) // WinCE COLOR_STATICTEXT (26) + 1
-				idxPlusOne = COLOR_WINDOWTEXT + 1;
-			else if (idxPlusOne == 0u || idxPlusOne > 31u)
-				idxPlusOne = COLOR_WINDOW + 1;
-			hbr = reinterpret_cast<HBRUSH>(idxPlusOne);
-		}
-		wndClass.hbrBackground = hbr;
-	}
+	wndClass.hbrBackground = NormalizeWceClassBrush(lpWndClass->hbrBackground);
 	wndClass.lpszMenuName = lpWndClass->lpszMenuName;
 	wndClass.lpszClassName = lpWndClass->lpszClassName;
 

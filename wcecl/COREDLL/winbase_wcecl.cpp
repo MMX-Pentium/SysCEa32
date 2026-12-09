@@ -2075,6 +2075,43 @@ DWORD WINAPI GetFileSize_WCECL(HANDLE hFile, LPDWORD lpFileSizeHigh)
 	return GetFileSize(hFile, lpFileSizeHigh);
 }
 
+// WinCE BY_HANDLE_FILE_INFORMATION extends Desktop's 52-byte struct with a
+// trailing DWORD dwOID (total 56 bytes).
+typedef struct tagBY_HANDLE_FILE_INFORMATION_WCECL
+{
+	DWORD dwFileAttributes;
+	FILETIME ftCreationTime;
+	FILETIME ftLastAccessTime;
+	FILETIME ftLastWriteTime;
+	DWORD dwVolumeSerialNumber;
+	DWORD nFileSizeHigh;
+	DWORD nFileSizeLow;
+	DWORD nNumberOfLinks;
+	DWORD nFileIndexHigh;
+	DWORD nFileIndexLow;
+	DWORD dwOID;
+} BY_HANDLE_FILE_INFORMATION_WCECL, *LPBY_HANDLE_FILE_INFORMATION_WCECL;
+
+static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52, "Desktop BY_HANDLE_FILE_INFORMATION must be 52 bytes");
+static_assert(sizeof(BY_HANDLE_FILE_INFORMATION_WCECL) == 56, "WinCE BY_HANDLE_FILE_INFORMATION must be 56 bytes");
+
+extern "C" BOOL WINAPI GetFileInformationByHandle_WCECL(
+	HANDLE hFile,
+	LPBY_HANDLE_FILE_INFORMATION_WCECL lpFileInformation)
+{
+	if (!lpFileInformation)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	BY_HANDLE_FILE_INFORMATION hostInfo = {};
+	if (!::GetFileInformationByHandle(hFile, &hostInfo))
+		return FALSE;
+	memcpy(lpFileInformation, &hostInfo, sizeof(hostInfo));
+	lpFileInformation->dwOID = 0; // WinCE ABI: 0 for non-object-store files
+	return TRUE;
+}
+
 HANDLE WINAPI GetProcessHeap_WCECL()
 {
 	return GetProcessHeap();
