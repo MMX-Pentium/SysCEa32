@@ -17,7 +17,7 @@ flowchart TD
     Stub --> ARMNT["Windows on ARM SysArm32 / native ARM32 (ntdll + OS DLLs)"]
     ARMNT --> Shims["WCECL Native ARMNT Shims (A32 Veneers)"]
     Shims --> Core["COREDLL.dll (VEH + VFS + HKLM Reg + SoftFloat + Win32/CRT)"]
-    Shims --> Subsys["16 Subsystem Shims (commctrl / commdlg / aygshell / gx / wceshc / ws2 / winsock / toolhelp / wceiphlp / wceinet / ceshell / cellcore / wceshlw / wce32 / wceoleau / wceurl)"]
+    Shims --> Subsys["17 Subsystem Shims (commctrl / commdlg / doclist / aygshell / gx / wceshc / ws2 / winsock / toolhelp / wceiphlp / wceinet / ceshell / cellcore / wceshlw / wce32 / wceoleau / wceurl)"]
     ARMNT --> AppDLLs["Patched Bundled WinCE DLLs (.wce_tr DllMain)"]
     Core --> App["Target WinCE ARM Application"]
     Subsys --> App
@@ -32,9 +32,10 @@ flowchart TD
 | [pelauncher/pelauncher/](../pelauncher/pelauncher/) | RunPE コア（[loader.cpp](../pelauncher/pelauncher/loader.cpp)）、PE 解析・パッチ（[pe_image.cpp](../pelauncher/pelauncher/pe_image.cpp)）、2 層キャッシュステージング（[wce_staging.cpp](../pelauncher/pelauncher/wce_staging.cpp)）、デバッグトレーサ（[debug_trace.cpp](../pelauncher/pelauncher/debug_trace.cpp)）、GUI フロントエンド（[ui.cpp](../pelauncher/pelauncher/ui.cpp), [pelauncher.cpp](../pelauncher/pelauncher/pelauncher.cpp)） |
 | [pelauncher/pelauncher_cli/](../pelauncher/pelauncher_cli/) | CLI フロントエンド（[main.cpp](../pelauncher/pelauncher_cli/main.cpp): `--debug`, `--quiet`, `--stub`, `--dll-dir`, `--force-unmap`, `--skip-peb64`, `--no-dll-cache`, `--clear-dll-cache`, `--high-dpi`, `--no-high-dpi`） |
 | [pelauncher/pelauncher_stub/](../pelauncher/pelauncher_stub/) | `ImageBase=0x10000000` に配置される軽量ホストスタブ EXE |
-| [wcecl/COREDLL/](../wcecl/COREDLL/) | WinCE 中核シム `COREDLL.dll`（1,890 WinCE エクスポート + 内部ヘルパ 3：VEH、ARM ソフトフロート、VFS、`HKLM` VirtualStore、Win32/UCRT/GDI/音声/IME ラッパー） |
+| [wcecl/COREDLL/](../wcecl/COREDLL/) | WinCE 中核シム `COREDLL.dll`（1,890 WinCE エクスポート + 内部ヘルパ 4：VEH、ARM ソフトフロート、VFS、`HKLM` VirtualStore、Win32/UCRT/GDI/音声/IME ラッパー） |
 | [wcecl/COMMCTRL/](../wcecl/COMMCTRL/) | `commctrl.dll`（103 エクスポート：`CommandBar_*`, `CommandBands_*`, `DSA_*`/`DPA_*`, `Init*` 18 API, Common Controls） |
 | [wcecl/COMMDLG/](../wcecl/COMMDLG/) | `commdlg.dll`（9 エクスポート：`ChooseColor`/`ChooseFontW`/`PageSetupDlgW`/`PrintDlg`/`CommDlgExtendedError` `@1..@5`、`GetOpenFileNameW`/`GetSaveFileNameW` は `COREDLL` へ委譲） |
+| [wcecl/DOCLIST/](../wcecl/DOCLIST/) | `doclist.dll`（1 エクスポート：`@1 DocList_Create`、Pocket PC Document List コントロール＋`mfcce300.dll` 依存解消） |
 | [wcecl/AYGSHELL/](../wcecl/AYGSHELL/) | `aygshell.dll`（429 エクスポート：Pocket PC シェル UI・メニューバー・WIC 画像デコード、`@2..@232`＋全基準エクスポート） |
 | [wcecl/GX/](../wcecl/GX/) | `gx.dll`（24 エクスポート：GAPI 16bpp RGB565 DIBSection フレームバッファ＋キーマッピング、`@1..@12`） |
 | [wcecl/SHCORE/](../wcecl/SHCORE/) | `wceshc.dll`（45 エクスポート：Desktop `SHCore.dll` との衝突を避ける WinCE `shcore.dll` `@1..@31` 専用シム） |
@@ -52,15 +53,16 @@ flowchart TD
 
 ---
 
-## 2. ネイティブ ARMNT シム層（17 DLL）
+## 2. ネイティブ ARMNT シム層（18 DLL）
 
-WinCE アプリや同梱 DLL が参照する OS 標準 DLL は、実 WinCE DLL（PSL カーネルトラップや Desktop 同名 DLL 衝突により Windows 11 ではそのまま動作不可）ではなく、すべて `llvm-mingw` (`armv7-w64-mingw32-g++ -shared -static`) でビルドした **17 個のネイティブ ARMNT シム DLL** に置き換えて実行します（`ws2.dll` と `winsock.dll` を別 DLL として数え、最新追加の `commdlg.dll` を含む。WinCE 基準エクスポート 3,498 / 3,498 = 100.0% カバー、`MissExp=0 / MissOrd=0 / OrdMis=0`）。
+WinCE アプリや同梱 DLL が参照する OS 標準 DLL は、実 WinCE DLL（PSL カーネルトラップや Desktop 同名 DLL 衝突により Windows 11 ではそのまま動作不可）ではなく、すべて `llvm-mingw` (`armv7-w64-mingw32-g++ -shared -static`) でビルドした **18 個のネイティブ ARMNT シム DLL** に置き換えて実行します（`ws2.dll` と `winsock.dll` を別 DLL として数え、`commdlg.dll` / `doclist.dll` を含む。WinCE 基準エクスポート 3,499 / 3,499 = 100.0% カバー、`MissExp=0 / MissOrd=0 / OrdMis=0`）。
 
 | 出力 (`dist/`) | 実装方針と主な機能 | 序数・衝突対策 |
 |---|---|---|
 | `COREDLL.dll` | Win32 API、UCRT（`_wfopen`/`_wfsopen` 含む全 CRT）、ARM ソフトフロート `@2000..@2053`、VEH（A32/KData/SWP/CP15/終了 PSL）、VFS、`HKLM` VirtualStore レジストリオーバーレイ、擬似ハンドル／スレッド優先度、`waveOut*` (WASAPI+Null)、暗号/MsgQueue/StrSafe 等を実装。 | WinCE SDK / CE6 ROM 基準準拠の厳密な序数公開。`std::nothrow` (`@1647`) 等は `DATA` 指定。 |
 | `commctrl.dll` | Desktop `ToolbarWindow32` + `ReBarWindow32` + `SetMenu` 上に `CommandBar_*` / `CommandBands_*` を構築。自己完結型 `DSA_*`/`DPA_*`、`Init*` 18 種、Common Controls 転送を実装。 | `@4 CommandBar_Create` 等の確定序数と名前を公開。 |
-| `commdlg.dll` | Desktop `comdlg32.dll` 上に WinCE コモンダイアログを実装。`ChooseColor` / `ChooseFontW` / `PageSetupDlgW` / `PrintDlg` はフック／テンプレート指定を除去して安全に転送し、68 バイト WinCE `PRINTDLG` と 66 バイト Desktop `PRINTDLGW` を `cbStruct` で判別。`GetOpenFileNameW` / `GetSaveFileNameW` は `COREDLL.dll` の VFS 対応実装へ委譲し、`CommDlgExtendedError` はシム検証エラー、COREDLL ファイルダイアログのエラー、Desktop の順で返却。 | `@1..@5` の WinCE ROM 序数に加え、`ChooseColorW` / `PrintDlgW` 等の名前エイリアスを公開（実機検証待ちの `PARTIAL`）。 |
+| `commdlg.dll` | Desktop `comdlg32.dll` 上に WinCE コモンダイアログを実装。`ChooseColor` / `ChooseFontW` / `PageSetupDlgW` / `PrintDlg` はフック／テンプレート指定を除去して安全に転送し、68 バイト WinCE `PRINTDLG` と 66 バイト Desktop `PRINTDLGW` を `cbStruct` で判別。`GetOpenFileNameW` / `GetSaveFileNameW` は `COREDLL.dll` の VFS 対応実装へ委譲し、`CommDlgExtendedError` は `COREDLL.dll` と単一 TLS で共有。 | `@1..@5` の WinCE ROM 序数に加え、`ChooseColorW` / `PrintDlgW` 等の名前エイリアスを公開。 |
+| `doclist.dll` | Pocket PC Document List (`@1 DocList_Create`) を `SysListView32` と VFS フォルダ列挙で実装し、`mfcce300.dll` 依存アプリを起動可能にする。 | Desktop 同名 DLL なし。ROM 序数 `@1` 一致。 |
 | `aygshell.dll` | `SHCreateMenuBar` / `SHInitDialog` / `SHDoneButton` / `SHFullScreen` / `SHSipInfo` 等に加え、`SHLoadImageFile` / `SHLoadImageResource` で BMP/PNG/JPG/GIF リソースを WIC 経由デコード。 | `@2..@232` 含む実 WinCE EAT 準拠で固定。**`ole32.dll` は動的ロード（`LOAD_LIBRARY_SEARCH_SYSTEM32`）**し同梱 CE `ole32.dll` との混線を防止。 |
 | `gx.dll` | 16-bit `BI_BITFIELDS` (`RGB565`) DIBSection をフレームバッファとして確保し、`GXEndDraw` で `BitBlt` 転送。 | `@1..@12` を MS `gx.dll` 辞書順に統一し、C++ 装飾名と平文名の双方を公開。 |
 | `wceshc.dll` | WinCE `shcore.dll` の `Path*` API（`@1..@31`）を実装。ファイル存在・ディレクトリ判定は `COREDLL.dll!GetFileAttributesW` 経由で VFS を通過。 | Desktop `SysArm32\SHCore.dll` との衝突回避（`shcore.dll -> wceshc.dll`）。 |
@@ -256,12 +258,12 @@ WinCE アプリは一般に DPI 非対応で描画するため、**既定は DPI
 
 ### ビルド ([Makefile](../Makefile))
 `/opt/llvm-mingw`（または `LLVM_MINGW=...`）の `armv7-w64-mingw32-g++` + `python3` を用いてクロスビルドします。
-- 全 17 シム DLL のリンク前に `scripts/gen_coredll_def.py --a32-veneers` が `nm` / `llvm-cxxfilt` でオブジェクトシンボルを解決し、`DATA` 以外の全エクスポートを A32 化します。通常エクスポートには **20 バイト整列 veneer**（ホット API は `__wce_a32_align_call0`、それ以外は `__wce_a32_align_call`）を、SP/LR を直接扱う特殊 API には **12 バイト直接 veneer** を生成します。
+- 全 18 シム DLL のリンク前に `scripts/gen_coredll_def.py --a32-veneers` が `nm` / `llvm-cxxfilt` でオブジェクトシンボルを解決し、`DATA` 以外の全エクスポートを A32 化します。通常エクスポートには **20 バイト整列 veneer**（ホット API は `__wce_a32_align_call0`、それ以外は `__wce_a32_align_call`）を、SP/LR を直接扱う特殊 API には **12 バイト直接 veneer** を生成します。
 - **`-mstackrealign` は使用しません**。A32 entry veneer が ARMv4 呼出元の `SP % 8 == 4` を検出して整列ヘルパへ分岐するため、`COREDLL_CXXFLAGS` / `COMMCTRL_CXXFLAGS` / `SHIM_CXXFLAGS` は `-O2 -D_WIN32_WINNT=0x0603` 等の共通構成のみです（全ラッパーへのフレームポインタ／スピル混入を回避）。`common/wce_dll_cache.h` も `libc++` の `std::to_wstring` / `<sstream>` に依存しない実装へ統一されています。
-- 出力はすべて `dist/` にまとまり（17 シム DLL + 3 ランチャー実行ファイル）、`-static` リンクによりホスト側の追加ランタイム DLL は不要です。
+- 出力はすべて `dist/` にまとまり（18 シム DLL + 3 ランチャー実行ファイル）、`-static` リンクによりホスト側の追加ランタイム DLL は不要です。
 
 ### 検証体制
-1. **API 互換性・基準エクスポート監査**: `python3 scripts/api_audit.py --stub-candidates --strict-reference --check-report` および `--dist dist` により、全 17 シム DLL の WinCE 基準エクスポート一致（3,498/3,498 = 100.0%, `MissExp=0, MissOrd=0, OrdMis=0`）・`UNKNOWN=0`・EAT 整合（`warnings=0, errors=0`）を CI で自動検証します。
+1. **API 互換性・基準エクスポート監査**: `python3 scripts/api_audit.py --stub-candidates --strict-reference --check-report` および `--dist dist` により、全 18 シム DLL の WinCE 基準エクスポート一致（3,499/3,499 = 100.0%, `MissExp=0, MissOrd=0, OrdMis=0`）・`UNKNOWN=0`・EAT 整合（`warnings=0, errors=0`）を CI で自動検証します。
 2. **EAT アライメント・シム独立性監査**: `llvm-readobj --coff-exports dist/*.dll` で全コードエクスポートの RVA `bit0 == 0`（`odd_bit0 == 0`）を確認し、Desktop 同名衝突 7 シムおよび `aygshell.dll` へホスト同名 DLL が静的混入しないことを検証します。
 3. **ホスト単体テスト (`make test`)**: `tests/test_pe_image.cpp`（995 チェック：PE パッチ・7 DLL 書換え・`.wce_tr`・空 IAT・非 ARM/CLR 拒否等）、`tests/test_host_platform.cpp`（149 チェック：物理アーキ分類・PEB64 判定・プロファイル/quirk 解決）、および Python unittest（`test_a32_veneers` / `ce_diff_compare` / `api_audit` / `extract_ce_exports` 等）を実行します。
 4. **実 CE 6.0 差分テスト・実機検証ハーネス**: 実 Windows CE 6.0 基準ログとの 133 ケース差分プローブ（`MISMATCH=0`、[DIFFERENTIAL_TESTING.md](DIFFERENTIAL_TESTING.md)）に加え、ARMv4 (`0x01C0`) 検証スイート群（Phase A〜I・Phase 1〜5・Issue #57/#76/#77/#84/#85/#87/#101 等）および実アプリ（Opera Mini 5, NetSurf CE, PWORD, TCPMP 等）を Windows 11 on ARM (SysArm32) 実機で検証しています。

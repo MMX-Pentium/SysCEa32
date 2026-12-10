@@ -299,6 +299,103 @@ VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 	}
 }
 
+// Register lightweight CS_GLOBALCLASS fallbacks for Pocket PC / WinCE control
+// classes that frequently appear in RT_DIALOG templates (SIPPREF, CAPEDIT,
+// LABELEDIT, BOXSELECT) when aygshell.dll / commctrl.dll has not registered
+// them yet. Preserves LastError and never overrides an existing registration.
+static void WceEnsureSinglePocketPcClass(LPCWSTR className, LPCWSTR baseClass)
+{
+	WNDCLASSW wc = {};
+	if (::GetClassInfoW(NULL, className, &wc))
+		return;
+	HINSTANCE hMod = ::GetModuleHandleW(L"COREDLL.dll");
+	if (!hMod)
+		hMod = ::GetModuleHandleW(NULL);
+	if (baseClass != NULL)
+	{
+		if (!::GetClassInfoW(NULL, baseClass, &wc))
+			return;
+		wc.style |= CS_GLOBALCLASS;
+		wc.hInstance = hMod;
+		wc.lpszClassName = className;
+		::RegisterClassW(&wc);
+	}
+	else
+	{
+		WNDCLASSW empty = {};
+		empty.style = CS_GLOBALCLASS;
+		empty.lpfnWndProc = ::DefWindowProcW;
+		empty.hInstance = hMod;
+		empty.lpszClassName = className;
+		::RegisterClassW(&empty);
+	}
+}
+
+static void WceEnsurePocketPcDialogClasses()
+{
+	const DWORD savedErr = ::GetLastError();
+	WceEnsureSinglePocketPcClass(L"SIPPREF", NULL);
+	WceEnsureSinglePocketPcClass(L"CAPEDIT", L"EDIT");
+	WceEnsureSinglePocketPcClass(L"LABELEDIT", L"EDIT");
+	WceEnsureSinglePocketPcClass(L"BOXSELECT", L"LISTBOX");
+	::SetLastError(savedErr);
+}
+
+static void WceEnsureSinglePocketPcClassPreserveErr(LPCWSTR className, LPCWSTR baseClass)
+{
+	const DWORD savedErr = ::GetLastError();
+	WceEnsureSinglePocketPcClass(className, baseClass);
+	::SetLastError(savedErr);
+}
+
+static DWORD WceGetDialogTemplateExStyle(LPCDLGTEMPLATEW lpTemplate)
+{
+	if (!lpTemplate)
+		return 0;
+	const WORD* words = reinterpret_cast<const WORD*>(lpTemplate);
+	// DLGTEMPLATEEX: WORD dlgVer (1), WORD signature (0xFFFF), DWORD helpID, DWORD exStyle
+	if (words[0] == 1u && words[1] == 0xFFFFu)
+	{
+		DWORD exStyle = 0;
+		memcpy(&exStyle, reinterpret_cast<const BYTE*>(lpTemplate) + 8, sizeof(exStyle));
+		return exStyle;
+	}
+	return lpTemplate->dwExtendedStyle;
+}
+
+// One-shot thread-local WH_CBT hook used by DialogBoxIndirectParamW_WCECL so
+// CheckWsEx records WinCE exstyle bits on the modal dialog HWND at creation
+// time without leaking g_hasPendingCeExStyleBits across the modal message loop.
+struct WceModalDialogCbtState
+{
+	HHOOK hook;
+	HINSTANCE hInstance;
+	DWORD tplExStyle;
+	bool applied;
+};
+
+static thread_local WceModalDialogCbtState* g_modalDialogCbt = NULL;
+
+static LRESULT CALLBACK WceModalDialogCbtProc(int nCode, WPARAM wParam, LPARAM lParam)
+{
+	WceModalDialogCbtState* st = g_modalDialogCbt;
+	HHOOK hHook = st ? st->hook : NULL;
+	if (nCode == HCBT_CREATEWND && st && !st->applied)
+	{
+		st->applied = true;
+		HWND hwndDlg = reinterpret_cast<HWND>(wParam);
+		if (hwndDlg)
+			CheckWsEx(st->hInstance, hwndDlg, st->tplExStyle);
+		if (st->hook)
+		{
+			UnhookWindowsHookEx(st->hook);
+			st->hook = NULL;
+		}
+		g_modalDialogCbt = NULL;
+	}
+	return CallNextHookEx(hHook, nCode, wParam, lParam);
+}
+
 HWND WINAPI CreateWindowExW_WCECL(
 	DWORD dwExStyle,
 	LPCWSTR lpClassName,
@@ -313,6 +410,18 @@ HWND WINAPI CreateWindowExW_WCECL(
 	HINSTANCE hInstance,
 	LPVOID lpParam)
 {
+	if (lpClassName != NULL && !IS_INTRESOURCE(lpClassName))
+	{
+		if (_wcsicmp(lpClassName, L"SIPPREF") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"SIPPREF", NULL);
+		else if (_wcsicmp(lpClassName, L"CAPEDIT") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"CAPEDIT", L"EDIT");
+		else if (_wcsicmp(lpClassName, L"LABELEDIT") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"LABELEDIT", L"EDIT");
+		else if (_wcsicmp(lpClassName, L"BOXSELECT") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"BOXSELECT", L"LISTBOX");
+	}
+
 	DWORD ex = CeWsExToWin(dwExStyle);
 	DWORD style = CeWsToWin(dwStyle);
 
@@ -1014,14 +1123,15 @@ HWND WINAPI CreateDialogIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
+	WceEnsurePocketPcDialogClasses();
+
 	// Same pending-bits publication as in CreateWindowExW_WCECL, so
 	// GWL_EXSTYLE reads during WM_INITDIALOG already see the template's
 	// WinCE-only bits; CheckWsEx records them once creation returns.
+	const DWORD tplExStyle = WceGetDialogTemplateExStyle(lpTemplate);
 	DWORD prevPendingBits = g_pendingCeExStyleBits;
 	bool prevHasPending = g_hasPendingCeExStyleBits;
-	g_pendingCeExStyleBits = (lpTemplate != NULL)
-		? (lpTemplate->dwExtendedStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS))
-		: 0;
+	g_pendingCeExStyleBits = tplExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
 	g_hasPendingCeExStyleBits = true;
 
 	HWND result = ::CreateDialogIndirectParamW(hInstance, lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
@@ -1033,7 +1143,7 @@ HWND WINAPI CreateDialogIndirectParamW_WCECL(
 
 	if (result != NULL && lpTemplate != NULL)
 	{
-		CheckWsEx(hInstance, result, lpTemplate->dwExtendedStyle);
+		CheckWsEx(hInstance, result, tplExStyle);
 	}
 
 	return result;
@@ -1046,21 +1156,34 @@ int WINAPI DialogBoxIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
-	INT_PTR result = ::DialogBoxIndirectParamW(
-		hInstance,
-		hDialogTemplate,
-		hWndParent,
-		lpDialogFunc,
-		dwInitParam);
-	if (result == -1 && hInstance != NULL)
-	{
-		result = ::DialogBoxIndirectParamW(
-			NULL,
+	WceEnsurePocketPcDialogClasses();
+
+	const DWORD tplExStyle = WceGetDialogTemplateExStyle(hDialogTemplate);
+	auto callWithCbt = [&](HINSTANCE inst) -> INT_PTR {
+		WceModalDialogCbtState st = { NULL, inst, tplExStyle, false };
+		WceModalDialogCbtState* prevCbt = g_modalDialogCbt;
+		if ((tplExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS)) != 0)
+		{
+			g_modalDialogCbt = &st;
+			st.hook = ::SetWindowsHookExW(WH_CBT, WceModalDialogCbtProc, NULL, ::GetCurrentThreadId());
+			if (!st.hook)
+				g_modalDialogCbt = prevCbt;
+		}
+		INT_PTR res = ::DialogBoxIndirectParamW(
+			inst,
 			hDialogTemplate,
 			hWndParent,
 			lpDialogFunc,
 			dwInitParam);
-	}
+		if (st.hook)
+			::UnhookWindowsHookEx(st.hook);
+		g_modalDialogCbt = prevCbt;
+		return res;
+	};
+
+	INT_PTR result = callWithCbt(hInstance);
+	if (result == -1 && hInstance != NULL)
+		result = callWithCbt(NULL);
 	return (int)result;
 }
 

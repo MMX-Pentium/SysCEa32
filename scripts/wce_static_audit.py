@@ -46,10 +46,15 @@ LIMITATIONS = [
     "Missing imports are checked against available local DLLs; absence is not proof that a target device lacks a DLL.",
     "String API/DLL/path/registry hits are heuristic candidates, not proof of dynamic lookup or access.",
     "A32 instruction and literal-pool hits are heuristic candidates; Thumb code and non-string data can resemble instructions.",
-    "Literal-pool KData/PSL values do not prove a load or call. MIDR and PSL 0xF000F7F8 are reported separately as emulated candidates.",
+    "Literal-pool KData/PSL values do not prove a load or call. SWP/SWPB, MIDR, KData +0x000/+0x008/+0x00C, and PSL 0xF000F7F8 are reported separately as emulated candidates because WCECL's A32 VEH handles them; other KData offsets remain non-emulated candidates for review.",
     "Packed files not successfully unpacked have incomplete static coverage. No analyzed binary is executed.",
     "Rankings count distinct PE paths, not unique applications or runtime call frequency.",
 ]
+# KDataStruct offsets the WCECL A32 VEH gives per-thread semantics to:
+# 0x000 lpvTls, 0x008 current thread ID, 0x00C current process ID. Other offsets
+# inside the emulated page are handled generically, so they stay non-emulated
+# candidates to keep unusual accesses visible.
+KDATA_EMULATED_OFFSETS = frozenset({0x000, 0x008, 0x00C})
 
 
 class _AuditPE(PEImage):
@@ -324,15 +329,18 @@ def scan_a32(data: bytes, base_rva: int = 0) -> list[dict]:
         hit = {"offset": off, "rva": base_rva + off, "word": f"0x{word:08X}",
                "evidence": "heuristic_aligned_word", "emulated": False}
         if 0xFFFFC800 <= word <= 0xFFFFCFFF:
-            hit.update(kind="KDATA", kdata_offset=word - 0xFFFFC800,
-                       address=f"0x{word:08X}")
+            offset = word - 0xFFFFC800
+            hit.update(kind="KDATA", kdata_offset=offset,
+                       address=f"0x{word:08X}",
+                       emulated=offset in KDATA_EMULATED_OFFSETS)
         elif 0xF0000000 <= word <= 0xF001FFFF:
             hit.update(kind="PSL", address=f"0x{word:08X}", emulated=word == 0xF000F7F8)
         elif word >> 28 == 0xF:
             # cond=1111 is not an ARMv4 conditional A32 instruction.
             continue
         elif word & 0x0FB00FF0 == 0x01000090:
-            hit.update(kind="SWPB" if word & 0x00400000 else "SWP")
+            # Removed on ARMv8; the WCECL VEH emulates both forms.
+            hit.update(kind="SWPB" if word & 0x00400000 else "SWP", emulated=True)
         elif word & 0x0F000010 == 0x0E000010:
             cp = (word >> 8) & 15
             midr = word & 0x0FFF0FFF == 0x0E100F10

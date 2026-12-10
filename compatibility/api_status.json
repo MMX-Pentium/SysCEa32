@@ -6271,58 +6271,40 @@
       "note": "WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure"
     },
     "COREDLL.dll!SipEnumIM": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Returns IM count on NULL and enumerates default WinCE Keyboard IM via guest IMENUMPROC callback. Verified on real device by blocker_wave1_test (G2_SipEnumIM)."
     },
     "COREDLL.dll!SipGetCurrentIM": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Returns current IM CLSID (default WinCE Keyboard CLSID). Verified on real device by blocker_wave1_test (G2_SipCurrentIM)."
     },
     "COREDLL.dll!SipGetInfo": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Populates 48-byte WinCE SIPINFO (fdwFlags, rcVisibleDesktop from SPI_GETWORKAREA, rcSipRect). Verified on real device by blocker_wave1_test (G2_SipGetInfo_SizeAndInitialFlags)."
     },
     "COREDLL.dll!SipRegisterNotification": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Validates window handle and stores SIP notification target. Verified on real device by blocker_wave1_test (G2_SipRegisterNotification)."
     },
     "COREDLL.dll!SipSetCurrentIM": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Updates process-local current IM CLSID. Verified on real device by blocker_wave1_test (G2_SipCurrentIM)."
     },
     "COREDLL.dll!SipSetDefaultRect": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Stores process-local default SIP rect. Verified on real device by blocker_wave1_test (G2_SipSetDefaultRectAndInfo)."
     },
     "COREDLL.dll!SipSetInfo": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Validates SIPINFO and updates process-local SIP flags and rect. Verified on real device by blocker_wave1_test (G2_SipSetDefaultRectAndInfo)."
     },
     "COREDLL.dll!SipShowIM": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure"
+      "status": "IMPLEMENTED",
+      "note": "Tracks SIPF_ON/SIPF_OFF visibility state and rejects invalid flags. Verified on real device by blocker_wave1_test (G2_SipShowIM)."
     },
     "COREDLL.dll!SipStatus": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 52,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Returns SIP_STATUS_AVAILABLE (1). Verified on real device by blocker_wave1_test (G2_SipStatus)."
     },
     "COREDLL.dll!SizeofResource": {
       "status": "IMPLEMENTED",
@@ -6964,6 +6946,11 @@
       "note": "Verified on real device by api_compat_wce_test (G05_Memory_Sync_Thread_TLS)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!WceclGetCommDlgError": {
+      "status": "IMPLEMENTED",
+      "disposition": "INTERNAL",
+      "note": "Internal helper shared with commdlg.dll to read the unified CommDlgExtendedError TLS slot"
     },
     "COREDLL.dll!WceclInitAudioSession": {
       "status": "IMPLEMENTED",
@@ -13118,8 +13105,8 @@
       "note": "Wraps Desktop ChooseFontW with struct validation, CF_SCREENFONTS default, and hook/template flag sanitization (pending real-device verification)"
     },
     "commdlg.dll!CommDlgExtendedError": {
-      "status": "PARTIAL",
-      "note": "Returns shim validation error, delegates to COREDLL.dll for file dialogs, else Desktop CommDlgExtendedError (pending real-device verification)"
+      "status": "IMPLEMENTED",
+      "note": "Reads unified COREDLL/commdlg TLS error slot via WceclGetCommDlgError and falls back to Desktop CommDlgExtendedError. Verified on real device by blocker_wave1_test (G4_CommDlg_*)."
     },
     "commdlg.dll!GetOpenFileNameW": {
       "status": "PARTIAL",
@@ -13140,6 +13127,10 @@
     "commdlg.dll!PrintDlgW": {
       "status": "PARTIAL",
       "note": "Named alias for PrintDlg (pending real-device verification)"
+    },
+    "doclist.dll!DocList_Create": {
+      "status": "IMPLEMENTED",
+      "note": "Creates WinCE DocList child container backed by SysListView32, VFS folder enumeration, and Pocket PC DLM_* (WM_USER+0x258..0x26D) / LVM_* forwarding. Verified on real device by blocker_wave1_test (G3_DocList_*)."
     },
     "gx.dll!?GXBeginDraw@@YAPAXXZ": {
       "status": "IMPLEMENTED",

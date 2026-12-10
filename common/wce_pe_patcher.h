@@ -98,9 +98,9 @@ inline bool WcePeIsBuiltInShim(std::wstring name)
     if (name.size() >= 4 && name.substr(name.size() - 4) == L".dll")
         name.resize(name.size() - 4);
     return name == L"coredll" || name == L"commctrl" || name == L"commdlg" ||
-        name == L"aygshell" || name == L"gx" || name == L"ws2" ||
-        name == L"winsock" || name == L"toolhelp" || name == L"ceshell" ||
-        name == L"cellcore";
+        name == L"doclist" || name == L"aygshell" || name == L"gx" ||
+        name == L"ws2" || name == L"winsock" || name == L"toolhelp" ||
+        name == L"ceshell" || name == L"cellcore";
 }
 
 inline bool WcePeRvaToOffset(const IMAGE_SECTION_HEADER* secs, WORD count,

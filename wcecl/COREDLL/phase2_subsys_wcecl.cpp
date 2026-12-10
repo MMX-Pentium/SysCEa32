@@ -610,11 +610,196 @@ BOOL WINAPI RegisterSIPanel_WCECL(HWND hwndSIPanel)
     return FALSE;
 }
 
+} // extern "C"
+
+// ---------------------------------------------------------------------------
+// Software Input Panel (SIP) APIs (WinCE sipapi.h)
+// ---------------------------------------------------------------------------
+namespace {
+
+constexpr DWORD kWceSipfOff    = 0x00000000u;
+constexpr DWORD kWceSipfOn     = 0x00000001u;
+constexpr DWORD kWceSipfDocked = 0x00000002u;
+constexpr DWORD kWceSipfLocked = 0x00000004u;
+constexpr DWORD kWceSipfMask   = kWceSipfOn | kWceSipfDocked | kWceSipfLocked;
+constexpr DWORD kWceSipStatusAvailable = 1u;
+
+struct WceSipInfo
+{
+    DWORD cbSize;
+    DWORD fdwFlags;
+    RECT  rcVisibleDesktop;
+    RECT  rcSipRect;
+    DWORD dwImDataSize;
+    void* pvImData;
+};
+
+static_assert(sizeof(WceSipInfo) == 48, "WinCE SIPINFO must be 48 bytes");
+
+struct WceImEnumInfo
+{
+    WCHAR szName[MAX_PATH];
+    CLSID clsid;
+};
+
+static_assert(sizeof(WceImEnumInfo) == 536, "WinCE IMENUMINFO must be 536 bytes");
+
+typedef int (CALLBACK *WceImEnumProc)(WceImEnumInfo* pIMInfo);
+
+// Standard Windows CE Keyboard IM CLSID: {42429667-AE04-11D0-A4F8-00AA00A749B9}
+static const CLSID kWceDefaultKeyboardClsid = {
+    0x42429667u, 0xAE04u, 0x11D0u, { 0xA4, 0xF8, 0x00, 0xAA, 0x00, 0xA7, 0x49, 0xB9 }
+};
+
+static SRWLOCK g_sipLock = SRWLOCK_INIT;
+static DWORD g_sipFlags = kWceSipfDocked;
+static RECT g_sipRect = { 0, 0, 0, 0 };
+static bool g_sipHasCustomRect = false;
+static CLSID g_sipCurrentIm = kWceDefaultKeyboardClsid;
+static HWND g_sipNotifyHwnd = NULL;
+
+} // namespace
+
+extern "C" {
+
+DWORD WINAPI SipStatus_WCECL(void)
+{
+    return kWceSipStatusAvailable;
+}
+
+BOOL WINAPI SipRegisterNotification_WCECL(HWND hWnd)
+{
+    if (!hWnd || !IsWindow(hWnd))
+    {
+        SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+        return FALSE;
+    }
+    AcquireSRWLockExclusive(&g_sipLock);
+    g_sipNotifyHwnd = hWnd;
+    ReleaseSRWLockExclusive(&g_sipLock);
+    return TRUE;
+}
+
 BOOL WINAPI SipShowIM_WCECL(DWORD dwFlag)
 {
-    (void)dwFlag;
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
+    if (dwFlag != kWceSipfOff && dwFlag != kWceSipfOn)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    AcquireSRWLockExclusive(&g_sipLock);
+    if (dwFlag == kWceSipfOn)
+        g_sipFlags |= kWceSipfOn;
+    else
+        g_sipFlags &= ~kWceSipfOn;
+    ReleaseSRWLockExclusive(&g_sipLock);
+    return TRUE;
+}
+
+BOOL WINAPI SipGetInfo_WCECL(WceSipInfo* pSipInfo)
+{
+    if (!pSipInfo || pSipInfo->cbSize < offsetof(WceSipInfo, dwImDataSize))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    RECT workArea = {};
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0))
+        SetRect(&workArea, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
+    AcquireSRWLockShared(&g_sipLock);
+    const DWORD flags = g_sipFlags;
+    const bool hasCustomRect = g_sipHasCustomRect;
+    const RECT customRect = g_sipRect;
+    ReleaseSRWLockShared(&g_sipLock);
+
+    pSipInfo->fdwFlags = flags;
+    pSipInfo->rcVisibleDesktop = workArea;
+    if (hasCustomRect)
+        pSipInfo->rcSipRect = customRect;
+    else
+        SetRect(&pSipInfo->rcSipRect, 0, workArea.bottom, workArea.right, workArea.bottom);
+
+    if (pSipInfo->cbSize >= sizeof(WceSipInfo))
+        pSipInfo->dwImDataSize = 0;
+
+    return TRUE;
+}
+
+BOOL WINAPI SipSetInfo_WCECL(const WceSipInfo* pSipInfo)
+{
+    if (!pSipInfo || pSipInfo->cbSize < offsetof(WceSipInfo, dwImDataSize))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    AcquireSRWLockExclusive(&g_sipLock);
+    g_sipFlags = pSipInfo->fdwFlags & kWceSipfMask;
+    g_sipRect = pSipInfo->rcSipRect;
+    g_sipHasCustomRect = true;
+    ReleaseSRWLockExclusive(&g_sipLock);
+    return TRUE;
+}
+
+BOOL WINAPI SipSetDefaultRect_WCECL(const RECT* pRect)
+{
+    if (!pRect)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    AcquireSRWLockExclusive(&g_sipLock);
+    g_sipRect = *pRect;
+    g_sipHasCustomRect = true;
+    ReleaseSRWLockExclusive(&g_sipLock);
+    return TRUE;
+}
+
+BOOL WINAPI SipGetCurrentIM_WCECL(CLSID* pClsid)
+{
+    if (!pClsid)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    AcquireSRWLockShared(&g_sipLock);
+    *pClsid = g_sipCurrentIm;
+    ReleaseSRWLockShared(&g_sipLock);
+    return TRUE;
+}
+
+BOOL WINAPI SipSetCurrentIM_WCECL(const CLSID* pClsid)
+{
+    if (!pClsid)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    AcquireSRWLockExclusive(&g_sipLock);
+    g_sipCurrentIm = *pClsid;
+    ReleaseSRWLockExclusive(&g_sipLock);
+    return TRUE;
+}
+
+int WINAPI SipEnumIM_WCECL(WceImEnumProc pEnumIMProc)
+{
+    // WinCE SipEnumIM(NULL) queries the count of installed IMs without invoking a callback.
+    if (!pEnumIMProc)
+        return 1;
+
+    WceImEnumInfo info = {};
+    wcscpy(info.szName, L"Keyboard");
+    AcquireSRWLockShared(&g_sipLock);
+    info.clsid = g_sipCurrentIm;
+    ReleaseSRWLockShared(&g_sipLock);
+
+    (void)pEnumIMProc(&info);
+    return 1;
 }
 
 BOOL WINAPI NLedGetDeviceInfo_WCECL(UINT nInfoId, PVOID pOutput)

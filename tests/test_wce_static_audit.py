@@ -182,10 +182,13 @@ class StaticAuditTests(unittest.TestCase):
         hits = audit.scan_a32(struct.pack("<10I", *words), 0x1000)
         self.assertEqual([h["kind"] for h in hits],
                           ["SWP", "SWPB", "MIDR", "MRC", "MCR", "SVC", "KDATA", "PSL", "PSL", "PSL"])
+        self.assertTrue(hits[0]["emulated"])  # SWP: emulated by the WCECL VEH.
+        self.assertTrue(hits[1]["emulated"])  # SWPB: emulated by the WCECL VEH.
         self.assertTrue(hits[2]["emulated"])
         self.assertFalse(hits[3]["emulated"])
         self.assertEqual(hits[3]["coprocessor"], 15)
         self.assertEqual(hits[6]["kdata_offset"], 0x34)
+        self.assertFalse(hits[6]["emulated"])  # Unusual offset stays a candidate.
         self.assertEqual(hits[6]["offset"], 0x18)
         self.assertEqual(hits[6]["rva"], 0x1018)
         self.assertEqual(hits[7]["address"], "0xF000FFFC")
@@ -195,6 +198,27 @@ class StaticAuditTests(unittest.TestCase):
         self.assertEqual(audit._scan_pe(pe, Path(pe.path), self.context())["a32"],
                          [{**h, "section": ".text"} for h in hits])
 
+    def test_a32_kdata_special_offsets_are_emulated_candidates(self):
+        words = [0xFFFFC800, 0xFFFFC804, 0xFFFFC808, 0xFFFFC80C,
+                 0xFFFFC810, 0xFFFFCFFC]
+        hits = audit.scan_a32(struct.pack("<6I", *words))
+        self.assertEqual([h["kdata_offset"] for h in hits],
+                          [0x000, 0x004, 0x008, 0x00C, 0x010, 0x7FC])
+        self.assertEqual([h["emulated"] for h in hits],
+                          [True, False, True, True, False, False])
+        self.assertEqual(audit.KDATA_EMULATED_OFFSETS, {0x000, 0x008, 0x00C})
+        pe = self.image(text=struct.pack("<6I", *words))
+        ranked = audit._rank([audit._scan_pe(pe, Path(pe.path), self.context())])
+        self.assertEqual(sorted(row["key"] for row in ranked["a32_emulated_candidates"]),
+                         ["KDATA+0x000", "KDATA+0x008", "KDATA+0x00C"])
+        self.assertEqual(sorted(row["key"] for row in ranked["a32_non_emulated_candidates"]),
+                         ["KDATA+0x004", "KDATA+0x010", "KDATA+0x7FC"])
+
+    def test_limitations_list_emulated_veh_candidates(self):
+        text = " ".join(audit.LIMITATIONS)
+        for fragment in ("SWP/SWPB", "MIDR", "+0x000/+0x008/+0x00C", "0xF000F7F8"):
+            self.assertIn(fragment, text)
+
     def test_a32_alignment_strings_and_invalid_operands(self):
         self.assertFalse(audit.scan_a32(b"Hello World!\0" + wide("SIPPREF")))
         # Printable OOOO would otherwise match the conditional SVC mask.
@@ -203,7 +227,11 @@ class StaticAuditTests(unittest.TestCase):
         hit = audit.scan_a32(b"x" + struct.pack("<I", 0xEE100F10), base_rva=3)[0]
         self.assertEqual(hit["rva"], 4)
         self.assertFalse(audit.scan_a32(struct.pack("<I", 0xFE100F10)))
-        self.assertFalse(audit.scan_a32(struct.pack("<I", 0xE10F1092))[0]["emulated"])
+        # Rd=PC is rejected by the VEH at runtime, but the heuristic word scan does
+        # not validate operands: SWP still counts as an emulated candidate.
+        invalid_swp = audit.scan_a32(struct.pack("<I", 0xE10F1092))[0]
+        self.assertEqual(invalid_swp["kind"], "SWP")
+        self.assertTrue(invalid_swp["emulated"])
 
     def test_dialog_control_classes_without_font(self):
         for extended in (False, True):

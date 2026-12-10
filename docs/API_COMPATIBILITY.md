@@ -13,10 +13,11 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1890 | 3 | 1263 | 16 | 22 | 589 | 0 | 0 | 597 | 66.8% |
+| `COREDLL.dll` | `COREDLL.dll` | 1890 | 4 | 1272 | 16 | 22 | 580 | 0 | 0 | 588 | 67.3% |
 | `aygshell.dll` | `aygshell.dll` | 429 | 0 | 47 | 8 | 18 | 356 | 0 | 0 | 352 | 11.0% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
-| `commdlg.dll` | `commdlg.dll` | 9 | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 0 | 0.0% |
+| `commdlg.dll` | `commdlg.dll` | 9 | 0 | 1 | 8 | 0 | 0 | 0 | 0 | 0 | 11.1% |
+| `doclist.dll` | `doclist.dll` | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
@@ -30,7 +31,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **17 shims** | **3546** | **3** | **2401** | **35** | **45** | **1065** | **0** | **0** | **1069** | **67.7%** |
+| **Total** | **18 shims** | **3547** | **4** | **2412** | **34** | **45** | **1056** | **0** | **0** | **1060** | **68.0%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -42,6 +43,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 100.0% |
 | `commctrl.dll` | 102 | 102 | 0 | 0 | 0 | 100.0% |
 | `commdlg.dll` | 5 | 5 | 0 | 0 | 0 | 100.0% |
+| `doclist.dll` | 1 | 1 | 0 | 0 | 0 | 100.0% |
 | `gx.dll` | 12 | 12 | 0 | 0 | 0 | 100.0% |
 | `shcore.dll` | 31 | 31 | 0 | 0 | 0 | 100.0% |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 100.0% |
@@ -55,7 +57,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 100.0% |
-| **Total** | **3498** | **3498** | **0** | **0** | **0** | **100.0%** |
+| **Total** | **3499** | **3499** | **0** | **0** | **0** | **100.0%** |
 
 ## Implementation Kind & Differential Verification Summary
 
@@ -65,6 +67,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 0 | 429 |
 | `commctrl.dll` | 103 | 99 | 4 | 0 | 0 | 0 | 103 |
 | `commdlg.dll` | 9 | 9 | 0 | 0 | 0 | 0 | 9 |
+| `doclist.dll` | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
 | `gx.dll` | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
 | `shcore.dll` | 45 | 45 | 0 | 0 | 0 | 0 | 45 |
 | `ws2.dll` | 82 | 82 | 0 | 0 | 0 | 0 | 82 |
@@ -78,7 +81,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
-| **Total** | **3546** | **3134** | **412** | **226** | **12** | **0** | **3308** |
+| **Total** | **3547** | **3135** | **412** | **226** | **12** | **0** | **3309** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
 
@@ -132,7 +135,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (34)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (33)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -147,7 +150,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `commdlg.dll!ChooseColor` | `@1` | `PARTIAL` | - | Wraps Desktop ChooseColorW with struct validation, fallback lpCustColors, and hook/template flag sanitization (pending real-device verification) |
 | `commdlg.dll!ChooseColorW` | `AUTO` | `PARTIAL` | - | Named alias for ChooseColor (pending real-device verification) |
 | `commdlg.dll!ChooseFontW` | `@2` | `PARTIAL` | - | Wraps Desktop ChooseFontW with struct validation, CF_SCREENFONTS default, and hook/template flag sanitization (pending real-device verification) |
-| `commdlg.dll!CommDlgExtendedError` | `@3` | `PARTIAL` | - | Returns shim validation error, delegates to COREDLL.dll for file dialogs, else Desktop CommDlgExtendedError (pending real-device verification) |
 | `commdlg.dll!GetOpenFileNameW` | `AUTO` | `PARTIAL` | - | Delegates to COREDLL.dll!GetOpenFileNameW (VFS-aware; pending real-device verification via commdlg.dll) |
 | `commdlg.dll!GetSaveFileNameW` | `AUTO` | `PARTIAL` | - | Delegates to COREDLL.dll!GetSaveFileNameW (VFS-aware; pending real-device verification via commdlg.dll) |
 | `commdlg.dll!PageSetupDlgW` | `@4` | `PARTIAL` | - | Wraps Desktop PageSetupDlgW with struct validation and hook/template flag sanitization (pending real-device verification) |
@@ -171,7 +173,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 | `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 
-## Deferred Roadmap APIs (`DEFERRED`) (1069)
+## Deferred Roadmap APIs (`DEFERRED`) (1060)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -1187,15 +1189,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!ShowStartupWindow` | `@1810` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!SHShowOutOfMemory` | `@486` | `STUB_SUCCESS` | #52 | Only emits a debug trace instead of showing UI; the proprietary WinCE shell OOM dialog is non-applicable on desktop, so the no-op is retained (audited in #89). |
 | `COREDLL.dll!SignalStarted` | `@639` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
-| `COREDLL.dll!SipEnumIM` | `@1174` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipGetCurrentIM` | `@1175` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipGetInfo` | `@1172` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipRegisterNotification` | `@1170` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipSetCurrentIM` | `@1176` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipSetDefaultRect` | `@1214` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipSetInfo` | `@1173` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
-| `COREDLL.dll!SipShowIM` | `@1171` | `STUB_FAILURE` | #51 | WinCE-only subsystem (TAPI/RAS/CEDB/Repl/Notify/HW/SIP) without ARMNT host equivalent; returns safe WinCE failure |
-| `COREDLL.dll!SipStatus` | `@1169` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!StopBluetoothNotifications` | `@1996` | `STUB_FAILURE` | #52 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!StopDeviceNotifications` | `@1505` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!StopPowerNotifications` | `@1586` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |

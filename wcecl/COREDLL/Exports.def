@@ -1192,6 +1192,7 @@ EXPORTS
     WceclResolveReadPathW = WceclResolveReadPathW
     WceclInitAudioSession = WceclInitAudioSession
     WceclSetCommDlgError = WceclSetCommDlgError
+    WceclGetCommDlgError = WceclGetCommDlgError
 
     ; --- Phase 2 (#93 / #91): Real-app corpus & Opera Mini 5 exports ---
     GetCharABCWidths = GetCharABCWidths_WCECL @1779
@@ -1695,14 +1696,14 @@ EXPORTS
     UnregisterFunc1 = p4_1156_UnregisterFunc1_WCECL @1156
     SHCreateExplorerInstance = p4_1163_SHCreateExplorerInstance_WCECL @1163
     lineSetCurrentLocation = p4_1168_lineSetCurrentLocation_WCECL @1168
-    SipStatus = p4_1169_SipStatus_WCECL @1169
-    SipRegisterNotification = p4_1170_SipRegisterNotification_WCECL @1170
-    SipGetInfo = p4_1172_SipGetInfo_WCECL @1172
-    SipSetInfo = p4_1173_SipSetInfo_WCECL @1173
-    SipEnumIM = p4_1174_SipEnumIM_WCECL @1174
-    SipGetCurrentIM = p4_1175_SipGetCurrentIM_WCECL @1175
-    SipSetCurrentIM = p4_1176_SipSetCurrentIM_WCECL @1176
-    SipSetDefaultRect = p4_1214_SipSetDefaultRect_WCECL @1214
+    SipStatus = SipStatus_WCECL @1169
+    SipRegisterNotification = SipRegisterNotification_WCECL @1170
+    SipGetInfo = SipGetInfo_WCECL @1172
+    SipSetInfo = SipSetInfo_WCECL @1173
+    SipEnumIM = SipEnumIM_WCECL @1174
+    SipGetCurrentIM = SipGetCurrentIM_WCECL @1175
+    SipSetCurrentIM = SipSetCurrentIM_WCECL @1176
+    SipSetDefaultRect = SipSetDefaultRect_WCECL @1214
     DefaultImcGet = p4_1218_DefaultImcGet_WCECL @1218
     DefaultImeWndGet = p4_1219_DefaultImeWndGet_WCECL @1219
     ImmProcessKey = p4_1220_ImmProcessKey_WCECL @1220

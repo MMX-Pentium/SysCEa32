@@ -306,7 +306,7 @@ extern "C" DWORD WINAPI CommDlgExtendedError_WCE(void)
 {
     typedef DWORD (WINAPI *PFN_CDERR)(void);
     HMODULE hCore = GetCoredllModule();
-    PFN_CDERR fn = hCore ? reinterpret_cast<PFN_CDERR>(GetProcAddress(hCore, "CommDlgExtendedError")) : NULL;
+    PFN_CDERR fn = hCore ? reinterpret_cast<PFN_CDERR>(GetProcAddress(hCore, "WceclGetCommDlgError")) : NULL;
     if (fn)
         return fn();
     if (g_hasFallbackCommDlgErr)

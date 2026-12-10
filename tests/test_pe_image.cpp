@@ -479,7 +479,7 @@ static void TestBuiltInShimNames()
         const wchar_t* canonical = WcePeRedirectShimName(name);
         CHECK(canonical && std::wstring(canonical) == L"wceurl.dll");
     }
-    for (const wchar_t* name : { L"ceshell", L"CESHELL.DLL", L"cellcore", L"CELLCORE.DLL", L"commdlg", L"COMMDLG.DLL" })
+    for (const wchar_t* name : { L"ceshell", L"CESHELL.DLL", L"cellcore", L"CELLCORE.DLL", L"commdlg", L"COMMDLG.DLL", L"doclist", L"DOCLIST.DLL" })
         CHECK(WcePeIsBuiltInShim(name));
     for (const wchar_t* name : { L"", L"iphlpapi.dll.extra", L"wininet2.dll", L"ceshell.exe",
         L"ole32x.dll", L"shlwapi2.dll", L"oleaut32x.dll", L"urlmon2.dll" })

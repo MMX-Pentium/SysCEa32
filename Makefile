@@ -201,10 +201,19 @@ COMMDLG_VENEERS_S  := $(BUILD_DIR)/commdlg_a32_veneers.S
 COMMDLG_VENEERS_O  := $(BUILD_DIR)/commdlg_a32_veneers.o
 COMMDLG_LIBS       := -lkernel32 -lcomdlg32
 
+DOCLIST_DIR        := wcecl/DOCLIST
+DOCLIST_BUILD      := $(BUILD_DIR)/doclist_obj
+DOCLIST_OBJ        := $(DOCLIST_BUILD)/doclist_dll.o
+DOCLIST_DEF        := $(BUILD_DIR)/doclist_armnt.def
+DOCLIST_VENEERS_S  := $(BUILD_DIR)/doclist_a32_veneers.S
+DOCLIST_VENEERS_O  := $(BUILD_DIR)/doclist_a32_veneers.o
+DOCLIST_LIBS       := -lkernel32 -luser32 -lcomctl32
+
 TARGETS := \
 	$(OUT_DIR)/COREDLL.dll \
 	$(OUT_DIR)/commctrl.dll \
 	$(OUT_DIR)/commdlg.dll \
+	$(OUT_DIR)/doclist.dll \
 	$(OUT_DIR)/aygshell.dll \
 	$(OUT_DIR)/gx.dll \
 	$(OUT_DIR)/ws2.dll \
@@ -553,6 +562,23 @@ $(COMMDLG_VENEERS_O): $(COMMDLG_DEF)
 $(OUT_DIR)/commdlg.dll: $(COMMDLG_OBJ) $(COMMDLG_VENEERS_O) $(COMMDLG_DEF)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -shared -static $(COMMDLG_OBJ) $(COMMDLG_VENEERS_O) $(COMMDLG_DEF) -o $@ $(COMMDLG_LIBS)
+
+# --- doclist.dll ---
+$(DOCLIST_OBJ): $(DOCLIST_DIR)/doclist_dll.cpp
+	@mkdir -p $(DOCLIST_BUILD)
+	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
+
+$(DOCLIST_DEF): $(DOCLIST_DIR)/Exports.def $(DOCLIST_OBJ) scripts/gen_coredll_def.py
+	@mkdir -p $(BUILD_DIR)
+	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(DOCLIST_VENEERS_S) \
+		$(NM) $(CXXFILT) $(DOCLIST_DIR)/Exports.def $(DOCLIST_DEF) $(DOCLIST_OBJ)
+
+$(DOCLIST_VENEERS_O): $(DOCLIST_DEF)
+	$(CXX) -c $(DOCLIST_VENEERS_S) -o $@
+
+$(OUT_DIR)/doclist.dll: $(DOCLIST_OBJ) $(DOCLIST_VENEERS_O) $(DOCLIST_DEF)
+	@mkdir -p $(OUT_DIR)
+	$(CXX) -shared -static $(DOCLIST_OBJ) $(DOCLIST_VENEERS_O) $(DOCLIST_DEF) -o $@ $(DOCLIST_LIBS)
 
 test: tests/test_pe_image.cpp tests/test_host_platform.cpp $(PELAUNCHER_DIR)/pe_image.cpp $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h common/wce_host_platform.h
 	@mkdir -p $(BUILD_DIR)

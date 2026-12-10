@@ -11,6 +11,7 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 | `COREDLL.dll` | ARMNT port of [WCECL](https://github.com/gweslab/wcecl) (`COREDLL.dll`): A32 VEH emulation (`KDataStruct` / `SWP` / `MRC p15,0,Rd,c0,c0,0` / exit PSL trap `0xF000F7F8`), WinCE ARM `@2000..@2053` soft-float runtime & math ABI bridge, VFS overlay (`WCECL_ROOT`), WinCE `SYS_COLOR_INDEX_FLAG` / dialog / window compatibility, configurable device info / idle timeout SPIs (`wcecl.ini` / `WCECL_*`), `waveOut*` WASAPI shared-mode PCM backend + timer-paced Null fallback, and A32 interworking entry veneers (`bit0=0`) on all exports: 20-byte SP-aligning veneers for normal functions, plus 12-byte direct veneers for EH / `setjmp` / `__rt_*` helpers that must preserve the caller frame. |
 | `commctrl.dll` | Native ARMNT compatibility wrapper for WinCE `commctrl.dll` (`CommandBar_*` / `CommandBands_*` on Desktop `ToolbarWindow32` + `ReBarWindow32` + `SetMenu`, self-contained `DSA_*` / `DPA_*`, `Init*` helpers, and standard Common Controls forwarding with A32 veneers). |
 | `commdlg.dll` | Native ARMNT WinCE common-dialog shim (`@1..@5`: `ChooseColor`, `ChooseFontW`, `CommDlgExtendedError`, `PageSetupDlgW`, `PrintDlg`, plus named `GetOpenFileNameW` / `GetSaveFileNameW` aliases that delegate to `COREDLL.dll` for VFS-aware file dialogs). |
+| `doclist.dll` | Native ARMNT Pocket PC Document List shim (`@1 DocList_Create` backed by `SysListView32` and VFS folder enumeration), unblocking `mfcce300.dll` Pocket PC applications. |
 | `aygshell.dll` | Native ARMNT Pocket PC / Windows Mobile shell UI shim (`@2..@232` WinCE ordinal table, `SHCreateMenuBar`, `SHInitDialog`, `SHLoadImageFile`/`SHLoadImageResource` via WIC for BMP/PNG/JPG/GIF). |
 | `gx.dll` | Native ARMNT Game API (GAPI) 16bpp RGB565 DIBSection framebuffer + keyboard mapping shim (including WinCE ARM `R0` struct-return ABI for `GXGetDisplayProperties` / `GXGetDefaultKeys` and `@1..@12` ordinals). |
 | `wceshc.dll` | Native ARMNT replacement shim for WinCE `shcore.dll` (`@1..@31` WinCE `Path*` APIs with VFS support), rewriting `shcore.dll` imports in-place to avoid collisions with Desktop `SysArm32\SHCore.dll`. |
@@ -28,7 +29,7 @@ Runs unmodified Windows CE ARMv4 (`Machine=0x01C0`) and ARMv4I (`Machine=0x01C2`
 | `pelauncher_cli.exe` | Console PE loader with `--debug` event/exception tracer, `--dll-dir` search-path support, and `--no-dll-cache` / `--clear-dll-cache` controls for the persistent WinCE DLL cache. |
 | `pelauncher_stub.exe` | Host stub executable (`ImageBase=0x10000000`, `DYNAMIC_BASE` preserved) keeping WinCE's fixed `0x00010000` range free (with retry on fixed-base collisions). |
 
-The build produces **17 native ARMNT DLLs** (`COREDLL.dll` plus 16 shim DLLs, including `commdlg.dll`) and 3 loader executables.
+The build produces **18 native ARMNT DLLs** (`COREDLL.dll` plus 17 shim DLLs, including `commdlg.dll` and `doclist.dll`) and 3 loader executables.
 
 ## Supported Host Environments
 
@@ -78,6 +79,7 @@ dist/
 ├── ceshell.dll
 ├── commctrl.dll
 ├── commdlg.dll
+├── doclist.dll
 ├── gx.dll
 ├── pelauncher.exe
 ├── pelauncher_cli.exe
