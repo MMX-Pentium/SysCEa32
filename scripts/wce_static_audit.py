@@ -23,16 +23,21 @@ import sys
 import tempfile
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
 
-from check_wce_imports import PEError, PEImage, expand_targets  # noqa: E402
-from wce_compat import (  # noqa: E402
-    SHIM_BY_WINCE_LOWER,
-    load_catalog,
-    load_reference_manifests,
-    read_pe_exports_and_veneers,
-)
+try:  # imported as part of a package, e.g. ``from scripts import wce_static_audit``
+    from . import check_wce_imports, pe_utils, wce_compat
+except ImportError:  # direct script execution or scripts/ on sys.path
+    import check_wce_imports  # type: ignore[no-redef]
+    import pe_utils  # type: ignore[no-redef]
+    import wce_compat  # type: ignore[no-redef]
+
+PEError = check_wce_imports.PEError
+PEImage = check_wce_imports.PEImage
+expand_targets = check_wce_imports.expand_targets
+SHIM_BY_WINCE_LOWER = wce_compat.SHIM_BY_WINCE_LOWER
+load_catalog = wce_compat.load_catalog
+load_reference_manifests = wce_compat.load_reference_manifests
+read_pe_exports_and_veneers_from_pe = wce_compat.read_pe_exports_and_veneers_from_pe
 
 CE_STYLES = {
     0x80000000: "WS_EX_CAPTIONOKBTN",
@@ -174,13 +179,7 @@ def parse_dialog_template(data: bytes) -> dict:
 
 def _rva_bytes(pe: PEImage, rva: int, size: int) -> bytes:
     """Read only file-backed bytes within one section (never spill into another)."""
-    for sec in pe.sections:
-        delta = rva - sec.virtual_address
-        if 0 <= delta <= sec.raw_size and size <= sec.raw_size - delta:
-            off = sec.raw_pointer + delta
-            if off + size <= len(pe.data):
-                return pe.data[off:off + size]
-    raise ValueError(f"unbacked RVA range 0x{rva:X}+0x{size:X}")
+    return pe_utils.read_section_bytes(pe, rva, size)
 
 
 def scan_dialog_resources(pe: PEImage) -> tuple[list[dict], list[str]]:
@@ -284,11 +283,12 @@ def extract_strings(data: bytes) -> list[dict]:
     return sorted(result, key=lambda item: (item["offset"], item["encoding"]))
 
 
-def scan_strings(data: bytes, api_names: dict[str, list[dict]] | None = None) -> dict:
+def scan_strings(data: bytes, api_names: dict[str, list[dict]] | None = None, *,
+                 strings: list[dict] | None = None) -> dict:
     """Cross-reference exact API tokens; DLL attribution is a candidate, not proven."""
     result = {"dlls": [], "paths": [], "registry_keys": [], "dynamic_apis": []}
     seen = set()
-    for string in extract_strings(data):
+    for string in (extract_strings(data) if strings is None else strings):
         text = string["value"]
         base = {"offset": string["offset"], "encoding": string["encoding"],
                 "evidence": "heuristic_string"}
@@ -314,18 +314,40 @@ def scan_strings(data: bytes, api_names: dict[str, list[dict]] | None = None) ->
     return result
 
 
-def scan_a32(data: bytes, base_rva: int = 0) -> list[dict]:
+def _merge_spans(spans) -> list[tuple[int, int]]:
+    """Merge overlapping/adjacent (start, end) string spans for linear skipping."""
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            if end > merged[-1][1]:
+                merged[-1] = (merged[-1][0], end)
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def scan_a32(data: bytes, base_rva: int = 0, *, strings: list[dict] | None = None) -> list[dict]:
     """Scan aligned words, excluding recognizable ASCII/UTF-16 string spans."""
-    spans = [(s["offset"], s["end"]) for s in extract_strings(data)]
-    # Linear coverage bitmap avoids rescanning all strings for every word.
-    covered = bytearray(len(data))
-    for start, end in spans:
-        covered[start:end] = b"\x01" * (end - start)
+    spans = _merge_spans(
+        (item["offset"], item["end"])
+        for item in (extract_strings(data) if strings is None else strings)
+    )
     hits = []
-    for off in range((-base_rva) % 4, len(data) - 3, 4):
-        if any(covered[off:off + 4]):
+    start = (-base_rva) % 4
+    count = (len(data) - start) // 4 if len(data) > start else 0
+    if count <= 0:
+        return hits
+    view = memoryview(data)
+    span_index = 0
+    off = start
+    for (word,) in struct.iter_unpack("<I", view[start:start + count * 4]):
+        # Skip any word touched by a detected string; spans are merged and
+        # consumed in order, so no per-word slice or coverage bitmap is needed.
+        while span_index < len(spans) and spans[span_index][1] <= off:
+            span_index += 1
+        if span_index < len(spans) and spans[span_index][0] < off + 4:
+            off += 4
             continue
-        word, = struct.unpack_from("<I", data, off)
         hit = {"offset": off, "rva": base_rva + off, "word": f"0x{word:08X}",
                "evidence": "heuristic_aligned_word", "emulated": False}
         if 0xFFFFC800 <= word <= 0xFFFFCFFF:
@@ -337,6 +359,7 @@ def scan_a32(data: bytes, base_rva: int = 0) -> list[dict]:
             hit.update(kind="PSL", address=f"0x{word:08X}", emulated=word == 0xF000F7F8)
         elif word >> 28 == 0xF:
             # cond=1111 is not an ARMv4 conditional A32 instruction.
+            off += 4
             continue
         elif word & 0x0FB00FF0 == 0x01000090:
             # Removed on ARMv8; the WCECL VEH emulates both forms.
@@ -349,8 +372,10 @@ def scan_a32(data: bytes, base_rva: int = 0) -> list[dict]:
         elif word & 0x0F000000 == 0x0F000000:
             hit.update(kind="SVC", immediate=word & 0xFFFFFF)
         else:
+            off += 4
             continue
         hits.append(hit)
+        off += 4
     return hits
 
 
@@ -413,23 +438,11 @@ class _Context:
     def export_table(self, path):
         if path not in self.exports:
             try:
-                # Validate table extents before using the shared EAT reader,
-                # whose count fields otherwise permit unbounded loops.
                 pe = _AuditPE(str(path))
-                rva, size = pe.directory(0)
-                if not rva or not size:
-                    self.exports[path] = ({}, {})
-                    return self.exports[path]
-                raw = _rva_bytes(pe, rva, 40)
-                fields = struct.unpack("<IIHHIIIIIII", raw)
-                funcs, names = fields[6:8]
-                if max(funcs, names) > 262144:
-                    raise ValueError("export table count limit exceeded")
-                for addr, count, width in ((fields[8], funcs, 4), (fields[9], names, 4),
-                                           (fields[10], names, 2)):
-                    if count:
-                        _rva_bytes(pe, addr, count * width)
-                self.exports[path] = read_pe_exports_and_veneers(str(path))
+                # The shared reader caps counts, validates section-backed table
+                # extents, and reuses these already-read image bytes.
+                self.exports[path] = read_pe_exports_and_veneers_from_pe(
+                    pe, max_entries=pe_utils.MAX_EXPORT_TABLE_ENTRIES)
             except PARSE_ERRORS as exc:
                 self.warnings.append(f"cannot inspect exports {path}: {exc}")
                 self.exports[path] = None
@@ -494,14 +507,18 @@ def _scan_pe(pe, original, context):
         except ValueError as exc:
             warnings.append(f"section {sec.name}: skipped unreadable bytes: {exc}")
             continue
+        extracted = None
         if sec.name.lower().split("$", 1)[0] in {".rdata", ".data", ".text"}:
-            for kind, items in scan_strings(raw, context.api_names).items():
+            extracted = extract_strings(raw)
+            for kind, items in scan_strings(raw, context.api_names, strings=extracted).items():
                 strings[kind].extend(dict(item, section=sec.name,
                                           rva=sec.virtual_address + item["offset"]) for item in items)
         header = pe.optional + pe.size_of_optional_header + i * 40
         if pe.u32(header + 36) & 0x20000000:  # IMAGE_SCN_MEM_EXECUTE
+            if extracted is None:
+                extracted = extract_strings(raw)
             instructions.extend(dict(item, section=sec.name)
-                                for item in scan_a32(raw, sec.virtual_address))
+                                for item in scan_a32(raw, sec.virtual_address, strings=extracted))
     return {"path": str(original), "machine": pe.machine, "subsystem": pe.subsystem,
             "imports": imports, "missing_dlls": missing_dlls, "strings": strings,
             "dialogs": dialogs, "a32": instructions, "warnings": warnings}
@@ -575,8 +592,7 @@ def audit_paths(paths, *, shim_dir=None, status=None,
             if pe.is_64 or not (pe.machine in {0x01C0, 0x01C2} or pe.subsystem == 9):
                 report["skipped"].append({"path": target, "reason": "not a WinCE ARM/CE PE32"})
                 continue
-            packed = any(sec.name.strip(".").upper() in {"UPX0", "UPX1", "UPX2"}
-                         for sec in pe.sections) or b"UPX!" in pe.data
+            packed = pe_utils.is_upx_packed(pe.data, pe.sections)
             report["summary"]["upx_raw"] += int(packed)
             unpacked = False
             unpack_warning = None
@@ -584,7 +600,7 @@ def audit_paths(paths, *, shim_dir=None, status=None,
                 try:
                     with tempfile.TemporaryDirectory(prefix="wce_audit_", dir=Path.cwd()) as tmp:
                         copy = Path(tmp) / original.name
-                        shutil.copyfile(original, copy)
+                        copy.write_bytes(pe.data)
                         result = subprocess.run([upx, "-d", "-q", str(copy)],
                                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                                 timeout=60, check=False)

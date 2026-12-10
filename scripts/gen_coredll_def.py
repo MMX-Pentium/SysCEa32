@@ -44,9 +44,13 @@ Caller compatibility:
 """
 
 import argparse
-import re
 import subprocess
 import sys
+
+try:  # imported as part of a package, e.g. ``from scripts import gen_coredll_def``
+    from . import pe_utils
+except ImportError:  # direct script execution or scripts/ on sys.path
+    import pe_utils  # type: ignore[no-redef]
 
 
 def needs_cxxfilt(symbol: str) -> bool:
@@ -112,18 +116,7 @@ def main() -> int:
     out_lines = []
     # Exports that inspect/restore caller SP/LR directly or are hot runtime helpers
     # must keep the direct 12-byte tail-jump veneer without a stack-realignment frame.
-    direct_only_exports = {
-        "setjmp",
-        "longjmp",
-        "_alloca_probe",
-        "__chkstk",
-        "_except_handler4_common",
-        "__CxxFrameHandler",
-        "_CxxThrowException",
-        "RaiseException",
-        "RtlUnwind",
-        "RtlCaptureContext",
-    }
+    # The canonical set is shared with scripts/wce_compat.py and scripts/api_audit.py.
     # Curated set of ultra-hot Win32 / CRT / GDI / User / CommCtrl APIs whose
     # ABI strictly takes 0..4 32-bit scalar/pointer arguments (0 stack args,
     # no 64-bit params, no struct-by-value >4B params, no varargs). When entered
@@ -282,7 +275,7 @@ def main() -> int:
     errors = []
 
     def is_direct_only(name: str) -> bool:
-        return name in direct_only_exports or name.startswith("__rt_")
+        return pe_utils.is_direct_only_export(name)
 
     def is_reg_only_align(name: str) -> bool:
         return name in reg_only_align_exports
@@ -297,20 +290,20 @@ def main() -> int:
         )
 
     for line in lines:
-        stripped = line.split(";")[0].strip()
+        stripped = pe_utils.strip_def_comment(line)
         if not stripped or stripped.startswith("LIBRARY") or stripped.startswith("EXPORTS"):
             out_lines.append(line)
             continue
 
-        m = re.match(r"^(\S+)\s*(?:=\s*(\S+))?\s*(@\d+)?(.*)$", stripped)
-        if not m:
+        parsed = pe_utils.parse_def_line(stripped)
+        if parsed is None:
             out_lines.append(line)
             continue
 
-        exp_name, target, ordinal, rest = m.groups()
-        lookup = target if target else exp_name
-        ord_str = f" {ordinal}" if ordinal else ""
-        rest_str = f" {rest.strip()}" if rest and rest.strip() else ""
+        exp_name = parsed.name
+        lookup = parsed.target if parsed.target else parsed.name
+        ord_str = f" {parsed.ordinal_token}" if parsed.ordinal_token else ""
+        rest_str = f" {parsed.rest.strip()}" if parsed.rest and parsed.rest.strip() else ""
 
         if lookup == "_alloca_probe":
             resolved = "__chkstk"
@@ -362,7 +355,7 @@ def main() -> int:
                 cur_off += 20
             out_lines.append(f"    {exp_name} = {v_sym}{ord_str}{rest_str} DATA\n")
         else:
-            if resolved != lookup or target:
+            if resolved != lookup or parsed.target:
                 out_lines.append(f"    {exp_name} = {resolved}{ord_str}{rest_str}\n")
             else:
                 out_lines.append(line)

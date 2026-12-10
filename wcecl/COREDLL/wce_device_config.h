@@ -50,6 +50,10 @@ const WceOsVersion& WceGetOsVersion();
 // Runtime High-DPI opt-in (WCECL_HIGH_DPI env var or wcecl.ini HighDpi=1|0, default false).
 bool WceIsHighDpiEnabled();
 
+// One-shot host process DPI awareness application (call outside Loader Lock
+// before guest WinMain, e.g. from WceclInitAudioSession).
+void WceApplyProcessDpiAwareness();
+
 // Runtime window mode configuration resolved from WCECL_FORCE_WINDOWED,
 // WCECL_SCREEN_SIZE / WCECL_SCREEN_WIDTH + WCECL_SCREEN_HEIGHT, and
 // wcecl.ini ([App:<ExeName>] > [Device]).

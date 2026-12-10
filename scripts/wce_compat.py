@@ -6,9 +6,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
-import re
 import struct
 from typing import Any
+
+try:  # imported as part of a package, e.g. ``from scripts import wce_compat``
+    from . import pe_utils
+except ImportError:  # direct script execution or scripts/ on sys.path
+    import pe_utils  # type: ignore[no-redef]
 
 
 @dataclass(frozen=True)
@@ -69,7 +73,11 @@ A32_ALIGN_HELPER_PROLOGUES = (
     (0xE52DE004, 0xE12FFF3C),  # __wce_a32_align_call0: push {lr}; blx r12
     (0xE92D43F0, 0xE28D401C),  # __wce_a32_align_call:  push {r4-r9, lr}; add r4, sp, #28
 )
-A32_DIRECT_ONLY_REQUIRED = frozenset({"setjmp", "longjmp"})
+# Canonical set shared with scripts/gen_coredll_def.py and pe_utils.py.  The
+# generator also treats the ``__rt_*`` prefix as direct-only; the built EAT
+# audit checks the explicit names here (every generated ``__rt_*`` export is
+# emitted with the direct form).
+A32_DIRECT_ONLY_REQUIRED = pe_utils.A32_DIRECT_ONLY_EXPORTS
 
 
 def is_direct_a32_veneer(words: tuple[int, ...] | None) -> bool:
@@ -98,7 +106,7 @@ def decode_a32_branch_target(branch_rva: int, word: int) -> int | None:
 def is_valid_a32_veneer(words: tuple[int, ...] | None) -> bool:
     return is_direct_a32_veneer(words) or is_align_a32_veneer(words)
 
-DEF_LINE_RE = re.compile(r"^(\S+)\s*(?:=\s*(\S+))?\s*(@\d+)?(.*)$")
+DEF_LINE_RE = pe_utils.DEF_LINE_RE
 
 
 @dataclass(frozen=True)
@@ -164,23 +172,21 @@ def parse_def_file(path: str) -> list[DefExport]:
     exports: list[DefExport] = []
     with open(path, "r", encoding="utf-8") as f:
         for line_no, raw_line in enumerate(f, start=1):
-            before_comment = raw_line.split(";", 1)[0]
-            stripped = before_comment.strip()
+            stripped = pe_utils.strip_def_comment(raw_line)
             if not stripped or stripped.startswith(("LIBRARY", "EXPORTS")):
                 continue
-            m = DEF_LINE_RE.match(stripped)
-            if not m:
+            parsed = pe_utils.parse_def_line(stripped)
+            if parsed is None:
                 raise ValueError(f"{path}:{line_no}: unparseable EXPORTS line: {stripped!r}")
-            exp_name, target, ord_tok, rest = m.groups()
-            rest_tokens = rest.split() if rest and rest.strip() else []
+            rest_tokens = parsed.rest.split() if parsed.rest and parsed.rest.strip() else []
             kind = "DATA" if "DATA" in rest_tokens else "FUNCTION"
             noname = "NONAME" in rest_tokens
-            ordinal = int(ord_tok[1:]) if ord_tok else None
+            ordinal = parsed.ordinal
             ordinal_mode = "FIXED" if ordinal is not None else "AUTO"
-            symbol = target if target else exp_name
+            symbol = parsed.target if parsed.target else parsed.name
             exports.append(
                 DefExport(
-                    name=exp_name,
+                    name=parsed.name,
                     symbol=symbol,
                     ordinal=ordinal,
                     ordinal_mode=ordinal_mode,
@@ -295,7 +301,7 @@ def load_catalog(
     repo_root: str,
     status_path: str | None = None,
 ) -> tuple[dict[str, list[ResolvedApi]], list[str]]:
-    """Combine all 8 .def files with compatibility/api_status.json overrides."""
+    """Combine every shim .def file (see SHIM_SPECS) with compatibility/api_status.json overrides."""
     resolved_status_path = status_path or os.path.join(repo_root, "compatibility", "api_status.json")
     overrides, errors = load_status_file(resolved_status_path)
     matched_keys: set[str] = set()
@@ -413,92 +419,31 @@ def build_lookup_index(
     return index
 
 
-def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry], dict[int, PeExportEntry]]:
-    """Read EAT entries and inspect 12-byte A32 veneer words from a built ARMNT DLL."""
-    with open(dll_path, "rb") as f:
-        data = f.read()
+def read_pe_exports_and_veneers_from_pe(
+    pe: pe_utils.PEImage,
+    *,
+    max_entries: int | None = None,
+) -> tuple[dict[str, PeExportEntry], dict[int, PeExportEntry]]:
+    """Read EAT entries and inspect A32 veneer words from an already-parsed PE."""
+    if pe.magic != pe_utils.PE32_MAGIC:
+        raise ValueError(f"{pe.path}: expected PE32 optional header, got 0x{pe.magic:x}")
 
-    if len(data) < 0x40 or data[:2] != b"MZ":
-        raise ValueError(f"{dll_path}: not a valid PE file")
-    e_lfanew = struct.unpack_from("<I", data, 0x3C)[0]
-    if e_lfanew + 24 > len(data) or data[e_lfanew : e_lfanew + 4] != b"PE\x00\x00":
-        raise ValueError(f"{dll_path}: invalid PE signature")
-
-    num_secs = struct.unpack_from("<H", data, e_lfanew + 6)[0]
-    opt_sz = struct.unpack_from("<H", data, e_lfanew + 20)[0]
-    opt = e_lfanew + 24
-    magic = struct.unpack_from("<H", data, opt)[0]
-    if magic != 0x10B:
-        raise ValueError(f"{dll_path}: expected PE32 optional header, got 0x{magic:x}")
-
-    exp_rva, exp_sz = struct.unpack_from("<II", data, opt + 96)
-    sec_off = opt + opt_sz
-    sections: list[tuple[int, int, int, int]] = []
-    for i in range(num_secs):
-        vs, va, rs, rp = struct.unpack_from("<IIII", data, sec_off + i * 40 + 8)
-        sections.append((va, vs, rp, rs))
-
-    def rva_to_off(rva: int) -> int | None:
-        for va, vs, rp, rs in sections:
-            span = vs if vs > rs else rs
-            if va <= rva < va + span:
-                delta = rva - va
-                return (rp + delta) if delta < rs else None
-        return None
-
-    def read_cstr(rva: int) -> str:
-        off = rva_to_off(rva)
-        if off is None:
-            return ""
-        end = data.find(b"\x00", off)
-        return "" if end < 0 else data[off:end].decode("ascii", errors="replace")
-
-    if not exp_rva or not exp_sz:
+    table = pe_utils.read_export_table(pe, max_entries=max_entries)
+    if table is None:
         return {}, {}
 
-    exp_off = rva_to_off(exp_rva)
-    if exp_off is None:
-        raise ValueError(f"{dll_path}: export directory RVA out of range")
-
-    (
-        _chars,
-        _td,
-        _maj,
-        _min,
-        _name_rva,
-        base_ord,
-        num_funcs,
-        num_names,
-        addr_funcs_rva,
-        addr_names_rva,
-        addr_ords_rva,
-    ) = struct.unpack_from("<IIHHIIIIIII", data, exp_off)
-
-    funcs_off = rva_to_off(addr_funcs_rva)
-    names_off = rva_to_off(addr_names_rva) if num_names else None
-    ords_off = rva_to_off(addr_ords_rva) if num_names else None
-    if funcs_off is None:
-        raise ValueError(f"{dll_path}: AddressOfFunctions RVA out of range")
-
-    index_to_name: dict[int, str] = {}
-    if names_off is not None and ords_off is not None:
-        for i in range(num_names):
-            nrva = struct.unpack_from("<I", data, names_off + i * 4)[0]
-            oidx = struct.unpack_from("<H", data, ords_off + i * 2)[0]
-            index_to_name[oidx] = read_cstr(nrva)
-
+    data = pe.data
     by_name: dict[str, PeExportEntry] = {}
     by_ordinal: dict[int, PeExportEntry] = {}
-    for idx in range(num_funcs):
-        rva = struct.unpack_from("<I", data, funcs_off + idx * 4)[0]
+    for index, rva in enumerate(table.function_rvas):
         if rva == 0:
             continue
-        ordinal = base_ord + idx
-        is_fwd = exp_rva <= rva < exp_rva + exp_sz
+        ordinal = table.ordinal_base + index
+        is_fwd = table.directory_rva <= rva < table.directory_rva + table.directory_size
         words: tuple[int, ...] | None = None
         align_target_valid: bool | None = None
         if not is_fwd:
-            code_off = rva_to_off(rva & ~1)
+            code_off = pe.rva_to_offset(rva & ~1)
             if code_off is not None:
                 if code_off + 20 <= len(data):
                     words = struct.unpack_from("<IIIII", data, code_off)
@@ -506,13 +451,13 @@ def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry]
                     words = struct.unpack_from("<III", data, code_off)
             if words is not None and is_align_a32_veneer(words):
                 target_rva = decode_a32_branch_target((rva & ~1) + 12, words[3])
-                target_off = rva_to_off(target_rva) if target_rva is not None else None
+                target_off = pe.rva_to_offset(target_rva) if target_rva is not None else None
                 if target_off is not None and target_off + 8 <= len(data):
                     helper_head = struct.unpack_from("<II", data, target_off)
                     align_target_valid = (helper_head in A32_ALIGN_HELPER_PROLOGUES)
                 else:
                     align_target_valid = False
-        name = index_to_name.get(idx)
+        name = table.index_to_name.get(index)
         entry = PeExportEntry(
             ordinal=ordinal,
             name=name,
@@ -526,6 +471,11 @@ def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry]
             by_name[name] = entry
 
     return by_name, by_ordinal
+
+
+def read_pe_exports_and_veneers(dll_path: str) -> tuple[dict[str, PeExportEntry], dict[int, PeExportEntry]]:
+    """Read EAT entries and inspect 12-byte A32 veneer words from a built ARMNT DLL."""
+    return read_pe_exports_and_veneers_from_pe(pe_utils.PEImage(dll_path))
 
 
 @dataclass(frozen=True)

@@ -20,13 +20,17 @@ from dataclasses import dataclass, field
 import hashlib
 import json
 import os
-import re
 import struct
 import sys
 from typing import Any
 
+try:  # imported as part of a package, e.g. ``from scripts import extract_ce_exports``
+    from . import pe_utils
+except ImportError:  # direct script execution or scripts/ on sys.path
+    import pe_utils  # type: ignore[no-redef]
 
-DEF_LINE_RE = re.compile(r"^(\S+)\s*(?:=\s*(\S+))?\s*(@\d+)?(.*)$")
+
+DEF_LINE_RE = pe_utils.DEF_LINE_RE
 
 
 @dataclass
@@ -93,7 +97,7 @@ def parse_def_source(path: str, source_id: str, preserve_mangled: bool = False) 
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         in_exports = False
         for raw_line in f:
-            line = raw_line.split(";", 1)[0].strip()
+            line = pe_utils.strip_def_comment(raw_line)
             if not line:
                 continue
             upper = line.upper()
@@ -104,21 +108,20 @@ def parse_def_source(path: str, source_id: str, preserve_mangled: bool = False) 
                 continue
             if not in_exports:
                 continue
-            m = DEF_LINE_RE.match(line)
-            if not m:
+            parsed = pe_utils.parse_def_line(line)
+            if parsed is None:
                 continue
-            exp_name, _target, ord_tok, rest = m.groups()
-            rest_tokens = {t.upper() for t in (rest.split() if rest else [])}
-            ordinal = int(ord_tok[1:]) if ord_tok else None
+            rest_tokens = set(parsed.tokens)
+            ordinal = parsed.ordinal
             noname = "NONAME" in rest_tokens
             is_data = "DATA" in rest_tokens
             if preserve_mangled:
-                canonical = exp_name
+                canonical = parsed.name
             else:
-                canonical = simple_demangle_cpp(exp_name)
+                canonical = simple_demangle_cpp(parsed.name)
             out.append(
                 RawExport(
-                    raw_name=exp_name,
+                    raw_name=parsed.name,
                     canonical_name=canonical,
                     ordinal=ordinal,
                     noname=noname,
@@ -131,79 +134,34 @@ def parse_def_source(path: str, source_id: str, preserve_mangled: bool = False) 
 
 
 def parse_pe_source(path: str, source_id: str) -> list[RawExport]:
-    with open(path, "rb") as f:
-        data = f.read()
+    try:
+        pe = pe_utils.PEImage(path)
+    except pe_utils.PEError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
 
-    if len(data) < 0x40 or data[:2] != b"MZ":
-        raise ValueError(f"{path}: not a valid PE file")
-    pe = struct.unpack_from("<I", data, 0x3C)[0]
-    if pe + 24 > len(data) or data[pe : pe + 4] != b"PE\x00\x00":
-        raise ValueError(f"{path}: invalid PE signature")
-
-    _mach, nsec = struct.unpack_from("<HH", data, pe + 4)
-    opt_sz = struct.unpack_from("<H", data, pe + 20)[0]
-    opt = pe + 24
-    magic = struct.unpack_from("<H", data, opt)[0]
-    if magic not in (0x10B, 0x20B):
-        raise ValueError(f"{path}: unsupported PE magic 0x{magic:X}")
-
-    dd_off = opt + (96 if magic == 0x10B else 112)
-    exp_rva, exp_sz = struct.unpack_from("<II", data, dd_off)
-    if exp_rva == 0 or exp_sz < 40:
+    export_rva, export_size = pe.directory(pe_utils.IMAGE_DIRECTORY_ENTRY_EXPORT)
+    if export_rva == 0 or export_size < 40:
         return []
 
-    secs: list[tuple[int, int, int, int]] = []
-    sec_off = opt + opt_sz
-    for i in range(nsec):
-        so = sec_off + i * 40
-        vsz, va, rsz, rptr = struct.unpack_from("<IIII", data, so + 8)
-        secs.append((va, max(vsz, rsz), rptr, rsz))
-
-    def rva_to_off(rva: int) -> int | None:
-        for va, span, rptr, rsz in secs:
-            if va <= rva < va + span:
-                delta = rva - va
-                return (rptr + delta) if delta < rsz else None
-        return None
-
-    eo = rva_to_off(exp_rva)
-    if eo is None or eo + 40 > len(data):
-        raise ValueError(f"{path}: export directory out of range")
-
-    base, nfuncs, nnames, a_funcs, a_names, a_ords = struct.unpack_from("<IIIIII", data, eo + 16)
-    fo = rva_to_off(a_funcs)
-    no = rva_to_off(a_names)
-    oo = rva_to_off(a_ords)
-    if fo is None:
+    try:
+        table = pe_utils.read_export_table(pe, require_functions=False)
+    except pe_utils.PEError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+    if table is None:
         return []
-
-    ord_to_name: dict[int, str] = {}
-    if no is not None and oo is not None:
-        for i in range(nnames):
-            nrva = struct.unpack_from("<I", data, no + i * 4)[0]
-            oidx = struct.unpack_from("<H", data, oo + i * 2)[0]
-            noff = rva_to_off(nrva)
-            if noff is None:
-                continue
-            end = data.find(b"\x00", noff)
-            if end < 0:
-                continue
-            nm = data[noff:end].decode("latin-1", errors="replace")
-            ord_to_name[base + oidx] = nm
 
     out: list[RawExport] = []
-    for i in range(nfuncs):
-        frva = struct.unpack_from("<I", data, fo + i * 4)[0]
-        if frva == 0:
+    for index, function_rva in enumerate(table.function_rvas):
+        if function_rva == 0:
             continue
-        ord_num = base + i
-        nm = ord_to_name.get(ord_num)
+        ordinal = table.ordinal_base + index
+        name = table.index_to_name.get(index)
         out.append(
             RawExport(
-                raw_name=nm,
-                canonical_name=nm,
-                ordinal=ord_num,
-                noname=(nm is None),
+                raw_name=name,
+                canonical_name=name,
+                ordinal=ordinal,
+                noname=(name is None),
                 is_data=False,
                 ordinal_kind="ROM",
                 source_id=source_id,

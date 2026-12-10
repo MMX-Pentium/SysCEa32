@@ -400,116 +400,6 @@ static DWORD WINAPI WceVolWorkerThreadProc(LPVOID)
 	return 0;
 }
 
-static INIT_ONCE g_wceDpiOnce = INIT_ONCE_STATIC_INIT;
-
-static BOOL CALLBACK WceApplyProcessDpiAwarenessCallback(PINIT_ONCE, PVOID, PVOID*)
-{
-	const DWORD savedErr = ::GetLastError();
-
-	if (!WceIsHighDpiEnabled())
-	{
-		WceWaveTrace(L"[WCE-DPI] HighDpi=0 (DPI unaware / OS scaled)\n");
-		::SetLastError(savedErr);
-		return TRUE;
-	}
-
-	// 1. Windows 10 1703+ / Windows 11: user32!SetProcessDpiAwarenessContext
-	HMODULE hUser32 = ::GetModuleHandleW(L"user32.dll");
-	if (hUser32)
-	{
-		typedef BOOL(WINAPI* SetProcessDpiAwarenessContextFn)(HANDLE);
-		auto pSetCtx = reinterpret_cast<SetProcessDpiAwarenessContextFn>(
-			::GetProcAddress(hUser32, "SetProcessDpiAwarenessContext"));
-		if (pSetCtx)
-		{
-			// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4, PER_MONITOR_AWARE = -3, SYSTEM_AWARE = -2
-			if (pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4))))
-			{
-				WceWaveTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitorV2)\n");
-				::SetLastError(savedErr);
-				return TRUE;
-			}
-			DWORD err = ::GetLastError();
-			if (err != ERROR_ACCESS_DENIED)
-			{
-				if (pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3))))
-				{
-					WceWaveTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitor)\n");
-					::SetLastError(savedErr);
-					return TRUE;
-				}
-				err = ::GetLastError();
-				if (err != ERROR_ACCESS_DENIED &&
-					pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-2))))
-				{
-					WceWaveTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(System)\n");
-					::SetLastError(savedErr);
-					return TRUE;
-				}
-				err = ::GetLastError();
-			}
-			// Do not mask ERROR_ACCESS_DENIED by falling through to legacy SetProcessDPIAware().
-			WceWaveTrace(L"[WCE-DPI] HighDpi=1 SetProcessDpiAwarenessContext failed (gle=%u)\n",
-				static_cast<unsigned>(err));
-			::SetLastError(savedErr);
-			return TRUE;
-		}
-	}
-
-	// 2. Windows 8.1 / Windows RT 8.1: System32 shcore.dll!SetProcessDpiAwareness
-	// Safe here because WceclInitAudioSession runs outside Loader Lock before guest WinMain.
-	HMODULE hShcore = ::LoadLibraryExW(L"shcore.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-	if (hShcore)
-	{
-		typedef HRESULT(WINAPI* SetProcessDpiAwarenessFn)(int);
-		auto pSetAwareness = reinterpret_cast<SetProcessDpiAwarenessFn>(
-			::GetProcAddress(hShcore, "SetProcessDpiAwareness"));
-		if (pSetAwareness)
-		{
-			// PROCESS_PER_MONITOR_DPI_AWARE = 2, PROCESS_SYSTEM_DPI_AWARE = 1
-			HRESULT hrDpi = pSetAwareness(2);
-			const WCHAR* modeName = L"PerMonitor";
-			if (FAILED(hrDpi) && hrDpi != E_ACCESSDENIED)
-			{
-				hrDpi = pSetAwareness(1);
-				modeName = L"System";
-			}
-			::FreeLibrary(hShcore);
-			if (SUCCEEDED(hrDpi))
-			{
-				WceWaveTrace(L"[WCE-DPI] HighDpi=1 applied via shcore!SetProcessDpiAwareness(%s)\n", modeName);
-			}
-			else
-			{
-				WceWaveTrace(L"[WCE-DPI] HighDpi=1 shcore!SetProcessDpiAwareness failed (hr=0x%08X)\n",
-					static_cast<unsigned>(hrDpi));
-			}
-			::SetLastError(savedErr);
-			return TRUE;
-		}
-		::FreeLibrary(hShcore);
-	}
-
-	// 3. Legacy fallback (only when neither SetProcessDpiAwarenessContext nor shcore exists)
-	if (hUser32)
-	{
-		typedef BOOL(WINAPI* SetProcessDPIAwareFn)(void);
-		auto pSetAware = reinterpret_cast<SetProcessDPIAwareFn>(
-			::GetProcAddress(hUser32, "SetProcessDPIAware"));
-		if (pSetAware && pSetAware())
-		{
-			WceWaveTrace(L"[WCE-DPI] HighDpi=1 applied via user32!SetProcessDPIAware()\n");
-			::SetLastError(savedErr);
-			return TRUE;
-		}
-	}
-
-	WceWaveTrace(L"[WCE-DPI] HighDpi=1 requested but no host DPI API succeeded (gle=%u)\n",
-		static_cast<unsigned>(::GetLastError()));
-	::SetLastError(savedErr);
-	return TRUE;
-}
-
 // Internal export (see Exports.def). Called once by the entry
 // trampoline in the child process, before the guest entry point runs.
 // Applies optional runtime High-DPI awareness (before any GUI window
@@ -517,7 +407,9 @@ static BOOL CALLBACK WceApplyProcessDpiAwarenessCallback(PINIT_ONCE, PVOID, PVOI
 // or the failing audio HRESULT; failures never block or abort startup.
 extern "C" DWORD WINAPI WceclInitAudioSession(void)
 {
-	::InitOnceExecuteOnce(&g_wceDpiOnce, WceApplyProcessDpiAwarenessCallback, NULL, NULL);
+	// The one-shot DPI application lives in wce_device_config.cpp next to
+	// the HighDpi setting it consumes.
+	WceApplyProcessDpiAwareness();
 	// InitOnceExecuteOnce blocks concurrent callers until the
 	// critical section is fully initialized, so no thread can enter
 	// a half-initialized section (the previous plain flag check raced).

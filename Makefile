@@ -43,15 +43,18 @@ PELAUNCHER_CXXFLAGS := -O2 -Wall -Wextra -fms-extensions -DUNICODE -D_UNICODE -D
 PELAUNCHER_LIBS     := -lcomctl32 -lcomdlg32 -lshell32 -lntdll
 
 PELAUNCHER_CORE_SRCS := \
+	$(PELAUNCHER_DIR)/child_peb.cpp \
 	$(PELAUNCHER_DIR)/cli_options.cpp \
 	$(PELAUNCHER_DIR)/debug_trace.cpp \
 	$(PELAUNCHER_DIR)/loader.cpp \
 	$(PELAUNCHER_DIR)/logging.cpp \
+	$(PELAUNCHER_DIR)/pe_diag.cpp \
 	$(PELAUNCHER_DIR)/pe_image.cpp \
 	$(PELAUNCHER_DIR)/pe_logging.cpp \
 	$(PELAUNCHER_DIR)/state.cpp \
 	$(PELAUNCHER_DIR)/util.cpp \
-	$(PELAUNCHER_DIR)/wce_staging.cpp
+	$(PELAUNCHER_DIR)/wce_staging.cpp \
+	$(PELAUNCHER_DIR)/wce_trampoline.cpp
 PELAUNCHER_CORE_OBJS := $(patsubst $(PELAUNCHER_DIR)/%.cpp,$(PELAUNCHER_BUILD)/%.o,$(PELAUNCHER_CORE_SRCS))
 
 PELAUNCHER_UI_SRCS := \
@@ -103,7 +106,7 @@ endef
 # produces build/<def stem>_armnt.def, build/<veneer stem>_a32_veneers.{S,o}
 # and dist/<dll stem>.dll.
 define DEFINE_SHIM_DLL
-$(BUILD_DIR)/$(2)_armnt.def: $(4)/$(5) $(6) scripts/gen_coredll_def.py
+$(BUILD_DIR)/$(2)_armnt.def: $(4)/$(5) $(6) scripts/gen_coredll_def.py scripts/pe_utils.py
 	@mkdir -p $(BUILD_DIR)
 	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(BUILD_DIR)/$(3)_a32_veneers.S \
 		$(NM) $(CXXFILT) $(4)/$(5) $$@ $(6)
@@ -121,10 +124,16 @@ endef
 SHIM_DLL_TARGETS :=
 
 # Object rules (winsock.dll intentionally reuses build/ws2_obj/ws2_dll.o).
-$(eval $(call DEFINE_SHIM_OBJ,wcecl/COMMCTRL,commctrl_obj,commctrl_dll.cpp,$(COMMCTRL_CXXFLAGS)))
+COMMCTRL_SRCS := commctrl_dll.cpp commctrl_cmdbar.cpp commctrl_dpa_dsa.cpp commctrl_mru.cpp
+COMMCTRL_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/commctrl_obj/%.o,$(COMMCTRL_SRCS))
+$(foreach s,$(COMMCTRL_SRCS),$(eval $(call DEFINE_SHIM_OBJ,wcecl/COMMCTRL,commctrl_obj,$(s),$(COMMCTRL_CXXFLAGS))))
+
+AYGSHELL_SRCS := aygshell_dll.cpp aygshell_menubar.cpp aygshell_image.cpp aygshell_window.cpp
+AYGSHELL_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/aygshell_obj/%.o,$(AYGSHELL_SRCS))
+$(foreach s,$(AYGSHELL_SRCS),$(eval $(call DEFINE_SHIM_OBJ,wcecl/AYGSHELL,aygshell_obj,$(s),$(SHIM_CXXFLAGS))))
+
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/COMMDLG,commdlg_obj,commdlg_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/DOCLIST,doclist_obj,doclist_dll.cpp,$(SHIM_CXXFLAGS)))
-$(eval $(call DEFINE_SHIM_OBJ,wcecl/AYGSHELL,aygshell_obj,aygshell_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/GX,gx_obj,gx_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/WS2,ws2_obj,ws2_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/TOOLHELP,toolhelp_obj,toolhelp_dll.cpp,$(SHIM_CXXFLAGS)))
@@ -139,10 +148,10 @@ $(eval $(call DEFINE_SHIM_OBJ,wcecl/OLEAUT32,oleaut32_obj,oleaut32_dll.cpp,$(SHI
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/URLMON,urlmon_obj,urlmon_dll.cpp,$(SHIM_CXXFLAGS)))
 
 # .def / veneer / DLL rules, in dist/ target order.
-$(eval $(call DEFINE_SHIM_DLL,commctrl,commctrl,commctrl,wcecl/COMMCTRL,Exports.def,$(BUILD_DIR)/commctrl_obj/commctrl_dll.o,$(COMMCTRL_LIBS)))
+$(eval $(call DEFINE_SHIM_DLL,commctrl,commctrl,commctrl,wcecl/COMMCTRL,Exports.def,$(COMMCTRL_OBJS),$(COMMCTRL_LIBS)))
 $(eval $(call DEFINE_SHIM_DLL,commdlg,commdlg,commdlg,wcecl/COMMDLG,Exports.def,$(BUILD_DIR)/commdlg_obj/commdlg_dll.o,-lkernel32 -lcomdlg32))
 $(eval $(call DEFINE_SHIM_DLL,doclist,doclist,doclist,wcecl/DOCLIST,Exports.def,$(BUILD_DIR)/doclist_obj/doclist_dll.o,-lkernel32 -luser32 -lcomctl32))
-$(eval $(call DEFINE_SHIM_DLL,aygshell,aygshell,aygshell,wcecl/AYGSHELL,Exports.def,$(BUILD_DIR)/aygshell_obj/aygshell_dll.o,-lkernel32 -luser32 -lgdi32 -lcomctl32 -lshlwapi))
+$(eval $(call DEFINE_SHIM_DLL,aygshell,aygshell,aygshell,wcecl/AYGSHELL,Exports.def,$(AYGSHELL_OBJS),-lkernel32 -luser32 -lgdi32 -lcomctl32 -lshlwapi))
 $(eval $(call DEFINE_SHIM_DLL,gx,gx,gx,wcecl/GX,Exports.def,$(BUILD_DIR)/gx_obj/gx_dll.o,-lkernel32 -luser32 -lgdi32))
 $(eval $(call DEFINE_SHIM_DLL,ws2,ws2,ws2,wcecl/WS2,ws2_Exports.def,$(BUILD_DIR)/ws2_obj/ws2_dll.o,-lkernel32 -lws2_32 -luser32))
 $(eval $(call DEFINE_SHIM_DLL,winsock,winsock,winsock,wcecl/WS2,winsock_Exports.def,$(BUILD_DIR)/ws2_obj/ws2_dll.o,-lkernel32 -lws2_32 -luser32))
@@ -208,7 +217,7 @@ $(COREDLL_BUILD)/%.o: $(COREDLL_DIR)/%.cpp
 	@mkdir -p $(COREDLL_BUILD)
 	$(CXX) -c $(COREDLL_CXXFLAGS) $(DEPFLAGS) $< -o $@
 
-$(COREDLL_DEF): $(COREDLL_DIR)/Exports.def $(COREDLL_OBJS) scripts/gen_coredll_def.py
+$(COREDLL_DEF): $(COREDLL_DIR)/Exports.def $(COREDLL_OBJS) scripts/gen_coredll_def.py scripts/pe_utils.py
 	@mkdir -p $(BUILD_DIR)
 	$(PYTHON3) scripts/gen_coredll_def.py --a32-veneers $(COREDLL_VENEERS_S) \
 		$(NM) $(CXXFILT) $(COREDLL_DIR)/Exports.def $(COREDLL_DEF) $(COREDLL_OBJS)

@@ -16,29 +16,36 @@ import argparse
 import os
 import struct
 import sys
-from dataclasses import dataclass, field
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-if SCRIPT_DIR not in sys.path:
-    sys.path.insert(0, SCRIPT_DIR)
 
-from wce_compat import (  # noqa: E402
-    SHIM_BY_WINCE_LOWER,
-    SHIM_SPECS,
-    ReferenceManifest,
-    ResolvedApi,
-    build_lookup_index,
-    load_catalog,
-    load_reference_manifests,
-    read_pe_exports_and_veneers,
-)
+try:  # imported as part of a package, e.g. ``from scripts import check_wce_imports``
+    from . import pe_utils, wce_compat
+except ImportError:  # direct script execution or scripts/ on sys.path
+    import pe_utils  # type: ignore[no-redef]
+    import wce_compat  # type: ignore[no-redef]
 
+SHIM_BY_WINCE_LOWER = wce_compat.SHIM_BY_WINCE_LOWER
+SHIM_SPECS = wce_compat.SHIM_SPECS
+ReferenceManifest = wce_compat.ReferenceManifest
+ResolvedApi = wce_compat.ResolvedApi
+build_lookup_index = wce_compat.build_lookup_index
+load_catalog = wce_compat.load_catalog
+load_reference_manifests = wce_compat.load_reference_manifests
+read_pe_exports_and_veneers = wce_compat.read_pe_exports_and_veneers
 
-IMAGE_DIRECTORY_ENTRY_EXPORT = 0
-IMAGE_DIRECTORY_ENTRY_IMPORT = 1
-IMAGE_DIRECTORY_ENTRY_EXCEPTION = 3
-IMAGE_DIRECTORY_ENTRY_BASERELOC = 5
-IMAGE_DIRECTORY_ENTRY_IAT = 12
+IMAGE_DIRECTORY_ENTRY_BASERELOC = pe_utils.IMAGE_DIRECTORY_ENTRY_BASERELOC
+IMAGE_DIRECTORY_ENTRY_EXCEPTION = pe_utils.IMAGE_DIRECTORY_ENTRY_EXCEPTION
+IMAGE_DIRECTORY_ENTRY_EXPORT = pe_utils.IMAGE_DIRECTORY_ENTRY_EXPORT
+IMAGE_DIRECTORY_ENTRY_IAT = pe_utils.IMAGE_DIRECTORY_ENTRY_IAT
+IMAGE_DIRECTORY_ENTRY_IMPORT = pe_utils.IMAGE_DIRECTORY_ENTRY_IMPORT
+ImportDescriptor = pe_utils.ImportDescriptor
+ImportSymbol = pe_utils.ImportSymbol
+PEError = pe_utils.PEError
+PEImage = pe_utils.PEImage
+Section = pe_utils.Section
+read_export_table = pe_utils.read_export_table
+
 
 IMAGE_FILE_RELOCS_STRIPPED = 0x0001
 
@@ -58,246 +65,30 @@ SUBSYSTEM_NAMES = {
 }
 
 
-class PEError(Exception):
-    pass
-
-
-@dataclass
-class Section:
-    name: str
-    virtual_address: int
-    virtual_size: int
-    raw_pointer: int
-    raw_size: int
-
-
-@dataclass
-class ImportSymbol:
-    dll: str
-    ordinal: int | None = None
-    name: str | None = None
-
-
-@dataclass
-class ImportDescriptor:
-    dll: str
-    lookup_rva: int
-    iat_rva: int
-    symbols: list[ImportSymbol] = field(default_factory=list)
-    first_iat_value: int | None = None
-    first_iat_source: str = "file"
-
-
-class PEImage:
-    def __init__(self, path: str):
-        self.path = path
-        with open(path, "rb") as f:
-            self.data = f.read()
-
-        if len(self.data) < 0x40 or self.data[:2] != b"MZ":
-            raise PEError("not an MZ/PE file")
-
-        self.e_lfanew = self.u32(0x3C)
-        if self.e_lfanew + 24 > len(self.data):
-            raise PEError("e_lfanew out of range")
-        if self.u32(self.e_lfanew) != 0x00004550:
-            raise PEError("missing PE signature")
-
-        self.machine = self.u16(self.e_lfanew + 4)
-        self.number_of_sections = self.u16(self.e_lfanew + 6)
-        self.size_of_optional_header = self.u16(self.e_lfanew + 20)
-        self.characteristics = self.u16(self.e_lfanew + 22)
-        self.optional = self.e_lfanew + 24
-        if self.optional + 2 > len(self.data):
-            raise PEError("optional header truncated")
-
-        self.magic = self.u16(self.optional)
-        if self.magic == 0x10B:
-            self.is_64 = False
-            self.image_base = self.u32(self.optional + 28)
-            self.subsystem = self.u16(self.optional + 68)
-            self.number_of_rva_and_sizes = self.u32(self.optional + 92)
-            self.data_directories = self.optional + 96
-        elif self.magic == 0x20B:
-            self.is_64 = True
-            self.image_base = self.u64(self.optional + 24)
-            self.subsystem = self.u16(self.optional + 68)
-            self.number_of_rva_and_sizes = self.u32(self.optional + 108)
-            self.data_directories = self.optional + 112
-        else:
-            raise PEError(f"unsupported optional header magic 0x{self.magic:04X}")
-
-        self.entry_rva = self.u32(self.optional + 16)
-        self.size_of_image = self.u32(self.optional + 56)
-        self.size_of_headers = self.u32(self.optional + 60)
-
-        self.sections: list[Section] = []
-        section_table = self.optional + self.size_of_optional_header
-        if section_table + self.number_of_sections * 40 > len(self.data):
-            raise PEError("section table out of range")
-        for i in range(self.number_of_sections):
-            off = section_table + i * 40
-            name = self.data[off:off + 8].split(b"\0", 1)[0].decode("latin-1")
-            virtual_size, virtual_address, raw_size, raw_pointer = struct.unpack_from(
-                "<IIII", self.data, off + 8
-            )
-            self.sections.append(
-                Section(name, virtual_address, virtual_size, raw_pointer, raw_size)
-            )
-
-    def u16(self, offset: int) -> int:
-        if offset + 2 > len(self.data):
-            raise PEError(f"read16 out of range at 0x{offset:X}")
-        return struct.unpack_from("<H", self.data, offset)[0]
-
-    def u32(self, offset: int) -> int:
-        if offset + 4 > len(self.data):
-            raise PEError(f"read32 out of range at 0x{offset:X}")
-        return struct.unpack_from("<I", self.data, offset)[0]
-
-    def u64(self, offset: int) -> int:
-        if offset + 8 > len(self.data):
-            raise PEError(f"read64 out of range at 0x{offset:X}")
-        return struct.unpack_from("<Q", self.data, offset)[0]
-
-    def directory(self, index: int) -> tuple[int, int]:
-        if index >= self.number_of_rva_and_sizes:
-            return 0, 0
-        off = self.data_directories + index * 8
-        if off + 8 > len(self.data):
-            return 0, 0
-        return self.u32(off), self.u32(off + 4)
-
-    def rva_to_offset(self, rva: int) -> int | None:
-        for section in self.sections:
-            span = max(section.virtual_size, section.raw_size)
-            if section.virtual_address <= rva < section.virtual_address + span:
-                delta = rva - section.virtual_address
-                if delta >= section.raw_size:
-                    return None
-                offset = section.raw_pointer + delta
-                if offset >= len(self.data):
-                    return None
-                return offset
-        return None
-
-    def read_cstring_rva(self, rva: int, limit: int = 4096) -> str | None:
-        offset = self.rva_to_offset(rva)
-        if offset is None:
-            return None
-        end = self.data.find(b"\0", offset, min(len(self.data), offset + limit))
-        if end < 0:
-            return None
-        return self.data[offset:end].decode("latin-1", errors="replace")
-
-    def read_u32_rva(self, rva: int) -> tuple[int | None, str]:
-        offset = self.rva_to_offset(rva)
-        if offset is None:
-            return None, "bss/out-of-file"
-        if offset + 4 > len(self.data):
-            return None, "truncated"
-        return struct.unpack_from("<I", self.data, offset)[0], "file"
-
-    def imports(self) -> list[ImportDescriptor]:
-        import_rva, import_size = self.directory(IMAGE_DIRECTORY_ENTRY_IMPORT)
-        descriptors: list[ImportDescriptor] = []
-        if not import_rva or not import_size:
-            return descriptors
-
-        import_offset = self.rva_to_offset(import_rva)
-        if import_offset is None:
-            return descriptors
-
-        max_desc = min(import_size // 20, 4096)
-        for i in range(max_desc):
-            off = import_offset + i * 20
-            if off + 20 > len(self.data):
-                break
-            oft, timestamp, forwarder, name_rva, ft = struct.unpack_from(
-                "<IIIII", self.data, off
-            )
-            if not any((oft, timestamp, forwarder, name_rva, ft)):
-                break
-
-            dll = self.read_cstring_rva(name_rva) or f"<bad-name@0x{name_rva:X}>"
-            desc = ImportDescriptor(dll=dll, lookup_rva=oft, iat_rva=ft)
-            first, source = self.read_u32_rva(ft) if ft else (None, "none")
-            desc.first_iat_value = first
-            desc.first_iat_source = source
-
-            thunk_rva = oft if oft else ft
-            if thunk_rva:
-                for n in range(65536):
-                    value, _ = self.read_u32_rva(thunk_rva + n * 4)
-                    if not value:
-                        break
-                    if value & 0x80000000:
-                        desc.symbols.append(
-                            ImportSymbol(dll=dll, ordinal=value & 0xFFFF)
-                        )
-                    else:
-                        symbol_name = self.read_cstring_rva((value & 0x7FFFFFFF) + 2)
-                        desc.symbols.append(
-                            ImportSymbol(dll=dll, name=symbol_name or f"<bad-rva@0x{value:X}>")
-                        )
-            descriptors.append(desc)
-
-        return descriptors
-
-
 def parse_exports(path: str) -> tuple[set[str], dict[int, str]]:
+    """Read EAT names and ordinals from a PE DLL via the shared export parser."""
     pe = PEImage(path)
     export_rva, export_size = pe.directory(IMAGE_DIRECTORY_ENTRY_EXPORT)
     if not export_rva or export_size < 40:
         raise PEError("no export directory")
 
-    off = pe.rva_to_offset(export_rva)
-    if off is None or off + 40 > len(pe.data):
-        raise PEError("export directory out of range")
-
-    (
-        _characteristics,
-        _timestamp,
-        _major,
-        _minor,
-        _name_rva,
-        ordinal_base,
-        number_of_functions,
-        number_of_names,
-        address_of_functions,
-        address_of_names,
-        address_of_name_ordinals,
-    ) = struct.unpack_from("<IIHHIIIIIII", pe.data, off)
-
-    function_rvas: list[int] = []
-    for i in range(number_of_functions):
-        value, _ = pe.read_u32_rva(address_of_functions + i * 4)
-        function_rvas.append(value or 0)
+    table = read_export_table(pe)
+    if table is None:
+        raise PEError("no export directory")
 
     names: set[str] = set()
     by_ordinal: dict[int, str] = {}
 
-    for i in range(number_of_functions):
-        if function_rvas[i]:
-            by_ordinal[ordinal_base + i] = ""
+    for index, function_rva in enumerate(table.function_rvas):
+        if function_rva:
+            by_ordinal[table.ordinal_base + index] = ""
 
-    for i in range(number_of_names):
-        name_rva, _ = pe.read_u32_rva(address_of_names + i * 4)
-        # Ordinal indices are 16-bit; read them directly to avoid a 32-bit read
-        # that would consume the next entry.
-        name_ord_offset = pe.rva_to_offset(address_of_name_ordinals + i * 2)
-        if name_ord_offset is None or name_ord_offset + 2 > len(pe.data):
-            continue
-        ordinal_index = struct.unpack_from("<H", pe.data, name_ord_offset)[0]
-        if name_rva is None:
-            continue
-        name = pe.read_cstring_rva(name_rva)
+    for index, name in table.index_to_name.items():
         if not name:
             continue
-        ordinal = ordinal_base + ordinal_index
-        if ordinal_index < len(function_rvas) and function_rvas[ordinal_index]:
+        if index < len(table.function_rvas) and table.function_rvas[index]:
             names.add(name)
-            by_ordinal[ordinal] = name
+            by_ordinal[table.ordinal_base + index] = name
 
     return names, by_ordinal
 
@@ -342,11 +133,7 @@ def _format_status_flag(entry: ResolvedApi) -> str:
 
 
 def _detect_upx_sections(pe: PEImage) -> bool:
-    for sec in pe.sections:
-        nm = sec.name.strip().upper()
-        if nm in ("UPX0", "UPX1", "UPX2", ".UPX0", ".UPX1", ".UPX2"):
-            return True
-    return False
+    return pe_utils.detect_upx_sections(pe.sections)
 
 
 def _ref_ordinal_label(
@@ -569,7 +356,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--shim-dir",
-        help="Directory containing all 8 built WCECL shim DLLs (enables multi-shim EAT & shcore->wceshc checks)",
+        help="Directory containing all built WCECL shim DLLs (enables multi-shim EAT & shcore->wceshc checks)",
     )
     parser.add_argument(
         "--status",

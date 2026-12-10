@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <map>
+#include <stdarg.h>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,126 @@ void LogDeviceConfigMsg(const WCHAR* msg)
 {
 	if (msg)
 		::OutputDebugStringW(msg);
+}
+
+void LogHighDpiTrace(const WCHAR* format, ...)
+{
+	WCHAR msg[512] = {};
+	va_list ap;
+	va_start(ap, format);
+	vswprintf_s(msg, _countof(msg), format, ap);
+	va_end(ap);
+	::OutputDebugStringW(msg);
+}
+
+INIT_ONCE g_highDpiOnce = INIT_ONCE_STATIC_INIT;
+
+BOOL CALLBACK ApplyProcessDpiAwarenessCallback(PINIT_ONCE, PVOID, PVOID*)
+{
+	const DWORD savedErr = ::GetLastError();
+
+	if (!g_highDpiEnabled)
+	{
+		LogHighDpiTrace(L"[WCE-DPI] HighDpi=0 (DPI unaware / OS scaled)\n");
+		::SetLastError(savedErr);
+		return TRUE;
+	}
+
+	// 1. Windows 10 1703+ / Windows 11: user32!SetProcessDpiAwarenessContext
+	HMODULE hUser32 = ::GetModuleHandleW(L"user32.dll");
+	if (hUser32)
+	{
+		typedef BOOL(WINAPI* SetProcessDpiAwarenessContextFn)(HANDLE);
+		auto pSetCtx = reinterpret_cast<SetProcessDpiAwarenessContextFn>(
+			::GetProcAddress(hUser32, "SetProcessDpiAwarenessContext"));
+		if (pSetCtx)
+		{
+			// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4, PER_MONITOR_AWARE = -3, SYSTEM_AWARE = -2
+			if (pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4))))
+			{
+				LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitorV2)\n");
+				::SetLastError(savedErr);
+				return TRUE;
+			}
+			DWORD err = ::GetLastError();
+			if (err != ERROR_ACCESS_DENIED)
+			{
+				if (pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3))))
+				{
+					LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitor)\n");
+					::SetLastError(savedErr);
+					return TRUE;
+				}
+				err = ::GetLastError();
+				if (err != ERROR_ACCESS_DENIED &&
+					pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-2))))
+				{
+					LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(System)\n");
+					::SetLastError(savedErr);
+					return TRUE;
+				}
+				err = ::GetLastError();
+			}
+			// Do not mask ERROR_ACCESS_DENIED by falling through to legacy SetProcessDPIAware().
+			LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 SetProcessDpiAwarenessContext failed (gle=%u)\n",
+				static_cast<unsigned>(err));
+			::SetLastError(savedErr);
+			return TRUE;
+		}
+	}
+
+	// 2. Windows 8.1 / Windows RT 8.1: System32 shcore.dll!SetProcessDpiAwareness
+	// Safe here because WceclInitAudioSession runs outside Loader Lock before guest WinMain.
+	HMODULE hShcore = ::LoadLibraryExW(L"shcore.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (hShcore)
+	{
+		typedef HRESULT(WINAPI* SetProcessDpiAwarenessFn)(int);
+		auto pSetAwareness = reinterpret_cast<SetProcessDpiAwarenessFn>(
+			::GetProcAddress(hShcore, "SetProcessDpiAwareness"));
+		if (pSetAwareness)
+		{
+			// PROCESS_PER_MONITOR_DPI_AWARE = 2, PROCESS_SYSTEM_DPI_AWARE = 1
+			HRESULT hrDpi = pSetAwareness(2);
+			const WCHAR* modeName = L"PerMonitor";
+			if (FAILED(hrDpi) && hrDpi != E_ACCESSDENIED)
+			{
+				hrDpi = pSetAwareness(1);
+				modeName = L"System";
+			}
+			::FreeLibrary(hShcore);
+			if (SUCCEEDED(hrDpi))
+			{
+				LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via shcore!SetProcessDpiAwareness(%s)\n", modeName);
+			}
+			else
+			{
+				LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 shcore!SetProcessDpiAwareness failed (hr=0x%08X)\n",
+					static_cast<unsigned>(hrDpi));
+			}
+			::SetLastError(savedErr);
+			return TRUE;
+		}
+		::FreeLibrary(hShcore);
+	}
+
+	// 3. Legacy fallback (only when neither SetProcessDpiAwarenessContext nor shcore exists)
+	if (hUser32)
+	{
+		typedef BOOL(WINAPI* SetProcessDPIAwareFn)(void);
+		auto pSetAware = reinterpret_cast<SetProcessDPIAwareFn>(
+			::GetProcAddress(hUser32, "SetProcessDPIAware"));
+		if (pSetAware && pSetAware())
+		{
+			LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via user32!SetProcessDPIAware()\n");
+			::SetLastError(savedErr);
+			return TRUE;
+		}
+	}
+
+	LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 requested but no host DPI API succeeded (gle=%u)\n",
+		static_cast<unsigned>(::GetLastError()));
+	::SetLastError(savedErr);
+	return TRUE;
 }
 
 std::wstring TrimAscii(const std::wstring& s)
@@ -766,6 +887,14 @@ bool WceIsHighDpiEnabled()
 {
 	EnsureDeviceConfigInit();
 	return g_highDpiEnabled;
+}
+
+void WceApplyProcessDpiAwareness()
+{
+	const DWORD savedErr = ::GetLastError();
+	EnsureDeviceConfigInit();
+	::InitOnceExecuteOnce(&g_highDpiOnce, ApplyProcessDpiAwarenessCallback, NULL, NULL);
+	::SetLastError(savedErr);
 }
 
 const WceWindowModeConfig& WceGetWindowModeConfig()
