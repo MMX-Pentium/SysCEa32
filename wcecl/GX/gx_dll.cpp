@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "wce_window_mode.h"
+#include "wce_ui_helpers.h"
 
 #ifndef GX_FULLSCREEN
 #define GX_FULLSCREEN    0x01
@@ -61,8 +62,6 @@ struct GXKeyList {
 static_assert(sizeof(GXKeyList) == 96, "GXKeyList must be 96 bytes");
 
 struct GxState {
-    CRITICAL_SECTION cs;
-    BOOL    csInit;
     BOOL    displayOpen;
     BOOL    inputOpen;
     BOOL    suspended;
@@ -109,15 +108,7 @@ struct GxState {
 };
 
 static GxState g_gx = {};
-
-static void EnsureGxLock()
-{
-    if (!g_gx.csInit)
-    {
-        InitializeCriticalSection(&g_gx.cs);
-        g_gx.csInit = TRUE;
-    }
-}
+static SRWLOCK g_gxLock = SRWLOCK_INIT;
 
 static void GxClearInputStateLocked()
 {
@@ -217,9 +208,9 @@ static void GxRestoreWindowedResize(void)
     LONG style = 0;
     RECT rect = {};
 
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     BOOL haveRestore = GxTakeWindowedResizeLocked(&hwnd, &style, &rect);
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     if (haveRestore)
         GxRestoreWindowStyleRect(hwnd, style, rect);
@@ -242,11 +233,11 @@ static void GxApplyWindowedResize(HWND hwnd, int clientWidth, int clientHeight, 
 
     if (GxReadTopLevelStyleRect(hwnd, &style, &originalRect))
     {
-        EnterCriticalSection(&g_gx.cs);
+        AcquireSRWLockExclusive(&g_gxLock);
         const BOOL already =
             g_gx.windowedResizeActive && g_gx.windowedResizeHwnd == hwnd;
         const BOOL closed = g_gx.displayEpoch != startEpoch;
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
 
         if (!already && !closed)
         {
@@ -263,8 +254,7 @@ static void GxApplyWindowedResize(HWND hwnd, int clientWidth, int clientHeight, 
                 int height = rc.bottom - rc.top;
 
                 RECT rcWork = {};
-                if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0))
-                    SetRect(&rcWork, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+                WceGetHostWorkArea(&rcWork);
                 const int workW = rcWork.right - rcWork.left;
                 const int workH = rcWork.bottom - rcWork.top;
                 if (workW > 0 && width > workW)
@@ -278,7 +268,7 @@ static void GxApplyWindowedResize(HWND hwnd, int clientWidth, int clientHeight, 
                 {
                     changed = TRUE;
 
-                    EnterCriticalSection(&g_gx.cs);
+                    AcquireSRWLockExclusive(&g_gxLock);
                     if (g_gx.displayEpoch == startEpoch)
                     {
                         g_gx.windowedResizeActive = TRUE;
@@ -287,7 +277,7 @@ static void GxApplyWindowedResize(HWND hwnd, int clientWidth, int clientHeight, 
                         g_gx.windowedSavedRect = originalRect;
                         saved = TRUE;
                     }
-                    LeaveCriticalSection(&g_gx.cs);
+                    ReleaseSRWLockExclusive(&g_gxLock);
                 }
             }
         }
@@ -308,20 +298,16 @@ static BOOL GxApplyFullscreenWindow(HWND hwnd, LONG originalStyle, const RECT& o
     if (previousStyle == 0 && GetLastError() != ERROR_SUCCESS)
         return FALSE;
 
-    MONITORINFO monitorInfo = {};
-    monitorInfo.cbSize = sizeof(monitorInfo);
-    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    RECT monitorRect = {};
+    WceGetHostMonitorRect(hwnd, &monitorRect, NULL);
+    int width = monitorRect.right - monitorRect.left;
+    int height = monitorRect.bottom - monitorRect.top;
     BOOL applied = FALSE;
-    if (monitor && GetMonitorInfoW(monitor, &monitorInfo))
+    if (width > 0 && height > 0)
     {
-        int width = monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left;
-        int height = monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top;
-        if (width > 0 && height > 0)
-        {
-            applied = SetWindowPos(hwnd, NULL,
-                monitorInfo.rcMonitor.left, monitorInfo.rcMonitor.top, width, height,
-                SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
-        }
+        applied = SetWindowPos(hwnd, NULL,
+            monitorRect.left, monitorRect.top, width, height,
+            SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     if (!applied)
@@ -341,14 +327,14 @@ static void GxUpdateFullscreenForOpen(HWND hwnd, BOOL wantFullscreen)
     {
         if (!wantFullscreen)
         {
-            EnterCriticalSection(&g_gx.cs);
+            AcquireSRWLockExclusive(&g_gxLock);
             g_gx.fsCancel = TRUE;
-            LeaveCriticalSection(&g_gx.cs);
+            ReleaseSRWLockExclusive(&g_gxLock);
         }
         return;
     }
 
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     g_gx.fsCancel = FALSE;
     HWND restoreHwnd = NULL;
     LONG restoreStyle = 0;
@@ -356,19 +342,19 @@ static void GxUpdateFullscreenForOpen(HWND hwnd, BOOL wantFullscreen)
     BOOL haveRestore = FALSE;
     if (g_gx.fullscreenActive && (!wantFullscreen || g_gx.fullscreenHwnd != hwnd))
         haveRestore = GxTakeFullscreenLocked(&restoreHwnd, &restoreStyle, &restoreRect);
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     if (haveRestore)
         GxRestoreWindowStyleRect(restoreHwnd, restoreStyle, restoreRect);
 
     BOOL shouldApply = FALSE;
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     if (wantFullscreen && !g_gx.fsCancel &&
         !(g_gx.fullscreenActive && g_gx.fullscreenHwnd == hwnd))
     {
         shouldApply = TRUE;
     }
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     if (shouldApply)
     {
@@ -378,7 +364,7 @@ static void GxUpdateFullscreenForOpen(HWND hwnd, BOOL wantFullscreen)
             GxApplyFullscreenWindow(hwnd, originalStyle, originalRect))
         {
             BOOL undo = FALSE;
-            EnterCriticalSection(&g_gx.cs);
+            AcquireSRWLockExclusive(&g_gxLock);
             if (g_gx.fsCancel || !wantFullscreen)
             {
                 undo = TRUE;
@@ -390,7 +376,7 @@ static void GxUpdateFullscreenForOpen(HWND hwnd, BOOL wantFullscreen)
                 g_gx.savedStyle = originalStyle;
                 g_gx.savedRect = originalRect;
             }
-            LeaveCriticalSection(&g_gx.cs);
+            ReleaseSRWLockExclusive(&g_gxLock);
 
             if (undo)
                 GxRestoreWindowStyleRect(hwnd, originalStyle, originalRect);
@@ -403,11 +389,11 @@ static void GxUpdateFullscreenForOpen(HWND hwnd, BOOL wantFullscreen)
     LONG cancelStyle = 0;
     RECT cancelRect = {};
     BOOL haveCancelRestore = FALSE;
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     if (g_gx.fsCancel && g_gx.fullscreenActive)
         haveCancelRestore = GxTakeFullscreenLocked(&cancelHwnd, &cancelStyle, &cancelRect);
     g_gx.fsCancel = FALSE;
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     if (haveCancelRestore)
         GxRestoreWindowStyleRect(cancelHwnd, cancelStyle, cancelRect);
@@ -452,14 +438,14 @@ static LRESULT CALLBACK GxKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam)
     BOOL enabled = FALSE;
     HWND target = NULL;
     HHOOK self = NULL;
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     self = g_gx.keyHook;
     enabled = g_gx.inputOpen && !g_gx.suspended &&
         g_gx.keyHookThreadId == GetCurrentThreadId();
     target = g_gx.hwnd;
     if (enabled && vk < 256 && GxIsMappedKey(vk))
         InterlockedExchange(&g_gx.keyState[vk], keyDown ? 1 : 0);
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     if (enabled && vk < 256 && GxIsMappedKey(vk))
     {
@@ -564,56 +550,43 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 {
     (void)hModule;
     (void)reserved;
-    if (reason == DLL_PROCESS_ATTACH)
-    {
-        EnsureGxLock();
-    }
-    else if (reason == DLL_PROCESS_DETACH)
+    if (reason == DLL_PROCESS_DETACH)
     {
         HHOOK hook = NULL;
-        if (g_gx.csInit)
-        {
-            EnterCriticalSection(&g_gx.cs);
-            hook = g_gx.keyHook;
-            GxClearInputStateLocked();
-            g_gx.suspended = FALSE;
-            g_gx.inDraw = FALSE;
-            g_gx.fullscreenActive = FALSE;
-            g_gx.fullscreenHwnd = NULL;
-            g_gx.savedStyle = 0;
-            g_gx.savedRect.left = 0;
-            g_gx.savedRect.top = 0;
-            g_gx.savedRect.right = 0;
-            g_gx.savedRect.bottom = 0;
-            g_gx.fsCancel = FALSE;
-            InterlockedExchange(&g_gx.fsBusy, 0);
-            InterlockedExchange(&g_gx.hookBusy, 0);
-            g_gx.windowedResizeActive = FALSE;
-            g_gx.windowedResizeHwnd = NULL;
-            g_gx.windowedSavedStyle = 0;
-            g_gx.windowedSavedRect.left = 0;
-            g_gx.windowedSavedRect.top = 0;
-            g_gx.windowedSavedRect.right = 0;
-            g_gx.windowedSavedRect.bottom = 0;
-            InterlockedExchange(&g_gx.windowedBusy, 0);
-            InterlockedExchange(&g_gx.displayEpoch, 0);
-            g_gx.displayOpen = FALSE;
-            g_gx.hwnd = NULL;
-            g_gx.flags = 0;
-            DestroySurfaceLocked();
-            LeaveCriticalSection(&g_gx.cs);
-        }
+        AcquireSRWLockExclusive(&g_gxLock);
+        hook = g_gx.keyHook;
+        GxClearInputStateLocked();
+        g_gx.suspended = FALSE;
+        g_gx.inDraw = FALSE;
+        g_gx.fullscreenActive = FALSE;
+        g_gx.fullscreenHwnd = NULL;
+        g_gx.savedStyle = 0;
+        g_gx.savedRect.left = 0;
+        g_gx.savedRect.top = 0;
+        g_gx.savedRect.right = 0;
+        g_gx.savedRect.bottom = 0;
+        g_gx.fsCancel = FALSE;
+        InterlockedExchange(&g_gx.fsBusy, 0);
+        InterlockedExchange(&g_gx.hookBusy, 0);
+        g_gx.windowedResizeActive = FALSE;
+        g_gx.windowedResizeHwnd = NULL;
+        g_gx.windowedSavedStyle = 0;
+        g_gx.windowedSavedRect.left = 0;
+        g_gx.windowedSavedRect.top = 0;
+        g_gx.windowedSavedRect.right = 0;
+        g_gx.windowedSavedRect.bottom = 0;
+        InterlockedExchange(&g_gx.windowedBusy, 0);
+        InterlockedExchange(&g_gx.displayEpoch, 0);
+        g_gx.displayOpen = FALSE;
+        g_gx.hwnd = NULL;
+        g_gx.flags = 0;
+        DestroySurfaceLocked();
+        ReleaseSRWLockExclusive(&g_gxLock);
 
         // Never call UnhookWindowsHookEx while holding the state lock; the
         // hook may be executing on this thread and re-enter gx.dll.
         if (hook)
             UnhookWindowsHookEx(hook);
-
-        if (g_gx.csInit)
-        {
-            DeleteCriticalSection(&g_gx.cs);
-            g_gx.csInit = FALSE;
-        }
     }
     return TRUE;
 }
@@ -622,14 +595,12 @@ extern "C" {
 
 int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
 {
-    EnsureGxLock();
-
     WceWindowModeConfig wm = {};
     WceQueryWindowModeConfigFromCoredll(&wm);
 
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     LONG startEpoch = g_gx.displayEpoch;
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     // Window/style changes must happen before measuring the client area, and
     // must never run under the state lock because SetWindowLong/SetWindowPos
@@ -705,7 +676,7 @@ int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
     RECT windowedRect = {};
     BOOL haveWindowedRestore = FALSE;
 
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     if (g_gx.displayEpoch != startEpoch)
     {
         // GXCloseDisplay ran while we were changing the window (possibly by
@@ -716,7 +687,7 @@ int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
         haveWindowedRestore =
             GxTakeWindowedResizeLocked(&windowedHwnd, &windowedStyle, &windowedRect);
         g_gx.fsCancel = FALSE;
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
 
         if (haveRestore)
             GxRestoreWindowStyleRect(restoreHwnd, restoreStyle, restoreRect);
@@ -733,14 +704,12 @@ int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
     BOOL ok = CreateRgb565SurfaceLocked(w, h);
     g_gx.displayOpen = ok;
 
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return ok ? 1 : 0;
 }
 
 int __cdecl GXCloseDisplay_WCE(void)
 {
-    EnsureGxLock();
-
     HWND restoreHwnd = NULL;
     LONG restoreStyle = 0;
     RECT restoreRect = {};
@@ -751,7 +720,7 @@ int __cdecl GXCloseDisplay_WCE(void)
     BOOL haveWindowedRestore = FALSE;
     BOOL tookBusy = FALSE;
 
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
 
     // Invalidate any GXOpenDisplay that is currently between its epoch check
     // and its surface publication.
@@ -779,7 +748,7 @@ int __cdecl GXCloseDisplay_WCE(void)
     haveWindowedRestore =
         GxTakeWindowedResizeLocked(&windowedHwnd, &windowedStyle, &windowedRect);
 
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     if (haveRestore)
         GxRestoreWindowStyleRect(restoreHwnd, restoreStyle, restoreRect);
@@ -788,9 +757,9 @@ int __cdecl GXCloseDisplay_WCE(void)
 
     if (tookBusy)
     {
-        EnterCriticalSection(&g_gx.cs);
+        AcquireSRWLockExclusive(&g_gxLock);
         g_gx.fsCancel = FALSE;
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
         InterlockedExchange(&g_gx.fsBusy, 0);
     }
 
@@ -800,30 +769,28 @@ int __cdecl GXCloseDisplay_WCE(void)
 
 void* __cdecl GXBeginDraw_WCE(void)
 {
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
 
     if (!g_gx.displayOpen || g_gx.suspended || !g_gx.pixels)
     {
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
         return NULL;
     }
 
     g_gx.inDraw = TRUE;
     void* ptr = g_gx.pixels;
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return ptr;
 }
 
 int __cdecl GXEndDraw_WCE(void)
 {
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
 
     if (!g_gx.displayOpen || !g_gx.memDC)
     {
         g_gx.inDraw = FALSE;
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
         return 0;
     }
 
@@ -844,21 +811,20 @@ int __cdecl GXEndDraw_WCE(void)
         }
     }
 
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return 1;
 }
 
 int __cdecl GXOpenInput_WCE(void)
 {
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
 
     DWORD threadId = GetCurrentThreadId();
     if (g_gx.keyHook)
     {
         // Input has one independent lifecycle; a second caller must not
         // overwrite (and leak) a hook installed on another UI thread.
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
         return 1;
     }
 
@@ -867,7 +833,7 @@ int __cdecl GXOpenInput_WCE(void)
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD, GxKeyboardProc, NULL, threadId);
     if (!hook)
     {
-        LeaveCriticalSection(&g_gx.cs);
+        ReleaseSRWLockExclusive(&g_gxLock);
         return 0;
     }
 
@@ -875,18 +841,16 @@ int __cdecl GXOpenInput_WCE(void)
     g_gx.keyHookThreadId = threadId;
     g_gx.inputOpen = TRUE;
 
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return 1;
 }
 
 int __cdecl GXCloseInput_WCE(void)
 {
-    EnsureGxLock();
-
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     HHOOK hook = g_gx.keyHook;
     GxClearInputStateLocked();
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
 
     // Unhook outside the lock. UnhookWindowsHookEx may synchronize with a
     // callback that re-enters gx.dll.
@@ -903,8 +867,7 @@ GXDisplayProperties* __cdecl GXGetDisplayProperties_WCE(GXDisplayProperties* out
     WceWindowModeConfig wm = {};
     WceQueryWindowModeConfigFromCoredll(&wm);
 
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
 
     DWORD w = 240;
     DWORD h = 320;
@@ -927,7 +890,7 @@ GXDisplayProperties* __cdecl GXGetDisplayProperties_WCE(GXDisplayProperties* out
     out->cBPP = 16;
     out->ffFormat = kfDirect | kfDirect565;
 
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return out;
 }
 
@@ -960,19 +923,17 @@ GXKeyList* __cdecl GXGetDefaultKeys_WCE(GXKeyList* out, int iOptions)
 
 int __cdecl GXSuspend_WCE(void)
 {
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     g_gx.suspended = TRUE;
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return 1;
 }
 
 int __cdecl GXResume_WCE(void)
 {
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     g_gx.suspended = FALSE;
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return 1;
 }
 
@@ -980,8 +941,7 @@ int __cdecl GXSetViewport_WCE(DWORD dwTop, DWORD dwHeight, DWORD dwReserved1, DW
 {
     (void)dwReserved1;
     (void)dwReserved2;
-    EnsureGxLock();
-    EnterCriticalSection(&g_gx.cs);
+    AcquireSRWLockExclusive(&g_gxLock);
     if (g_gx.height > 0)
     {
         if (dwTop >= g_gx.height)
@@ -991,7 +951,7 @@ int __cdecl GXSetViewport_WCE(DWORD dwTop, DWORD dwHeight, DWORD dwReserved1, DW
     }
     g_gx.vpTop = dwTop;
     g_gx.vpHeight = dwHeight;
-    LeaveCriticalSection(&g_gx.cs);
+    ReleaseSRWLockExclusive(&g_gxLock);
     return 1;
 }
 

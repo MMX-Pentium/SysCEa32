@@ -11,6 +11,8 @@
 #include <new>
 #include <string>
 #include <vector>
+#include "wce_dpa_dsa.h"
+#include "wce_ui_helpers.h"
 
 #ifndef TB_ADDTOOLTIPS_WCE
 // WinCE commctrl.h defines CommandBar_AddToolTips as SendMessage(hwndCB, WM_USER + 81, ...)
@@ -1672,208 +1674,67 @@ extern "C" DWORD WINAPI ListView_SetItemSpacing_WCE(HWND hwndLV, int cx, int cy)
     return static_cast<DWORD>(SendMessageW(hwndLV, LVM_SETICONSPACING, 0, MAKELPARAM(cx, cy)));
 }
 
-// --- Self-contained DSA / DPA implementations ---
+// --- DSA / DPA exports backed by the shared implementation ---
 // Windows comctl32.dll v5.82 (loaded when the process has no v6 activation context)
 // does not export DSA_* / DPA_* by name, causing STATUS_ENTRYPOINT_NOT_FOUND (0xC0000139)
-// if statically imported by name. Implementing them directly here avoids any v5/v6 dependency.
-
-struct WceDsa
-{
-    int count;
-    int alloc;
-    int grow;
-    int itemSize;
-    unsigned char* data;
-};
-
-struct WceDpa
-{
-    int count;
-    int alloc;
-    int grow;
-    void** items;
-};
+// if statically imported by name. The shared WceDsa/WceDpa implementation in
+// common/wce_dpa_dsa.h avoids any v5/v6 dependency and uses ProcessHeap so a
+// handle created by COREDLL.dll can be mutated/destroyed here (and vice versa).
 
 extern "C" HDSA WINAPI DSA_Create_WCE(int cbItem, int cItemGrow)
 {
-    if (cbItem <= 0)
-        return NULL;
-    WceDsa* d = static_cast<WceDsa*>(calloc(1, sizeof(WceDsa)));
-    if (!d)
-        return NULL;
-    d->itemSize = cbItem;
-    d->grow = cItemGrow > 0 ? cItemGrow : 4;
-    return reinterpret_cast<HDSA>(d);
+    return WceDsaCreate(cbItem, cItemGrow);
 }
 
 extern "C" BOOL WINAPI DSA_Destroy_WCE(HDSA hdsa)
 {
-    if (!hdsa)
-        return TRUE;
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    free(d->data);
-    free(d);
-    return TRUE;
+    return WceDsaDestroy(hdsa);
 }
 
 extern "C" void WINAPI DSA_DestroyCallback_WCE(HDSA hdsa, PFNDAENUMCALLBACK pfnCB, void* pData)
 {
-    if (!hdsa)
-        return;
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (pfnCB)
-    {
-        for (int i = 0; i < d->count; ++i)
-        {
-            if (!pfnCB(d->data + i * d->itemSize, pData))
-                break;
-        }
-    }
-    DSA_Destroy_WCE(hdsa);
+    WceDsaDestroyCallback(hdsa, pfnCB, pData);
 }
 
 extern "C" void WINAPI DSA_EnumCallback_WCE(HDSA hdsa, PFNDAENUMCALLBACK pfnCB, void* pData)
 {
-    if (!hdsa || !pfnCB)
-        return;
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    for (int i = 0; i < d->count; ++i)
-    {
-        if (!pfnCB(d->data + i * d->itemSize, pData))
-            break;
-    }
+    WceDsaEnumCallback(hdsa, pfnCB, pData);
 }
 
 extern "C" void* WINAPI DSA_GetItemPtr_WCE(HDSA hdsa, int i)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d || i < 0 || i >= d->count)
-        return NULL;
-    return d->data + i * d->itemSize;
+    return WceDsaGetItemPtr(hdsa, i);
 }
 
 extern "C" BOOL WINAPI DSA_GetItem_WCE(HDSA hdsa, int i, void* pitem)
 {
-    void* ptr = DSA_GetItemPtr_WCE(hdsa, i);
-    if (!ptr || !pitem)
-        return FALSE;
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    memcpy(pitem, ptr, static_cast<size_t>(d->itemSize));
-    return TRUE;
+    return WceDsaGetItem(hdsa, i, pitem);
 }
 
 extern "C" BOOL WINAPI DSA_SetItem_WCE(HDSA hdsa, int i, const void* pitem)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d || !pitem || i < 0)
-        return FALSE;
-    if (i >= d->count)
-    {
-        int need = i + 1;
-        if (need > d->alloc)
-        {
-            int nextAlloc = d->alloc + d->grow;
-            if (nextAlloc < need)
-                nextAlloc = need;
-            unsigned char* nd = static_cast<unsigned char*>(realloc(d->data, static_cast<size_t>(nextAlloc) * static_cast<size_t>(d->itemSize)));
-            if (!nd)
-                return FALSE;
-            memset(nd + d->alloc * d->itemSize, 0, static_cast<size_t>(nextAlloc - d->alloc) * static_cast<size_t>(d->itemSize));
-            d->data = nd;
-            d->alloc = nextAlloc;
-        }
-        d->count = need;
-    }
-    memcpy(d->data + i * d->itemSize, pitem, static_cast<size_t>(d->itemSize));
-    return TRUE;
+    return WceDsaSetItem(hdsa, i, pitem);
 }
 
 extern "C" int WINAPI DSA_InsertItem_WCE(HDSA hdsa, int i, const void* pitem)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d || !pitem)
-        return -1;
-    if (i < 0 || i > d->count)
-        i = d->count;
-    if (d->count + 1 > d->alloc)
-    {
-        int nextAlloc = d->alloc + d->grow;
-        unsigned char* nd = static_cast<unsigned char*>(realloc(d->data, static_cast<size_t>(nextAlloc) * static_cast<size_t>(d->itemSize)));
-        if (!nd)
-            return -1;
-        d->data = nd;
-        d->alloc = nextAlloc;
-    }
-    if (i < d->count)
-    {
-        memmove(
-            d->data + (i + 1) * d->itemSize,
-            d->data + i * d->itemSize,
-            static_cast<size_t>(d->count - i) * static_cast<size_t>(d->itemSize));
-    }
-    memcpy(d->data + i * d->itemSize, pitem, static_cast<size_t>(d->itemSize));
-    d->count++;
-    return i;
+    return WceDsaInsertItem(hdsa, i, pitem);
 }
 
 extern "C" BOOL WINAPI DSA_DeleteItem_WCE(HDSA hdsa, int i)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d || i < 0 || i >= d->count)
-        return FALSE;
-    if (i + 1 < d->count)
-    {
-        memmove(
-            d->data + i * d->itemSize,
-            d->data + (i + 1) * d->itemSize,
-            static_cast<size_t>(d->count - i - 1) * static_cast<size_t>(d->itemSize));
-    }
-    d->count--;
-    return TRUE;
+    return WceDsaDeleteItem(hdsa, i);
 }
 
 extern "C" BOOL WINAPI DSA_DeleteAllItems_WCE(HDSA hdsa)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d)
-        return FALSE;
-    d->count = 0;
-    return TRUE;
+    return WceDsaDeleteAllItems(hdsa);
 }
 
 extern "C" HDSA WINAPI DSA_Clone_WCE(HDSA hdsa)
 {
-    WceDsa* src = reinterpret_cast<WceDsa*>(hdsa);
-    if (!src)
-        return NULL;
-    HDSA dstH = DSA_Create_WCE(src->itemSize, src->grow);
-    if (!dstH)
-        return NULL;
-    WceDsa* dst = reinterpret_cast<WceDsa*>(dstH);
-    if (src->count > 0)
-    {
-        dst->data = static_cast<unsigned char*>(malloc(static_cast<size_t>(src->count) * static_cast<size_t>(src->itemSize)));
-        if (!dst->data)
-        {
-            free(dst);
-            return NULL;
-        }
-        memcpy(dst->data, src->data, static_cast<size_t>(src->count) * static_cast<size_t>(src->itemSize));
-        dst->count = src->count;
-        dst->alloc = src->count;
-    }
-    return dstH;
+    return WceDsaClone(hdsa);
 }
-
-#ifndef DPAS_SORTED
-#define DPAS_SORTED       0x0001
-#endif
-#ifndef DPAS_INSERTBEFORE
-#define DPAS_INSERTBEFORE 0x0002
-#endif
-#ifndef DPAS_INSERTAFTER
-#define DPAS_INSERTAFTER  0x0004
-#endif
 
 extern "C" int WINAPI DSA_Search_WCE(
     HDSA hdsa,
@@ -1883,310 +1744,72 @@ extern "C" int WINAPI DSA_Search_WCE(
     LPARAM lParam,
     UINT options)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d || !pfnCompare)
-        return -1;
-
-    if ((options & DPAS_SORTED) != 0)
-    {
-        int lo = 0;
-        int hi = d->count;
-        while (lo < hi)
-        {
-            int mid = lo + (hi - lo) / 2;
-            int cmp = pfnCompare(
-                const_cast<void*>(pFind),
-                d->data + static_cast<size_t>(mid) * static_cast<size_t>(d->itemSize),
-                lParam);
-            if (cmp < 0)
-            {
-                hi = mid;
-            }
-            else if (cmp > 0)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                if ((options & DPAS_INSERTBEFORE) != 0)
-                {
-                    while (mid > 0 && pfnCompare(
-                        const_cast<void*>(pFind),
-                        d->data + static_cast<size_t>(mid - 1) * static_cast<size_t>(d->itemSize),
-                        lParam) == 0)
-                    {
-                        --mid;
-                    }
-                    return mid;
-                }
-                if ((options & DPAS_INSERTAFTER) != 0)
-                {
-                    while (mid + 1 < d->count && pfnCompare(
-                        const_cast<void*>(pFind),
-                        d->data + static_cast<size_t>(mid + 1) * static_cast<size_t>(d->itemSize),
-                        lParam) == 0)
-                    {
-                        ++mid;
-                    }
-                    return mid + 1;
-                }
-                return mid;
-            }
-        }
-        if ((options & (DPAS_INSERTBEFORE | DPAS_INSERTAFTER)) != 0)
-            return lo;
-        return -1;
-    }
-
-    for (int i = iStart < 0 ? 0 : iStart; i < d->count; ++i)
-    {
-        if (pfnCompare(
-            const_cast<void*>(pFind),
-            d->data + static_cast<size_t>(i) * static_cast<size_t>(d->itemSize),
-            lParam) == 0)
-        {
-            return i;
-        }
-    }
-    return -1;
+    return WceDsaSearch(hdsa, pFind, iStart, pfnCompare, lParam, options);
 }
 
 extern "C" HDPA WINAPI DPA_Create_WCE(int cpGrow)
 {
-    WceDpa* d = static_cast<WceDpa*>(calloc(1, sizeof(WceDpa)));
-    if (!d)
-        return NULL;
-    d->grow = cpGrow > 0 ? cpGrow : 8;
-    return reinterpret_cast<HDPA>(d);
+    return WceDpaCreate(cpGrow);
 }
 
 extern "C" BOOL WINAPI DPA_Destroy_WCE(HDPA hdpa)
 {
-    if (!hdpa)
-        return TRUE;
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    free(d->items);
-    free(d);
-    return TRUE;
+    return WceDpaDestroy(hdpa);
 }
 
 extern "C" void WINAPI DPA_DestroyCallback_WCE(HDPA hdpa, PFNDAENUMCALLBACK pfnCB, void* pData)
 {
-    if (!hdpa)
-        return;
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (pfnCB)
-    {
-        for (int i = 0; i < d->count; ++i)
-        {
-            if (!pfnCB(d->items[i], pData))
-                break;
-        }
-    }
-    DPA_Destroy_WCE(hdpa);
+    WceDpaDestroyCallback(hdpa, pfnCB, pData);
 }
 
 extern "C" BOOL WINAPI DPA_Grow_WCE(HDPA hdpa, int cp)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d || cp < 0)
-        return FALSE;
-    if (cp <= d->alloc)
-        return TRUE;
-
-    const int grow = d->grow > 0 ? d->grow : 1;
-    int nextAlloc = cp;
-    // Round up to the next multiple of grow without overflowing int.
-    if (cp <= 0x7FFFFFFF - (grow - 1))
-    {
-        nextAlloc = ((cp + grow - 1) / grow) * grow;
-        if (nextAlloc < cp)
-            nextAlloc = cp;
-    }
-
-    if (static_cast<size_t>(nextAlloc) > static_cast<size_t>(-1) / sizeof(void*))
-        return FALSE;
-
-    void** ni = static_cast<void**>(realloc(d->items, static_cast<size_t>(nextAlloc) * sizeof(void*)));
-    if (!ni)
-        return FALSE;
-    memset(ni + d->alloc, 0, static_cast<size_t>(nextAlloc - d->alloc) * sizeof(void*));
-    d->items = ni;
-    d->alloc = nextAlloc;
-
-    if (d->grow < 256)
-    {
-        int g2 = d->grow * 2;
-        d->grow = g2 < 256 ? g2 : 256;
-    }
-    return TRUE;
+    return WceDpaGrow(hdpa, cp);
 }
 
 extern "C" void* WINAPI DPA_GetPtr_WCE(HDPA hdpa, INT_PTR i)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d || i < 0 || i >= d->count)
-        return NULL;
-    return d->items[i];
+    return WceDpaGetPtr(hdpa, i);
 }
 
 extern "C" BOOL WINAPI DPA_SetPtr_WCE(HDPA hdpa, int i, void* p)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d || i < 0)
-        return FALSE;
-    if (i >= d->alloc && !DPA_Grow_WCE(hdpa, i + d->grow))
-        return FALSE;
-    if (i >= d->count)
-        d->count = i + 1;
-    d->items[i] = p;
-    return TRUE;
+    return WceDpaSetPtr(hdpa, i, p);
 }
 
 extern "C" int WINAPI DPA_InsertPtr_WCE(HDPA hdpa, int i, void* p)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d)
-        return -1;
-    if (i < 0 || i > d->count)
-        i = d->count;
-    if (d->count + 1 > d->alloc && !DPA_Grow_WCE(hdpa, d->alloc + d->grow))
-        return -1;
-    if (i < d->count)
-        memmove(d->items + i + 1, d->items + i, static_cast<size_t>(d->count - i) * sizeof(void*));
-    d->items[i] = p;
-    d->count++;
-    return i;
+    return WceDpaInsertPtr(hdpa, i, p);
 }
 
 extern "C" BOOL WINAPI DPA_Sort_WCE(HDPA hdpa, PFNDACOMPARE pfnCompare, LPARAM lParam)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d || !pfnCompare)
-        return FALSE;
-    for (int i = 1; i < d->count; ++i)
-    {
-        void* key = d->items[i];
-        int j = i - 1;
-        while (j >= 0 && pfnCompare(d->items[j], key, lParam) > 0)
-        {
-            d->items[j + 1] = d->items[j];
-            --j;
-        }
-        d->items[j + 1] = key;
-    }
-    return TRUE;
+    return WceDpaSort(hdpa, pfnCompare, lParam);
 }
 
 extern "C" void* WINAPI DPA_DeletePtr_WCE(HDPA hdpa, int i)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d || i < 0 || i >= d->count)
-        return NULL;
-    void* removed = d->items[i];
-    if (i + 1 < d->count)
-        memmove(d->items + i, d->items + i + 1, static_cast<size_t>(d->count - i - 1) * sizeof(void*));
-    d->count--;
-    return removed;
+    return WceDpaDeletePtr(hdpa, i);
 }
 
 extern "C" BOOL WINAPI DPA_DeleteAllPtrs_WCE(HDPA hdpa)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d)
-        return FALSE;
-    d->count = 0;
-    return TRUE;
+    return WceDpaDeleteAllPtrs(hdpa);
 }
 
 extern "C" int WINAPI DPA_GetPtrIndex_WCE(HDPA hdpa, const void* p)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d)
-        return -1;
-    for (int i = 0; i < d->count; ++i)
-    {
-        if (d->items[i] == p)
-            return i;
-    }
-    return -1;
+    return WceDpaGetPtrIndex(hdpa, p);
 }
 
 extern "C" int WINAPI DPA_Search_WCE(HDPA hdpa, void* pFind, int iStart, PFNDACOMPARE pfnCompare, LPARAM lParam, UINT options)
 {
-    WceDpa* d = reinterpret_cast<WceDpa*>(hdpa);
-    if (!d || !pfnCompare)
-        return -1;
-
-    if ((options & DPAS_SORTED) != 0)
-    {
-        int lo = 0;
-        int hi = d->count;
-        while (lo < hi)
-        {
-            int mid = lo + (hi - lo) / 2;
-            int cmp = pfnCompare(pFind, d->items[mid], lParam);
-            if (cmp < 0)
-            {
-                hi = mid;
-            }
-            else if (cmp > 0)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                if ((options & DPAS_INSERTBEFORE) != 0)
-                {
-                    while (mid > 0 && pfnCompare(pFind, d->items[mid - 1], lParam) == 0)
-                        --mid;
-                    return mid;
-                }
-                if ((options & DPAS_INSERTAFTER) != 0)
-                {
-                    while (mid + 1 < d->count && pfnCompare(pFind, d->items[mid + 1], lParam) == 0)
-                        ++mid;
-                    return mid + 1;
-                }
-                return mid;
-            }
-        }
-        if ((options & (DPAS_INSERTBEFORE | DPAS_INSERTAFTER)) != 0)
-            return lo;
-        return -1;
-    }
-
-    for (int i = iStart < 0 ? 0 : iStart; i < d->count; ++i)
-    {
-        if (pfnCompare(pFind, d->items[i], lParam) == 0)
-            return i;
-    }
-    return -1;
+    return WceDpaSearch(hdpa, pFind, iStart, pfnCompare, lParam, options);
 }
 
 extern "C" BOOL WINAPI DSA_Sort_WCE(HDSA hdsa, PFNDACOMPARE pfnCompare, LPARAM lParam)
 {
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    if (!d || !pfnCompare)
-        return FALSE;
-    if (d->count <= 1)
-        return TRUE;
-    unsigned char* tmp = static_cast<unsigned char*>(malloc(static_cast<size_t>(d->itemSize)));
-    if (!tmp)
-        return FALSE;
-    for (int i = 1; i < d->count; ++i)
-    {
-        memcpy(tmp, d->data + i * d->itemSize, static_cast<size_t>(d->itemSize));
-        int j = i - 1;
-        while (j >= 0 && pfnCompare(d->data + j * d->itemSize, tmp, lParam) > 0)
-        {
-            memcpy(d->data + (j + 1) * d->itemSize, d->data + j * d->itemSize, static_cast<size_t>(d->itemSize));
-            --j;
-        }
-        memcpy(d->data + (j + 1) * d->itemSize, tmp, static_cast<size_t>(d->itemSize));
-    }
-    free(tmp);
-    return TRUE;
+    return WceDsaSort(hdsa, pfnCompare, lParam);
 }
 
 extern "C" int WINAPI StrToIntW_WCE(LPCWSTR lpSrc)
@@ -2196,7 +1819,7 @@ extern "C" int WINAPI StrToIntW_WCE(LPCWSTR lpSrc)
 
 extern "C" DWORD WINAPI SHGetSysColor_WCE(int nIndex)
 {
-    return GetSysColor(nIndex & ~0x40000000);
+    return GetSysColor(WceNormalizeSysColorIndex(nIndex));
 }
 
 extern "C" int WINAPI SHGetSystemMetrics_WCE(int nIndex)
@@ -2478,37 +2101,10 @@ extern "C" BOOL WINAPI IsCapEditAvailable_WCE(void)
 }
 
 // DSA_SetRange: copies nCount consecutive items to the DSA starting at iFirst.
-// Uses the local WceDsa layout above (desktop comctl32 v5.82 has no DSA exports).
+// Uses the shared WceDsa layout (desktop comctl32 v5.82 has no DSA exports).
 extern "C" BOOL WINAPI DSA_SetRange_WCE(void* hdsa, int iFirst, int nCount, const void* pItems)
 {
-    if (!hdsa || iFirst < 0 || nCount < 0 || (!pItems && nCount > 0))
-        return FALSE;
-    if (nCount == 0)
-        return TRUE;
-    if (iFirst > 0x7FFFFFFF - nCount)
-        return FALSE;
-
-    WceDsa* d = reinterpret_cast<WceDsa*>(hdsa);
-    const int need = iFirst + nCount;
-    if (need > d->alloc)
-    {
-        int nextAlloc = d->alloc + d->grow;
-        if (nextAlloc < need)
-            nextAlloc = need;
-        unsigned char* nd = static_cast<unsigned char*>(
-            realloc(d->data, static_cast<size_t>(nextAlloc) * static_cast<size_t>(d->itemSize)));
-        if (!nd)
-            return FALSE;
-        memset(nd + d->alloc * d->itemSize, 0,
-               static_cast<size_t>(nextAlloc - d->alloc) * static_cast<size_t>(d->itemSize));
-        d->data = nd;
-        d->alloc = nextAlloc;
-    }
-    if (need > d->count)
-        d->count = need;
-    memcpy(d->data + iFirst * d->itemSize, pItems,
-           static_cast<size_t>(nCount) * static_cast<size_t>(d->itemSize));
-    return TRUE;
+    return WceDsaSetRange(reinterpret_cast<HDSA>(hdsa), iFirst, nCount, pItems);
 }
 
 #ifndef WCE_GRADIENT_HORIZONTAL

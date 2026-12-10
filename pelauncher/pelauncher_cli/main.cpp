@@ -7,11 +7,10 @@
 // hDlg == NULL), so a plain `cmd.exe` redirect captures the full log.
 
 #include "stdafx.h"
+#include "cli_options.h"
 #include "state.h"
-#include "logging.h"
 #include "loader.h"
 #include "util.h"
-#include "wce_window_mode.h"
 
 #include <stdio.h>
 #include <string>
@@ -38,85 +37,18 @@ static VOID PrintUsage()
     fflush(stdout);
 }
 
-// Parse a --screen-size value into the canonical form (L"auto" for 0x0,
-// otherwise L"<W>x<H>"). Prints a clear error and returns FALSE when invalid.
-static BOOL SetScreenSizeFromArg(LPCWSTR Value)
+static int ReportParseError(const LaunchParseResult& parsed)
 {
-    int32_t W = 0;
-    int32_t H = 0;
-    if (!WceParseScreenSizeStringW(Value, &W, &H))
+    fputws(parsed.errorMessage.c_str(), stderr);
+    fputwc(L'\n', stderr);
+    if (!parsed.errorHint.empty())
     {
-        fwprintf(stderr, L"error: invalid --screen-size value: %s\n", Value);
-        fputws(L"       expected auto, a preset (qvga, vga, wvga, ...), or <W>x<H> with W,H in 160..4096\n", stderr);
-        return FALSE;
+        fputws(parsed.errorHint.c_str(), stderr);
+        fputwc(L'\n', stderr);
     }
-    if (W == 0 && H == 0)
-        ScreenSizeSpec = L"auto";
-    else
-    {
-        WCHAR Buf[32] = { };
-        swprintf_s(Buf, 32, L"%dx%d", (int)W, (int)H);
-        ScreenSizeSpec = Buf;
-    }
-    return TRUE;
-}
-
-// Default stub lives in the same directory as the CLI executable.
-static BOOL ResolveDefaultStub(LPWSTR Buffer, size_t Count)
-{
-    WCHAR ModulePath[MAX_PATH] = { };
-    if (!GetModuleFileNameW(NULL, ModulePath, MAX_PATH))
-        return FALSE;
-
-    WCHAR* Slash = wcsrchr(ModulePath, L'\\');
-    if (!Slash)
-        return FALSE;
-    *(Slash + 1) = L'\0';
-
-    if (wcscat_s(ModulePath, MAX_PATH, L"pelauncher_stub.exe") != 0)
-        return FALSE;
-
-    return wcscpy_s(Buffer, Count, ModulePath) == 0;
-}
-
-// Serialize one argument using the standard Windows command-line quoting
-// rules (the inverse of CommandLineToArgvW): quote when the argument is
-// empty or contains space/tab/quote, escape embedded quotes as \", and
-// double any run of backslashes that immediately precedes a quote or the
-// closing quote (#37).
-static BOOL AppendTargetArg(LPWSTR Buffer, size_t Count, LPCWSTR Arg)
-{
-    std::wstring Piece;
-    if (Buffer[0])
-        Piece += L' ';
-
-    BOOL Quote = (Arg[0] == L'\0' || wcschr(Arg, L' ') != NULL || wcschr(Arg, L'\t') != NULL || wcschr(Arg, L'"') != NULL);
-    if (!Quote)
-    {
-        Piece += Arg;
-    }
-    else
-    {
-        Piece += L'"';
-        size_t Backslashes = 0;
-        for (const WCHAR* p = Arg; *p; ++p)
-        {
-            if (*p == L'\\')
-            {
-                ++Backslashes;
-                continue;
-            }
-            if (*p == L'"')
-                Piece.append(Backslashes * 2 + 1, L'\\');
-            else
-                Piece.append(Backslashes, L'\\');
-            Backslashes = 0;
-            Piece += *p;
-        }
-        Piece.append(Backslashes * 2, L'\\');
-        Piece += L'"';
-    }
-    return wcscat_s(Buffer, Count, Piece.c_str()) == 0;
+    if (parsed.showUsage)
+        PrintUsage();
+    return 2;
 }
 
 int main()
@@ -129,155 +61,24 @@ int main()
         return 2;
     }
 
-    LPCWSTR Target = NULL;
-    LPCWSTR Stub = NULL;
-    std::vector<LPCWSTR> TargetArgs;
-
-    for (int i = 1; i < argc; ++i)
+    const LaunchParseResult parsed = ParseLaunchCommandLine(argc - 1, argv + 1, LaunchCommandLineMode::Console);
+    if (parsed.status == LaunchParseResult::Status::HelpRequested)
     {
-        if (Target)
-        {
-            TargetArgs.push_back(argv[i]);
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--stub") == 0)
-        {
-            if (i + 1 >= argc)
-            {
-                fputws(L"error: --stub requires a path\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            Stub = argv[++i];
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--dll-dir") == 0)
-        {
-            if (i + 1 >= argc)
-            {
-                fputws(L"error: --dll-dir requires a directory path\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            ExtraDllDirs.emplace_back(argv[++i]);
-            continue;
-        }
-
-        if (wcsncmp(argv[i], L"--dll-dir=", 10) == 0)
-        {
-            if (argv[i][10] == L'\0')
-            {
-                fputws(L"error: --dll-dir= requires a directory path\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            ExtraDllDirs.emplace_back(argv[i] + 10);
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--help") == 0 || wcscmp(argv[i], L"-h") == 0 || wcscmp(argv[i], L"/?") == 0)
-        {
-            PrintUsage();
-            LocalFree(argv);
-            return 0;
-        }
-
-        if (wcscmp(argv[i], L"--debug") == 0)
-        {
-            DebugTraceChild = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--quiet") == 0)
-        {
-            QuietMode = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--force-unmap") == 0)
-        {
-            ForceUnmapStub = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--skip-peb64") == 0)
-        {
-            SkipPeb64Update = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--no-dll-cache") == 0)
-        {
-            DisableDllCache = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--clear-dll-cache") == 0)
-        {
-            ClearDllCache = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--high-dpi") == 0)
-        {
-            HighDpiMode = 1;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--no-high-dpi") == 0)
-        {
-            HighDpiMode = 0;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--windowed") == 0)
-        {
-            ForceWindowedMode = 1;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--no-windowed") == 0)
-        {
-            ForceWindowedMode = 0;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--screen-size") == 0)
-        {
-            if (i + 1 >= argc)
-            {
-                fputws(L"error: --screen-size requires a value (WxH, preset, or auto)\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            if (!SetScreenSizeFromArg(argv[++i]))
-            {
-                LocalFree(argv);
-                return 2;
-            }
-            continue;
-        }
-
-        if (wcsncmp(argv[i], L"--screen-size=", 14) == 0)
-        {
-            if (!SetScreenSizeFromArg(argv[i] + 14))
-            {
-                LocalFree(argv);
-                return 2;
-            }
-            continue;
-        }
-
-        Target = argv[i];
+        PrintUsage();
+        LocalFree(argv);
+        return 0;
+    }
+    if (parsed.status == LaunchParseResult::Status::Error)
+    {
+        const int result = ReportParseError(parsed);
+        LocalFree(argv);
+        return result;
     }
 
-    if (!Target)
+    ApplyLaunchOptionsToState(parsed.options);
+    const LaunchOptions& options = parsed.options;
+
+    if (!options.hasTarget)
     {
         if (ClearDllCache)
         {
@@ -297,27 +98,26 @@ int main()
         return 2;
     }
 
-    if (wcscpy_s(FilePathSafe, MAX_PATH, Target) != 0)
+    if (wcscpy_s(FilePathSafe, MAX_PATH, options.target.c_str()) != 0)
     {
         fputws(L"error: target path is too long\n", stderr);
         LocalFree(argv);
         return 2;
     }
 
-    FilePathArgs[0] = L'\0';
-    for (size_t i = 0; i < TargetArgs.size(); ++i)
+    const std::wstring targetArgs = JoinQuotedArgs(options.targetArgs);
+    if (targetArgs.size() >= ARGS_LEN)
     {
-        if (!AppendTargetArg(FilePathArgs, ARGS_LEN, TargetArgs[i]))
-        {
-            fputws(L"error: target arguments are too long\n", stderr);
-            LocalFree(argv);
-            return 2;
-        }
+        fputws(L"error: target arguments are too long\n", stderr);
+        LocalFree(argv);
+        return 2;
     }
+    FilePathArgs[0] = L'\0';
+    wcscpy_s(FilePathArgs, ARGS_LEN, targetArgs.c_str());
 
-    if (Stub)
+    if (options.stubSpecified)
     {
-        if (wcscpy_s(StubPath, MAX_PATH, Stub) != 0)
+        if (wcscpy_s(StubPath, MAX_PATH, options.stubPath.c_str()) != 0)
         {
             fputws(L"error: stub path is too long\n", stderr);
             LocalFree(argv);

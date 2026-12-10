@@ -2,50 +2,27 @@
 //
 // The WinCE COREDLL exposes the ACM API and WinCE is Unicode-only, so every
 // string-taking entry point maps to the 'W' variant of the host msacm32.dll
-// API. msacm32.dll and each entry point are resolved dynamically
-// (LoadLibraryW + GetProcAddress) instead of through the import table, so a
-// host without the ACM cannot prevent COREDLL from loading.
+// API. msacm32.dll and each entry point are resolved dynamically through the
+// shared cached loader instead of through the import table, so a host without
+// the ACM cannot prevent COREDLL from loading.
 //
 // stdafx.h redefines WINAPI to __cdecl for the COREDLL exports, therefore the
 // host function pointers below use an explicit __stdcall calling convention.
 
 #include "stdafx.h"
+#include "wce_dynload.h"
 #include <mmsystem.h>
 
 namespace {
 
-// Load msacm32.dll once per process. A failed load is retried on the next
-// call (nothing is cached) so a transient failure cannot latch forever.
-HMODULE WceAcmModule()
-{
-	static PVOID volatile s_hMsacm = NULL;
-
-	PVOID cached = ::InterlockedCompareExchangePointer(&s_hMsacm, NULL, NULL);
-	if (cached != NULL)
-		return reinterpret_cast<HMODULE>(cached);
-
-	HMODULE hModule = ::LoadLibraryW(L"msacm32.dll");
-	if (hModule != NULL)
-		::InterlockedExchangePointer(&s_hMsacm, reinterpret_cast<PVOID>(hModule));
-	return hModule;
-}
+// Load msacm32.dll once per process through the shared System32 loader.
+WCE_DEFINE_SYSTEM_DLL_LOADER(WceAcmModule, L"msacm32.dll")
 
 // Resolve one entry point and cache it at the call site. Each export owns its
 // own cache slot, so procedures that share an identical signature never alias.
 PVOID WceAcmProc(PVOID volatile* cache, const char* name)
 {
-	PVOID proc = ::InterlockedCompareExchangePointer(cache, NULL, NULL);
-	if (proc != NULL)
-		return proc;
-
-	HMODULE hModule = WceAcmModule();
-	if (hModule == NULL)
-		return NULL;
-
-	proc = reinterpret_cast<PVOID>(::GetProcAddress(hModule, name));
-	if (proc != NULL)
-		::InterlockedExchangePointer(cache, proc);
-	return proc;
+	return WceResolveProcCached(WceAcmModule(), name, cache);
 }
 
 } // namespace

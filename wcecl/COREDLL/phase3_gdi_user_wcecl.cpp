@@ -9,6 +9,7 @@
 // Note: stdafx.h redefines WINAPI to __cdecl, which is what COREDLL uses.
 
 #include "stdafx.h"
+#include "wce_dynload.h"
 
 #include <wincrypt.h>
 
@@ -25,18 +26,7 @@ typedef DWORD(__stdcall* PFN_WNetGetConnectionW)(LPCWSTR, LPWSTR, LPDWORD);
 typedef DWORD(__stdcall* PFN_WNetGetUniversalNameW)(LPCWSTR, DWORD, LPVOID, LPDWORD);
 typedef DWORD(__stdcall* PFN_WNetGetUserW)(LPCWSTR, LPWSTR, LPDWORD);
 
-HMODULE GetMprModule()
-{
-	static HMODULE module = ::LoadLibraryW(L"mpr.dll");
-	return module;
-}
-
-template <typename T>
-T GetMprProc(const char* name)
-{
-	HMODULE module = GetMprModule();
-	return module ? reinterpret_cast<T>(::GetProcAddress(module, name)) : nullptr;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(GetMprModule, L"mpr.dll")
 
 // Reports the documented "operation unavailable" failure used throughout
 // WCECL when the host cannot service a WinCE-only request.
@@ -294,7 +284,9 @@ BOOL WINAPI CryptDuplicateHash_WCECL(
 
 DWORD WINAPI WNetConnectionDialog1W_WCECL(LPVOID lpConnDlgStruct)
 {
-	PFN_WNetConnectionDialog1W proc = GetMprProc<PFN_WNetConnectionDialog1W>("WNetConnectionDialog1W");
+	PFN_WNetConnectionDialog1W proc =
+		reinterpret_cast<PFN_WNetConnectionDialog1W>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetConnectionDialog1W"));
 	if (!proc)
 		return FailNotSupported();
 	return proc(lpConnDlgStruct);
@@ -302,7 +294,9 @@ DWORD WINAPI WNetConnectionDialog1W_WCECL(LPVOID lpConnDlgStruct)
 
 DWORD WINAPI WNetDisconnectDialog_WCECL(HWND hwnd, DWORD dwType)
 {
-	PFN_WNetDisconnectDialog proc = GetMprProc<PFN_WNetDisconnectDialog>("WNetDisconnectDialog");
+	PFN_WNetDisconnectDialog proc =
+		reinterpret_cast<PFN_WNetDisconnectDialog>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetDisconnectDialog"));
 	if (!proc)
 		return FailNotSupported();
 	return proc(hwnd, dwType);
@@ -310,7 +304,9 @@ DWORD WINAPI WNetDisconnectDialog_WCECL(HWND hwnd, DWORD dwType)
 
 DWORD WINAPI WNetDisconnectDialog1W_WCECL(LPVOID lpConnDlgStruct)
 {
-	PFN_WNetDisconnectDialog1W proc = GetMprProc<PFN_WNetDisconnectDialog1W>("WNetDisconnectDialog1W");
+	PFN_WNetDisconnectDialog1W proc =
+		reinterpret_cast<PFN_WNetDisconnectDialog1W>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetDisconnectDialog1W"));
 	if (!proc)
 		return FailNotSupported();
 	return proc(lpConnDlgStruct);
@@ -321,7 +317,9 @@ DWORD WINAPI WNetGetConnectionW_WCECL(
 	LPWSTR lpRemoteName,
 	LPDWORD lpnLength)
 {
-	PFN_WNetGetConnectionW proc = GetMprProc<PFN_WNetGetConnectionW>("WNetGetConnectionW");
+	PFN_WNetGetConnectionW proc =
+		reinterpret_cast<PFN_WNetGetConnectionW>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetGetConnectionW"));
 	if (!proc)
 		return FailNotSupported();
 	return proc(lpLocalName, lpRemoteName, lpnLength);
@@ -333,7 +331,9 @@ DWORD WINAPI WNetGetUniversalNameW_WCECL(
 	LPVOID lpBuffer,
 	LPDWORD lpBufferSize)
 {
-	PFN_WNetGetUniversalNameW proc = GetMprProc<PFN_WNetGetUniversalNameW>("WNetGetUniversalNameW");
+	PFN_WNetGetUniversalNameW proc =
+		reinterpret_cast<PFN_WNetGetUniversalNameW>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetGetUniversalNameW"));
 	if (!proc)
 		return FailNotSupported();
 	return proc(lpLocalPath, dwInfoLevel, lpBuffer, lpBufferSize);
@@ -344,7 +344,8 @@ DWORD WINAPI WNetGetUserW_WCECL(
 	LPWSTR lpUserName,
 	LPDWORD lpnLength)
 {
-	PFN_WNetGetUserW proc = GetMprProc<PFN_WNetGetUserW>("WNetGetUserW");
+	PFN_WNetGetUserW proc = reinterpret_cast<PFN_WNetGetUserW>(
+		WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetGetUserW"));
 	if (!proc)
 		return FailNotSupported();
 	return proc(lpName, lpUserName, lpnLength);

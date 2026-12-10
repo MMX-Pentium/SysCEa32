@@ -170,8 +170,13 @@ static std::wstring FindBundledWinCeDll(
 
     std::wstring hit = tryDir(srcDir);
     if (!hit.empty()) return hit;
-    hit = tryDir(targetDir);
-    if (!hit.empty()) return hit;
+    // Callers commonly pass srcDir == targetDir; probing the same directory
+    // twice only repeats the stat calls.
+    if (_wcsicmp(srcDir.c_str(), targetDir.c_str()) != 0)
+    {
+        hit = tryDir(targetDir);
+        if (!hit.empty()) return hit;
+    }
     for (const auto& d : extraDirs)
     {
         hit = tryDir(d);
@@ -627,19 +632,7 @@ void CleanupTempDirBestEffort(const std::wstring& dir)
 {
     if (dir.empty())
         return;
-    std::wstring pattern = dir + L"\\*";
-    WIN32_FIND_DATAW fd = {};
-    HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
-    if (hFind != INVALID_HANDLE_VALUE)
-    {
-        do
-        {
-            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0)
-                continue;
-            std::wstring full = dir + L"\\" + fd.cFileName;
-            DeleteFileW(full.c_str());
-        } while (FindNextFileW(hFind, &fd));
-        FindClose(hFind);
-    }
-    RemoveDirectoryW(dir.c_str());
+    // WceCacheRemoveTree handles files, nested directories, and reparse points
+    // the same way for the flat temp cache directories created above.
+    WceCacheRemoveTree(dir);
 }

@@ -4,6 +4,7 @@
 #include "winuser_wcecl.h"
 #include "wce_device_config.h"
 #include "wce_vfs.h"
+#include "wce_ui_helpers.h"
 #include <map>
 #include <assert.h>
 
@@ -222,13 +223,6 @@ DWORD CeWsToWin(DWORD dwStyle)
 	return result;
 }
 
-struct WcePreserveLastError
-{
-	DWORD value;
-	WcePreserveLastError() : value(::GetLastError()) {}
-	~WcePreserveLastError() { ::SetLastError(value); }
-};
-
 VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 {
 	WcePreserveLastError preserveError;
@@ -236,7 +230,7 @@ VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 	if (!hwnd || !::IsWindow(hwnd) ||
 		(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD) != 0 ||
 		::GetDlgItem(hwnd, IDOK) != NULL ||
-		::GetPropW(hwnd, L"WCECL.CaptionOkMenu") != NULL)
+		::GetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU) != NULL)
 		return;
 
 	// A menu command delivers WM_COMMAND/IDOK without covering client controls.
@@ -254,7 +248,8 @@ VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 			::DestroyMenu(hMenu);
 			return;
 		}
-		::SetPropW(hwnd, L"WCECL.CaptionOkMenu", reinterpret_cast<HANDLE>(1));
+		::SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
+			reinterpret_cast<HANDLE>(static_cast<uintptr_t>(WCECL_CAPTION_OK_OWNED_MENU)));
 		const int menuH = ::GetSystemMetrics(SM_CYMENU);
 		const int winW = windowRect.right - windowRect.left;
 		const int winH = windowRect.bottom - windowRect.top;
@@ -278,7 +273,8 @@ VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 	{
 		if (::AppendMenuW(hMenu, MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK"))
 		{
-			::SetPropW(hwnd, L"WCECL.CaptionOkMenu", reinterpret_cast<HANDLE>(2));
+			::SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
+				reinterpret_cast<HANDLE>(static_cast<uintptr_t>(WCECL_CAPTION_OK_APPENDED_ITEM)));
 			::DrawMenuBar(hwnd);
 		}
 	}
@@ -457,20 +453,6 @@ static LRESULT CALLBACK WceModalDialogCbtProc(int nCode, WPARAM wParam, LPARAM l
 
 // Always query the host directly here: virtual metrics must not let a forced
 // window cover the real taskbar or extend beyond the real desktop.
-static void WceGetHostScreenRect(HWND hwnd, RECT* screen, RECT* work)
-{
-	MONITORINFO info = {};
-	info.cbSize = sizeof(info);
-	if (::GetMonitorInfoW(::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info))
-	{
-		*screen = info.rcMonitor;
-		*work = info.rcWork;
-		return;
-	}
-	*screen = { 0, 0, ::GetSystemMetrics(SM_CXSCREEN), ::GetSystemMetrics(SM_CYSCREEN) };
-	*work = *screen;
-	::SystemParametersInfoW(SPI_GETWORKAREA, 0, work, 0);
-}
 
 static void WceGetEffectiveScreenRect(HWND hwnd, RECT* outScreen, RECT* outWork)
 {
@@ -481,7 +463,7 @@ static void WceGetEffectiveScreenRect(HWND hwnd, RECT* outScreen, RECT* outWork)
 		*outWork = *outScreen;
 		return;
 	}
-	WceGetHostScreenRect(hwnd, outScreen, outWork);
+	WceGetHostMonitorRect(hwnd, outScreen, outWork);
 }
 
 static bool WceIsFullscreenLikeSize(HWND hwnd, int w, int h, int x, int y)
@@ -489,7 +471,7 @@ static bool WceIsFullscreenLikeSize(HWND hwnd, int w, int h, int x, int y)
 	if (w <= 0 || h <= 0)
 		return false;
 	RECT screen = {}, work = {}, effective = {}, effectiveWork = {};
-	WceGetHostScreenRect(hwnd, &screen, &work);
+	WceGetHostMonitorRect(hwnd, &screen, &work);
 	WceGetEffectiveScreenRect(hwnd, &effective, &effectiveWork);
 	const bool coversMonitor = w >= screen.right - screen.left && h >= screen.bottom - screen.top;
 	const bool coversWork = w >= work.right - work.left && h >= work.bottom - work.top;
@@ -501,7 +483,7 @@ static bool WceIsFullscreenLikeSize(HWND hwnd, int w, int h, int x, int y)
 static void WceClampWindowSize(HWND hwnd, int* width, int* height)
 {
 	RECT screen = {}, work = {};
-	WceGetHostScreenRect(hwnd, &screen, &work);
+	WceGetHostMonitorRect(hwnd, &screen, &work);
 	const int workW = work.right - work.left, workH = work.bottom - work.top;
 	if (workW <= 0 || workH <= 0)
 		return;
@@ -625,11 +607,7 @@ HWND WINAPI CreateWindowExW_WCECL(
 		(X == CW_USEDEFAULT || Y == CW_USEDEFAULT))
 	{
 		RECT workArea = { 0, 0, 0, 0 };
-		if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0))
-		{
-			workArea.left = 0;
-			workArea.top = 0;
-		}
+		WceGetHostWorkArea(&workArea);
 		if (X == CW_USEDEFAULT)
 		{
 			X = workArea.left;
@@ -644,7 +622,7 @@ HWND WINAPI CreateWindowExW_WCECL(
 	{
 		WcePreserveLastError preserveError;
 		RECT screen = {}, work = {};
-		WceGetHostScreenRect(NULL, &screen, &work);
+		WceGetHostMonitorRect(NULL, &screen, &work);
 		const int workW = work.right - work.left, workH = work.bottom - work.top;
 		if (workW > 0 && workH > 0)
 		{
@@ -826,19 +804,7 @@ WNDPROC WceclWrapWndProc(LPCWSTR wszClassName, WNDPROCWCE lpfnWceWndProc)
 // Desktop RegisterClassW / SetClassLongW reject values > COLOR_MENUBAR + 1 as invalid HBRUSH handles.
 static HBRUSH NormalizeWceClassBrush(HBRUSH hbr)
 {
-	ULONG_PTR hbrVal = reinterpret_cast<ULONG_PTR>(hbr);
-	if ((hbrVal & 0x40000000u) != 0 && (hbrVal & ~0x40000000u) <= 0x40u)
-	{
-		ULONG_PTR idxPlusOne = hbrVal & ~0x40000000u;
-		if (idxPlusOne == 26u) // WinCE COLOR_STATIC (25) + 1
-			idxPlusOne = COLOR_BTNFACE + 1;
-		else if (idxPlusOne == 27u) // WinCE COLOR_STATICTEXT (26) + 1
-			idxPlusOne = COLOR_WINDOWTEXT + 1;
-		else if (idxPlusOne == 0u || idxPlusOne > 31u)
-			idxPlusOne = COLOR_WINDOW + 1;
-		return reinterpret_cast<HBRUSH>(idxPlusOne);
-	}
-	return hbr;
+	return reinterpret_cast<HBRUSH>(WceNormalizeClassBrush(reinterpret_cast<ULONG_PTR>(hbr)));
 }
 
 static HMENU LoadMenuFromModule(HINSTANCE hMod, LPCWSTR lpMenuName)

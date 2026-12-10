@@ -13,6 +13,8 @@
 #include <wchar.h>
 #include <wctype.h>
 
+#include "wce_dynload.h"
+
 #ifndef _countof
 #define _countof(arr) (sizeof(arr) / sizeof((arr)[0]))
 #endif
@@ -31,20 +33,8 @@ static DWORD GetFileAttributesViaCoredll(LPCWSTR pszPath)
         return INVALID_FILE_ATTRIBUTES;
 
     typedef DWORD (WINAPI *PFN_GetFileAttributesW)(LPCWSTR);
-    static volatile PFN_GetFileAttributesW s_pfnGetFileAttributesW = NULL;
-
-    PFN_GetFileAttributesW pfn = s_pfnGetFileAttributesW;
-    if (!pfn)
-    {
-        HMODULE hCore = ::GetModuleHandleW(L"COREDLL.dll");
-        if (hCore)
-        {
-            pfn = reinterpret_cast<PFN_GetFileAttributesW>(
-                ::GetProcAddress(hCore, "GetFileAttributesW"));
-            if (pfn)
-                s_pfnGetFileAttributesW = pfn;
-        }
-    }
+    auto pfn = reinterpret_cast<PFN_GetFileAttributesW>(
+        WCE_RESOLVE_CORE_PROC_CACHED("GetFileAttributesW"));
 
     if (pfn)
         return pfn(pszPath);
@@ -546,28 +536,6 @@ static BOOL DriveRootIsRemovableOrCdrom(LPCWSTR pszPath)
     return (type == DRIVE_REMOVABLE || type == DRIVE_CDROM) ? TRUE : FALSE;
 }
 
-static DWORD ResolveReadPathViaCoredll(LPCWSTR pszPath, LPWSTR outBuf, DWORD outChars)
-{
-    typedef DWORD (WINAPI *PFN_WceclResolveReadPathW)(LPCWSTR, LPWSTR, DWORD);
-    static PFN_WceclResolveReadPathW s_pfnResolve = NULL;
-    static BOOL s_resolved = FALSE;
-
-    if (!s_resolved)
-    {
-        HMODULE hCore = ::GetModuleHandleW(L"COREDLL.dll");
-        if (hCore)
-        {
-            s_pfnResolve = reinterpret_cast<PFN_WceclResolveReadPathW>(
-                ::GetProcAddress(hCore, "WceclResolveReadPathW"));
-            s_resolved = TRUE;
-        }
-    }
-
-    if (!s_pfnResolve)
-        return 0;
-    return s_pfnResolve(pszPath, outBuf, outChars);
-}
-
 BOOL WINAPI PathIsRemovableDevice_WCE(LPCWSTR pszPath)
 {
     if (!pszPath || !pszPath[0])
@@ -585,10 +553,8 @@ BOOL WINAPI PathIsRemovableDevice_WCE(LPCWSTR pszPath)
     if (PathIsAbsoluteDrivePath(pszPath))
         return DriveRootIsRemovableOrCdrom(pszPath);
 
-    WCHAR hostPath[1024] = {};
-    DWORD n = ResolveReadPathViaCoredll(pszPath, hostPath,
-                                        static_cast<DWORD>(_countof(hostPath)));
-    if (n > 0)
+    WCHAR hostPath[1024];
+    if (WceTryResolveReadPathBufViaCoredllW(pszPath, hostPath, static_cast<DWORD>(_countof(hostPath))) > 0)
         return DriveRootIsRemovableOrCdrom(hostPath);
     return FALSE;
 }

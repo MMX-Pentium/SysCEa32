@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "resource.h"
 
+#include "cli_options.h"
 #include "state.h"
 #include "logging.h"
 #include "util.h"
@@ -12,41 +13,6 @@ static HFONT g_hLogFont = NULL;
 static bool g_highDpiExplicit = false;
 static bool g_forceWindowedExplicit = false;
 static bool g_screenSizeExplicit = false;
-
-static std::wstring TrimAsciiWs(const std::wstring& in)
-{
-    auto isWs = [](wchar_t c) { return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n'; };
-    size_t begin = 0;
-    size_t end = in.size();
-    while (begin < end && isWs(in[begin]))
-        ++begin;
-    while (end > begin && isWs(in[end - 1]))
-        --end;
-    return in.substr(begin, end - begin);
-}
-
-static std::wstring GetEnvStringW(const WCHAR* name)
-{
-    DWORD n = GetEnvironmentVariableW(name, NULL, 0);
-    if (n <= 1)
-        return L"";
-    std::wstring val(n, L'\0');
-    DWORD got = GetEnvironmentVariableW(name, &val[0], n);
-    if (got == 0 || got >= n)
-        return L"";
-    val.resize(got);
-    return TrimAsciiWs(val);
-}
-
-// Canonical launcher form: L"auto" for 0x0 (explicit disable), else L"<W>x<H>".
-static std::wstring FormatScreenSizeSpec(int32_t w, int32_t h)
-{
-    if (w == 0 && h == 0)
-        return L"auto";
-    WCHAR buf[32] = { };
-    swprintf_s(buf, 32, L"%dx%d", (int)w, (int)h);
-    return buf;
-}
 
 static VOID UpdatePath(HWND hDlg)
 {
@@ -171,9 +137,8 @@ VOID DoLaunch(HWND hDlg)
     {
         WCHAR screenText[64] = { };
         GetWindowTextW(GetDlgItem(hDlg, IDC_SCREEN_SIZE), screenText, 64);
-        int32_t screenW = 0;
-        int32_t screenH = 0;
-        if (!WceParseScreenSizeStringW(screenText, &screenW, &screenH))
+        std::wstring normalized;
+        if (!NormalizeScreenSizeSpec(screenText, normalized))
         {
             Logf(hDlg, L"Error: invalid screen size '%s' (expected Auto, a preset name, or <W>x<H> in 160..4096); launch aborted.",
                 screenText);
@@ -184,7 +149,7 @@ VOID DoLaunch(HWND hDlg)
                 L"PELauncher", MB_OK | MB_ICONWARNING);
             return;
         }
-        ScreenSizeSpec = FormatScreenSizeSpec(screenW, screenH);
+        ScreenSizeSpec = normalized;
     }
 
     HANDLE hThread = CreateThread(
@@ -232,17 +197,9 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
             // Only adopt the default stub when it actually exists; if it is
             // missing, StubPath stays empty and DoLaunch reports the error
             // instead of silently using pelauncher.exe itself as the stub (#38).
-            WCHAR candidate[MAX_PATH] = { };
-            if (GetModuleFileNameW(NULL, candidate, MAX_PATH))
-            {
-                WCHAR* slash = wcsrchr(candidate, L'\\');
-                if (slash)
-                {
-                    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - candidate), L"pelauncher_stub.exe");
-                    if (FileExists(candidate))
-                        wcscpy_s(StubPath, MAX_PATH, candidate);
-                }
-            }
+            std::wstring candidate;
+            if (ResolveDefaultStub(candidate) && FileExists(candidate.c_str()))
+                wcscpy_s(StubPath, MAX_PATH, candidate.c_str());
         }
         UpdateStub(hDlg);
 
@@ -266,22 +223,8 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         }
         else
         {
-            WCHAR highDpiEnv[32] = {};
-            DWORD nDpi = GetEnvironmentVariableW(L"WCECL_HIGH_DPI", highDpiEnv, 32);
-            if (nDpi > 0 && nDpi < 32)
-            {
-                WCHAR* s = highDpiEnv;
-                while (*s == L' ' || *s == L'\t')
-                    ++s;
-                WCHAR* e = s + wcslen(s);
-                while (e > s && (e[-1] == L' ' || e[-1] == L'\t' || e[-1] == L'\r' || e[-1] == L'\n'))
-                    *--e = L'\0';
-                if (_wcsicmp(s, L"1") == 0 || _wcsicmp(s, L"true") == 0 ||
-                    _wcsicmp(s, L"on") == 0 || _wcsicmp(s, L"yes") == 0)
-                {
-                    initHighDpi = TRUE;
-                }
-            }
+            if (GetLaunchEnvBoolW(L"WCECL_HIGH_DPI", false))
+                initHighDpi = TRUE;
         }
         SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_SETCHECK, initHighDpi ? BST_CHECKED : BST_UNCHECKED, 0);
 
@@ -303,12 +246,8 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         }
         else
         {
-            std::wstring forceWindowedEnv = GetEnvStringW(WCECL_ENV_FORCE_WINDOWED);
-            if (_wcsicmp(forceWindowedEnv.c_str(), L"1") == 0 || _wcsicmp(forceWindowedEnv.c_str(), L"true") == 0 ||
-                _wcsicmp(forceWindowedEnv.c_str(), L"on") == 0 || _wcsicmp(forceWindowedEnv.c_str(), L"yes") == 0)
-            {
+            if (GetLaunchEnvBoolW(WCECL_ENV_FORCE_WINDOWED, false))
                 initForceWindowed = TRUE;
-            }
         }
         SendMessage(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), BM_SETCHECK, initForceWindowed ? BST_CHECKED : BST_UNCHECKED, 0);
 
@@ -317,7 +256,7 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         if (cliScreenSizeExplicit)
             initScreenSize = ScreenSizeSpec;
         else
-            initScreenSize = GetEnvStringW(WCECL_ENV_SCREEN_SIZE);
+            initScreenSize = GetLaunchEnvStringW(WCECL_ENV_SCREEN_SIZE);
         if (initScreenSize.empty())
             initScreenSize = L"Auto";
         // SetWindowTextW on a CBS_DROPDOWN combobox synchronously triggers

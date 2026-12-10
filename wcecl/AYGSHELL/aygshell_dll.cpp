@@ -15,6 +15,8 @@
 #include <wchar.h>
 
 #include "wce_window_mode.h"
+#include "wce_dynload.h"
+#include "wce_ui_helpers.h"
 
 // WinCE aygshell.h definitions
 #define SHCMBF_EMPTYBAR          0x01
@@ -129,7 +131,6 @@ struct WceMenuBarState {
 
 static const WCHAR kPropMenuBarHwnd[]  = L"WCE_AYG_MB_HWND";
 static const WCHAR kPropMenuBarState[] = L"WCE_AYG_MB_STATE";
-static const WCHAR kPropCaptionOkMenu[] = L"WCECL.CaptionOkMenu";
 static const WCHAR kPropFsActive[]      = L"WCECL.AygFsActive";
 static const WCHAR kPropFsL[]           = L"WCECL.FsL";
 static const WCHAR kPropFsT[]           = L"WCECL.FsT";
@@ -150,34 +151,6 @@ static const GUID kIidWicImagingFactory =
 static const GUID kWicPixelFormat32bppBGRA =
     { 0x6fddc324, 0x4e03, 0x4bfe, { 0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f } };
 
-static LPCWSTR ResolveWcePathViaCoredll(LPCWSTR wcePath, WCHAR* outBuf, DWORD outChars)
-{
-    if (!wcePath || !wcePath[0] || !outBuf || outChars == 0)
-        return wcePath;
-
-    typedef DWORD (WINAPI *PFN_WceclResolveReadPathW)(LPCWSTR, LPWSTR, DWORD);
-    static PFN_WceclResolveReadPathW s_pfnResolve = NULL;
-    static BOOL s_resolved = FALSE;
-    if (!s_resolved)
-    {
-        HMODULE hCore = GetModuleHandleW(L"COREDLL.dll");
-        if (hCore)
-        {
-            s_pfnResolve = reinterpret_cast<PFN_WceclResolveReadPathW>(
-                GetProcAddress(hCore, "WceclResolveReadPathW"));
-            s_resolved = TRUE;
-        }
-    }
-
-    if (s_pfnResolve)
-    {
-        DWORD n = s_pfnResolve(wcePath, outBuf, outChars);
-        if (n > 0 && n < outChars)
-            return outBuf;
-    }
-    return wcePath;
-}
-
 typedef HRESULT (WINAPI *PFN_CoInitializeEx)(LPVOID, DWORD);
 typedef void    (WINAPI *PFN_CoUninitialize)(void);
 typedef HRESULT (WINAPI *PFN_CoCreateInstance)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
@@ -190,44 +163,29 @@ struct Ole32Procs {
     PFN_CreateStreamOnHGlobal pCreateStreamOnHGlobal;
 };
 
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemOle32, L"ole32.dll")
+
 static BOOL EnsureOle32Procs(Ole32Procs* procs)
 {
-    static HMODULE s_hOle32 = NULL;
-    static PFN_CoInitializeEx s_pCoInitializeEx = NULL;
-    static PFN_CoUninitialize s_pCoUninitialize = NULL;
-    static PFN_CoCreateInstance s_pCoCreateInstance = NULL;
-    static PFN_CreateStreamOnHGlobal s_pCreateStreamOnHGlobal = NULL;
-    static BOOL s_oleLoaded = FALSE;
+    PFN_CoInitializeEx pCoInitializeEx = reinterpret_cast<PFN_CoInitializeEx>(
+        WCE_RESOLVE_PROC_CACHED(SystemOle32(), "CoInitializeEx"));
+    PFN_CoUninitialize pCoUninitialize = reinterpret_cast<PFN_CoUninitialize>(
+        WCE_RESOLVE_PROC_CACHED(SystemOle32(), "CoUninitialize"));
+    PFN_CoCreateInstance pCoCreateInstance = reinterpret_cast<PFN_CoCreateInstance>(
+        WCE_RESOLVE_PROC_CACHED(SystemOle32(), "CoCreateInstance"));
+    PFN_CreateStreamOnHGlobal pCreateStreamOnHGlobal = reinterpret_cast<PFN_CreateStreamOnHGlobal>(
+        WCE_RESOLVE_PROC_CACHED(SystemOle32(), "CreateStreamOnHGlobal"));
 
-    if (!s_oleLoaded)
-    {
-        s_hOle32 = LoadLibraryExW(L"ole32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!s_hOle32)
-            s_hOle32 = LoadLibraryW(L"ole32.dll");
-        if (s_hOle32)
-        {
-            s_pCoInitializeEx = reinterpret_cast<PFN_CoInitializeEx>(
-                GetProcAddress(s_hOle32, "CoInitializeEx"));
-            s_pCoUninitialize = reinterpret_cast<PFN_CoUninitialize>(
-                GetProcAddress(s_hOle32, "CoUninitialize"));
-            s_pCoCreateInstance = reinterpret_cast<PFN_CoCreateInstance>(
-                GetProcAddress(s_hOle32, "CoCreateInstance"));
-            s_pCreateStreamOnHGlobal = reinterpret_cast<PFN_CreateStreamOnHGlobal>(
-                GetProcAddress(s_hOle32, "CreateStreamOnHGlobal"));
-        }
-        s_oleLoaded = TRUE;
-    }
-
-    if (!s_pCoInitializeEx || !s_pCoUninitialize ||
-        !s_pCoCreateInstance || !s_pCreateStreamOnHGlobal)
+    if (!pCoInitializeEx || !pCoUninitialize ||
+        !pCoCreateInstance || !pCreateStreamOnHGlobal)
         return FALSE;
 
     if (procs)
     {
-        procs->pCoInitializeEx = s_pCoInitializeEx;
-        procs->pCoUninitialize = s_pCoUninitialize;
-        procs->pCoCreateInstance = s_pCoCreateInstance;
-        procs->pCreateStreamOnHGlobal = s_pCreateStreamOnHGlobal;
+        procs->pCoInitializeEx = pCoInitializeEx;
+        procs->pCoUninitialize = pCoUninitialize;
+        procs->pCoCreateInstance = pCoCreateInstance;
+        procs->pCreateStreamOnHGlobal = pCreateStreamOnHGlobal;
     }
     return TRUE;
 }
@@ -1060,40 +1018,15 @@ struct CoredllSipProcs {
 
 static void EnsureCoredllSipProcs(CoredllSipProcs* procs)
 {
-    static SRWLOCK s_lock = SRWLOCK_INIT;
-    static BOOL s_resolved = FALSE;
-    static CoredllSipProcs s_procs = {};
+    if (!procs)
+        return;
 
-    CoredllSipProcs local = {};
-    AcquireSRWLockShared(&s_lock);
-    BOOL resolved = s_resolved;
-    if (resolved)
-        local = s_procs;
-    ReleaseSRWLockShared(&s_lock);
-
-    if (!resolved)
-    {
-        AcquireSRWLockExclusive(&s_lock);
-        if (!s_resolved)
-        {
-            HMODULE hCore = GetModuleHandleW(L"COREDLL.dll");
-            if (hCore)
-            {
-                s_procs.pSipShowIM = reinterpret_cast<PFN_SipShowIM>(
-                    GetProcAddress(hCore, "SipShowIM"));
-                s_procs.pSipGetInfo = reinterpret_cast<PFN_SipGetInfo>(
-                    GetProcAddress(hCore, "SipGetInfo"));
-                s_procs.pSipSetInfo = reinterpret_cast<PFN_SipSetInfo>(
-                    GetProcAddress(hCore, "SipSetInfo"));
-                s_resolved = TRUE;
-            }
-        }
-        local = s_procs;
-        ReleaseSRWLockExclusive(&s_lock);
-    }
-
-    if (procs)
-        *procs = local;
+    procs->pSipShowIM = reinterpret_cast<PFN_SipShowIM>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SipShowIM"));
+    procs->pSipGetInfo = reinterpret_cast<PFN_SipGetInfo>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SipGetInfo"));
+    procs->pSipSetInfo = reinterpret_cast<PFN_SipSetInfo>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SipSetInfo"));
 }
 
 static void SetPropInt(HWND hwnd, const WCHAR* name, int value)
@@ -1125,7 +1058,7 @@ static void AddSyntheticCaptionOk(HWND hwnd, LONG style)
         return;
     if (GetDlgItem(hwnd, IDOK))
         return;
-    if (GetPropW(hwnd, kPropCaptionOkMenu) != NULL)
+    if (GetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU) != NULL)
         return;
 
     HMENU hMenu = GetMenu(hwnd);
@@ -1144,7 +1077,8 @@ static void AddSyntheticCaptionOk(HWND hwnd, LONG style)
             DestroyMenu(hMenu);
             return;
         }
-        SetPropW(hwnd, kPropCaptionOkMenu, reinterpret_cast<HANDLE>(1));
+        SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
+                 reinterpret_cast<HANDLE>(WCECL_CAPTION_OK_OWNED_MENU));
     }
     else
     {
@@ -1152,7 +1086,8 @@ static void AddSyntheticCaptionOk(HWND hwnd, LONG style)
             return;
         if (!AppendMenuW(hMenu, MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK"))
             return;
-        SetPropW(hwnd, kPropCaptionOkMenu, reinterpret_cast<HANDLE>(2));
+        SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
+                 reinterpret_cast<HANDLE>(WCECL_CAPTION_OK_APPENDED_ITEM));
     }
     DrawMenuBar(hwnd);
 }
@@ -1161,13 +1096,13 @@ static void AddSyntheticCaptionOk(HWND hwnd, LONG style)
 // destroy that menu so repeated SHDB_SHOW/SHDB_HIDE cycles cannot leak.
 static void RemoveSyntheticCaptionOk(HWND hwnd)
 {
-    HANDLE prop = GetPropW(hwnd, kPropCaptionOkMenu);
+    HANDLE prop = GetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU);
     if (!prop)
         return;
 
     const INT_PTR kind = reinterpret_cast<INT_PTR>(prop);
     HMENU hMenu = GetMenu(hwnd);
-    if (kind == 1)
+    if (kind == WCECL_CAPTION_OK_OWNED_MENU)
     {
         // Only destroy the menu if it still matches our single-item synthetic OK
         // bar; if the app later replaced it with SetMenu / SHCreateMenuBar, leave
@@ -1180,20 +1115,13 @@ static void RemoveSyntheticCaptionOk(HWND hwnd)
             DestroyMenu(hMenu);
         }
     }
-    else if (kind == 2 && hMenu)
+    else if (kind == WCECL_CAPTION_OK_APPENDED_ITEM && hMenu)
     {
         DeleteMenu(hMenu, IDOK, MF_BYCOMMAND);
     }
-    RemovePropW(hwnd, kPropCaptionOkMenu);
+    RemovePropW(hwnd, WCECL_PROP_CAPTION_OK_MENU);
     if (hMenu)
         DrawMenuBar(hwnd);
-}
-
-// Host desktop work area used to keep windowed-mode windows on-screen.
-static void GetHostWorkArea(RECT* rcWork)
-{
-    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, rcWork, 0))
-        SetRect(rcWork, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
 }
 
 // Keep a dialog on-screen without changing its size. Dialogs larger than the
@@ -1204,8 +1132,7 @@ static void ClampDialogToWorkArea(HWND hDlg)
         return;
 
     RECT rcWork = {};
-    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0))
-        SetRect(&rcWork, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    WceGetHostWorkArea(&rcWork);
 
     RECT rc = {};
     if (!GetWindowRect(hDlg, &rc))
@@ -1271,7 +1198,7 @@ static void FitDialogFullScreen(HWND hDlg)
             wm.screenWidth > 0 && wm.screenHeight > 0)
         {
             RECT rcWork = {};
-            GetHostWorkArea(&rcWork);
+            WceGetHostWorkArea(&rcWork);
             const int workW = rcWork.right - rcWork.left;
             const int workH = rcWork.bottom - rcWork.top;
 
@@ -1303,7 +1230,7 @@ static void FitDialogFullScreen(HWND hDlg)
         if (!(style & WS_CHILD) && wm.forceWindowed != 0)
         {
             RECT rcWork = {};
-            GetHostWorkArea(&rcWork);
+            WceGetHostWorkArea(&rcWork);
             const int workW = rcWork.right - rcWork.left;
             const int workH = rcWork.bottom - rcWork.top;
 
@@ -1329,8 +1256,7 @@ static void FitDialogFullScreen(HWND hDlg)
             return;
         }
 
-        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcTarget, 0))
-            SetRect(&rcTarget, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        WceGetHostWorkArea(&rcTarget);
     }
 
     SetWindowPos(hDlg, NULL, rcTarget.left, rcTarget.top,
@@ -1414,7 +1340,9 @@ BOOL WINAPI SHCreateMenuBar_WCE(WCE_SHMENUBARINFO* pmbi)
         if (st->hMenu && (pmbi->dwFlags & SHCMBF_HIDDEN) == 0)
         {
             // Detach/free any synthetic single-item OK menu before attaching the app menu.
-            if (reinterpret_cast<INT_PTR>(GetPropW(pmbi->hwndParent, kPropCaptionOkMenu)) == 1)
+            if (reinterpret_cast<INT_PTR>(GetPropW(
+                    pmbi->hwndParent, WCECL_PROP_CAPTION_OK_MENU)) ==
+                WCECL_CAPTION_OK_OWNED_MENU)
                 RemoveSyntheticCaptionOk(pmbi->hwndParent);
             SetMenu(pmbi->hwndParent, st->hMenu);
             DrawMenuBar(pmbi->hwndParent);
@@ -1562,7 +1490,7 @@ BOOL WINAPI SHFullScreen_WCE(HWND hwndRequester, DWORD dwState)
                     int width = rc.right - rc.left;
                     int height = rc.bottom - rc.top;
                     RECT rcWork = {};
-                    GetHostWorkArea(&rcWork);
+                    WceGetHostWorkArea(&rcWork);
                     const int workW = rcWork.right - rcWork.left;
                     const int workH = rcWork.bottom - rcWork.top;
                     if (workW > 0 && width > workW)
@@ -1610,17 +1538,7 @@ BOOL WINAPI SHFullScreen_WCE(HWND hwndRequester, DWORD dwState)
                     SetWindowLongW(hwndRequester, GWL_STYLE, fsStyle);
 
                 RECT target = {};
-                MONITORINFO mi = {};
-                mi.cbSize = sizeof(mi);
-                HMONITOR hMon = MonitorFromWindow(hwndRequester, MONITOR_DEFAULTTONEAREST);
-                if (hMon && GetMonitorInfoW(hMon, &mi))
-                {
-                    target = mi.rcMonitor;
-                }
-                else
-                {
-                    SetRect(&target, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-                }
+                WceGetHostMonitorRect(hwndRequester, &target, NULL);
 
                 SetWindowPos(hwndRequester, NULL, target.left, target.top,
                              target.right - target.left, target.bottom - target.top,
@@ -1692,9 +1610,9 @@ BOOL WINAPI SHSipInfo_WCE(UINT uiAction, UINT uiParam, PVOID pvParam, UINT fWinI
         {
             SetRect(&si->rcVisibleDesktop, 0, 0, wm.screenWidth, wm.screenHeight);
         }
-        else if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &si->rcVisibleDesktop, 0))
+        else
         {
-            SetRect(&si->rcVisibleDesktop, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+            WceGetHostWorkArea(&si->rcVisibleDesktop);
         }
         SetRect(&si->rcSipRect, 0, si->rcVisibleDesktop.bottom, si->rcVisibleDesktop.right, si->rcVisibleDesktop.bottom);
         return TRUE;
@@ -1944,8 +1862,8 @@ HBITMAP WINAPI SHLoadImageFile_WCE(LPCWSTR pszFileName)
 {
     if (!pszFileName || !pszFileName[0])
         return NULL;
-    WCHAR hostBuf[MAX_PATH * 4] = {};
-    LPCWSTR hostPath = ResolveWcePathViaCoredll(pszFileName, hostBuf, MAX_PATH * 4);
+    WCHAR hostBuf[1024];
+    LPCWSTR hostPath = WceResolveReadPathBufViaCoredllW(pszFileName, hostBuf, 1024);
     HBITMAP hbm = reinterpret_cast<HBITMAP>(
         ::LoadImageW(NULL, hostPath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
     if (!hbm)

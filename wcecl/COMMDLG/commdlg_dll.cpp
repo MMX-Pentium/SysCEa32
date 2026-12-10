@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <cstring>
 
+#include "wce_dynload.h"
+
 namespace {
 
 // Fallback TLS state used only when COREDLL.dll is not loaded in-process.
@@ -18,10 +20,20 @@ static thread_local BOOL g_hasFallbackCommDlgErr = FALSE;
 
 static HMODULE GetCoredllModule()
 {
-    HMODULE hMod = GetModuleHandleW(L"COREDLL.dll");
-    if (!hMod)
-        hMod = LoadLibraryW(L"COREDLL.dll");
-    return hMod;
+    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
+    static HMODULE module = NULL;
+    InitOnceExecuteOnce(
+        &once,
+        [](PINIT_ONCE, PVOID, PVOID*) -> BOOL
+        {
+            module = GetModuleHandleW(L"COREDLL.dll");
+            if (!module)
+                module = LoadLibraryW(L"COREDLL.dll");
+            return TRUE;
+        },
+        NULL,
+        NULL);
+    return module;
 }
 
 static void SyncCommDlgError(BOOL hasCustom, DWORD err)
@@ -30,10 +42,8 @@ static void SyncCommDlgError(BOOL hasCustom, DWORD err)
     g_fallbackCommDlgErr = hasCustom ? err : 0;
 
     typedef VOID (WINAPI *PFN_SET_CDERR)(BOOL, DWORD);
-    HMODULE hCore = GetCoredllModule();
-    PFN_SET_CDERR fn = hCore
-        ? reinterpret_cast<PFN_SET_CDERR>(GetProcAddress(hCore, "WceclSetCommDlgError"))
-        : NULL;
+    PFN_SET_CDERR fn = reinterpret_cast<PFN_SET_CDERR>(
+        WCE_RESOLVE_PROC_CACHED(GetCoredllModule(), "WceclSetCommDlgError"));
     if (fn)
         fn(hasCustom, err);
 }
@@ -282,8 +292,8 @@ extern "C" BOOL WINAPI GetOpenFileNameW_WCE(LPOPENFILENAMEW lpofn)
 {
     ResetCommDlgError();
     typedef BOOL (WINAPI *PFN_OFN)(LPOPENFILENAMEW);
-    HMODULE hCore = GetCoredllModule();
-    PFN_OFN fn = hCore ? reinterpret_cast<PFN_OFN>(GetProcAddress(hCore, "GetOpenFileNameW")) : NULL;
+    PFN_OFN fn = reinterpret_cast<PFN_OFN>(
+        WCE_RESOLVE_PROC_CACHED(GetCoredllModule(), "GetOpenFileNameW"));
     if (fn)
         return fn(lpofn);
     SetCustomCommDlgError(CDERR_INITIALIZATION);
@@ -294,8 +304,8 @@ extern "C" BOOL WINAPI GetSaveFileNameW_WCE(LPOPENFILENAMEW lpofn)
 {
     ResetCommDlgError();
     typedef BOOL (WINAPI *PFN_OFN)(LPOPENFILENAMEW);
-    HMODULE hCore = GetCoredllModule();
-    PFN_OFN fn = hCore ? reinterpret_cast<PFN_OFN>(GetProcAddress(hCore, "GetSaveFileNameW")) : NULL;
+    PFN_OFN fn = reinterpret_cast<PFN_OFN>(
+        WCE_RESOLVE_PROC_CACHED(GetCoredllModule(), "GetSaveFileNameW"));
     if (fn)
         return fn(lpofn);
     SetCustomCommDlgError(CDERR_INITIALIZATION);
@@ -305,8 +315,8 @@ extern "C" BOOL WINAPI GetSaveFileNameW_WCE(LPOPENFILENAMEW lpofn)
 extern "C" DWORD WINAPI CommDlgExtendedError_WCE(void)
 {
     typedef DWORD (WINAPI *PFN_CDERR)(void);
-    HMODULE hCore = GetCoredllModule();
-    PFN_CDERR fn = hCore ? reinterpret_cast<PFN_CDERR>(GetProcAddress(hCore, "WceclGetCommDlgError")) : NULL;
+    PFN_CDERR fn = reinterpret_cast<PFN_CDERR>(
+        WCE_RESOLVE_PROC_CACHED(GetCoredllModule(), "WceclGetCommDlgError"));
     if (fn)
         return fn();
     if (g_hasFallbackCommDlgErr)

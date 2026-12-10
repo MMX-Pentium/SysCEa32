@@ -13,6 +13,8 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS ExceptionInfo);
 
 // Shared WinCE scope-handler bridges. Targets use the guest's r11 frame;
 // termination handlers receive abnormal_termination == 1 in r0.
+// Range probes are snapshots, not mapping pins or fault-catching guards.
+// Callers must not cache their result across VirtualFree/VirtualProtect.
 bool WceSehIsReadableRange(ULONG_PTR addr, SIZE_T size);
 int WceSehInvokeA32Filter(DWORD targetAddr, PEXCEPTION_POINTERS excPtrs, DWORD frameR11);
 void WceSehInvokeA32Finally(DWORD targetAddr, DWORD frameR11);

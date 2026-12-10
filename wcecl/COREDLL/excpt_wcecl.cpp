@@ -28,7 +28,9 @@ struct WceScopeRecord {
 
 static bool WceSehIsWritableRange(ULONG_PTR addr, SIZE_T size)
 {
-	if (!WceSehIsReadableRange(addr, size))
+	// Writable protections below also imply readability; validate each region
+	// once rather than walking the same range through the readable probe first.
+	if (addr == 0 || size == 0 || size > ~ULONG_PTR(0) - addr)
 		return false;
 	const ULONG_PTR end = addr + size;
 	while (addr < end)

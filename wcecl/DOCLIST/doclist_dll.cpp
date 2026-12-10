@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "wce_dynload.h"
+
 namespace {
 
 static HINSTANCE g_hModule = NULL;
@@ -67,36 +69,13 @@ struct DocListState
     std::vector<DocListItem> items;
 };
 
-typedef DWORD (WINAPI *PFN_RESOLVE_READ)(LPCWSTR, LPWSTR, DWORD);
-
-static PFN_RESOLVE_READ GetResolveReadFn()
-{
-    static PFN_RESOLVE_READ s_fn = NULL;
-    PFN_RESOLVE_READ fn = s_fn;
-    if (!fn)
-    {
-        HMODULE hCore = GetModuleHandleW(L"COREDLL.dll");
-        if (hCore)
-        {
-            fn = reinterpret_cast<PFN_RESOLVE_READ>(
-                GetProcAddress(hCore, "WceclResolveReadPathW"));
-            if (fn)
-                s_fn = fn;
-        }
-    }
-    return fn;
-}
-
 static bool ResolveVfsReadPath(const std::wstring& wcePath, std::wstring& outHostPath)
 {
-    PFN_RESOLVE_READ fn = GetResolveReadFn();
-    if (!fn)
+    WCHAR hostBuf[1024];
+    DWORD len = WceTryResolveReadPathBufViaCoredllW(wcePath.c_str(), hostBuf, 1024);
+    if (len == 0)
         return false;
-    WCHAR buf[1024] = {};
-    DWORD len = fn(wcePath.c_str(), buf, static_cast<DWORD>(sizeof(buf) / sizeof(buf[0])));
-    if (len == 0 || len >= static_cast<DWORD>(sizeof(buf) / sizeof(buf[0])))
-        return false;
-    outHostPath.assign(buf, len);
+    outHostPath.assign(hostBuf, len);
     return !outHostPath.empty();
 }
 

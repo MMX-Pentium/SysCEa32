@@ -1579,19 +1579,47 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 		return fp;
 	}
 
-	int needed = ::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, NULL, 0, NULL, NULL);
-	if (needed <= 0)
+	// Export names are almost always short pure-ASCII identifiers; convert those
+	// into a stack buffer instead of allocating, and keep the exact CP_ACP
+	// WideCharToMultiByte path (with identical error results) as the fallback.
+	char asciiName[256];
+	size_t asciiLen = 0;
+	bool isAscii = true;
+	for (; lpProcName[asciiLen] != L'\0'; ++asciiLen)
 	{
-		::SetLastError(ERROR_INVALID_PARAMETER);
-		return NULL;
+		const WCHAR ch = lpProcName[asciiLen];
+		if (ch > 0x7F || asciiLen >= sizeof(asciiName) - 1)
+		{
+			isAscii = false;
+			break;
+		}
+		asciiName[asciiLen] = static_cast<char>(ch);
 	}
-	std::string narrow(static_cast<size_t>(needed), '\0');
-	if (::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, &narrow[0], needed, NULL, NULL) <= 0)
+
+	std::string narrow;
+	const char* procName = NULL;
+	if (isAscii)
 	{
-		::SetLastError(ERROR_INVALID_PARAMETER);
-		return NULL;
+		asciiName[asciiLen] = '\0';
+		procName = asciiName;
 	}
-	FARPROC fp = ::GetProcAddress(hModule, narrow.c_str());
+	else
+	{
+		int needed = ::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, NULL, 0, NULL, NULL);
+		if (needed <= 0)
+		{
+			::SetLastError(ERROR_INVALID_PARAMETER);
+			return NULL;
+		}
+		narrow.assign(static_cast<size_t>(needed), '\0');
+		if (::WideCharToMultiByte(CP_ACP, 0, lpProcName, -1, &narrow[0], needed, NULL, NULL) <= 0)
+		{
+			::SetLastError(ERROR_INVALID_PARAMETER);
+			return NULL;
+		}
+		procName = narrow.c_str();
+	}
+	FARPROC fp = ::GetProcAddress(hModule, procName);
 	if (!fp)
 	{
 		WCHAR modName[MAX_PATH] = {};
@@ -1951,15 +1979,82 @@ ATOM WINAPI GlobalAddAtomW_WCECL(LPCWSTR lpString)
 // corrupting adjacent elements in arrays like mfcce400.dll's _afxCriticalSection[] and
 // adjacent heap/struct fields. Implement a self-contained 20-byte recursive critical section
 // backed by a 4-byte SRWLOCK (zero heap allocation, full A32/ARMNT thread safety).
+//
+// WinCE ABI-visible fields are preserved one-for-one:
+//   +0x04 OwnerThread   (0 while unlocked; only ever written by its owner thread)
+//   +0x08 LockCount     (recursive enter depth, 1 at outermost acquisition)
+//   +0x0C magic         (0x57434543 'WCEC' once the section is ready)
+// The desktop SRWLOCK lives in the first DWORD, where a zero-filled (statically
+// initialized) WinCE critical section already represents a valid unlocked SRW.
 struct WceCriticalSection
 {
-	SRWLOCK       lock;           // +0x00 (4 bytes)
-	volatile LONG ownerTid;       // +0x04 (4 bytes)
-	LONG          recursionCount; // +0x08 (4 bytes)
-	DWORD         magic;          // +0x0C (4 bytes)
-	DWORD         reserved;       // +0x10 (4 bytes)
+	SRWLOCK       lock;           // +0x00 backing SRW; zero == unlocked
+	LONG          ownerTid;       // +0x04 WinCE OwnerThread / OwningThread
+	LONG          recursionCount; // +0x08 WinCE LockCount (recursion depth)
+	DWORD         magic;          // +0x0C initialization marker
+	DWORD         reserved;       // +0x10 initialization claim flag
 };
 static_assert(sizeof(WceCriticalSection) == 20, "WinCE CRITICAL_SECTION must be 20 bytes");
+
+static constexpr DWORD kWceCsMagic = 0x57434543u;
+static constexpr DWORD kWceCsInitializing = 0x494E4954u; // 'INIT'
+
+// Lazily make a WinCE critical section usable. Zero-filled (statically
+// allocated) sections are the common case and are already a valid unlocked
+// SRW, so the steady-state cost is a single acquire load of the magic. The
+// one-time path claims initialization with a compare-exchange so two threads
+// entering a never-initialized section cannot both reset its lock word.
+static inline WceCriticalSection* WceEnsureCsReady(LPCRITICAL_SECTION pCriticalSection)
+{
+	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	if (__atomic_load_n(&wcs->magic, __ATOMIC_ACQUIRE) == kWceCsMagic)
+		return wcs;
+
+	DWORD observed = __atomic_load_n(&wcs->magic, __ATOMIC_RELAXED);
+	if (observed != kWceCsInitializing &&
+		__atomic_compare_exchange_n(&wcs->magic, &observed, kWceCsInitializing,
+			false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
+	{
+		::InitializeSRWLock(&wcs->lock);
+		__atomic_store_n(&wcs->ownerTid, 0L, __ATOMIC_RELAXED);
+		__atomic_store_n(&wcs->recursionCount, 0L, __ATOMIC_RELAXED);
+		wcs->reserved = 0;
+		__atomic_store_n(&wcs->magic, kWceCsMagic, __ATOMIC_RELEASE);
+		return wcs;
+	}
+
+	// Another thread claimed initialization; wait for it to publish.
+	while (__atomic_load_n(&wcs->magic, __ATOMIC_ACQUIRE) != kWceCsMagic)
+		YieldProcessor();
+	return wcs;
+}
+
+// Recursive-ownership probe. Only the owning thread writes its own TID, so a
+// relaxed load can never report a false owner and the owner is guaranteed to
+// observe its own previous store; no read-modify-write is needed on this path.
+static inline bool WceCsOwnedBy(const WceCriticalSection* wcs, LONG tid)
+{
+	return tid != 0 && __atomic_load_n(&wcs->ownerTid, __ATOMIC_RELAXED) == tid;
+}
+
+// Owner-only bookkeeping. Recursion depth is touched exclusively by the owner
+// (either while holding the SRW or on its own recursive path), and the owner
+// TID is published only while holding the SRW, so relaxed loads/stores replace
+// the Interlocked* RMW operations.
+static inline void WceCsSetOwner(WceCriticalSection* wcs, LONG tid)
+{
+	__atomic_store_n(&wcs->ownerTid, tid, __ATOMIC_RELAXED);
+}
+
+static inline LONG WceCsGetRecursion(const WceCriticalSection* wcs)
+{
+	return __atomic_load_n(&wcs->recursionCount, __ATOMIC_RELAXED);
+}
+
+static inline void WceCsSetRecursion(WceCriticalSection* wcs, LONG count)
+{
+	__atomic_store_n(&wcs->recursionCount, count, __ATOMIC_RELAXED);
+}
 
 void WINAPI InitializeCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
@@ -1967,10 +2062,10 @@ void WINAPI InitializeCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 		return;
 	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
 	::InitializeSRWLock(&wcs->lock);
-	wcs->ownerTid = 0;
-	wcs->recursionCount = 0;
-	wcs->magic = 0x57434543u;
+	WceCsSetOwner(wcs, 0);
+	WceCsSetRecursion(wcs, 0);
 	wcs->reserved = 0;
+	__atomic_store_n(&wcs->magic, kWceCsMagic, __ATOMIC_RELEASE);
 }
 
 void WINAPI DeleteCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
@@ -1978,9 +2073,9 @@ void WINAPI DeleteCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 	if (!pCriticalSection)
 		return;
 	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
-	wcs->ownerTid = 0;
-	wcs->recursionCount = 0;
-	wcs->magic = 0;
+	WceCsSetOwner(wcs, 0);
+	WceCsSetRecursion(wcs, 0);
+	__atomic_store_n(&wcs->magic, 0u, __ATOMIC_RELEASE);
 	wcs->reserved = 0;
 }
 
@@ -1988,33 +2083,33 @@ void WINAPI EnterCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
 	if (!pCriticalSection)
 		return;
-	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	WceCriticalSection* wcs = WceEnsureCsReady(pCriticalSection);
 	const LONG tid = static_cast<LONG>(::GetCurrentThreadId());
-	if (::InterlockedCompareExchange(&wcs->ownerTid, tid, tid) == tid)
+	if (WceCsOwnedBy(wcs, tid))
 	{
-		wcs->recursionCount++;
+		WceCsSetRecursion(wcs, WceCsGetRecursion(wcs) + 1);
 		return;
 	}
 	::AcquireSRWLockExclusive(&wcs->lock);
-	::InterlockedExchange(&wcs->ownerTid, tid);
-	wcs->recursionCount = 1;
+	WceCsSetOwner(wcs, tid);
+	WceCsSetRecursion(wcs, 1);
 }
 
 extern "C" BOOL WINAPI TryEnterCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
 	if (!pCriticalSection)
 		return FALSE;
-	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	WceCriticalSection* wcs = WceEnsureCsReady(pCriticalSection);
 	const LONG tid = static_cast<LONG>(::GetCurrentThreadId());
-	if (::InterlockedCompareExchange(&wcs->ownerTid, tid, tid) == tid)
+	if (WceCsOwnedBy(wcs, tid))
 	{
-		wcs->recursionCount++;
+		WceCsSetRecursion(wcs, WceCsGetRecursion(wcs) + 1);
 		return TRUE;
 	}
 	if (!::TryAcquireSRWLockExclusive(&wcs->lock))
 		return FALSE;
-	::InterlockedExchange(&wcs->ownerTid, tid);
-	wcs->recursionCount = 1;
+	WceCsSetOwner(wcs, tid);
+	WceCsSetRecursion(wcs, 1);
 	return TRUE;
 }
 
@@ -2022,13 +2117,17 @@ void WINAPI LeaveCriticalSection_WCECL(LPCRITICAL_SECTION pCriticalSection)
 {
 	if (!pCriticalSection)
 		return;
-	auto* wcs = reinterpret_cast<WceCriticalSection*>(pCriticalSection);
+	WceCriticalSection* wcs = WceEnsureCsReady(pCriticalSection);
 	const LONG tid = static_cast<LONG>(::GetCurrentThreadId());
-	if (::InterlockedCompareExchange(&wcs->ownerTid, tid, tid) != tid)
+	if (!WceCsOwnedBy(wcs, tid))
 		return;
-	if (--wcs->recursionCount == 0)
+	const LONG depth = WceCsGetRecursion(wcs) - 1;
+	WceCsSetRecursion(wcs, depth);
+	if (depth == 0)
 	{
-		::InterlockedExchange(&wcs->ownerTid, 0);
+		// Publish the unlocked owner before releasing; ReleaseSRWLockExclusive
+		// supplies the release ordering for the relaxed stores above.
+		WceCsSetOwner(wcs, 0);
 		::ReleaseSRWLockExclusive(&wcs->lock);
 	}
 }
@@ -2169,4 +2268,3 @@ extern "C" BOOL WINAPI GetVersionExW_WCECL(LPOSVERSIONINFOW lpVersionInfo)
 	return TRUE;
 }
 // Stubs
-

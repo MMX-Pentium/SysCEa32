@@ -9,6 +9,8 @@
 #include <string.h>
 #include <wchar.h>
 
+#include "wce_dynload.h"
+
 static HMODULE g_module;
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
@@ -46,17 +48,7 @@ static HMODULE ShcoreModule()
     return static_cast<HMODULE>(context);
 }
 
-template<typename Fn> static Fn PathProc(LPCSTR name)
-{
-    HMODULE module = ShcoreModule();
-    return module ? reinterpret_cast<Fn>(GetProcAddress(module, name)) : NULL;
-}
-
-template<typename Fn> static Fn CoreProc(LPCSTR name)
-{
-    HMODULE core = GetModuleHandleW(L"COREDLL.dll");
-    return core ? reinterpret_cast<Fn>(GetProcAddress(core, name)) : NULL;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemShell32, L"shell32.dll")
 
 static BOOL Missing()
 {
@@ -327,7 +319,8 @@ extern "C" {
 #define PATH_FORWARD(ret, name, target, params, args, fallback) \
     ret WINAPI name##_WCE params \
     { \
-        auto fn = PathProc<ret (WINAPI*) params>(target); \
+        auto fn = reinterpret_cast<ret (WINAPI*) params>( \
+            WCE_RESOLVE_PROC_CACHED(ShcoreModule(), target)); \
         if (fn) return fn args; \
         Missing(); \
         return fallback; \
@@ -367,7 +360,8 @@ PATH_FORWARD(LPWSTR, PathFindRootDevice, "PathFindRootDevice", (LPWSTR p), (p), 
 #define CORE_FORWARD(ret, name, target, params, args, fallback) \
     ret WINAPI name##_WCE params \
     { \
-        auto fn = CoreProc<ret (WINAPI*) params>(target); \
+        auto fn = reinterpret_cast<ret (WINAPI*) params>( \
+            WCE_RESOLVE_CORE_PROC_CACHED(target)); \
         if (fn) return fn args; \
         Missing(); \
         return fallback; \
@@ -389,20 +383,9 @@ int WINAPI SHFileOperationW_WCE(SHFILEOPSTRUCTW* op)
 {
     if (!op)
         return ERROR_INVALID_PARAMETER;
-    static PVOID s_pfn = NULL;
     typedef int (WINAPI* PfnSHFileOperationW)(LPSHFILEOPSTRUCTW);
-    PfnSHFileOperationW fn = reinterpret_cast<PfnSHFileOperationW>(
-        InterlockedCompareExchangePointer(&s_pfn, NULL, NULL));
-    if (!fn)
-    {
-        HMODULE shell32 = LoadLibraryExW(L"shell32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (shell32)
-        {
-            fn = reinterpret_cast<PfnSHFileOperationW>(GetProcAddress(shell32, "SHFileOperationW"));
-            if (fn)
-                InterlockedCompareExchangePointer(&s_pfn, reinterpret_cast<PVOID>(fn), NULL);
-        }
-    }
+    auto fn = reinterpret_cast<PfnSHFileOperationW>(
+        WCE_RESOLVE_PROC_CACHED(SystemShell32(), "SHFileOperationW"));
     if (!fn)
     {
         Missing();
@@ -411,7 +394,8 @@ int WINAPI SHFileOperationW_WCE(SHFILEOPSTRUCTW* op)
     auto translateList = [](LPCWSTR zz, WCHAR* out, size_t cap) -> LPCWSTR {
         if (!zz)
             return NULL;
-        auto resolve = CoreProc<DWORD (WINAPI*)(LPCWSTR, LPWSTR, DWORD)>("WceclResolveReadPathW");
+        auto resolve = reinterpret_cast<DWORD (WINAPI*)(LPCWSTR, LPWSTR, DWORD)>(
+            WCE_RESOLVE_CORE_PROC_CACHED("WceclResolveReadPathW"));
         if (!resolve)
             return zz;
         size_t pos = 0;
@@ -461,7 +445,8 @@ BOOL WINAPI DLL_SHGetSpecialFolderPath_WCE(HWND owner, LPWSTR path, int folder, 
         return FALSE;
     }
     path[0] = 0;
-    auto fn = CoreProc<BOOL (WINAPI*)(HWND, LPWSTR, int, BOOL)>("SHGetSpecialFolderPath");
+    auto fn = reinterpret_cast<BOOL (WINAPI*)(HWND, LPWSTR, int, BOOL)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SHGetSpecialFolderPath"));
     if (fn)
         return fn(owner, path, folder, create);
     LPCWSTR fallback;
@@ -585,9 +570,12 @@ LONG WINAPI SHRegQuerySZEx_WCE(HKEY root, LPCWSTR subkey, LPCWSTR value, LPWSTR 
     if (out)
         out[0] = 0;
     HKEY key;
-    auto regOpen = CoreProc<LONG (WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY)>("RegOpenKeyExW");
-    auto regQuery = CoreProc<LONG (WINAPI*)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD)>("RegQueryValueExW");
-    auto regClose = CoreProc<LONG (WINAPI*)(HKEY)>("RegCloseKey");
+    auto regOpen = reinterpret_cast<LONG (WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RegOpenKeyExW"));
+    auto regQuery = reinterpret_cast<LONG (WINAPI*)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RegQueryValueExW"));
+    auto regClose = reinterpret_cast<LONG (WINAPI*)(HKEY)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RegCloseKey"));
     LONG rc = regOpen ? regOpen(root, subkey, 0, KEY_QUERY_VALUE, &key)
                       : RegOpenKeyExW(root, subkey, 0, KEY_QUERY_VALUE, &key);
     if (rc != ERROR_SUCCESS)
@@ -691,7 +679,8 @@ HRESULT WINAPI StrRetToBufW_WCE(STRRET* value, LPCITEMIDLIST pidl, LPWSTR out, U
 void WINAPI SHFlushCache_WCE() { }
 BOOL WINAPI SHRemoveFontResource_WCE(LPCWSTR path)
 {
-    auto fn = CoreProc<BOOL (WINAPI*)(LPCWSTR)>("RemoveFontResourceW");
+    auto fn = reinterpret_cast<BOOL (WINAPI*)(LPCWSTR)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RemoveFontResourceW"));
     return fn ? fn(path) : RemoveFontResourceW(path);
 }
 BOOL WINAPI DLL_SHRemoveFontResource_WCE(LPCWSTR path, UINT flags)

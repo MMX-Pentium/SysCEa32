@@ -49,6 +49,21 @@ import subprocess
 import sys
 
 
+def needs_cxxfilt(symbol: str) -> bool:
+    """Return True when llvm-cxxfilt can change ``symbol``.
+
+    llvm-cxxfilt echoes ordinary C symbols unchanged, so only names carrying a
+    known mangling prefix need to be sent to the subprocess. The prefixes below
+    cover everything llvm-cxxfilt demangles: Itanium C++ (``_Z``, and ``__Z``
+    after its optional leading-underscore strip), Rust v0 (``_R``), D (``_D``),
+    Swift (``$s`` / ``_T``), Microsoft C++ (``?``), plus COFF import thunks
+    (``__imp_...``) wrapping any of them.
+    """
+    return symbol.startswith(
+        ("_Z", "__Z", "_R", "_D", "_T", "$s", "_$s", "?", "_?", "__imp_")
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--a32-veneers", help="Optional output .S file for A32 entry veneers")
@@ -71,9 +86,20 @@ def main() -> int:
             raw_syms.append(parts[2])
             exact_syms.add(parts[2])
 
-    demangled = subprocess.check_output(
-        [args.cxxfilt_bin], input="\n".join(raw_syms), text=True
-    ).splitlines()
+    # Only feed names llvm-cxxfilt can actually transform. Pure extern "C"
+    # shims have no mangled symbols, so the subprocess is skipped entirely;
+    # every non-candidate demangles to itself, preserving identical output.
+    demangle_indices = [i for i, sym in enumerate(raw_syms) if needs_cxxfilt(sym)]
+    demangled = raw_syms
+    if demangle_indices:
+        filtered = subprocess.check_output(
+            [args.cxxfilt_bin],
+            input="\n".join(raw_syms[i] for i in demangle_indices),
+            text=True,
+        ).splitlines()
+        demangled = list(raw_syms)
+        for index, dem in zip(demangle_indices, filtered):
+            demangled[index] = dem
 
     mangled_map = {}
     for raw, dem in zip(raw_syms, demangled):

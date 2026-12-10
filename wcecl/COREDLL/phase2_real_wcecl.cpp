@@ -8,6 +8,7 @@
 // Note: stdafx.h redefines WINAPI to __cdecl, which is what COREDLL uses.
 
 #include "stdafx.h"
+#include "wce_dynload.h"
 
 #include <float.h>
 #include <stdarg.h>
@@ -38,30 +39,45 @@ typedef void(__stdcall* PFN_A_SHAInit)(void* context);
 typedef void(__stdcall* PFN_A_SHAUpdate)(void* context, const BYTE* data, DWORD len);
 typedef void(__stdcall* PFN_A_SHAFinal)(void* context, BYTE* digest);
 
+WCE_DEFINE_SYSTEM_DLL_LOADER(GetAdvapi32Module, L"advapi32.dll")
+WCE_DEFINE_SYSTEM_DLL_LOADER(GetNtdllModule, L"ntdll.dll")
+
+struct NtShaProcSlot
+{
+	const char* name;
+	void* volatile processNtdllSlot;
+	void* volatile advapi32Slot;
+};
+
+NtShaProcSlot g_ntShaProcSlots[] = {
+	{ "A_SHAInit", NULL, NULL },
+	{ "A_SHAUpdate", NULL, NULL },
+	{ "A_SHAFinal", NULL, NULL },
+};
+
 FARPROC ResolveNtShaProc(const char* name)
 {
-	static HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");
-	static HMODULE ntdllLoaded = nullptr;
-	static HMODULE advapi = nullptr;
+	NtShaProcSlot* slot = nullptr;
+	for (NtShaProcSlot& candidate : g_ntShaProcSlots)
+	{
+		if (strcmp(candidate.name, name) == 0)
+		{
+			slot = &candidate;
+			break;
+		}
+	}
+	if (!slot)
+		return nullptr;
 
-	FARPROC proc = nullptr;
-	if (ntdll)
-		proc = ::GetProcAddress(ntdll, name);
+	// Preserve the original fallback order: ntdll if already loaded, then
+	// advapi32, then a system32 ntdll load.
+	void* proc = WceResolveProcCached(::GetModuleHandleW(L"ntdll.dll"), name,
+		&slot->processNtdllSlot);
 	if (!proc)
-	{
-		if (!advapi)
-			advapi = ::LoadLibraryW(L"advapi32.dll");
-		if (advapi)
-			proc = ::GetProcAddress(advapi, name);
-	}
+		proc = WceResolveProcCached(GetAdvapi32Module(), name, &slot->advapi32Slot);
 	if (!proc)
-	{
-		if (!ntdll && !ntdllLoaded)
-			ntdllLoaded = ::LoadLibraryW(L"ntdll.dll");
-		if (ntdllLoaded)
-			proc = ::GetProcAddress(ntdllLoaded, name);
-	}
-	return proc;
+		proc = WceResolveProcCached(GetNtdllModule(), name, &slot->processNtdllSlot);
+	return reinterpret_cast<FARPROC>(proc);
 }
 
 // ---------------------------------------------------------------------------
@@ -74,18 +90,7 @@ typedef DWORD(__stdcall* PFN_WNetOpenEnumW)(DWORD, DWORD, DWORD, LPVOID, LPHANDL
 typedef DWORD(__stdcall* PFN_WNetCloseEnum)(HANDLE);
 typedef DWORD(__stdcall* PFN_WNetEnumResourceW)(HANDLE, LPDWORD, LPVOID, LPDWORD);
 
-HMODULE GetMprModule()
-{
-	static HMODULE module = ::LoadLibraryW(L"mpr.dll");
-	return module;
-}
-
-template <typename T>
-T GetMprProc(const char* name)
-{
-	HMODULE module = GetMprModule();
-	return module ? reinterpret_cast<T>(::GetProcAddress(module, name)) : nullptr;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(GetMprModule, L"mpr.dll")
 
 // ---------------------------------------------------------------------------
 // Power status layout
@@ -631,7 +636,8 @@ DWORD WINAPI WNetAddConnection3W_WCECL(HWND hwndOwner, void* lpNetResource,
 	LPCWSTR lpPassword, LPCWSTR lpUserName, DWORD dwFlags)
 {
 	PFN_WNetAddConnection3W proc =
-		GetMprProc<PFN_WNetAddConnection3W>("WNetAddConnection3W");
+		reinterpret_cast<PFN_WNetAddConnection3W>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetAddConnection3W"));
 	if (!proc)
 	{
 		::SetLastError(ERROR_NOT_SUPPORTED);
@@ -643,7 +649,8 @@ DWORD WINAPI WNetAddConnection3W_WCECL(HWND hwndOwner, void* lpNetResource,
 DWORD WINAPI WNetCancelConnection2W_WCECL(LPCWSTR lpName, DWORD dwFlags, BOOL fForce)
 {
 	PFN_WNetCancelConnection2W proc =
-		GetMprProc<PFN_WNetCancelConnection2W>("WNetCancelConnection2W");
+		reinterpret_cast<PFN_WNetCancelConnection2W>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetCancelConnection2W"));
 	if (!proc)
 	{
 		::SetLastError(ERROR_NOT_SUPPORTED);
@@ -655,7 +662,8 @@ DWORD WINAPI WNetCancelConnection2W_WCECL(LPCWSTR lpName, DWORD dwFlags, BOOL fF
 DWORD WINAPI WNetOpenEnumW_WCECL(DWORD dwScope, DWORD dwType, DWORD dwUsage,
 	void* lpNetResource, LPHANDLE lphEnum)
 {
-	PFN_WNetOpenEnumW proc = GetMprProc<PFN_WNetOpenEnumW>("WNetOpenEnumW");
+	PFN_WNetOpenEnumW proc = reinterpret_cast<PFN_WNetOpenEnumW>(
+		WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetOpenEnumW"));
 	if (!proc)
 	{
 		::SetLastError(ERROR_NOT_SUPPORTED);
@@ -666,7 +674,8 @@ DWORD WINAPI WNetOpenEnumW_WCECL(DWORD dwScope, DWORD dwType, DWORD dwUsage,
 
 DWORD WINAPI WNetCloseEnum_WCECL(HANDLE hEnum)
 {
-	PFN_WNetCloseEnum proc = GetMprProc<PFN_WNetCloseEnum>("WNetCloseEnum");
+	PFN_WNetCloseEnum proc = reinterpret_cast<PFN_WNetCloseEnum>(
+		WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetCloseEnum"));
 	if (!proc)
 	{
 		::SetLastError(ERROR_NOT_SUPPORTED);
@@ -679,7 +688,8 @@ DWORD WINAPI WNetEnumResourceW_WCECL(HANDLE hEnum, LPDWORD lpcCount,
 	LPVOID lpBuffer, LPDWORD lpBufferSize)
 {
 	PFN_WNetEnumResourceW proc =
-		GetMprProc<PFN_WNetEnumResourceW>("WNetEnumResourceW");
+		reinterpret_cast<PFN_WNetEnumResourceW>(
+			WCE_RESOLVE_PROC_CACHED(GetMprModule(), "WNetEnumResourceW"));
 	if (!proc)
 	{
 		::SetLastError(ERROR_NOT_SUPPORTED);

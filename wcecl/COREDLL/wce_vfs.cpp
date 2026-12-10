@@ -311,24 +311,6 @@ std::wstring NormalizeVfsPath(const std::wstring& raw)
 	return out;
 }
 
-std::vector<std::wstring> SplitVfsComponents(const std::wstring& normVfs)
-{
-	std::vector<std::wstring> comps;
-	size_t i = 0;
-	while (i < normVfs.size())
-	{
-		while (i < normVfs.size() && normVfs[i] == L'\\')
-			++i;
-		if (i >= normVfs.size())
-			break;
-		size_t start = i;
-		while (i < normVfs.size() && normVfs[i] != L'\\')
-			++i;
-		comps.push_back(normVfs.substr(start, i - start));
-	}
-	return comps;
-}
-
 std::wstring NormalizeHostForCompare(const std::wstring& raw)
 {
 	if (raw.empty())
@@ -630,7 +612,7 @@ struct OverlayProbe
 	std::wstring lowerRoot;
 	std::wstring upperPath;
 	std::wstring lowerPath;
-	std::vector<std::wstring> components;
+	size_t componentCount = 0;
 	bool shadowedByUpperAncestorFile = false;
 	bool existsInUpper = false;
 	bool upperIsDir = false;
@@ -648,7 +630,14 @@ OverlayProbe ProbeOverlayPath(
 	OverlayProbe p;
 	p.upperRoot = GetUpperRootDir();
 	p.lowerRoot = GetLowerRootDir();
-	p.components = SplitVfsComponents(normVfs);
+	for (size_t pos = 1; pos < normVfs.size(); )
+	{
+		++p.componentCount;
+		const size_t slash = normVfs.find(L'\\', pos);
+		if (slash == std::wstring::npos)
+			break;
+		pos = slash + 1;
+	}
 	p.upperPath = p.upperRoot + normVfs;
 	if (!p.lowerRoot.empty())
 		p.lowerPath = p.lowerRoot + normVfs;
@@ -658,11 +647,16 @@ OverlayProbe ProbeOverlayPath(
 	// exist either, so skip redundant Upper GetFileAttributesW syscalls.
 	bool upperAncestorMissing = false;
 	bool lastAncestorWasDir = false;
-	std::wstring curUpper = p.upperRoot;
-	for (size_t i = 0; i + 1 < p.components.size(); ++i)
+	std::wstring curUpper;
+	curUpper.reserve(p.upperRoot.size() + normVfs.size());
+	curUpper.assign(p.upperRoot);
+	size_t componentStart = 1;
+	for (size_t slash = normVfs.find(L'\\', componentStart);
+		slash != std::wstring::npos;
+		componentStart = slash + 1, slash = normVfs.find(L'\\', componentStart))
 	{
 		curUpper.push_back(L'\\');
-		curUpper.append(p.components[i]);
+		curUpper.append(normVfs, componentStart, slash - componentStart);
 		DWORD attr = ::GetFileAttributesW(curUpper.c_str());
 		if (attr == INVALID_FILE_ATTRIBUTES)
 		{
@@ -717,7 +711,7 @@ OverlayProbe ProbeOverlayPath(
 	const bool wantLowerParent = !p.existsInLower && needParentsOnMiss;
 	if (wantUpperParent || wantLowerParent)
 	{
-		if (p.components.size() <= 1)
+		if (p.componentCount <= 1)
 		{
 			if (wantUpperParent)
 				p.parentInUpper = DirExistsW(p.upperRoot);
@@ -745,7 +739,8 @@ OverlayProbe ProbeOverlayPath(
 VfsResult ResolveNormalizedVfs(
 	const std::wstring& normVfs,
 	VfsIntent intent,
-	std::wstring* outDirectMountHostRoot)
+	std::wstring* outDirectMountHostRoot,
+	bool mountOnly = false)
 {
 	VfsResult r = MakeDefaultResult();
 	r.normalizedVfsPath = normVfs;
@@ -871,6 +866,10 @@ VfsResult ResolveNormalizedVfs(
 
 	// 4. Overlay FS: non-root paths
 	r.mountKind = VfsMountKind::Overlay;
+	// Open resolves its disposition matrix itself; do not probe the overlay
+	// here and then probe it a second time in WceVfsResolveOpen.
+	if (mountOnly)
+		return r;
 	OverlayProbe p = ProbeOverlayPath(
 		normVfs,
 		/*needParentsOnLowerHit=*/intent == VfsIntent::Create,
@@ -937,7 +936,7 @@ VfsResult ResolveNormalizedVfs(
 	case VfsIntent::Write:
 		r.hostPath = p.upperPath;
 		r.isReadOnly = false;
-		if (p.components.size() <= 1)
+		if (p.componentCount <= 1)
 			r.needMaterializeParents = !p.parentInUpper;
 		else
 			r.needMaterializeParents = (!p.parentInUpper && p.parentInLower);
@@ -1338,7 +1337,7 @@ VfsResult WceVfsResolveOpen(LPCWSTR path, const VfsOpenOptions& options)
 	const bool isCreatingDisp = (disp == CREATE_NEW || disp == CREATE_ALWAYS || disp == OPEN_ALWAYS);
 
 	std::wstring directMountRoot;
-	VfsResult base = ResolveNormalizedVfs(classified, VfsIntent::Lookup, &directMountRoot);
+	VfsResult base = ResolveNormalizedVfs(classified, VfsIntent::Lookup, &directMountRoot, true);
 	if (base.win32Error != ERROR_SUCCESS)
 		return base;
 
@@ -1460,7 +1459,7 @@ VfsResult WceVfsResolveOpen(LPCWSTR path, const VfsOpenOptions& options)
 	case OPEN_ALWAYS:
 		r.hostPath = p.upperPath;
 		r.isReadOnly = false;
-		if (p.components.size() <= 1)
+		if (p.componentCount <= 1)
 			r.needMaterializeParents = true;
 		else
 			r.needMaterializeParents = (!p.parentInUpper && p.parentInLower);

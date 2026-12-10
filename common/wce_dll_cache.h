@@ -159,23 +159,31 @@ inline void WceCacheRemoveTree(const std::wstring& dir)
     ::RemoveDirectoryW(dir.c_str());
 }
 
-inline bool WceCacheReadHandle(HANDLE file, ULONGLONG size, std::vector<BYTE>& buf)
+inline bool WceCacheReadHandle(HANDLE file, ULONGLONG size, std::vector<BYTE>& buf, bool seekToStart = true)
 {
     if (size > 64ULL * 1024 * 1024) return false;
-    LARGE_INTEGER start = {};
-    if (!::SetFilePointerEx(file, start, NULL, FILE_BEGIN)) return false;
+    if (seekToStart)
+    {
+        LARGE_INTEGER start = {};
+        if (!::SetFilePointerEx(file, start, NULL, FILE_BEGIN)) return false;
+    }
     buf.resize(static_cast<size_t>(size));
     DWORD got = 0;
     return ::ReadFile(file, buf.data(), static_cast<DWORD>(buf.size()), &got, NULL) && got == buf.size();
 }
 
-inline bool WceCacheReadFile(const std::wstring& path, std::vector<BYTE>& buf)
+// Optional maxBytes cap (0 = unlimited) lets callers read a file in one pass
+// after CreateFile + GetFileInformationByHandle, without a separate
+// WceCacheGetFileSize64 stat and without a SetFilePointerEx on a fresh handle.
+inline bool WceCacheReadFile(const std::wstring& path, std::vector<BYTE>& buf, size_t maxBytes = 0)
 {
     HANDLE file = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return false;
     WceFileIdentity id;
-    bool ok = WceCacheGetFileIdentity(file, id) && WceCacheReadHandle(file, id.fileSize, buf);
+    bool ok = WceCacheGetFileIdentity(file, id) &&
+        (maxBytes == 0 || id.fileSize <= maxBytes) &&
+        WceCacheReadHandle(file, id.fileSize, buf, false);
     ::CloseHandle(file);
     return ok;
 }
@@ -242,9 +250,7 @@ inline bool WceCacheValidateEntry(const std::wstring& dir, const std::wstring& s
     const std::wstring& base, const WceFileIdentity& id, WceStoreEntry& entry)
 {
     std::vector<BYTE> raw;
-    ULONGLONG metaSize = 0;
-    if (!WceCacheGetFileSize64(dir + L"\\_meta.txt", metaSize) || metaSize > 1024 * 1024 ||
-        !WceCacheReadFile(dir + L"\\_meta.txt", raw)) return false;
+    if (!WceCacheReadFile(dir + L"\\_meta.txt", raw, 1024 * 1024)) return false;
     const std::wstring text = WceCacheFromUtf8(raw);
     std::map<std::wstring, std::wstring> fields;
     WcePeTransformInfo info;
@@ -325,7 +331,7 @@ inline bool WceCacheEnsureStoreFile(const std::wstring& storeRoot, const std::ws
         return true;
     }
     std::vector<BYTE> bytes;
-    bool readOk = WceCacheReadHandle(file, id.fileSize, bytes);
+    bool readOk = WceCacheReadHandle(file, id.fileSize, bytes, false);
     ::CloseHandle(file);
     if (!readOk) return false;
     WcePeTransformInfo info;

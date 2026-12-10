@@ -11,6 +11,7 @@
 #include <mmsystem.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include <unordered_map>
 
 static inline HANDLE NormalizeWceThreadHandleF(HANDLE hThread)
@@ -246,13 +247,10 @@ struct WceRawFrameBuffer
     int lastPresentWidth = 0;
     int lastPresentHeight = 0;
 
-    ~WceRawFrameBuffer()
-    {
-        if (timerId) ::KillTimer(targetHwnd, timerId);
-        if (memDC && oldBitmap) ::SelectObject(memDC, oldBitmap);
-        if (memDC) ::DeleteDC(memDC);
-        if (dib) ::DeleteObject(dib);
-    }
+    // Global destruction runs under the loader lock. The OS reclaims these
+    // process resources at exit; never enter User32/GDI or wait on threads here.
+    // Explicit surface replacement below still releases the previous surface.
+    ~WceRawFrameBuffer() = default;
 };
 static WceRawFrameBuffer g_rfb;
 
@@ -260,11 +258,30 @@ static WceRawFrameBuffer g_rfb;
 // Guest writers deliberately access the returned pointer without taking our lock.
 static DWORD RfbPixelHashLocked()
 {
-    const volatile DWORD* pixels = static_cast<const volatile DWORD*>(g_rfb.bits);
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    const uint32_t* pixels = static_cast<const uint32_t*>(g_rfb.bits);
     const size_t count = static_cast<size_t>(g_rfb.stride) * g_rfb.height / sizeof(DWORD);
-    DWORD hash = 2166136261u;
-    for (size_t i = 0; i < count; ++i)
+    uint32_t h0 = 2166136261u, h1 = 2166136261u;
+    uint32_t h2 = 2166136261u, h3 = 2166136261u;
+    size_t i = 0;
+    for (; count - i >= 4; i += 4)
+    {
+        h0 = (h0 ^ pixels[i]) * 16777619u;
+        h1 = (h1 ^ pixels[i + 1]) * 16777619u;
+        h2 = (h2 ^ pixels[i + 2]) * 16777619u;
+        h3 = (h3 ^ pixels[i + 3]) * 16777619u;
+    }
+    // Mix in lane order, rather than XORing lanes together (equal changes in
+    // two lanes must not systematically cancel one another).
+    uint32_t hash = (2166136261u ^ h0) * 16777619u;
+    hash = (hash ^ h1) * 16777619u;
+    hash = (hash ^ h2) * 16777619u;
+    hash = (hash ^ h3) * 16777619u;
+    for (; i < count; ++i)
         hash = (hash ^ pixels[i]) * 16777619u;
+    // All pixels and stride padding participate. As with the old 32-bit hash,
+    // arbitrary multi-pixel changes can collide; this is not a coherent snapshot
+    // of guest writers, which intentionally do not acquire g_rfbLock.
     return hash;
 }
 

@@ -20,6 +20,13 @@
 // Not declared by the MinGW headers, exported by ntdll.
 extern "C" NTSTATUS NTAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress);
 
+// Console --quiet runs have no log sink, so skip expensive diagnostics that
+// only exist to be printed (e.g. the 32MB VirtualQueryEx address-space scan).
+static bool IsLoggingActive(HWND hDlg)
+{
+    return hDlg != NULL || !QuietMode;
+}
+
 static LPCWSTR MemStateName(DWORD State)
 {
     switch (State)
@@ -981,7 +988,7 @@ int RunPortableExecutable(HWND hDlg)
         Logf(hDlg, L"Child created suspended: PID=%u TID=%u",
             (unsigned)launch.pi.dwProcessId, (unsigned)launch.pi.dwThreadId);
 
-        if (attempt == 1)
+        if (attempt == 1 && IsLoggingActive(hDlg))
         {
             // Dump the child address space on the initial attempt while suspended.
             LogMemoryMap(hDlg, launch.pi.hProcess, 0x00000000, 0x02000000);
@@ -1130,7 +1137,8 @@ int RunPortableExecutable(HWND hDlg)
         {
             Logf(hDlg, L"Fixed base 0x%p acquired on retry attempt %d/%d (PID=%u)",
                 preferredBase, attempt, maxLaunchAttempts, (unsigned)launch.pi.dwProcessId);
-            LogMemoryMap(hDlg, launch.pi.hProcess, 0x00000000, 0x02000000);
+            if (IsLoggingActive(hDlg))
+                LogMemoryMap(hDlg, launch.pi.hProcess, 0x00000000, 0x02000000);
         }
         break;
     }
@@ -1205,24 +1213,22 @@ int RunPortableExecutable(HWND hDlg)
         }
     }
 
+    // The flattened image is now in the child and the original file buffer is
+    // no longer referenced (firstSection pointed into it). Release both before
+    // waiting so the launcher does not hold the whole PE while the WinCE app
+    // runs.
+    std::vector<char>().swap(binary);
+    std::vector<BYTE>().swap(image);
+
     if (wcePeImage)
     {
-        // Keep the whole WinCE image writable/executable. In particular, the
-        // import address table may live in a section whose on-disk
-        // characteristics are read-only (.rdata); ntdll must still be able to
-        // patch it when it resolves imports after ResumeThread.
-        DWORD oldImageProtect = 0;
-        if (VirtualProtectEx(launch.pi.hProcess, remoteBase, sizeOfImage,
-                PAGE_EXECUTE_READWRITE, &oldImageProtect))
-        {
-            Logf(hDlg, L"WinCE PE IAT support: VirtualProtectEx(0x%p, 0x%X, PAGE_EXECUTE_READWRITE) old=0x%X",
-                remoteBase, (unsigned)sizeOfImage, oldImageProtect);
-        }
-        else
-        {
-            Logf(hDlg, L"WinCE PE IAT support: VirtualProtectEx failed: %u (allocation remains PAGE_EXECUTE_READWRITE)",
-                GetLastError());
-        }
+        // The remote image was allocated with MEM_COMMIT|MEM_RESERVE and
+        // PAGE_EXECUTE_READWRITE above and its protection has not changed since
+        // (sections are copied with WriteProcessMemory, which preserves the
+        // allocation protection). The previous explicit
+        // VirtualProtectEx(PAGE_EXECUTE_READWRITE) was therefore a no-op; skip
+        // the extra cross-process call but keep the intent visible in the log.
+        Logf(hDlg, L"WinCE PE IAT support: remote image remains PAGE_EXECUTE_READWRITE (IAT writable for ntdll loader)");
     }
 
     // ARM cores cache instructions separately from data; the copy above is only

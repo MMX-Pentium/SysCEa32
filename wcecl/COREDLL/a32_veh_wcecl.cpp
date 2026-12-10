@@ -47,8 +47,31 @@ static WceThreadTlsNode* g_wceTlsHead = NULL;
 static CRITICAL_SECTION g_wceTlsCs;
 static INIT_ONCE g_kdataOnce = INIT_ONCE_STATIC_INIT;
 
+static INIT_ONCE g_traceOnce = INIT_ONCE_STATIC_INIT;
+static bool g_traceEnabled = false;
+
+static BOOL CALLBACK WceInitTraceOnce(PINIT_ONCE, PVOID, PVOID*)
+{
+	const DWORD lastError = GetLastError();
+	WCHAR value[16] = { };
+	const DWORD length = GetEnvironmentVariableW(L"WCECL_VEH_TRACE", value, _countof(value));
+	g_traceEnabled = length > 0 && length < _countof(value) &&
+		(wcscmp(value, L"1") == 0 || _wcsicmp(value, L"true") == 0 ||
+		 _wcsicmp(value, L"yes") == 0 || _wcsicmp(value, L"on") == 0);
+	SetLastError(lastError);
+	return TRUE;
+}
+
+static bool WceA32TraceEnabled()
+{
+	InitOnceExecuteOnce(&g_traceOnce, WceInitTraceOnce, NULL, NULL);
+	return g_traceEnabled;
+}
+
 static void WceA32Trace(const WCHAR* format, ...)
 {
+	if (!WceA32TraceEnabled())
+		return;
 	WCHAR buffer[320] = { };
 	va_list args;
 
@@ -354,6 +377,8 @@ static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 
 static bool WceIsWritableRange(ULONG_PTR addr, SIZE_T size)
 {
+	// No page cache: SWP/SWPB access memory directly without a fault-catching
+	// SEH frame. A stale writable mapping could turn emulation into a crash.
 	if (size == 0 || size > ~ULONG_PTR(0) - addr)
 		return false;
 	const ULONG_PTR end = addr + size;
@@ -384,6 +409,12 @@ static bool WceIsWritableRange(ULONG_PTR addr, SIZE_T size)
 
 static bool WceSafeReadA32Insn(DWORD pc, DWORD& outInsn)
 {
+	// Even the exact faulting PC is not pinned by the CPU's earlier fetch:
+	// another thread may VirtualFree/VirtualProtect it before this data read,
+	// and execute permission alone does not imply readable protection.
+	// WceVehEmulGuard only prevents recursion; it does NOT catch access faults.
+	// Retain fresh validation (still inherently TOCTOU), never cache mappings
+	// or bypass it on the strength of the exception PC alone.
 	if ((pc & 3u) != 0 || pc < 0x00010000u || !WceIsReadableRange(pc, sizeof(DWORD)))
 		return false;
 	memcpy(&outInsn, reinterpret_cast<const void*>(static_cast<ULONG_PTR>(pc)), sizeof(DWORD));
@@ -946,16 +977,21 @@ static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instruct
 	}
 	const unsigned shift = (unsigned)((address & 3u) * 8u);
 	const DWORD mask = 0xFFu << shift;
-	DWORD assumed;
+	// The successful InterlockedCompareExchange still supplies SWPB's full
+	// ordering. Its returned word also supplies the next retry's comparison,
+	// avoiding a second full-barrier RMW just to read the current word.
+	DWORD assumed = __atomic_load_n(reinterpret_cast<const DWORD*>(alignedAddress), __ATOMIC_RELAXED);
 	DWORD oldWord;
 
 	do
 	{
-		assumed = (DWORD)InterlockedCompareExchange((volatile LONG*)alignedAddress, 0, 0);
 		const DWORD desired = (assumed & ~mask) | ((newValue & 0xFFu) << shift);
 		oldWord = (DWORD)InterlockedCompareExchange((volatile LONG*)alignedAddress,
 			(LONG)desired, (LONG)assumed);
-	} while (oldWord != assumed);
+		if (oldWord == assumed)
+			break;
+		assumed = oldWord;
+	} while (true);
 
 	const DWORD oldByte = (assumed >> shift) & 0xFFu;
 	WceA32SetReg(context, rd, oldByte);
@@ -1346,7 +1382,9 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 			WceA32SetReg(context, rd, value);
 
 			static LONG g_kdataLogCount = 0;
-			if (!quietHotPath || ::InterlockedIncrement(&g_kdataLogCount) <= 8)
+			if (WceA32TraceEnabled() && (!quietHotPath ||
+				(__atomic_load_n(&g_kdataLogCount, __ATOMIC_RELAXED) < 8 &&
+				 ::InterlockedIncrement(&g_kdataLogCount) <= 8)))
 			{
 				WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",
 					loadName,
@@ -1551,7 +1589,7 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 		if (WceDispatchWinCeSeh(exceptionInfo))
 			return EXCEPTION_CONTINUE_EXECUTION;
 	}
-	if (record->ExceptionCode == 0xC000001Du)
+	if (record->ExceptionCode == 0xC000001Du && WceA32TraceEnabled())
 	{
 		const DWORD instructionAddress = context->Pc & ~1u;
 		DWORD insn = 0;
