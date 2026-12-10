@@ -13,12 +13,12 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1890 | 4 | 1272 | 16 | 22 | 580 | 0 | 0 | 588 | 67.3% |
-| `aygshell.dll` | `aygshell.dll` | 429 | 0 | 47 | 8 | 18 | 356 | 0 | 0 | 352 | 11.0% |
+| `COREDLL.dll` | `COREDLL.dll` | 1890 | 4 | 1275 | 13 | 22 | 580 | 0 | 0 | 588 | 67.5% |
+| `aygshell.dll` | `aygshell.dll` | 429 | 0 | 57 | 2 | 14 | 356 | 0 | 0 | 352 | 13.3% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
 | `commdlg.dll` | `commdlg.dll` | 9 | 0 | 1 | 8 | 0 | 0 | 0 | 0 | 0 | 11.1% |
 | `doclist.dll` | `doclist.dll` | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| `gx.dll` | `gx.dll` | 24 | 0 | 18 | 2 | 4 | 0 | 0 | 0 | 0 | 75.0% |
+| `gx.dll` | `gx.dll` | 24 | 0 | 24 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `shcore.dll` | `wceshc.dll` | 45 | 0 | 44 | 0 | 0 | 1 | 0 | 0 | 1 | 97.8% |
 | `ws2.dll` | `ws2.dll` | 82 | 0 | 75 | 0 | 0 | 7 | 0 | 0 | 7 | 91.5% |
 | `winsock.dll` | `winsock.dll` | 35 | 0 | 33 | 0 | 0 | 2 | 0 | 0 | 2 | 94.3% |
@@ -31,7 +31,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **18 shims** | **3547** | **4** | **2412** | **34** | **45** | **1056** | **0** | **0** | **1060** | **68.0%** |
+| **Total** | **18 shims** | **3547** | **4** | **2431** | **23** | **37** | **1056** | **0** | **0** | **1060** | **68.5%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -83,7 +83,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
 | **Total** | **3547** | **3135** | **412** | **226** | **12** | **0** | **3309** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (30)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (22)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -93,10 +93,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHChangeNotifyRegister` | `@113` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHCloseApps` | `@10` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHForceBaseState` | `@33` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `aygshell.dll!SHFullScreen` | `@65` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHHandleSipChange` | `@30` | `STUB_SUCCESS` | #78 | SHHandleSipChange_WCE (line 1437) forwards to SHHandleWMSettingChange_WCE, which ignores hwnd, wParam and lParam and returns TRUE after only a cbSize check (lines 1212-1219). |
-| `aygshell.dll!SHHandleWMSettingChange` | `@83` | `STUB_SUCCESS` | #78 | SHHandleWMSettingChange_WCE (lines 1212-1219) ignores hwnd, wParam and lParam and returns TRUE once cbSize is valid, performing no setting-change handling. |
-| `aygshell.dll!SHHdrGrpSepLineDraw` | `@76` | `STUB_SUCCESS` | #78 | SHHdrGrpSepLineDraw_WCE (lines 1316-1323) discards every argument and returns TRUE without drawing any separator line. |
 | `aygshell.dll!SHInputDialog` | `@39` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNavigateBack` | `@183` | `STUB_SUCCESS` | #78 | SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation. |
 | `aygshell.dll!SHNotificationAdd` | `@155` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
@@ -104,7 +101,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHNotificationUpdate` | `@156` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHRecognizeGesture` | `@40` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHSetInputContext` | `@231` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `aygshell.dll!SHSipPreference` | `@21` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `commctrl.dll!DoReaderMode` | `AUTO` | `STUB_SUCCESS` | #94 | Interactive auto-scroll reader mode safe no-op |
 | `COREDLL.dll!CeClearUserNotification` | `@474` | `STUB_SUCCESS` | #88 | CeClearUserNotification only removes the handle from g_userNotifHandles and returns TRUE; no actual notification is cleared (phaseh_core_wcecl.cpp:231-250). |
 | `COREDLL.dll!CeHandleAppNotifications` | `@477` | `STUB_SUCCESS` | #88 | CeHandleAppNotifications only checks pwszAppName and returns TRUE without handling any notifications (phaseh_core_wcecl.cpp:263-271). |
@@ -113,10 +109,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!RasEnumConnections` | `@353` | `STUB_SUCCESS` | #86 | RasEnumConnections ignores lprasconn and always reports zero connections with ERROR_SUCCESS (phaseh_core_wcecl.cpp:174-186). |
 | `COREDLL.dll!RectangleAnimation` | `@294` | `STUB_SUCCESS` | #93 | Visual zoom-rect animation no-op returning TRUE on ARMNT host |
 | `COREDLL.dll!SetDialogAutoScrollBar` | `@2705` | `STUB_SUCCESS` | #88 | SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355). |
-| `gx.dll!?GXCloseInput@@YAHXZ` | `@3` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
-| `gx.dll!?GXOpenInput@@YAHXZ` | `@9` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
-| `gx.dll!GXCloseInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown. |
-| `gx.dll!GXOpenInput` | `AUTO` | `STUB_SUCCESS` | #79 | GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook. |
 
 ## Active Failure Stubs (`STUB_FAILURE`) (12)
 
@@ -135,18 +127,12 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (33)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (22)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
-| `aygshell.dll!SHCommandBar_GetCommandBarByID` | `@36` | `PARTIAL` | #78 | SHCommandBar_GetCommandBarByID_WCE (lines 1384-1388) discards the id argument and returns SHFindMenuBar_WCE(hwnd), so distinct command-bar IDs cannot be distinguished. |
-| `aygshell.dll!SHCreateWorkerWindow` | `@35` | `PARTIAL` | #78 | SHCreateWorkerWindow_WCE (lines 1355-1371) discards lParam and passes NULL as CreateWindowExW's lpParam, so creation data never reaches the window procedure. |
-| `aygshell.dll!SHDoneButton` | `@69` | `PARTIAL` | #78 | SHDoneButton_WCE (lines 1123-1132) only adds WS_SYSMENU for SHDB_SHOW and SHDB_SHOWCANCEL; SHDB_HIDE never clears the style and the call still returns TRUE. |
-| `aygshell.dll!Shell_LoadStringAlloc` | `@19` | `PARTIAL` | #78 | Shell_LoadStringAlloc_WCE (lines 1427-1433) loads into a fixed 512-character buffer, so resource strings longer than 511 characters are truncated before allocation. |
 | `aygshell.dll!SHHandleActivate` | `@31` | `PARTIAL` | #78 | SHHandleActivate_WCE (line 1436) forwards to SHHandleWMActivate_WCE, which ignores lParam and dwFlags and never updates psai->fSipUp or fSipOnDeactivation (lines 1188-1209). |
 | `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
-| `aygshell.dll!SHInitDialog` | `@56` | `PARTIAL` | #78 | SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags. |
-| `aygshell.dll!SHSipInfo` | `@4` | `PARTIAL` | #78 | SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings. |
 | `commdlg.dll!ChooseColor` | `@1` | `PARTIAL` | - | Wraps Desktop ChooseColorW with struct validation, fallback lpCustColors, and hook/template flag sanitization (pending real-device verification) |
 | `commdlg.dll!ChooseColorW` | `AUTO` | `PARTIAL` | - | Named alias for ChooseColor (pending real-device verification) |
 | `commdlg.dll!ChooseFontW` | `@2` | `PARTIAL` | - | Wraps Desktop ChooseFontW with struct validation, CF_SCREENFONTS default, and hook/template flag sanitization (pending real-device verification) |
@@ -156,22 +142,17 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `commdlg.dll!PrintDlg` | `@5` | `PARTIAL` | - | Translates 68-byte WinCE PRINTDLG (and 66-byte Desktop PRINTDLGW) to Desktop PrintDlgW with flag sanitization (pending real-device verification) |
 | `commdlg.dll!PrintDlgW` | `AUTO` | `PARTIAL` | - | Named alias for PrintDlg (pending real-device verification) |
 | `COREDLL.dll!CloseMsgQueue` | `@1533` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `COREDLL.dll!CreateDialogIndirectParamW` | `@688` | `PARTIAL` | #78 | CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button. |
 | `COREDLL.dll!CreateMsgQueue` | `@1529` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `COREDLL.dll!CreateWindowExW` | `@246` | `PARTIAL` | #42 | May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42) |
 | `COREDLL.dll!CredFree` | `@1882` | `PARTIAL` | #86 | Credential Manager unimplemented; CredFree only calls LocalFree on non-null pointer |
-| `COREDLL.dll!ExtEscape` | `@1182` | `PARTIAL` | #79 | ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85). |
 | `COREDLL.dll!GetMsgQueueInfo` | `@1532` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
-| `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45) |
+| `COREDLL.dll!GetOpenFileNameW` | `@488` | `PARTIAL` | #45 | Supports OFN_ALLOWMULTISELECT (OFN_EXPLORER VFS multi-file translation, verified error paths by blocker_wave2_a1_a4_test/T5); still strips WinCE hook callbacks and custom dialog templates with OutputDebugStringW diagnostics (#45) |
+| `COREDLL.dll!GetSaveFileNameW` | `@489` | `PARTIAL` | #45 | Verified error paths by blocker_wave2_a1_a4_test/T5; still strips WinCE hook callbacks and custom dialog templates with OutputDebugStringW diagnostics (#45) |
 | `COREDLL.dll!OpenMsgQueue` | `@1536` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!RasDial` | `@342` | `PARTIAL` | #86 | RasDial forwards WinCE RASDIALEXTENSIONS/RASDIALPARAMSW directly to desktop RasDialW despite the known RAS struct-size mismatch and the '// review me' comment (other.cpp:180-185; phaseh_core_wcecl.cpp:172). |
 | `COREDLL.dll!ReadMsgQueue` | `@1530` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 | `COREDLL.dll!ReleaseSemaphore` | `@1239` | `PARTIAL` | #82 | ReleaseSemaphore max-count overflow returns FALSE with ERROR_TOO_MANY_POSTS (298) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
-| `gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z` | `@8` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
-| `gx.dll!GXOpenDisplay` | `AUTO` | `PARTIAL` | #79 | GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320. |
 
 ## Deferred Roadmap APIs (`DEFERRED`) (1060)
 

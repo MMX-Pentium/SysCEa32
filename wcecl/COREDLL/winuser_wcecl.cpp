@@ -7,8 +7,6 @@
 #include <map>
 #include <assert.h>
 
-#define OK_BUTTON_UNIMPLEMENTED
-
 // Functions
 UINT EnumClipboardFormats_WCECL(
 	UINT format)
@@ -224,15 +222,66 @@ DWORD CeWsToWin(DWORD dwStyle)
 	return result;
 }
 
+struct WcePreserveLastError
+{
+	DWORD value;
+	WcePreserveLastError() : value(::GetLastError()) {}
+	~WcePreserveLastError() { ::SetLastError(value); }
+};
+
 VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 {
-#ifndef OK_BUTTON_UNIMPLEMENTED
-	HWND okHwnd = CreateWindowExW(0, L"BUTTON", L"OK", WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON, 0, 0, 25, 25, hwnd, NULL, hInstance, NULL);
-	(void)okHwnd;
-#else
+	WcePreserveLastError preserveError;
 	(void)hInstance;
-	(void)hwnd;
-#endif
+	if (!hwnd || !::IsWindow(hwnd) ||
+		(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD) != 0 ||
+		::GetDlgItem(hwnd, IDOK) != NULL ||
+		::GetPropW(hwnd, L"WCECL.CaptionOkMenu") != NULL)
+		return;
+
+	// A menu command delivers WM_COMMAND/IDOK without covering client controls.
+	HMENU hMenu = ::GetMenu(hwnd);
+	if (hMenu == NULL)
+	{
+		RECT clientRect = {}, windowRect = {};
+		if (!::GetClientRect(hwnd, &clientRect) || !::GetWindowRect(hwnd, &windowRect))
+			return;
+		hMenu = ::CreateMenu();
+		if (!hMenu)
+			return;
+		if (!::AppendMenuW(hMenu, MF_STRING, IDOK, L"OK") || !::SetMenu(hwnd, hMenu))
+		{
+			::DestroyMenu(hMenu);
+			return;
+		}
+		::SetPropW(hwnd, L"WCECL.CaptionOkMenu", reinterpret_cast<HANDLE>(1));
+		const int menuH = ::GetSystemMetrics(SM_CYMENU);
+		const int winW = windowRect.right - windowRect.left;
+		const int winH = windowRect.bottom - windowRect.top;
+		::SetWindowPos(hwnd, NULL, 0, 0, winW, winH + menuH,
+			SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		::DrawMenuBar(hwnd);
+		// Reconcile the actual menu height after non-client layout (e.g. DPI).
+		RECT newClientRect = {}, newWindowRect = {};
+		if (::GetClientRect(hwnd, &newClientRect) && ::GetWindowRect(hwnd, &newWindowRect))
+		{
+			const int heightLoss = (clientRect.bottom - clientRect.top) -
+				(newClientRect.bottom - newClientRect.top);
+			if (heightLoss != 0)
+				::SetWindowPos(hwnd, NULL, 0, 0,
+					newWindowRect.right - newWindowRect.left,
+					newWindowRect.bottom - newWindowRect.top + heightLoss,
+					SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		}
+	}
+	else if (::GetMenuState(hMenu, IDOK, MF_BYCOMMAND) == (UINT)-1)
+	{
+		if (::AppendMenuW(hMenu, MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK"))
+		{
+			::SetPropW(hwnd, L"WCECL.CaptionOkMenu", reinterpret_cast<HANDLE>(2));
+			::DrawMenuBar(hwnd);
+		}
+	}
 }
 
 // WinCE-only extended-style bits that CeWsExToWin strips before the value
@@ -284,6 +333,9 @@ static DWORD WceGetVisibleCeExStyleBits(HWND hwnd)
 
 VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 {
+	WcePreserveLastError preserveError;
+	if (!hwnd || !::IsWindow(hwnd))
+		return;
 	// Record the creation-time CE bits, unless the app already stored newer
 	// ones via SetWindowLongW during WM_CREATE/WM_NCCREATE: the app's latest
 	// intent wins over the creation-time value. Thanks to the sentinel in
@@ -293,7 +345,7 @@ VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 	{
 		WceStoreCeExStyleBits(hwnd, dwExStyle);
 	}
-	if (dwExStyle & WINCE_WS_EX_CAPTIONOKBTN)
+	if (WceGetVisibleCeExStyleBits(hwnd) & WINCE_WS_EX_CAPTIONOKBTN)
 	{
 		CreateWindowCaptionOKButton(hInstance, hwnd);
 	}
@@ -363,14 +415,15 @@ static DWORD WceGetDialogTemplateExStyle(LPCDLGTEMPLATEW lpTemplate)
 	return lpTemplate->dwExtendedStyle;
 }
 
-// One-shot thread-local WH_CBT hook used by DialogBoxIndirectParamW_WCECL so
-// CheckWsEx records WinCE exstyle bits on the modal dialog HWND at creation
-// time without leaking g_hasPendingCeExStyleBits across the modal message loop.
+// Record modal-dialog CE bits at creation, but defer the OK menu until
+// activation, after child controls and WM_INITDIALOG can provide their own IDOK.
+// Do not leak g_hasPendingCeExStyleBits across the modal message loop.
 struct WceModalDialogCbtState
 {
 	HHOOK hook;
 	HINSTANCE hInstance;
 	DWORD tplExStyle;
+	HWND hwndDlg;
 	bool applied;
 };
 
@@ -378,20 +431,26 @@ static thread_local WceModalDialogCbtState* g_modalDialogCbt = NULL;
 
 static LRESULT CALLBACK WceModalDialogCbtProc(int nCode, WPARAM wParam, LPARAM lParam)
 {
+	WcePreserveLastError preserveError;
 	WceModalDialogCbtState* st = g_modalDialogCbt;
 	HHOOK hHook = st ? st->hook : NULL;
-	if (nCode == HCBT_CREATEWND && st && !st->applied)
+	if (nCode == HCBT_CREATEWND && st && !st->hwndDlg && !st->applied)
+	{
+		st->hwndDlg = reinterpret_cast<HWND>(wParam);
+		WceStoreCeExStyleBits(st->hwndDlg, st->tplExStyle);
+	}
+	else if (nCode == HCBT_ACTIVATE && st && !st->applied &&
+		reinterpret_cast<HWND>(wParam) == st->hwndDlg)
 	{
 		st->applied = true;
-		HWND hwndDlg = reinterpret_cast<HWND>(wParam);
-		if (hwndDlg)
-			CheckWsEx(st->hInstance, hwndDlg, st->tplExStyle);
 		if (st->hook)
 		{
 			UnhookWindowsHookEx(st->hook);
 			st->hook = NULL;
 		}
-		g_modalDialogCbt = NULL;
+		// Keep the applied state until DialogBox returns: nested CBT hooks may
+		// still call this procedure, and must not consume the parent's state.
+		CheckWsEx(st->hInstance, st->hwndDlg, st->tplExStyle);
 	}
 	return CallNextHookEx(hHook, nCode, wParam, lParam);
 }
@@ -442,6 +501,21 @@ HWND WINAPI CreateWindowExW_WCECL(
 	{
 		style |= WS_OVERLAPPEDWINDOW;
 		ex &= ~WS_EX_CONTEXTHELP;
+		// CE's borderless dimensions describe the client area. Compensate for
+		// the injected desktop frame, leaving default/unspecified axes alone.
+		const bool explicitWidth = nWidth != CW_USEDEFAULT && nWidth > 0;
+		const bool explicitHeight = nHeight != CW_USEDEFAULT && nHeight > 0;
+		if (explicitWidth || explicitHeight)
+		{
+			RECT adj = { 0, 0, explicitWidth ? nWidth : 0, explicitHeight ? nHeight : 0 };
+			if (::AdjustWindowRectEx(&adj, style, hMenu != NULL, ex))
+			{
+				if (explicitWidth)
+					nWidth = adj.right - adj.left;
+				if (explicitHeight)
+					nHeight = adj.bottom - adj.top;
+			}
+		}
 	}
 
 	// WinCE GWES has no cascading window manager: a top-level window created with a
@@ -1160,7 +1234,7 @@ int WINAPI DialogBoxIndirectParamW_WCECL(
 
 	const DWORD tplExStyle = WceGetDialogTemplateExStyle(hDialogTemplate);
 	auto callWithCbt = [&](HINSTANCE inst) -> INT_PTR {
-		WceModalDialogCbtState st = { NULL, inst, tplExStyle, false };
+		WceModalDialogCbtState st = { NULL, inst, tplExStyle, NULL, false };
 		WceModalDialogCbtState* prevCbt = g_modalDialogCbt;
 		if ((tplExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS)) != 0)
 		{

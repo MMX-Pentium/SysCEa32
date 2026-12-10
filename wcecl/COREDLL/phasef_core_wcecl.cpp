@@ -212,6 +212,144 @@ static void WceReadHostProcessorInfo(WceHostProcessor& info)
     ::RegCloseKey(key);
 }
 
+// GETRAWFRAMEBUFFER uses the 32-bit WinCE ABI, not desktop display-driver data.
+struct WceRawFrameBufferInfo
+{
+    WORD wFormat;
+    WORD wBPP;
+    VOID* pFramePointer;
+    int cxStride;
+    int cyStride;
+    int cxPixels;
+    int cyPixels;
+};
+// Two WORDs, one ARM32 pointer and four ints occupy 24 bytes (not 28).
+static_assert(sizeof(WceRawFrameBufferInfo) == 24, "WinCE raw framebuffer ABI");
+
+static const int kWceGetRawFrameBuffer = 0x00020001;
+static const WORD kWceFormat565 = 1;
+static SRWLOCK g_rfbLock = SRWLOCK_INIT;
+
+struct WceRawFrameBuffer
+{
+    HDC memDC = NULL;
+    HBITMAP dib = NULL;
+    HGDIOBJ oldBitmap = NULL;
+    void* bits = NULL;
+    int width = 0;
+    int height = 0;
+    HWND targetHwnd = NULL;
+    UINT_PTR timerId = 0;
+    DWORD lastHash = 0;
+
+    ~WceRawFrameBuffer()
+    {
+        if (timerId) ::KillTimer(targetHwnd, timerId);
+        if (memDC && oldBitmap) ::SelectObject(memDC, oldBitmap);
+        if (memDC) ::DeleteDC(memDC);
+        if (dib) ::DeleteObject(dib);
+    }
+};
+static WceRawFrameBuffer g_rfb;
+
+// Read every pixel (including isolated writes), without copying the framebuffer.
+// Guest writers deliberately access the returned pointer without taking our lock.
+static DWORD RfbPixelHashLocked()
+{
+    const volatile DWORD* pixels = static_cast<const volatile DWORD*>(g_rfb.bits);
+    const size_t count = static_cast<size_t>(g_rfb.width) * g_rfb.height / 2;
+    DWORD hash = 2166136261u;
+    for (size_t i = 0; i < count; ++i)
+        hash = (hash ^ pixels[i]) * 16777619u;
+    return hash;
+}
+
+static void CALLBACK RfbPresentTimerProc(HWND hwnd, UINT, UINT_PTR timerId, DWORD)
+{
+    ::AcquireSRWLockExclusive(&g_rfbLock);
+    // Ignore stale WM_TIMER messages after a target change.
+    if (hwnd != g_rfb.targetHwnd || timerId != g_rfb.timerId)
+    {
+        ::ReleaseSRWLockExclusive(&g_rfbLock);
+        return;
+    }
+    if (!::IsWindow(hwnd))
+    {
+        ::KillTimer(hwnd, timerId);
+        g_rfb.timerId = 0;
+        g_rfb.targetHwnd = NULL;
+    }
+    else if (g_rfb.bits)
+    {
+        const DWORD hash = RfbPixelHashLocked();
+        if (hash != g_rfb.lastHash)
+        {
+            HDC dst = ::GetDC(hwnd);
+            if (dst)
+            {
+                if (::BitBlt(dst, 0, 0, g_rfb.width, g_rfb.height,
+                             g_rfb.memDC, 0, 0, SRCCOPY))
+                {
+                    ::GdiFlush();
+                    g_rfb.lastHash = hash;
+                }
+                ::ReleaseDC(hwnd, dst);
+            }
+        }
+    }
+    ::ReleaseSRWLockExclusive(&g_rfbLock);
+}
+
+static bool RfbCreateSurfaceLocked(int width, int height)
+{
+    if (g_rfb.bits && g_rfb.width == width && g_rfb.height == height)
+        return true;
+
+    struct {
+        BITMAPINFOHEADER header;
+        DWORD masks[3];
+    } bmi = {};
+    bmi.header.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.header.biWidth = width;
+    bmi.header.biHeight = -height;
+    bmi.header.biPlanes = 1;
+    bmi.header.biBitCount = 16;
+    bmi.header.biCompression = BI_BITFIELDS;
+    bmi.header.biSizeImage = width * height * 2;
+    bmi.masks[0] = 0xF800;
+    bmi.masks[1] = 0x07E0;
+    bmi.masks[2] = 0x001F;
+
+    // A DC created with NULL would become invalid when its creating thread exits.
+    HDC screenDC = ::GetDC(NULL);
+    HDC memDC = screenDC ? ::CreateCompatibleDC(screenDC) : NULL;
+    void* bits = NULL;
+    HBITMAP dib = ::CreateDIBSection(screenDC, reinterpret_cast<const BITMAPINFO*>(&bmi),
+                                   DIB_RGB_COLORS, &bits, NULL, 0);
+    if (screenDC) ::ReleaseDC(NULL, screenDC);
+    HGDIOBJ oldBitmap = memDC && dib ? ::SelectObject(memDC, dib) : NULL;
+    if (!memDC || !dib || !bits || !oldBitmap || oldBitmap == HGDI_ERROR)
+    {
+        if (memDC) ::DeleteDC(memDC);
+        if (dib) ::DeleteObject(dib);
+        return false;
+    }
+
+    if (g_rfb.memDC && g_rfb.oldBitmap)
+        ::SelectObject(g_rfb.memDC, g_rfb.oldBitmap);
+    if (g_rfb.memDC) ::DeleteDC(g_rfb.memDC);
+    if (g_rfb.dib) ::DeleteObject(g_rfb.dib);
+    g_rfb.memDC = memDC;
+    g_rfb.dib = dib;
+    g_rfb.oldBitmap = oldBitmap;
+    g_rfb.bits = bits;
+    g_rfb.width = width;
+    g_rfb.height = height;
+    memset(bits, 0, static_cast<size_t>(width) * height * 2);
+    g_rfb.lastHash = RfbPixelHashLocked();
+    return true;
+}
+
 extern "C" {
 
 // ---------------------------------------------------------------------------
@@ -273,10 +411,81 @@ int WINAPI ExtEscape_WCECL(
     int cbOutput,
     LPSTR lpszOutData)
 {
-    // WinCE GETRAWFRAMEBUFFER (0x00020001) is Pocket PC hardware-specific; return 0 (unsupported)
-    // so apps fall back cleanly to GDI BitBlt / DIBSection.
-    if (nEscape == 0x00020001)
-        return 0;
+    if (nEscape == QUERYESCSUPPORT && cbInput >= static_cast<int>(sizeof(int)) && lpszInData)
+    {
+        int queried = 0;
+        memcpy(&queried, lpszInData, sizeof(int));
+        if (queried == kWceGetRawFrameBuffer)
+            return 1;
+    }
+    if (nEscape == kWceGetRawFrameBuffer)
+    {
+        if (!lpszOutData || cbOutput < static_cast<int>(sizeof(WceRawFrameBufferInfo)))
+        {
+            ::SetLastError(ERROR_INVALID_PARAMETER);
+            return 0;
+        }
+
+        HWND hwnd = hdc ? ::WindowFromDC(hdc) : NULL;
+        int width = hdc ? ::GetDeviceCaps(hdc, HORZRES) : 0;
+        int height = hdc ? ::GetDeviceCaps(hdc, VERTRES) : 0;
+        RECT rc = {};
+        if (hwnd && ::IsWindow(hwnd) && ::GetClientRect(hwnd, &rc) &&
+            rc.right - rc.left >= 16 && rc.bottom - rc.top >= 16)
+        {
+            width = rc.right - rc.left;
+            height = rc.bottom - rc.top;
+        }
+        if (width < 16) width = 240;
+        if (height < 16) height = 320;
+        if (width > 4096) width = 4096;
+        if (height > 4096) height = 4096;
+        if (width & 1) ++width;
+
+        ::AcquireSRWLockExclusive(&g_rfbLock);
+        if (!RfbCreateSurfaceLocked(width, height))
+        {
+            ::ReleaseSRWLockExclusive(&g_rfbLock);
+            ::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return 0;
+        }
+        if (hwnd && ::IsWindow(hwnd))
+        {
+            if (g_rfb.targetHwnd != hwnd)
+            {
+                if (g_rfb.timerId)
+                    ::KillTimer(g_rfb.targetHwnd, g_rfb.timerId);
+                g_rfb.timerId = 0;
+                // A new target establishes a probe-only baseline. Re-querying
+                // the same surface must not hide writes awaiting presentation.
+                g_rfb.lastHash = RfbPixelHashLocked();
+            }
+            g_rfb.targetHwnd = hwnd;
+            if (!g_rfb.timerId)
+            {
+                const UINT_PTR id = reinterpret_cast<UINT_PTR>(&g_rfb);
+                g_rfb.timerId = ::SetTimer(hwnd, id, 33, RfbPresentTimerProc);
+                if (!g_rfb.timerId)
+                {
+                    const DWORD error = ::GetLastError();
+                    ::ReleaseSRWLockExclusive(&g_rfbLock);
+                    ::SetLastError(error ? error : ERROR_NOT_ENOUGH_MEMORY);
+                    return 0;
+                }
+            }
+        }
+        WceRawFrameBufferInfo info = {};
+        info.wFormat = kWceFormat565;
+        info.wBPP = 16;
+        info.pFramePointer = g_rfb.bits;
+        info.cxStride = 2;
+        info.cyStride = width * 2;
+        info.cxPixels = width;
+        info.cyPixels = height;
+        memcpy(lpszOutData, &info, sizeof(info));
+        ::ReleaseSRWLockExclusive(&g_rfbLock);
+        return 1;
+    }
     return ::ExtEscape(hdc, nEscape, cbInput, lpszInData, cbOutput, lpszOutData);
 }
 

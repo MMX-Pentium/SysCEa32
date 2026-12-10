@@ -1469,9 +1469,8 @@
       "note": "WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
     },
     "COREDLL.dll!CreateDialogIndirectParamW": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "CreateDialogIndirectParamW_WCECL calls CheckWsEx for lpTemplate->dwExtendedStyle (line 733), but CreateWindowCaptionOKButton is compiled out by OK_BUTTON_UNIMPLEMENTED (line 8), so WINCE_WS_EX_CAPTIONOKBTN dialogs never get the CE caption OK button.",
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T2 (WS_EX_CAPTIONOKBTN synthetic OK menu, no duplicate when IDOK control exists)",
       "diff_status": "CE_MATCH",
       "ce_version": "6.0.0"
     },
@@ -1617,9 +1616,8 @@
       "ce_version": "6.0.0"
     },
     "COREDLL.dll!CreateWindowExW": {
-      "status": "PARTIAL",
-      "issue": 42,
-      "note": "May force WS_OVERLAPPEDWINDOW onto borderless top-level windows (#42)",
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T1 (AdjustWindowRectEx preserves exact client rect when adding desktop frame; WS_EX_CAPTIONOKBTN synthetic OK menu)",
       "diff_status": "INTENTIONAL_DIFF",
       "ce_version": "6.0.0"
     },
@@ -2352,9 +2350,8 @@
       "note": "Verified on real device by api_compat_gui_gdi_test/G03_GDI_Regions_Clipping"
     },
     "COREDLL.dll!ExtEscape": {
-      "status": "PARTIAL",
-      "issue": 79,
-      "note": "ExtEscape returns 0 for WinCE GETRAWFRAMEBUFFER (0x00020001) without querying the frame buffer, so that escape remains unimplemented (phasef_core_wcecl.cpp:72-85)."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4a,T4b (QUERYESCSUPPORT and 24-byte GETRAWFRAMEBUFFER RGB565 DIBSection with dirty-detecting presenter)"
     },
     "COREDLL.dll!ExtTextOutW": {
       "status": "IMPLEMENTED",
@@ -3108,7 +3105,7 @@
     "COREDLL.dll!GetOpenFileNameW": {
       "status": "PARTIAL",
       "issue": 45,
-      "note": "Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45)"
+      "note": "Supports OFN_ALLOWMULTISELECT (OFN_EXPLORER VFS multi-file translation, verified error paths by blocker_wave2_a1_a4_test/T5); still strips WinCE hook callbacks and custom dialog templates with OutputDebugStringW diagnostics (#45)"
     },
     "COREDLL.dll!GetOutlineTextMetricsW": {
       "status": "IMPLEMENTED",
@@ -3251,7 +3248,7 @@
     "COREDLL.dll!GetSaveFileNameW": {
       "status": "PARTIAL",
       "issue": 45,
-      "note": "Strips OFN_ALLOWMULTISELECT, hook callbacks, and custom templates during WinCE->Win32 conversion (#45)"
+      "note": "Verified error paths by blocker_wave2_a1_a4_test/T5; still strips WinCE hook callbacks and custom dialog templates with OutputDebugStringW diagnostics (#45)"
     },
     "COREDLL.dll!GetScrollInfo": {
       "status": "IMPLEMENTED",
@@ -10128,9 +10125,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
     "aygshell.dll!SHCommandBar_GetCommandBarByID": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHCommandBar_GetCommandBarByID_WCE (lines 1384-1388) discards the id argument and returns SHFindMenuBar_WCE(hwnd), so distinct command-bar IDs cannot be distinguished."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3f (GetDlgItem + ID-matched menu bar fallback)"
     },
     "aygshell.dll!SHCopyBitmap": {
       "status": "STUB_FAILURE",
@@ -10187,9 +10183,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/Shell"
     },
     "aygshell.dll!SHCreateWorkerWindow": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHCreateWorkerWindow_WCE (lines 1355-1371) discards lParam and passes NULL as CreateWindowExW's lpParam, so creation data never reaches the window procedure."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3e (bootstrap WndProc delivers WM_NCCREATE/WM_CREATE and stores lParam in cbWndExtra slot 0)"
     },
     "aygshell.dll!SHDeleteTodayWallpaper": {
       "status": "STUB_FAILURE",
@@ -10228,9 +10223,8 @@
       "note": "WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95)"
     },
     "aygshell.dll!SHDoneButton": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHDoneButton_WCE (lines 1123-1132) only adds WS_SYSMENU for SHDB_SHOW and SHDB_SHOWCANCEL; SHDB_HIDE never clears the style and the call still returns TRUE."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3a (SHDB_SHOW/SHDB_SHOWCANCEL/SHDB_HIDE with shared WCECL.CaptionOkMenu)"
     },
     "aygshell.dll!SHDrawBranding": {
       "status": "STUB_FAILURE",
@@ -10434,9 +10428,8 @@
       "note": "WM/Pocket PC aygshell HRESULT API unavailable on ARMNT; returns E_NOTIMPL (Phase 4 #95)"
     },
     "aygshell.dll!SHFullScreen": {
-      "status": "STUB_SUCCESS",
-      "issue": 47,
-      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3c (SHFS_HIDETASKBAR monitor fullscreen and SHFS_SHOWTASKBAR frame/rect restore)"
     },
     "aygshell.dll!SHGUIDFromStringW": {
       "status": "STUB_FAILURE",
@@ -10700,14 +10693,12 @@
       "note": "SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields."
     },
     "aygshell.dll!SHHandleWMSettingChange": {
-      "status": "STUB_SUCCESS",
-      "issue": 78,
-      "note": "SHHandleWMSettingChange_WCE (lines 1212-1219) ignores hwnd, wParam and lParam and returns TRUE once cbSize is valid, performing no setting-change handling."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3d (syncs SHACTIVATEINFO.fSipUp from SIP state)"
     },
     "aygshell.dll!SHHdrGrpSepLineDraw": {
-      "status": "STUB_SUCCESS",
-      "issue": 78,
-      "note": "SHHdrGrpSepLineDraw_WCE (lines 1316-1323) discards every argument and returns TRUE without drawing any separator line."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3h (draws 1px COLOR_BTNSHADOW separator line across control rect)"
     },
     "aygshell.dll!SHIdleTimerReset": {
       "status": "STUB_FAILURE",
@@ -10752,9 +10743,8 @@
       "note": "WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
     },
     "aygshell.dll!SHInitDialog": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHInitDialog_WCE (lines 1134-1149) handles only SHIDIF_DONEBUTTON and SHIDIF_EMPTYMENU while ignoring dwMask and the SIZEDLG, SIZEDLGFULLSCREEN, SIPDOWN and FULLSCREENNOMENUBAR flags."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3b (SHIDIF_DONEBUTTON/EMPTYMENU/SIZEDLG/SIZEDLGFULLSCREEN/FULLSCREENNOMENUBAR/SIPDOWN)"
     },
     "aygshell.dll!SHInitExtraControls": {
       "status": "IMPLEMENTED",
@@ -11267,9 +11257,8 @@
       "note": "WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
     },
     "aygshell.dll!SHSipInfo": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHSipInfo_WCE (lines 1159-1179) fakes SPI_GETSIPINFO with fdwFlags=0 and returns pvParam != NULL for SPI_SETSIPINFO without storing or applying any SIP settings."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3d (backed by COREDLL SipGetInfo/SipSetInfo)"
     },
     "aygshell.dll!SHSipMightBlockUI": {
       "status": "STUB_FAILURE",
@@ -11278,9 +11267,8 @@
       "note": "WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
     },
     "aygshell.dll!SHSipPreference": {
-      "status": "STUB_SUCCESS",
-      "issue": 47,
-      "note": "No-op compatibility stub returning success/0 without performing desktop action (#47)"
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3d (backed by COREDLL SipShowIM)"
     },
     "aygshell.dll!SHSkipDialogInitialFocus": {
       "status": "STUB_FAILURE",
@@ -11517,9 +11505,8 @@
       "note": "Phase 3 (#94) verified on Windows 11 ARMNT via phase3_wave_test (8/8 PASS)"
     },
     "aygshell.dll!Shell_LoadStringAlloc": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "Shell_LoadStringAlloc_WCE (lines 1427-1433) loads into a fixed 512-character buffer, so resource strings longer than 511 characters are truncated before allocation."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T3g (dynamic length via LoadStringW(..., 0) without 512-char truncation)"
     },
     "aygshell.dll!Shell_MergeMenus": {
       "status": "STUB_FAILURE",
@@ -13141,9 +13128,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/GX"
     },
     "gx.dll!?GXCloseInput@@YAHXZ": {
-      "status": "STUB_SUCCESS",
-      "issue": 79,
-      "note": "GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4c (unhooks thread-local WH_KEYBOARD hook)"
     },
     "gx.dll!?GXEndDraw@@YAHXZ": {
       "status": "IMPLEMENTED",
@@ -13162,14 +13148,12 @@
       "note": "Verified on real device by api_compat_wce_test (G12_AYGSHELL_GX_TOOLHELP)"
     },
     "gx.dll!?GXOpenDisplay@@YAHPAUHWND__@@K@Z": {
-      "status": "PARTIAL",
-      "issue": 79,
-      "note": "GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4c (GX_FULLSCREEN fullscreen style/rect save and GXCloseDisplay restore)"
     },
     "gx.dll!?GXOpenInput@@YAHXZ": {
-      "status": "STUB_SUCCESS",
-      "issue": 79,
-      "note": "GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4c (idempotent thread-local WH_KEYBOARD hook for GAPI key forwarding)"
     },
     "gx.dll!?GXResume@@YAHXZ": {
       "status": "IMPLEMENTED",
@@ -13192,9 +13176,8 @@
       "note": "Verified on real device by api_compat_subsystems_test/GX"
     },
     "gx.dll!GXCloseInput": {
-      "status": "STUB_SUCCESS",
-      "issue": 79,
-      "note": "GXCloseInput_WCE (lines 298-305) only clears the never-read inputOpen flag and returns 1, performing no input teardown."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4c (unhooks thread-local WH_KEYBOARD hook)"
     },
     "gx.dll!GXEndDraw": {
       "status": "IMPLEMENTED",
@@ -13213,14 +13196,12 @@
       "note": "Verified on real device by api_compat_b_core_ws_test/B13_GX_ReadOnly"
     },
     "gx.dll!GXOpenDisplay": {
-      "status": "PARTIAL",
-      "issue": 79,
-      "note": "GXOpenDisplay_WCE (lines 191-223) stores dwFlags in g_gx.flags at line 197 but never reads it, so GX_FULLSCREEN/GX_NORMALKEYS are ignored while the surface is always sized from the client rect or 240x320."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4c (GX_FULLSCREEN fullscreen style/rect save and GXCloseDisplay restore)"
     },
     "gx.dll!GXOpenInput": {
-      "status": "STUB_SUCCESS",
-      "issue": 79,
-      "note": "GXOpenInput_WCE (lines 289-296) only sets the never-read inputOpen flag and returns 1, installing no input handling or keyboard hook."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by blocker_wave2_a1_a4_test/T4c (idempotent thread-local WH_KEYBOARD hook for GAPI key forwarding)"
     },
     "gx.dll!GXResume": {
       "status": "IMPLEMENTED",

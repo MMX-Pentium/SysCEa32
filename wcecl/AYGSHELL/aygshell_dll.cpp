@@ -47,6 +47,11 @@
 
 #define SPI_SETSIPINFO           224
 #define SPI_GETSIPINFO           225
+
+// WinCE sipapi.h SipPreference states.
+#define SIP_UP                   0
+#define SIP_DOWN                 1
+#define SIP_FORCEDOWN            2
 #define SHRG_RETURNCMD           0x0001
 #define GN_CONTEXTMENU           1000
 
@@ -121,6 +126,13 @@ struct WceMenuBarState {
 
 static const WCHAR kPropMenuBarHwnd[]  = L"WCE_AYG_MB_HWND";
 static const WCHAR kPropMenuBarState[] = L"WCE_AYG_MB_STATE";
+static const WCHAR kPropCaptionOkMenu[] = L"WCECL.CaptionOkMenu";
+static const WCHAR kPropFsActive[]      = L"WCECL.AygFsActive";
+static const WCHAR kPropFsL[]           = L"WCECL.FsL";
+static const WCHAR kPropFsT[]           = L"WCECL.FsT";
+static const WCHAR kPropFsR[]           = L"WCECL.FsR";
+static const WCHAR kPropFsB[]           = L"WCECL.FsB";
+static const WCHAR kPropFsStyle[]       = L"WCECL.FsStyle";
 static const WCHAR kClassSipPref[]     = L"SIPPREF";
 static const WCHAR kClassCapEdit[]     = L"CAPEDIT";
 static const WCHAR kClassMenuBar[]     = L"WCE_SHMENUBAR";
@@ -1029,6 +1041,225 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
     return TRUE;
 }
 
+// --- Shared aygshell compatibility helpers ----------------------------------
+
+// The WinCE SIP state is owned by COREDLL.dll on this shim. Resolve its
+// exports lazily so aygshell still loads when COREDLL is unavailable.
+typedef BOOL (WINAPI *PFN_SipShowIM)(DWORD);
+typedef BOOL (WINAPI *PFN_SipGetInfo)(WCE_SIPINFO*);
+typedef BOOL (WINAPI *PFN_SipSetInfo)(const WCE_SIPINFO*);
+
+struct CoredllSipProcs {
+    PFN_SipShowIM  pSipShowIM;
+    PFN_SipGetInfo pSipGetInfo;
+    PFN_SipSetInfo pSipSetInfo;
+};
+
+static void EnsureCoredllSipProcs(CoredllSipProcs* procs)
+{
+    static SRWLOCK s_lock = SRWLOCK_INIT;
+    static BOOL s_resolved = FALSE;
+    static CoredllSipProcs s_procs = {};
+
+    CoredllSipProcs local = {};
+    AcquireSRWLockShared(&s_lock);
+    BOOL resolved = s_resolved;
+    if (resolved)
+        local = s_procs;
+    ReleaseSRWLockShared(&s_lock);
+
+    if (!resolved)
+    {
+        AcquireSRWLockExclusive(&s_lock);
+        if (!s_resolved)
+        {
+            HMODULE hCore = GetModuleHandleW(L"COREDLL.dll");
+            if (hCore)
+            {
+                s_procs.pSipShowIM = reinterpret_cast<PFN_SipShowIM>(
+                    GetProcAddress(hCore, "SipShowIM"));
+                s_procs.pSipGetInfo = reinterpret_cast<PFN_SipGetInfo>(
+                    GetProcAddress(hCore, "SipGetInfo"));
+                s_procs.pSipSetInfo = reinterpret_cast<PFN_SipSetInfo>(
+                    GetProcAddress(hCore, "SipSetInfo"));
+                s_resolved = TRUE;
+            }
+        }
+        local = s_procs;
+        ReleaseSRWLockExclusive(&s_lock);
+    }
+
+    if (procs)
+        *procs = local;
+}
+
+static void SetPropInt(HWND hwnd, const WCHAR* name, int value)
+{
+    SetPropW(hwnd, name, reinterpret_cast<HANDLE>(static_cast<INT_PTR>(value)));
+}
+
+static int GetPropInt(HWND hwnd, const WCHAR* name)
+{
+    return static_cast<int>(reinterpret_cast<INT_PTR>(GetPropW(hwnd, name)));
+}
+
+// Apply a new window style and let the non-client frame follow it.
+static void UpdateWindowStyle(HWND hwnd, LONG newStyle)
+{
+    if (GetWindowLongW(hwnd, GWL_STYLE) == newStyle)
+        return;
+    SetWindowLongW(hwnd, GWL_STYLE, newStyle);
+    SetWindowPos(hwnd, NULL, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
+// Add the synthetic caption "OK" command used by SHDoneButton/SHInitDialog.
+// Property value 1 means we created the whole menu bar, 2 means we appended
+// IDOK to an application-owned menu bar. We never duplicate an existing IDOK.
+static void AddSyntheticCaptionOk(HWND hwnd, LONG style)
+{
+    if (style & WS_CHILD)
+        return;
+    if (GetDlgItem(hwnd, IDOK))
+        return;
+    if (GetPropW(hwnd, kPropCaptionOkMenu) != NULL)
+        return;
+
+    HMENU hMenu = GetMenu(hwnd);
+    if (!hMenu)
+    {
+        hMenu = CreateMenu();
+        if (!hMenu)
+            return;
+        if (!AppendMenuW(hMenu, MF_STRING, IDOK, L"OK"))
+        {
+            DestroyMenu(hMenu);
+            return;
+        }
+        if (!SetMenu(hwnd, hMenu))
+        {
+            DestroyMenu(hMenu);
+            return;
+        }
+        SetPropW(hwnd, kPropCaptionOkMenu, reinterpret_cast<HANDLE>(1));
+    }
+    else
+    {
+        if (GetMenuState(hMenu, IDOK, MF_BYCOMMAND) != static_cast<UINT>(-1))
+            return;
+        if (!AppendMenuW(hMenu, MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK"))
+            return;
+        SetPropW(hwnd, kPropCaptionOkMenu, reinterpret_cast<HANDLE>(2));
+    }
+    DrawMenuBar(hwnd);
+}
+
+// Remove the synthetic caption OK item and, when we created the menu bar,
+// destroy that menu so repeated SHDB_SHOW/SHDB_HIDE cycles cannot leak.
+static void RemoveSyntheticCaptionOk(HWND hwnd)
+{
+    HANDLE prop = GetPropW(hwnd, kPropCaptionOkMenu);
+    if (!prop)
+        return;
+
+    const INT_PTR kind = reinterpret_cast<INT_PTR>(prop);
+    HMENU hMenu = GetMenu(hwnd);
+    if (kind == 1)
+    {
+        // Only destroy the menu if it still matches our single-item synthetic OK
+        // bar; if the app later replaced it with SetMenu / SHCreateMenuBar, leave
+        // the application's menu intact.
+        if (hMenu &&
+            GetMenuItemCount(hMenu) == 1 &&
+            GetMenuState(hMenu, IDOK, MF_BYCOMMAND) != static_cast<UINT>(-1) &&
+            SetMenu(hwnd, NULL))
+        {
+            DestroyMenu(hMenu);
+        }
+    }
+    else if (kind == 2 && hMenu)
+    {
+        DeleteMenu(hMenu, IDOK, MF_BYCOMMAND);
+    }
+    RemovePropW(hwnd, kPropCaptionOkMenu);
+    if (hMenu)
+        DrawMenuBar(hwnd);
+}
+
+// Keep a dialog on-screen without changing its size. Dialogs larger than the
+// work area are aligned to its top-left corner rather than shrunk.
+static void ClampDialogToWorkArea(HWND hDlg)
+{
+    if (GetWindowLongW(hDlg, GWL_STYLE) & WS_CHILD)
+        return;
+
+    RECT rcWork = {};
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0))
+        SetRect(&rcWork, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
+    RECT rc = {};
+    if (!GetWindowRect(hDlg, &rc))
+        return;
+
+    const int cx = rc.right - rc.left;
+    const int cy = rc.bottom - rc.top;
+    int x = rc.left;
+    int y = rc.top;
+    if (x + cx > rcWork.right)
+        x = rcWork.right - cx;
+    if (y + cy > rcWork.bottom)
+        y = rcWork.bottom - cy;
+    if (x < rcWork.left)
+        x = rcWork.left;
+    if (y < rcWork.top)
+        y = rcWork.top;
+
+    if (x != rc.left || y != rc.top)
+        SetWindowPos(hDlg, NULL, x, y, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// Size a dialog to the owner/parent client area for top-level windows, or to
+// the desktop work area when there is no usable owner.
+static void FitDialogFullScreen(HWND hDlg)
+{
+    RECT rcTarget = {};
+    BOOL haveTarget = FALSE;
+    const LONG style = GetWindowLongW(hDlg, GWL_STYLE);
+
+    if (!(style & WS_CHILD))
+    {
+        HWND hOwner = GetWindow(hDlg, GW_OWNER);
+        if (hOwner && !IsIconic(hOwner) && IsWindowVisible(hOwner) &&
+            GetClientRect(hOwner, &rcTarget) &&
+            rcTarget.right > rcTarget.left && rcTarget.bottom > rcTarget.top)
+        {
+            MapWindowPoints(hOwner, NULL, reinterpret_cast<POINT*>(&rcTarget), 2);
+            haveTarget = TRUE;
+        }
+    }
+    else
+    {
+        HWND hParent = GetParent(hDlg);
+        if (hParent && GetClientRect(hParent, &rcTarget) &&
+            rcTarget.right > rcTarget.left && rcTarget.bottom > rcTarget.top)
+        {
+            // SetWindowPos on a WS_CHILD window uses parent-client coordinates.
+            haveTarget = TRUE;
+        }
+    }
+
+    if (!haveTarget)
+    {
+        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcTarget, 0))
+            SetRect(&rcTarget, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    }
+
+    SetWindowPos(hDlg, NULL, rcTarget.left, rcTarget.top,
+                 rcTarget.right - rcTarget.left, rcTarget.bottom - rcTarget.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 extern "C" {
 
 BOOL WINAPI SHInitExtraControls_WCE(void)
@@ -1104,6 +1335,9 @@ BOOL WINAPI SHCreateMenuBar_WCE(WCE_SHMENUBARINFO* pmbi)
         SetPropW(pmbi->hwndParent, kPropMenuBarHwnd, reinterpret_cast<HANDLE>(hwndMB));
         if (st->hMenu && (pmbi->dwFlags & SHCMBF_HIDDEN) == 0)
         {
+            // Detach/free any synthetic single-item OK menu before attaching the app menu.
+            if (reinterpret_cast<INT_PTR>(GetPropW(pmbi->hwndParent, kPropCaptionOkMenu)) == 1)
+                RemoveSyntheticCaptionOk(pmbi->hwndParent);
             SetMenu(pmbi->hwndParent, st->hMenu);
             DrawMenuBar(pmbi->hwndParent);
         }
@@ -1124,10 +1358,33 @@ BOOL WINAPI SHDoneButton_WCE(HWND hwndRequester, DWORD dwState)
 {
     if (!hwndRequester || !IsWindow(hwndRequester))
         return FALSE;
-    LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
-    if (dwState == SHDB_SHOW || dwState == SHDB_SHOWCANCEL)
-        style |= WS_SYSMENU;
-    SetWindowLongW(hwndRequester, GWL_STYLE, style);
+
+    if (dwState & (SHDB_SHOW | SHDB_SHOWCANCEL))
+    {
+        const LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
+        if (!(style & WS_SYSMENU))
+            UpdateWindowStyle(hwndRequester, style | WS_SYSMENU);
+    }
+
+    if (dwState & SHDB_SHOW)
+    {
+        const LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
+        AddSyntheticCaptionOk(hwndRequester, style);
+    }
+
+    if (dwState & SHDB_SHOWCANCEL)
+        RemoveSyntheticCaptionOk(hwndRequester);
+
+    if (dwState & SHDB_HIDE)
+    {
+        const LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
+        if (style & WS_SYSMENU)
+            UpdateWindowStyle(hwndRequester, style & ~WS_SYSMENU);
+        RemoveSyntheticCaptionOk(hwndRequester);
+        SetWindowPos(hwndRequester, NULL, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+
     return TRUE;
 }
 
@@ -1139,20 +1396,139 @@ BOOL WINAPI SHInitDialog_WCE(WCE_SHINITDLGINFO* pshidi)
         return FALSE;
     }
 
-    if (pshidi->dwFlags & SHIDIF_DONEBUTTON)
+    const DWORD flags = pshidi->dwFlags;
+
+    if (flags & (SHIDIF_EMPTYMENU | SHIDIF_FULLSCREENNOMENUBAR))
+    {
+        RemoveSyntheticCaptionOk(pshidi->hDlg);
+        SetMenu(pshidi->hDlg, NULL);
+    }
+
+    if (flags & SHIDIF_DONEBUTTON)
         SHDoneButton_WCE(pshidi->hDlg, SHDB_SHOW);
 
-    if (pshidi->dwFlags & SHIDIF_EMPTYMENU)
-        SetMenu(pshidi->hDlg, NULL);
+    if (flags & (SHIDIF_SIZEDLGFULLSCREEN | SHIDIF_FULLSCREENNOMENUBAR))
+    {
+        FitDialogFullScreen(pshidi->hDlg);
+    }
+    else if (flags & SHIDIF_SIZEDLG)
+    {
+        ClampDialogToWorkArea(pshidi->hDlg);
+    }
+
+    if (flags & SHIDIF_SIPDOWN)
+    {
+        CoredllSipProcs sip = {};
+        EnsureCoredllSipProcs(&sip);
+        if (sip.pSipShowIM)
+            sip.pSipShowIM(0);
+    }
 
     return TRUE;
 }
 
 BOOL WINAPI SHFullScreen_WCE(HWND hwndRequester, DWORD dwState)
 {
-    (void)dwState;
     if (!hwndRequester || !IsWindow(hwndRequester))
         return FALSE;
+
+    if (dwState & SHFS_HIDESIPBUTTON)
+    {
+        CoredllSipProcs sip = {};
+        EnsureCoredllSipProcs(&sip);
+        if (sip.pSipShowIM)
+            sip.pSipShowIM(0);
+    }
+
+    if (dwState & SHFS_HIDETASKBAR)
+    {
+        const LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
+        if (!(style & WS_CHILD))
+        {
+            if (GetPropW(hwndRequester, kPropFsActive) == NULL)
+            {
+                RECT rc = {};
+                BOOL gotRect = FALSE;
+                if (IsIconic(hwndRequester))
+                {
+                    WINDOWPLACEMENT wp = {};
+                    wp.length = sizeof(wp);
+                    if (GetWindowPlacement(hwndRequester, &wp))
+                    {
+                        rc = wp.rcNormalPosition;
+                        gotRect = TRUE;
+                    }
+                }
+                else
+                {
+                    gotRect = GetWindowRect(hwndRequester, &rc);
+                }
+                if (gotRect)
+                {
+                    SetPropInt(hwndRequester, kPropFsStyle, static_cast<int>(style));
+                    SetPropInt(hwndRequester, kPropFsL, rc.left);
+                    SetPropInt(hwndRequester, kPropFsT, rc.top);
+                    SetPropInt(hwndRequester, kPropFsR, rc.right);
+                    SetPropInt(hwndRequester, kPropFsB, rc.bottom);
+                    SetPropW(hwndRequester, kPropFsActive, reinterpret_cast<HANDLE>(1));
+                }
+            }
+
+            const LONG fsStyle = style & ~(WS_CAPTION | WS_THICKFRAME);
+            if (fsStyle != style)
+                SetWindowLongW(hwndRequester, GWL_STYLE, fsStyle);
+
+            RECT target = {};
+            MONITORINFO mi = {};
+            mi.cbSize = sizeof(mi);
+            HMONITOR hMon = MonitorFromWindow(hwndRequester, MONITOR_DEFAULTTONEAREST);
+            if (hMon && GetMonitorInfoW(hMon, &mi))
+            {
+                target = mi.rcMonitor;
+            }
+            else
+            {
+                SetRect(&target, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+            }
+
+            SetWindowPos(hwndRequester, NULL, target.left, target.top,
+                         target.right - target.left, target.bottom - target.top,
+                         SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
+    if (dwState & SHFS_SHOWTASKBAR)
+    {
+        if (GetPropW(hwndRequester, kPropFsActive) != NULL)
+        {
+            RECT rc = {};
+            rc.left = GetPropInt(hwndRequester, kPropFsL);
+            rc.top = GetPropInt(hwndRequester, kPropFsT);
+            rc.right = GetPropInt(hwndRequester, kPropFsR);
+            rc.bottom = GetPropInt(hwndRequester, kPropFsB);
+            const LONG savedStyle =
+                static_cast<LONG>(GetPropInt(hwndRequester, kPropFsStyle));
+            const LONG curStyle = GetWindowLongW(hwndRequester, GWL_STYLE);
+            const LONG restoredStyle =
+                (curStyle & ~(WS_CAPTION | WS_THICKFRAME)) |
+                (savedStyle & (WS_CAPTION | WS_THICKFRAME));
+
+            SetWindowLongW(hwndRequester, GWL_STYLE, restoredStyle);
+            SetWindowPos(hwndRequester, NULL, rc.left, rc.top,
+                         rc.right - rc.left, rc.bottom - rc.top,
+                         SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+
+            RemovePropW(hwndRequester, kPropFsL);
+            RemovePropW(hwndRequester, kPropFsT);
+            RemovePropW(hwndRequester, kPropFsR);
+            RemovePropW(hwndRequester, kPropFsB);
+            RemovePropW(hwndRequester, kPropFsStyle);
+            RemovePropW(hwndRequester, kPropFsActive);
+        }
+    }
+
+    // SHFS_SHOWSTARTICON / SHFS_HIDESTARTICON: the desktop has no Pocket PC
+    // start button to toggle, so the state is accepted without side effects.
     return TRUE;
 }
 
@@ -1165,7 +1541,14 @@ BOOL WINAPI SHSipInfo_WCE(UINT uiAction, UINT uiParam, PVOID pvParam, UINT fWinI
         WCE_SIPINFO* si = reinterpret_cast<WCE_SIPINFO*>(pvParam);
         if (!si || si->cbSize < offsetof(WCE_SIPINFO, dwImDataSize))
             return FALSE;
-        si->fdwFlags = 0; // SIP hidden (desktop keyboard)
+
+        CoredllSipProcs sip = {};
+        EnsureCoredllSipProcs(&sip);
+        if (sip.pSipGetInfo)
+            return sip.pSipGetInfo(si);
+
+        // COREDLL unavailable: report the desktop work area with the SIP down.
+        si->fdwFlags = 0;
         if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &si->rcVisibleDesktop, 0))
             SetRect(&si->rcVisibleDesktop, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         SetRect(&si->rcSipRect, 0, si->rcVisibleDesktop.bottom, si->rcVisibleDesktop.right, si->rcVisibleDesktop.bottom);
@@ -1173,15 +1556,44 @@ BOOL WINAPI SHSipInfo_WCE(UINT uiAction, UINT uiParam, PVOID pvParam, UINT fWinI
     }
     if (uiAction == SPI_SETSIPINFO)
     {
-        return pvParam != NULL;
+        if (!pvParam)
+            return FALSE;
+
+        CoredllSipProcs sip = {};
+        EnsureCoredllSipProcs(&sip);
+        if (sip.pSipSetInfo)
+            return sip.pSipSetInfo(reinterpret_cast<const WCE_SIPINFO*>(pvParam));
+        return TRUE;
     }
     return SystemParametersInfoW(uiAction, uiParam, pvParam, fWinIni);
 }
 
 BOOL WINAPI SHSipPreference_WCE(HWND hwnd, int st)
 {
-    (void)hwnd;
-    (void)st;
+    // NULL means "the active window"; a non-NULL handle must be a real window.
+    if (hwnd && !IsWindow(hwnd))
+    {
+        SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+        return FALSE;
+    }
+
+    CoredllSipProcs sip = {};
+    EnsureCoredllSipProcs(&sip);
+    if (sip.pSipShowIM)
+    {
+        switch (st)
+        {
+        case SIP_UP:
+            sip.pSipShowIM(1);
+            break;
+        case SIP_DOWN:
+        case SIP_FORCEDOWN:
+            sip.pSipShowIM(0);
+            break;
+        default:
+            break;
+        }
+    }
     return TRUE;
 }
 
@@ -1212,10 +1624,17 @@ BOOL WINAPI SHHandleWMActivate_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_
 BOOL WINAPI SHHandleWMSettingChange_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_SHACTIVATEINFO* psai)
 {
     (void)hwnd;
-    (void)wParam;
     (void)lParam;
     if (!psai || psai->cbSize < sizeof(WCE_SHACTIVATEINFO))
         return FALSE;
+
+    if (wParam == SPI_SETSIPINFO)
+    {
+        WCE_SIPINFO si = {};
+        si.cbSize = sizeof(si);
+        if (SHSipInfo_WCE(SPI_GETSIPINFO, 0, &si, 0))
+            psai->fSipUp = (si.fdwFlags & 1u) ? 1u : 0u;
+    }
     return TRUE;
 }
 
@@ -1320,10 +1739,43 @@ HBITMAP WINAPI SHLoadImageResource_WCE(HINSTANCE hinst, UINT uIdImageFile)
 
 BOOL WINAPI SHHdrGrpSepLineDraw_WCE(HWND hwndDlg, HWND hwndCtrl, HDC hdc, DWORD dwFlags)
 {
-    (void)hwndDlg;
-    (void)hwndCtrl;
-    (void)hdc;
     (void)dwFlags;
+    if (!hdc)
+        return FALSE;
+
+    // Derive the header rectangle from the group control, in the coordinate
+    // space of the DC. A dialog DC uses dialog-client coordinates; when no
+    // dialog is supplied the control's own client rectangle is used.
+    RECT rc = {};
+    if (hwndDlg && IsWindow(hwndDlg) && hwndCtrl && GetWindowRect(hwndCtrl, &rc))
+    {
+        MapWindowPoints(NULL, hwndDlg, reinterpret_cast<POINT*>(&rc), 2);
+    }
+    else if (hwndCtrl && GetClientRect(hwndCtrl, &rc))
+    {
+        // rc already uses the control's client coordinates.
+    }
+    else if (hwndDlg && GetClientRect(hwndDlg, &rc))
+    {
+        // rc already uses the dialog's client coordinates.
+    }
+    else
+    {
+        return FALSE;
+    }
+
+    if (rc.right <= rc.left || rc.bottom <= rc.top)
+        return FALSE;
+
+    const int y = rc.top + (rc.bottom - rc.top) / 2;
+    HPEN pen = CreatePen(PS_SOLID, 1, GetSysColor(COLOR_BTNSHADOW));
+    if (!pen)
+        return FALSE;
+    HGDIOBJ oldPen = SelectObject(hdc, pen);
+    MoveToEx(hdc, rc.left, y, NULL);
+    LineTo(hdc, rc.right, y);
+    SelectObject(hdc, oldPen);
+    DeleteObject(pen);
     return TRUE;
 }
 
@@ -1357,22 +1809,52 @@ BOOL WINAPI SHGetAutoRunPath_WCE(LPWSTR pAutoRunPath)
     return FALSE;
 }
 
+static thread_local WNDPROC g_pendingWorkerWndProc = NULL;
+static thread_local LONG_PTR g_pendingWorkerParam = 0;
+
+static LRESULT CALLBACK WorkerWndProcBootstrap(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    WNDPROC proc = g_pendingWorkerWndProc;
+    LONG_PTR param = g_pendingWorkerParam;
+    if (proc)
+    {
+        g_pendingWorkerWndProc = NULL;
+        g_pendingWorkerParam = 0;
+        SetWindowLongPtrW(hwnd, 0, param);
+        SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(proc));
+        return CallWindowProcW(proc, hwnd, msg, wParam, lParam);
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
 HWND WINAPI SHCreateWorkerWindow_WCE(WNDPROC pfnWndProc, HWND hwndParent, DWORD dwExStyle, DWORD dwStyle, HMENU hmenu, LONG_PTR lParam)
 {
-    (void)lParam;
     static const WCHAR kWorkerCls[] = L"WCE_AYG_WORKER";
     WNDCLASSW wc = {};
     HINSTANCE hInst = g_hModule ? g_hModule : GetModuleHandleW(NULL);
     if (!GetClassInfoW(hInst, kWorkerCls, &wc))
     {
-        wc.lpfnWndProc = DefWindowProcW;
+        wc.lpfnWndProc = WorkerWndProcBootstrap;
+        wc.cbWndExtra = sizeof(LONG_PTR);
         wc.hInstance = hInst;
         wc.lpszClassName = kWorkerCls;
         RegisterClassW(&wc);
     }
-    HWND h = CreateWindowExW(dwExStyle, kWorkerCls, L"", dwStyle, 0, 0, 0, 0, hwndParent, hmenu, hInst, NULL);
-    if (h && pfnWndProc)
-        SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(pfnWndProc));
+    WNDPROC targetProc = pfnWndProc ? pfnWndProc : DefWindowProcW;
+    WNDPROC prevProc = g_pendingWorkerWndProc;
+    LONG_PTR prevParam = g_pendingWorkerParam;
+    g_pendingWorkerWndProc = targetProc;
+    g_pendingWorkerParam = lParam;
+    HWND h = CreateWindowExW(dwExStyle, kWorkerCls, L"", dwStyle,
+                             0, 0, 0, 0, hwndParent, hmenu, hInst,
+                             reinterpret_cast<LPVOID>(static_cast<INT_PTR>(lParam)));
+    if (g_pendingWorkerWndProc == targetProc && h)
+    {
+        SetWindowLongPtrW(h, 0, lParam);
+        SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(targetProc));
+    }
+    g_pendingWorkerWndProc = prevProc;
+    g_pendingWorkerParam = prevParam;
     return h;
 }
 
@@ -1388,8 +1870,21 @@ BOOL WINAPI SHCommandBar_GetClientRect_WCE(HWND hwndCB, LPRECT prc)
 
 HWND WINAPI SHCommandBar_GetCommandBarByID_WCE(HWND hwnd, UINT id)
 {
-    (void)id;
-    return SHFindMenuBar_WCE(hwnd);
+    if (!hwnd)
+        return NULL;
+
+    if (id != 0)
+    {
+        HWND h = GetDlgItem(hwnd, static_cast<int>(id));
+        if (h)
+            return h;
+    }
+
+    HWND hMenuBar = reinterpret_cast<HWND>(GetPropW(hwnd, kPropMenuBarHwnd));
+    if (hMenuBar && IsWindow(hMenuBar) &&
+        (id == 0 || static_cast<UINT>(GetDlgCtrlID(hMenuBar)) == id))
+        return hMenuBar;
+    return NULL;
 }
 
 BOOL WINAPI ExitWindowsEx_WCE(UINT uFlags, DWORD dwReason)
@@ -1431,10 +1926,43 @@ LPWSTR WINAPI Shell_CatStrAlloc_WCE(LPCWSTR psz1, LPCWSTR psz2)
 }
 LPWSTR WINAPI Shell_LoadStringAlloc_WCE(HINSTANCE hInst, UINT uID)
 {
-    WCHAR tmp[512] = {};
-    int n = LoadStringW(hInst ? hInst : GetModuleHandleW(NULL), uID, tmp, 512);
-    if (n <= 0) return NULL;
-    return Shell_AllocString_WCE(tmp);
+    HINSTANCE h = hInst ? hInst : GetModuleHandleW(NULL);
+
+    // With cchBufferMax == 0, LoadStringW returns the exact length and hands
+    // back a read-only pointer to the resource string instead of copying it.
+    LPCWSTR pReadOnly = NULL;
+    int len = LoadStringW(h, uID, reinterpret_cast<LPWSTR>(&pReadOnly), 0);
+    if (len > 0 && pReadOnly)
+    {
+        const size_t chars = static_cast<size_t>(len);
+        LPWSTR p = static_cast<LPWSTR>(LocalAlloc(LMEM_FIXED, (chars + 1) * sizeof(WCHAR)));
+        if (!p)
+            return NULL;
+        memcpy(p, pReadOnly, chars * sizeof(WCHAR));
+        p[chars] = L'\0';
+        return p;
+    }
+
+    // Fallback for hosts that do not support the zero-length pointer trick:
+    // grow a temporary buffer until the whole string fits.
+    for (int cap = 256; cap <= 1024 * 1024; cap *= 2)
+    {
+        LPWSTR buf = static_cast<LPWSTR>(LocalAlloc(LMEM_FIXED, static_cast<size_t>(cap) * sizeof(WCHAR)));
+        if (!buf)
+            return NULL;
+        int n = LoadStringW(h, uID, buf, cap);
+        if (n <= 0)
+        {
+            LocalFree(buf);
+            return NULL;
+        }
+        // Grow unless the result clearly fit with room for the terminator;
+        // this avoids accepting a silently truncated string.
+        if (n < cap - 1)
+            return buf;
+        LocalFree(buf);
+    }
+    return NULL;
 }
 
 // Compatibility no-op stubs for less common aygshell APIs
