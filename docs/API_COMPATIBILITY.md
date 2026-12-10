@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1890 | 4 | 1275 | 13 | 22 | 580 | 0 | 0 | 588 | 67.5% |
+| `COREDLL.dll` | `COREDLL.dll` | 1890 | 5 | 1275 | 13 | 22 | 580 | 0 | 0 | 588 | 67.5% |
 | `aygshell.dll` | `aygshell.dll` | 429 | 0 | 57 | 2 | 14 | 356 | 0 | 0 | 352 | 13.3% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
 | `commdlg.dll` | `commdlg.dll` | 9 | 0 | 1 | 8 | 0 | 0 | 0 | 0 | 0 | 11.1% |
@@ -31,7 +31,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **18 shims** | **3547** | **4** | **2431** | **23** | **37** | **1056** | **0** | **0** | **1060** | **68.5%** |
+| **Total** | **18 shims** | **3547** | **5** | **2431** | **23** | **37** | **1056** | **0** | **0** | **1060** | **68.5%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 

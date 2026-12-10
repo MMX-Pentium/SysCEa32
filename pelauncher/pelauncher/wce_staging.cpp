@@ -12,6 +12,7 @@
 #include "wce_staging.h"
 #include "wce_dll_cache.h"
 #include "wce_pe_patcher.h"
+#include "wce_window_mode.h"
 
 static std::wstring WceGetEnvW(const WCHAR* name)
 {
@@ -493,6 +494,8 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& dllStoreDir,
     bool noDllCache,
     int highDpiMode,
+    int forceWindowedMode,
+    const std::wstring& screenSizeSpec,
     const std::wstring& wceclRootDir,
     const std::vector<std::wstring>& extraDirs)
 {
@@ -545,6 +548,27 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
         setVar(L"WCECL_HIGH_DPI", L"1");
     else if (highDpiMode == 0)
         setVar(L"WCECL_HIGH_DPI", L"0");
+    // Only write the window-mode variables when the launcher was asked to
+    // override them; otherwise the inherited block is kept so wcecl.ini (or
+    // an externally set WCECL_* value) still applies.
+    if (forceWindowedMode == 1)
+        setVar(WCECL_ENV_FORCE_WINDOWED, L"1");
+    else if (forceWindowedMode == 0)
+        setVar(WCECL_ENV_FORCE_WINDOWED, L"0");
+    if (!screenSizeSpec.empty())
+    {
+        setVar(WCECL_ENV_SCREEN_SIZE, screenSizeSpec);
+        // The explicit screen size must win over the split form, so remove any
+        // inherited WCECL_SCREEN_WIDTH/WCECL_SCREEN_HEIGHT from the child block.
+        for (auto it = vars.begin(); it != vars.end();)
+        {
+            if (_wcsicmp(it->first.c_str(), WCECL_ENV_SCREEN_WIDTH) == 0 ||
+                _wcsicmp(it->first.c_str(), WCECL_ENV_SCREEN_HEIGHT) == 0)
+                it = vars.erase(it);
+            else
+                ++it;
+        }
+    }
     if (!wceclRootDir.empty())
         setVar(L"WCECL_ROOT", wceclRootDir);
     if (!extraDirs.empty())

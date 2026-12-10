@@ -142,15 +142,28 @@ WinCE applications assume a fixed pixel layout, so WCECL leaves DPI awareness **
 
 An explicit launcher option wins over the environment variable, which wins over `wcecl.ini`. When no option is given, the launcher leaves the decision to the environment / INI, and the built-in default remains `0`. `--no-high-dpi` is therefore the reliable way to override a global `WCECL_HIGH_DPI=1`. See [`wcecl.ini.example`](wcecl.ini.example).
 
+### Forced Windowed Mode & Optional Virtual Screen Size (Default: OFF)
+
+Many WinCE / Pocket PC applications force fullscreen via `SHFullScreen`, `SHInitDialog`, `GXOpenDisplay(GX_FULLSCREEN)`, fullscreen `WS_POPUP` windows, `SW_SHOWMAXIMIZED`, `HWND_TOPMOST`, or `ChangeDisplaySettingsEx`. Enabling **Force Windowed** keeps desktop window chrome (`WS_CAPTION | WS_SYSMENU`) and prevents fullscreen/topmost takeovers without changing reported screen dimensions unless a virtual screen size is also configured.
+
+| Interface | Force windowed | Virtual screen size (optional) |
+|---|---|---|
+| `pelauncher.exe` GUI | check **Force windowed** | **Screen:** dropdown (`Auto`, `240x320`, `320x480`, `480x640`, `800x480`, or custom `<W>x<H>`) |
+| `pelauncher.exe` / `pelauncher_cli.exe` CLI | `--windowed` / `--no-windowed` | `--screen-size <WxH\|preset\|auto>` (presets: `qvga`, `hvga`, `vga`, `wvga`, `svga`, etc.) |
+| Environment variable | `WCECL_FORCE_WINDOWED=1` / `0` | `WCECL_SCREEN_SIZE=480x640` (or `WCECL_SCREEN_WIDTH` + `WCECL_SCREEN_HEIGHT`) |
+| `wcecl.ini` | `[Device]` / `[App:*]` `ForceWindowed=1` | `ScreenSize=480x640` (or `ScreenWidth` / `ScreenHeight`, range `160..4096`, `0`/`auto` disables) |
+
+When a virtual screen size is set, `GetSystemMetrics`, `SPI_GETWORKAREA`, display `GetDeviceCaps`, `SipGetInfo`, `ExtEscape(GETRAWFRAMEBUFFER)`, `SHFullScreen`, `SHInitDialog`, and `gx.dll` report and target that emulated resolution while preserving real desktop mouse/window coordinates. See [`wcecl.ini.example`](wcecl.ini.example).
+
 ### Device Information Configuration (`wcecl.ini` / Environment Variables)
 
 `SystemParametersInfoW` exposes configurable WinCE device strings (`SPI_GETPLATFORMTYPE` `257`, `SPI_GETOEMINFO` `258`, `SPI_GETPLATFORMNAME` `260`, `SPI_GETPLATFORMMANUFACTURER` `262`) and per-process idle timeout values (`SPI_GET/SETBATTERYIDLETIMEOUT` `252`/`251`, `SPI_GET/SETEXTERNALIDLETIMEOUT` `254`/`253`, `SPI_GET/SETWAKEUPIDLETIMEOUT` `256`/`255`) without using the Windows Registry. `GetVersionExW` also defaults to **Windows CE 6.0.0** (`dwPlatformId = 3`) and can be overridden via `WCECL_OS_MAJOR` / `WCECL_OS_MINOR` / `WCECL_OS_BUILD` / `WCECL_OS_CSD` or the corresponding `wcecl.ini` keys.
 
 Resolution precedence (key-by-key):
 1. Runtime `SPI_SET*IDLETIMEOUT` (`uiParam > 0`, process-local; `0` is ignored per WinCE spec)
-2. `WCECL_*` environment variables (`WCECL_PLATFORM_TYPE`, `WCECL_OEM_INFO`, `WCECL_PLATFORM_NAME`, `WCECL_PLATFORM_MANUFACTURER`, `WCECL_PLATFORM_TYPE_BUFFER_UNIT`, `WCECL_BATTERY_IDLE_TIMEOUT`, `WCECL_EXTERNAL_IDLE_TIMEOUT`, `WCECL_WAKEUP_IDLE_TIMEOUT`, `WCECL_HIGH_DPI`, `WCECL_OS_MAJOR` / `WCECL_OS_MINOR` / `WCECL_OS_BUILD` / `WCECL_OS_CSD`)
+2. `WCECL_*` environment variables (`WCECL_PLATFORM_TYPE`, `WCECL_OEM_INFO`, `WCECL_PLATFORM_NAME`, `WCECL_PLATFORM_MANUFACTURER`, `WCECL_PLATFORM_TYPE_BUFFER_UNIT`, `WCECL_BATTERY_IDLE_TIMEOUT`, `WCECL_EXTERNAL_IDLE_TIMEOUT`, `WCECL_WAKEUP_IDLE_TIMEOUT`, `WCECL_HIGH_DPI`, `WCECL_FORCE_WINDOWED`, `WCECL_SCREEN_SIZE` / `WCECL_SCREEN_WIDTH` / `WCECL_SCREEN_HEIGHT`, `WCECL_OS_MAJOR` / `WCECL_OS_MINOR` / `WCECL_OS_BUILD` / `WCECL_OS_CSD`)
 3. INI search order; within each file `[App:<ExeName>]` > `[Version]` (`Os*` keys only) > `[Device]`: `WCECL_CONFIG` > `<targetExeDir>\wcecl.ini` > `<launcherDir>\wcecl.ini` > `<WCECL_ROOT>\wcecl.ini`
-4. Built-in defaults (`PocketPC`, `WCECL-ARMNT`, `WindowsCE`, `WCECL`, `PlatformTypeBufferUnit=Bytes`, idle timeouts `0`, OS `6.0.0`, `HighDpi=0`)
+4. Built-in defaults (`PocketPC`, `WCECL-ARMNT`, `WindowsCE`, `WCECL`, `PlatformTypeBufferUnit=Bytes`, idle timeouts `0`, OS `6.0.0`, `HighDpi=0`, `ForceWindowed=0`, `ScreenSize=auto`)
 
 [`wcecl.ini.example`](wcecl.ini.example) is a fully commented template covering every supported section and key (`[Device]`, `[Version]`, `[App:<ExeName>]`). Minimal example:
 

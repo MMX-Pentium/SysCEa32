@@ -785,7 +785,7 @@ EXPORTS
     type_info @1580
     CryptProtectData @1599
     CryptUnprotectData @1600
-    ChangeDisplaySettingsEx = ChangeDisplaySettingsExW @1611
+    ChangeDisplaySettingsEx = ChangeDisplaySettingsExW_WCECL @1611
     MoveToEx @1651
     GetCurrentPositionEx @1653
     GetDIBColorTable @1665
@@ -1193,6 +1193,7 @@ EXPORTS
     WceclInitAudioSession = WceclInitAudioSession
     WceclSetCommDlgError = WceclSetCommDlgError
     WceclGetCommDlgError = WceclGetCommDlgError
+    WceclGetWindowModeConfig = WceclGetWindowModeConfig
 
     ; --- Phase 2 (#93 / #91): Real-app corpus & Opera Mini 5 exports ---
     GetCharABCWidths = GetCharABCWidths_WCECL @1779

@@ -1,5 +1,5 @@
 ; ============================================================================
-; wcecl.ini.example - WCECL device / OS / High-DPI configuration template
+; wcecl.ini.example - WCECL device / OS / High-DPI / window-mode template
 ; ============================================================================
 ;
 ; Copy this file to `wcecl.ini` (drop the `.example` suffix) in one of the
@@ -103,6 +103,60 @@
 ; Default: 0 (DPI-unaware, OS-scaled)
 ;HighDpi=0
 
+; ---------------------------------------------------------------------------
+; Forced windowed mode and optional virtual screen size (WinCE targets)
+;
+; Option A behaviour:
+;   ForceWindowed=1 alone only asks WCECL to present the app in a normal
+;   desktop window (caption/border, no fullscreen styling). It does NOT spoof
+;   the resolution the app sees. To make a legacy app lay itself out for a
+;   smaller "virtual" screen, set ScreenSize (or ScreenWidth + ScreenHeight)
+;   as well. Leaving both at their defaults keeps the host/desktop size.
+;
+; ForceWindowed:
+;   0 = off (default), 1 = force windowed.
+;   Equivalent environment variable: WCECL_FORCE_WINDOWED=1/0.
+;
+; ScreenSize: virtual screen size reported to the app.
+;   auto | off | none | 0 | 0x0 -> host/desktop size, no spoofing (default)
+;   qvga      240x320       qvga-land  320x240
+;   hvga      320x480       vga        480x640
+;   vga-land  640x480       wvga       800x480
+;   wvga-port 480x800       svga       800x600
+;   <W>x<H>   explicit size; each dimension 160..4096, separator x, X or ,
+;   Equivalent environment variable: WCECL_SCREEN_SIZE=480x640.
+;
+; ScreenWidth / ScreenHeight: split alternative to ScreenSize, each 0..4096.
+;   0 = auto/host size (default); both must be non-zero for an override.
+;   Equivalent environment variables: WCECL_SCREEN_WIDTH + WCECL_SCREEN_HEIGHT.
+;
+; Launcher overrides (highest priority):
+;   pelauncher_cli.exe  --windowed / --no-windowed
+;                       --screen-size <WxH|preset|auto> (also --screen-size=...)
+;   pelauncher.exe      same flags, plus the "Force windowed" checkbox and the
+;                       "Screen:" editable list in the main dialog.
+;   An explicit launcher option always wins over the WCECL_* environment
+;   variables and this INI. When a launcher option is left untouched, the
+;   WCECL_* variable (if set) applies, then this INI.
+;
+; Everything can also be overridden per target EXE, e.g.
+;   [App:MyLegacyApp.exe]
+;   ForceWindowed=1
+;   ScreenSize=480x640
+; ---------------------------------------------------------------------------
+
+; Default: 0
+;ForceWindowed=0
+
+; Default: auto
+;ScreenSize=auto
+
+; Default: 0
+;ScreenWidth=0
+
+; Default: 0
+;ScreenHeight=0
+
 
 [Version]
 ; ---------------------------------------------------------------------------
@@ -141,3 +195,5 @@
 ;OsMinorVersion=2
 ;OsBuildNumber=0
 ;HighDpi=0
+;ForceWindowed=1
+;ScreenSize=480x640

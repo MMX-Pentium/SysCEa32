@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "wce_window_mode.h"
+
 #ifndef GX_FULLSCREEN
 #define GX_FULLSCREEN    0x01
 #define GX_NORMALKEYS    0x02
@@ -84,6 +86,15 @@ struct GxState {
     RECT    savedRect;
     volatile LONG fsBusy;       // serializes window changes without holding cs
     BOOL    fsCancel;           // close/no-fullscreen requested during fsBusy
+
+    // ForceWindowed virtual-screen resize state. When ScreenSize is configured
+    // the top-level window is resized so its client area matches the emulated
+    // resolution; GXCloseDisplay restores windowedSavedStyle/Rect afterwards.
+    BOOL    windowedResizeActive;
+    HWND    windowedResizeHwnd;
+    LONG    windowedSavedStyle;
+    RECT    windowedSavedRect;
+    volatile LONG windowedBusy; // serializes windowed resizes without holding cs
 
     // Thread-local WH_KEYBOARD state. GXOpenInput installs the hook for the
     // calling thread and GXCloseInput removes it, independently of the display.
@@ -176,6 +187,116 @@ static BOOL GxReadTopLevelStyleRect(HWND hwnd, LONG* style, RECT* rect)
 
     *style = currentStyle;
     return TRUE;
+}
+
+static BOOL GxTakeWindowedResizeLocked(HWND* hwnd, LONG* style, RECT* rect)
+{
+    if (!g_gx.windowedResizeActive)
+        return FALSE;
+
+    if (hwnd)
+        *hwnd = g_gx.windowedResizeHwnd;
+    if (style)
+        *style = g_gx.windowedSavedStyle;
+    if (rect)
+        *rect = g_gx.windowedSavedRect;
+
+    g_gx.windowedResizeActive = FALSE;
+    g_gx.windowedResizeHwnd = NULL;
+    g_gx.windowedSavedStyle = 0;
+    g_gx.windowedSavedRect.left = 0;
+    g_gx.windowedSavedRect.top = 0;
+    g_gx.windowedSavedRect.right = 0;
+    g_gx.windowedSavedRect.bottom = 0;
+    return TRUE;
+}
+
+static void GxRestoreWindowedResize(void)
+{
+    HWND hwnd = NULL;
+    LONG style = 0;
+    RECT rect = {};
+
+    EnterCriticalSection(&g_gx.cs);
+    BOOL haveRestore = GxTakeWindowedResizeLocked(&hwnd, &style, &rect);
+    LeaveCriticalSection(&g_gx.cs);
+
+    if (haveRestore)
+        GxRestoreWindowStyleRect(hwnd, style, rect);
+}
+
+// ForceWindowed with an explicit virtual screen size: keep the window's frame
+// intact and resize it so the client area matches the emulated resolution.
+// The saved pre-resize state is committed only if no close raced the resize.
+static void GxApplyWindowedResize(HWND hwnd, int clientWidth, int clientHeight, LONG startEpoch)
+{
+    if (!hwnd || !IsWindow(hwnd) || clientWidth < 16 || clientHeight < 16)
+        return;
+    if (InterlockedCompareExchange(&g_gx.windowedBusy, 1, 0) != 0)
+        return;
+
+    LONG style = 0;
+    RECT originalRect = {};
+    BOOL saved = FALSE;
+    BOOL changed = FALSE;
+
+    if (GxReadTopLevelStyleRect(hwnd, &style, &originalRect))
+    {
+        EnterCriticalSection(&g_gx.cs);
+        const BOOL already =
+            g_gx.windowedResizeActive && g_gx.windowedResizeHwnd == hwnd;
+        const BOOL closed = g_gx.displayEpoch != startEpoch;
+        LeaveCriticalSection(&g_gx.cs);
+
+        if (!already && !closed)
+        {
+            // A different window may still be holding a previous size.
+            GxRestoreWindowedResize();
+
+            RECT rc = {};
+            rc.right = clientWidth;
+            rc.bottom = clientHeight;
+            const LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            if (AdjustWindowRectEx(&rc, style, GetMenu(hwnd) != NULL, exStyle))
+            {
+                int width = rc.right - rc.left;
+                int height = rc.bottom - rc.top;
+
+                RECT rcWork = {};
+                if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0))
+                    SetRect(&rcWork, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+                const int workW = rcWork.right - rcWork.left;
+                const int workH = rcWork.bottom - rcWork.top;
+                if (workW > 0 && width > workW)
+                    width = workW;
+                if (workH > 0 && height > workH)
+                    height = workH;
+
+                if (width > 0 && height > 0 &&
+                    SetWindowPos(hwnd, NULL, 0, 0, width, height,
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE))
+                {
+                    changed = TRUE;
+
+                    EnterCriticalSection(&g_gx.cs);
+                    if (g_gx.displayEpoch == startEpoch)
+                    {
+                        g_gx.windowedResizeActive = TRUE;
+                        g_gx.windowedResizeHwnd = hwnd;
+                        g_gx.windowedSavedStyle = style;
+                        g_gx.windowedSavedRect = originalRect;
+                        saved = TRUE;
+                    }
+                    LeaveCriticalSection(&g_gx.cs);
+                }
+            }
+        }
+    }
+
+    if (changed && !saved)
+        GxRestoreWindowStyleRect(hwnd, style, originalRect);
+
+    InterlockedExchange(&g_gx.windowedBusy, 0);
 }
 
 static BOOL GxApplyFullscreenWindow(HWND hwnd, LONG originalStyle, const RECT& originalRect)
@@ -467,6 +588,14 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
             g_gx.fsCancel = FALSE;
             InterlockedExchange(&g_gx.fsBusy, 0);
             InterlockedExchange(&g_gx.hookBusy, 0);
+            g_gx.windowedResizeActive = FALSE;
+            g_gx.windowedResizeHwnd = NULL;
+            g_gx.windowedSavedStyle = 0;
+            g_gx.windowedSavedRect.left = 0;
+            g_gx.windowedSavedRect.top = 0;
+            g_gx.windowedSavedRect.right = 0;
+            g_gx.windowedSavedRect.bottom = 0;
+            InterlockedExchange(&g_gx.windowedBusy, 0);
             InterlockedExchange(&g_gx.displayEpoch, 0);
             g_gx.displayOpen = FALSE;
             g_gx.hwnd = NULL;
@@ -495,6 +624,9 @@ int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
 {
     EnsureGxLock();
 
+    WceWindowModeConfig wm = {};
+    WceQueryWindowModeConfigFromCoredll(&wm);
+
     EnterCriticalSection(&g_gx.cs);
     LONG startEpoch = g_gx.displayEpoch;
     LeaveCriticalSection(&g_gx.cs);
@@ -502,11 +634,33 @@ int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
     // Window/style changes must happen before measuring the client area, and
     // must never run under the state lock because SetWindowLong/SetWindowPos
     // send messages that can re-enter gx.dll.
-    BOOL wantFullscreen = (dwFlags & GX_FULLSCREEN) != 0;
-    GxUpdateFullscreenForOpen(hWnd, wantFullscreen);
+    const BOOL wantFullscreen = (dwFlags & GX_FULLSCREEN) != 0;
+    const BOOL forceWindowed = wm.forceWindowed != 0;
+
+    if (forceWindowed)
+    {
+        // ForceWindowed never takes over the desktop, even for GX_FULLSCREEN.
+        // Undo any fullscreen state left by an earlier open, then optionally
+        // resize the window to the configured virtual screen client area.
+        GxUpdateFullscreenForOpen(hWnd, FALSE);
+        if (wm.screenWidth > 0 && wm.screenHeight > 0)
+        {
+            GxApplyWindowedResize(hWnd, wm.screenWidth, wm.screenHeight, startEpoch);
+        }
+        else
+        {
+            GxRestoreWindowedResize();
+        }
+    }
+    else
+    {
+        GxRestoreWindowedResize();
+        GxUpdateFullscreenForOpen(hWnd, wantFullscreen);
+    }
 
     DWORD w = 240;
     DWORD h = 320;
+    BOOL haveClient = FALSE;
     if (hWnd && IsWindow(hWnd))
     {
         RECT rc = {};
@@ -518,28 +672,56 @@ int __cdecl GXOpenDisplay_WCE(HWND hWnd, DWORD dwFlags)
             {
                 w = static_cast<DWORD>(cw);
                 h = static_cast<DWORD>(ch);
+                haveClient = TRUE;
             }
         }
+    }
+
+    if (forceWindowed)
+    {
+        // The GAPI surface follows the virtual screen when configured, even if
+        // the window could not be resized (child window or invalid handle).
+        if (wm.screenWidth > 0 && wm.screenHeight > 0)
+        {
+            w = static_cast<DWORD>(wm.screenWidth);
+            h = static_cast<DWORD>(wm.screenHeight);
+        }
+    }
+    else if (wm.screenWidth > 0 && wm.screenHeight > 0 &&
+             !wantFullscreen && !haveClient)
+    {
+        // Non-windowed open without GX_FULLSCREEN: virtual size is only a
+        // fallback when the window has no usable client area.
+        w = static_cast<DWORD>(wm.screenWidth);
+        h = static_cast<DWORD>(wm.screenHeight);
     }
 
     HWND restoreHwnd = NULL;
     LONG restoreStyle = 0;
     RECT restoreRect = {};
     BOOL haveRestore = FALSE;
+    HWND windowedHwnd = NULL;
+    LONG windowedStyle = 0;
+    RECT windowedRect = {};
+    BOOL haveWindowedRestore = FALSE;
 
     EnterCriticalSection(&g_gx.cs);
     if (g_gx.displayEpoch != startEpoch)
     {
         // GXCloseDisplay ran while we were changing the window (possibly by
-        // re-entry). Do not resurrect the display, and undo any fullscreen
-        // state this open just installed.
+        // re-entry). Do not resurrect the display, and undo any fullscreen or
+        // windowed-resize state this open just installed.
         if (g_gx.fullscreenActive)
             haveRestore = GxTakeFullscreenLocked(&restoreHwnd, &restoreStyle, &restoreRect);
+        haveWindowedRestore =
+            GxTakeWindowedResizeLocked(&windowedHwnd, &windowedStyle, &windowedRect);
         g_gx.fsCancel = FALSE;
         LeaveCriticalSection(&g_gx.cs);
 
         if (haveRestore)
             GxRestoreWindowStyleRect(restoreHwnd, restoreStyle, restoreRect);
+        if (haveWindowedRestore)
+            GxRestoreWindowStyleRect(windowedHwnd, windowedStyle, windowedRect);
         return 0;
     }
 
@@ -563,6 +745,10 @@ int __cdecl GXCloseDisplay_WCE(void)
     LONG restoreStyle = 0;
     RECT restoreRect = {};
     BOOL haveRestore = FALSE;
+    HWND windowedHwnd = NULL;
+    LONG windowedStyle = 0;
+    RECT windowedRect = {};
+    BOOL haveWindowedRestore = FALSE;
     BOOL tookBusy = FALSE;
 
     EnterCriticalSection(&g_gx.cs);
@@ -590,10 +776,15 @@ int __cdecl GXCloseDisplay_WCE(void)
         g_gx.fsCancel = TRUE;
     }
 
+    haveWindowedRestore =
+        GxTakeWindowedResizeLocked(&windowedHwnd, &windowedStyle, &windowedRect);
+
     LeaveCriticalSection(&g_gx.cs);
 
     if (haveRestore)
         GxRestoreWindowStyleRect(restoreHwnd, restoreStyle, restoreRect);
+    if (haveWindowedRestore)
+        GxRestoreWindowStyleRect(windowedHwnd, windowedStyle, windowedRect);
 
     if (tookBusy)
     {
@@ -709,11 +900,26 @@ GXDisplayProperties* __cdecl GXGetDisplayProperties_WCE(GXDisplayProperties* out
     if (!out)
         return NULL;
 
+    WceWindowModeConfig wm = {};
+    WceQueryWindowModeConfigFromCoredll(&wm);
+
     EnsureGxLock();
     EnterCriticalSection(&g_gx.cs);
 
-    DWORD w = g_gx.displayOpen && g_gx.width ? g_gx.width : 240;
-    DWORD h = g_gx.displayOpen && g_gx.height ? g_gx.height : 320;
+    DWORD w = 240;
+    DWORD h = 320;
+    if (g_gx.displayOpen && g_gx.width)
+    {
+        w = g_gx.width;
+        h = g_gx.height ? g_gx.height : 320;
+    }
+    else if (wm.screenWidth > 0 && wm.screenHeight > 0)
+    {
+        // Report the configured virtual screen before the first GXOpenDisplay
+        // instead of the host desktop size.
+        w = static_cast<DWORD>(wm.screenWidth);
+        h = static_cast<DWORD>(wm.screenHeight);
+    }
     out->cxWidth = w;
     out->cyHeight = h;
     out->cbxPitch = 2;

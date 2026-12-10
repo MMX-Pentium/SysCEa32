@@ -254,10 +254,10 @@ $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 
 $(PELAUNCHER_BUILD)/debug_trace.o: $(PELAUNCHER_DIR)/debug_trace.h common/wce_pe_patcher.h common/wce_dll_cache.h
 $(PELAUNCHER_BUILD)/pe_image.o: $(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h
-$(PELAUNCHER_BUILD)/wce_staging.o: $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h
+$(PELAUNCHER_BUILD)/wce_staging.o: $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h common/wce_window_mode.h
 $(PELAUNCHER_BUILD)/state.o: $(PELAUNCHER_DIR)/state.h
-$(PELAUNCHER_BUILD)/pelauncher.o: $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_DIR)/resource.h
-$(PELAUNCHER_BUILD)/ui.o: $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_DIR)/resource.h
+$(PELAUNCHER_BUILD)/pelauncher.o: $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_DIR)/resource.h common/wce_window_mode.h
+$(PELAUNCHER_BUILD)/ui.o: $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_DIR)/resource.h common/wce_window_mode.h
 $(PELAUNCHER_BUILD)/loader.o: $(PELAUNCHER_DIR)/pe_image.h $(PELAUNCHER_DIR)/debug_trace.h $(PELAUNCHER_DIR)/wce_staging.h $(PELAUNCHER_DIR)/state.h common/wce_pe_patcher.h common/wce_dll_cache.h common/wce_host_platform.h
 
 $(PELAUNCHER_RES): $(PELAUNCHER_DIR)/pelauncher.rc $(PELAUNCHER_DIR)/resource.h \
@@ -269,7 +269,7 @@ $(OUT_DIR)/pelauncher.exe: $(PELAUNCHER_UI_OBJS) $(PELAUNCHER_CORE_OBJS) $(PELAU
 	@mkdir -p $(OUT_DIR)
 	$(CXX) -mwindows -municode $^ -o $@ $(LDFLAGS) $(PELAUNCHER_LIBS)
 
-$(OUT_DIR)/pelauncher_cli.exe: $(PELAUNCHER_CLI_DIR)/main.cpp $(PELAUNCHER_DIR)/state.h $(PELAUNCHER_CORE_OBJS)
+$(OUT_DIR)/pelauncher_cli.exe: $(PELAUNCHER_CLI_DIR)/main.cpp $(PELAUNCHER_DIR)/state.h common/wce_window_mode.h $(PELAUNCHER_CORE_OBJS)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) $(PELAUNCHER_CXXFLAGS) -mconsole $< $(PELAUNCHER_CORE_OBJS) -o $@ $(LDFLAGS) $(PELAUNCHER_LIBS)
 
@@ -281,8 +281,13 @@ $(COREDLL_BUILD)/%.o: $(COREDLL_DIR)/%.cpp
 $(COREDLL_BUILD)/wce_path.o: common/wce_pe_patcher.h common/wce_dll_cache.h
 $(COREDLL_BUILD)/arm_rt_wcecl.o: common/wce_host_platform.h
 $(COREDLL_BUILD)/dllmain.o: common/wce_host_platform.h
-$(COREDLL_BUILD)/wce_device_config.o: $(COREDLL_DIR)/wce_device_config.h
+$(COREDLL_BUILD)/wce_device_config.o: $(COREDLL_DIR)/wce_device_config.h common/wce_window_mode.h
 $(COREDLL_BUILD)/mmsystem_wcecl.o: $(COREDLL_DIR)/wce_device_config.h
+$(COREDLL_BUILD)/winuser_wcecl.o: $(COREDLL_DIR)/wce_device_config.h common/wce_window_mode.h
+$(COREDLL_BUILD)/other.o: $(COREDLL_DIR)/wce_device_config.h common/wce_window_mode.h
+$(COREDLL_BUILD)/wingdi_wcecl.o: $(COREDLL_DIR)/wce_device_config.h common/wce_window_mode.h
+$(COREDLL_BUILD)/phasef_core_wcecl.o: $(COREDLL_DIR)/wce_device_config.h common/wce_window_mode.h
+$(COREDLL_BUILD)/phase2_subsys_wcecl.o: $(COREDLL_DIR)/wce_device_config.h common/wce_window_mode.h
 
 $(COREDLL_DEF): $(COREDLL_DIR)/Exports.def $(COREDLL_OBJS) scripts/gen_coredll_def.py
 	@mkdir -p $(BUILD_DIR)
@@ -314,7 +319,7 @@ $(OUT_DIR)/commctrl.dll: $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF)
 	$(CXX) -shared -static $(COMMCTRL_OBJ) $(COMMCTRL_VENEERS_O) $(COMMCTRL_DEF) -o $@ $(COMMCTRL_LIBS)
 
 # --- aygshell.dll ---
-$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp $(AYGSHELL_DIR)/phase4_deferred_aygshell.inc
+$(AYGSHELL_OBJ): $(AYGSHELL_DIR)/aygshell_dll.cpp $(AYGSHELL_DIR)/phase4_deferred_aygshell.inc common/wce_window_mode.h
 	@mkdir -p $(AYGSHELL_BUILD)
 	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
 
@@ -331,7 +336,7 @@ $(OUT_DIR)/aygshell.dll: $(AYGSHELL_OBJ) $(AYGSHELL_VENEERS_O) $(AYGSHELL_DEF)
 	$(CXX) -shared -static $(AYGSHELL_OBJ) $(AYGSHELL_VENEERS_O) $(AYGSHELL_DEF) -o $@ $(AYGSHELL_LIBS)
 
 # --- gx.dll ---
-$(GX_OBJ): $(GX_DIR)/gx_dll.cpp
+$(GX_OBJ): $(GX_DIR)/gx_dll.cpp common/wce_window_mode.h
 	@mkdir -p $(GX_BUILD)
 	$(CXX) -c $(SHIM_CXXFLAGS) $< -o $@
 

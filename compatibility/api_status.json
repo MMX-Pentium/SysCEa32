@@ -16852,6 +16852,11 @@
     "ws2.dll!socket": {
       "status": "IMPLEMENTED",
       "note": "Verified on real device by api_compat_wce_test (G13_WS2_And_Winsock)"
+    },
+    "COREDLL.dll!WceclGetWindowModeConfig": {
+      "status": "IMPLEMENTED",
+      "disposition": "INTERNAL",
+      "note": "Internal helper shared with aygshell.dll and gx.dll to query resolved ForceWindowed and virtual screen size settings"
     }
   }
 }

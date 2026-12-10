@@ -14,6 +14,7 @@
 // ones already recorded for WCECL and are intentionally not A/W-parameterised.
 
 #include "stdafx.h"
+#include "wce_device_config.h"
 
 // TAPI error codes (from the WinCE tapi.h error list).  <tapi.h> is not part
 // of the desktop SDK we build against, so provide the two values we return.
@@ -656,7 +657,7 @@ static DWORD g_sipFlags = kWceSipfDocked;
 static RECT g_sipRect = { 0, 0, 0, 0 };
 static bool g_sipHasCustomRect = false;
 static CLSID g_sipCurrentIm = kWceDefaultKeyboardClsid;
-static HWND g_sipNotifyHwnd = NULL;
+[[maybe_unused]] static HWND g_sipNotifyHwnd = NULL;
 
 } // namespace
 
@@ -705,8 +706,18 @@ BOOL WINAPI SipGetInfo_WCECL(WceSipInfo* pSipInfo)
     }
 
     RECT workArea = {};
-    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0))
+    int virtualWidth = 0;
+    int virtualHeight = 0;
+    if (WceGetVirtualScreenSize(&virtualWidth, &virtualHeight))
+    {
+        // An explicitly emulated WinCE display has no host taskbar area:
+        // the whole virtual screen is available to the guest.
+        SetRect(&workArea, 0, 0, virtualWidth, virtualHeight);
+    }
+    else if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0))
+    {
         SetRect(&workArea, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    }
 
     AcquireSRWLockShared(&g_sipLock);
     const DWORD flags = g_sipFlags;

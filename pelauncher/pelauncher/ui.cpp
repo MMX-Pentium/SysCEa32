@@ -6,9 +6,47 @@
 #include "util.h"
 #include "loader.h"
 #include "platform.h"
+#include "wce_window_mode.h"
 
 static HFONT g_hLogFont = NULL;
 static bool g_highDpiExplicit = false;
+static bool g_forceWindowedExplicit = false;
+static bool g_screenSizeExplicit = false;
+
+static std::wstring TrimAsciiWs(const std::wstring& in)
+{
+    auto isWs = [](wchar_t c) { return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n'; };
+    size_t begin = 0;
+    size_t end = in.size();
+    while (begin < end && isWs(in[begin]))
+        ++begin;
+    while (end > begin && isWs(in[end - 1]))
+        --end;
+    return in.substr(begin, end - begin);
+}
+
+static std::wstring GetEnvStringW(const WCHAR* name)
+{
+    DWORD n = GetEnvironmentVariableW(name, NULL, 0);
+    if (n <= 1)
+        return L"";
+    std::wstring val(n, L'\0');
+    DWORD got = GetEnvironmentVariableW(name, &val[0], n);
+    if (got == 0 || got >= n)
+        return L"";
+    val.resize(got);
+    return TrimAsciiWs(val);
+}
+
+// Canonical launcher form: L"auto" for 0x0 (explicit disable), else L"<W>x<H>".
+static std::wstring FormatScreenSizeSpec(int32_t w, int32_t h)
+{
+    if (w == 0 && h == 0)
+        return L"auto";
+    WCHAR buf[32] = { };
+    swprintf_s(buf, 32, L"%dx%d", (int)w, (int)h);
+    return buf;
+}
 
 static VOID UpdatePath(HWND hDlg)
 {
@@ -63,6 +101,8 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_HIGH_DPI), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_SCREEN_SIZE), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), FALSE);
 
     SetStatus(hDlg, L"Initializing...");
@@ -72,6 +112,14 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
         HighDpiMode = (SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
     else
         HighDpiMode = -1;
+    if (g_forceWindowedExplicit)
+        ForceWindowedMode = (SendMessage(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
+    else
+        ForceWindowedMode = -1;
+    // ScreenSizeSpec was validated and normalized by DoLaunch; when the user
+    // did not touch the control, leave it empty so wcecl.ini still applies.
+    if (!g_screenSizeExplicit)
+        ScreenSizeSpec.clear();
     SetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", DisableDllCache ? L"1" : NULL);
     int result = RunPortableExecutable(hDlg);
     ClearDllCache = FALSE;
@@ -94,6 +142,8 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), WaitForExitPreviousState);
     EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDC_HIGH_DPI), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDC_SCREEN_SIZE), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), TRUE);
 
     SetStatusInitial(hDlg);
@@ -115,6 +165,28 @@ VOID DoLaunch(HWND hDlg)
         return;
     }
 
+    // Validate the optional screen-size override before any launch state is
+    // touched, so a typo aborts cleanly with all controls still enabled.
+    if (g_screenSizeExplicit)
+    {
+        WCHAR screenText[64] = { };
+        GetWindowTextW(GetDlgItem(hDlg, IDC_SCREEN_SIZE), screenText, 64);
+        int32_t screenW = 0;
+        int32_t screenH = 0;
+        if (!WceParseScreenSizeStringW(screenText, &screenW, &screenH))
+        {
+            Logf(hDlg, L"Error: invalid screen size '%s' (expected Auto, a preset name, or <W>x<H> in 160..4096); launch aborted.",
+                screenText);
+            MessageBox(hDlg,
+                L"Invalid screen size.\n\n"
+                L"Use Auto, a preset such as vga or wvga, or a <width>x<height> value such as 480x640.\n"
+                L"Each dimension must be between 160 and 4096.",
+                L"PELauncher", MB_OK | MB_ICONWARNING);
+            return;
+        }
+        ScreenSizeSpec = FormatScreenSizeSpec(screenW, screenH);
+    }
+
     HANDLE hThread = CreateThread(
         NULL,
         0,
@@ -131,6 +203,12 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
     if (Msg == WM_INITDIALOG)
     {
         SetStatusInitial(hDlg);
+
+        if (!PendingLaunchWarning.empty())
+        {
+            Logf(hDlg, L"%s", PendingLaunchWarning.c_str());
+            PendingLaunchWarning.clear();
+        }
 
         if (!g_hLogFont)
         {
@@ -207,6 +285,46 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         }
         SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_SETCHECK, initHighDpi ? BST_CHECKED : BST_UNCHECKED, 0);
 
+        // Screen: editable dropdown of common virtual resolutions.
+        HWND hScreenSize = GetDlgItem(hDlg, IDC_SCREEN_SIZE);
+        static const WCHAR* const kScreenSizePresets[] =
+        {
+            L"Auto", L"240x320", L"320x240", L"320x480",
+            L"480x640", L"640x480", L"800x480", L"800x600"
+        };
+        for (size_t i = 0; i < _countof(kScreenSizePresets); ++i)
+            SendMessage(hScreenSize, CB_ADDSTRING, 0, (LPARAM)(LPCWSTR)kScreenSizePresets[i]);
+
+        BOOL initForceWindowed = FALSE;
+        g_forceWindowedExplicit = (ForceWindowedMode >= 0);
+        if (ForceWindowedMode >= 0)
+        {
+            initForceWindowed = (ForceWindowedMode != 0);
+        }
+        else
+        {
+            std::wstring forceWindowedEnv = GetEnvStringW(WCECL_ENV_FORCE_WINDOWED);
+            if (_wcsicmp(forceWindowedEnv.c_str(), L"1") == 0 || _wcsicmp(forceWindowedEnv.c_str(), L"true") == 0 ||
+                _wcsicmp(forceWindowedEnv.c_str(), L"on") == 0 || _wcsicmp(forceWindowedEnv.c_str(), L"yes") == 0)
+            {
+                initForceWindowed = TRUE;
+            }
+        }
+        SendMessage(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), BM_SETCHECK, initForceWindowed ? BST_CHECKED : BST_UNCHECKED, 0);
+
+        const bool cliScreenSizeExplicit = !ScreenSizeSpec.empty();
+        std::wstring initScreenSize;
+        if (cliScreenSizeExplicit)
+            initScreenSize = ScreenSizeSpec;
+        else
+            initScreenSize = GetEnvStringW(WCECL_ENV_SCREEN_SIZE);
+        if (initScreenSize.empty())
+            initScreenSize = L"Auto";
+        // SetWindowTextW on a CBS_DROPDOWN combobox synchronously triggers
+        // CBN_EDITCHANGE, so establish g_screenSizeExplicit AFTER populating it.
+        SetWindowTextW(hScreenSize, initScreenSize.c_str());
+        g_screenSizeExplicit = cliScreenSizeExplicit;
+
         if (RunArgument)
         {
             SetWindowText(GetDlgItem(hDlg, IDC_EXE_PATH), RunArgumentExe);
@@ -267,6 +385,16 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_HIGH_DPI)
         {
             g_highDpiExplicit = true;
+            return TRUE;
+        }
+        else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_FORCE_WINDOWED)
+        {
+            g_forceWindowedExplicit = true;
+            return TRUE;
+        }
+        else if ((HIWORD(wParam) == CBN_SELCHANGE || HIWORD(wParam) == CBN_EDITCHANGE) && LOWORD(wParam) == IDC_SCREEN_SIZE)
+        {
+            g_screenSizeExplicit = true;
             return TRUE;
         }
         else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_DO_NOT_EXIT)

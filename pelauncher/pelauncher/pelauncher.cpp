@@ -7,6 +7,7 @@
 
 #include "state.h"
 #include "ui.h"
+#include "wce_window_mode.h"
 
 // Global instance
 HINSTANCE hInst;
@@ -63,6 +64,42 @@ static void AppendQuotedArg(std::wstring& out, LPCWSTR arg)
     out.push_back(L'"');
 }
 
+// Record a startup warning for the dialog log box (the GUI has no stderr) and
+// mirror it to the debugger output.
+static void AddLaunchWarning(const std::wstring& text)
+{
+    if (!PendingLaunchWarning.empty())
+        PendingLaunchWarning += L"\r\n";
+    PendingLaunchWarning += text;
+    OutputDebugStringW((L"PELauncher: " + text + L"\n").c_str());
+}
+
+// Parse a --screen-size value into the canonical launcher form. Invalid
+// values are logged and ignored so the GUI still starts and falls back to
+// WCECL_SCREEN_SIZE / wcecl.ini.
+static void ApplyScreenSizeArg(LPCWSTR value)
+{
+    int32_t w = 0;
+    int32_t h = 0;
+    if (!WceParseScreenSizeStringW(value, &w, &h))
+    {
+        std::wstring msg = L"Warning: invalid --screen-size '";
+        msg += value ? value : L"";
+        msg += L"' (use auto, a preset name, or <W>x<H>); ignored.";
+        AddLaunchWarning(msg);
+        return;
+    }
+    if (w == 0 && h == 0)
+        ScreenSizeSpec = L"auto";
+    else
+    {
+        WCHAR buf[32] = { };
+        swprintf_s(buf, 32, L"%dx%d", (int)w, (int)h);
+        ScreenSizeSpec = buf;
+    }
+    OutputDebugStringW((L"PELauncher: screen-size=" + ScreenSizeSpec + L"\n").c_str());
+}
+
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     _In_opt_ HINSTANCE /*hPrevInstance*/,
     _In_ LPWSTR    lpCmdLine,
@@ -93,6 +130,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     HighDpiMode = 1;
                 else if (wcscmp(szArglist[i], L"--no-high-dpi") == 0)
                     HighDpiMode = 0;
+                else if (wcscmp(szArglist[i], L"--windowed") == 0)
+                    ForceWindowedMode = 1;
+                else if (wcscmp(szArglist[i], L"--no-windowed") == 0)
+                    ForceWindowedMode = 0;
+                else if (wcscmp(szArglist[i], L"--screen-size") == 0)
+                {
+                    if (i + 1 < pNumArgs)
+                        ApplyScreenSizeArg(szArglist[++i]);
+                    else
+                        AddLaunchWarning(L"Warning: --screen-size requires a value; ignored.");
+                }
+                else if (wcsncmp(szArglist[i], L"--screen-size=", 14) == 0)
+                    ApplyScreenSizeArg(szArglist[i] + 14);
                 else if (wcscmp(szArglist[i], L"--stub") == 0)
                 {
                     if (i + 1 < pNumArgs)

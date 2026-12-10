@@ -1,5 +1,6 @@
 // wingdi_wcecl.cpp : wce/wingdi.h functions
 #include "stdafx.h"
+#include "wce_device_config.h"
 #include "wce_vfs.h"
 
 // Functions
@@ -86,6 +87,19 @@ COLORREF WINAPI SetPixel_WCECL(HDC hdc, int x, int y, COLORREF color)
 int WINAPI GetDeviceCaps_WCECL(HDC hdc, int nIndex)
 {
 	auto result = ::GetDeviceCaps(hdc, nIndex);
+	if (nIndex == HORZRES || nIndex == DESKTOPHORZRES ||
+		nIndex == VERTRES || nIndex == DESKTOPVERTRES)
+	{
+		int virtualWidth = 0, virtualHeight = 0;
+		// Memory DCs must retain the selected bitmap's actual dimensions.
+		if (WceGetVirtualScreenSize(&virtualWidth, &virtualHeight) && ::GetObjectType(hdc) == OBJ_DC)
+		{
+			if (nIndex == HORZRES || nIndex == DESKTOPHORZRES)
+				result = virtualWidth;
+			else
+				result = virtualHeight;
+		}
+	}
 	// WinCE displays never reported more than 24 bits per pixel, and CE
 	// software rejects deeper values outright: imgdcmp2's
 	// DecompressImageIndirect accepts only iBitDepth 2/4/8/16/24 and
@@ -397,4 +411,3 @@ extern "C" HDC WINAPI CreateDCW_WCECL(
 		pdm);
 }
 // Stubs
-

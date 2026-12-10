@@ -455,6 +455,75 @@ static LRESULT CALLBACK WceModalDialogCbtProc(int nCode, WPARAM wParam, LPARAM l
 	return CallNextHookEx(hHook, nCode, wParam, lParam);
 }
 
+// Always query the host directly here: virtual metrics must not let a forced
+// window cover the real taskbar or extend beyond the real desktop.
+static void WceGetHostScreenRect(HWND hwnd, RECT* screen, RECT* work)
+{
+	MONITORINFO info = {};
+	info.cbSize = sizeof(info);
+	if (::GetMonitorInfoW(::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info))
+	{
+		*screen = info.rcMonitor;
+		*work = info.rcWork;
+		return;
+	}
+	*screen = { 0, 0, ::GetSystemMetrics(SM_CXSCREEN), ::GetSystemMetrics(SM_CYSCREEN) };
+	*work = *screen;
+	::SystemParametersInfoW(SPI_GETWORKAREA, 0, work, 0);
+}
+
+static void WceGetEffectiveScreenRect(HWND hwnd, RECT* outScreen, RECT* outWork)
+{
+	int vw = 0, vh = 0;
+	if (WceGetVirtualScreenSize(&vw, &vh))
+	{
+		*outScreen = { 0, 0, vw, vh };
+		*outWork = *outScreen;
+		return;
+	}
+	WceGetHostScreenRect(hwnd, outScreen, outWork);
+}
+
+static bool WceIsFullscreenLikeSize(HWND hwnd, int w, int h, int x, int y)
+{
+	if (w <= 0 || h <= 0)
+		return false;
+	RECT screen = {}, work = {}, effective = {}, effectiveWork = {};
+	WceGetHostScreenRect(hwnd, &screen, &work);
+	WceGetEffectiveScreenRect(hwnd, &effective, &effectiveWork);
+	const bool coversMonitor = w >= screen.right - screen.left && h >= screen.bottom - screen.top;
+	const bool coversWork = w >= work.right - work.left && h >= work.bottom - work.top;
+	const bool coversEffective = w >= effective.right - effective.left && h >= effective.bottom - effective.top;
+	return coversMonitor || ((coversWork || coversEffective) &&
+		x <= screen.left + 4 && y <= screen.top + 4);
+}
+
+static void WceClampWindowSize(HWND hwnd, int* width, int* height)
+{
+	RECT screen = {}, work = {};
+	WceGetHostScreenRect(hwnd, &screen, &work);
+	const int workW = work.right - work.left, workH = work.bottom - work.top;
+	if (workW <= 0 || workH <= 0)
+		return;
+	if ((*width >= screen.right - screen.left && *height >= screen.bottom - screen.top) ||
+		*width > workW || *height > workH)
+	{
+		int vw = 0, vh = 0;
+		if (WceGetVirtualScreenSize(&vw, &vh))
+		{
+			RECT frame = { 0, 0, vw, vh };
+			if (::AdjustWindowRectEx(&frame, static_cast<DWORD>(::GetWindowLongW(hwnd, GWL_STYLE)),
+				::GetMenu(hwnd) != NULL, static_cast<DWORD>(::GetWindowLongW(hwnd, GWL_EXSTYLE))))
+			{
+				*width = frame.right - frame.left;
+				*height = frame.bottom - frame.top;
+			}
+		}
+		if (*width > workW) *width = workW;
+		if (*height > workH) *height = workH;
+	}
+}
+
 HWND WINAPI CreateWindowExW_WCECL(
 	DWORD dwExStyle,
 	LPCWSTR lpClassName,
@@ -483,6 +552,26 @@ HWND WINAPI CreateWindowExW_WCECL(
 
 	DWORD ex = CeWsExToWin(dwExStyle);
 	DWORD style = CeWsToWin(dwStyle);
+	const bool forceWindowed = WceIsForceWindowedEnabled() && !(style & WS_CHILD);
+	if (forceWindowed)
+	{
+		WcePreserveLastError preserveError;
+		style &= ~WS_MAXIMIZE;
+		const bool fullscreenLike = WceIsFullscreenLikeSize(NULL, nWidth, nHeight, X, Y);
+		if (hWndParent == NULL || fullscreenLike)
+			ex &= ~WS_EX_TOPMOST;
+		if ((style & WS_POPUP) && hWndParent == NULL && !(style & WS_CAPTION) && fullscreenLike)
+		{
+			style = (style & ~WS_POPUP) | (WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX);
+			ex &= ~WS_EX_CONTEXTHELP;
+			RECT frame = { 0, 0, nWidth, nHeight };
+			if (::AdjustWindowRectEx(&frame, style, hMenu != NULL, ex))
+			{
+				nWidth = frame.right - frame.left;
+				nHeight = frame.bottom - frame.top;
+			}
+		}
+	}
 
 	// WinCE GWES always clips child and sibling windows out of a window's
 	// drawing, so CE apps do not set WS_CLIPCHILDREN/WS_CLIPSIBLINGS. On the
@@ -548,6 +637,31 @@ HWND WINAPI CreateWindowExW_WCECL(
 		if (Y == CW_USEDEFAULT)
 		{
 			Y = workArea.top;
+		}
+	}
+
+	if (forceWindowed)
+	{
+		WcePreserveLastError preserveError;
+		RECT screen = {}, work = {};
+		WceGetHostScreenRect(NULL, &screen, &work);
+		const int workW = work.right - work.left, workH = work.bottom - work.top;
+		if (workW > 0 && workH > 0)
+		{
+			if (nWidth > workW) nWidth = workW;
+			if (nHeight > workH) nHeight = workH;
+			// Leave valid explicit positions alone, but keep an off-screen title
+			// bar reachable. CW_USEDEFAULT retains the existing handling above.
+			if (X != CW_USEDEFAULT)
+			{
+				if (X < work.left) X = work.left;
+				if (X > work.right - 32) X = work.right - 32;
+			}
+			if (Y != CW_USEDEFAULT)
+			{
+				if (Y < work.top) Y = work.top;
+				if (Y > work.bottom - 32) Y = work.bottom - 32;
+			}
 		}
 	}
 
@@ -1166,6 +1280,9 @@ BOOL WINAPI ShowWindow_WCECL(
 
 	if (nCmdShowActual >= 12)
 		nCmdShowActual = SW_SHOWMAXIMIZED;
+	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD) &&
+		nCmdShowActual == SW_SHOWMAXIMIZED)
+		nCmdShowActual = SW_SHOWNORMAL;
 
 	auto result = ShowWindow(hwnd, nCmdShowActual);
 	return result;
@@ -1186,6 +1303,14 @@ BOOL WINAPI SetWindowPos_WCECL(
 	int dy,
 	UINT fuFlags)
 {
+	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD))
+	{
+		WcePreserveLastError preserveError;
+		if (!(fuFlags & SWP_NOZORDER) && hwndInsertAfter == HWND_TOPMOST)
+			hwndInsertAfter = HWND_NOTOPMOST;
+		if (!(fuFlags & SWP_NOSIZE))
+			WceClampWindowSize(hwnd, &dx, &dy);
+	}
 	auto result = SetWindowPos(hwnd, hwndInsertAfter, x, y, dx, dy, fuFlags);
 	return result;
 }
@@ -1486,6 +1611,17 @@ BOOL WINAPI SystemParametersInfoW_WCECL(
 	PVOID pvParam,
 	UINT fWinIni)
 {
+	int vw = 0, vh = 0;
+	if (uiAction == SPI_GETWORKAREA && WceGetVirtualScreenSize(&vw, &vh))
+	{
+		if (!pvParam)
+		{
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return FALSE;
+		}
+		*reinterpret_cast<RECT*>(pvParam) = { 0, 0, vw, vh };
+		return TRUE;
+	}
 	// WinCE-specific SPI_GET/SET* platform & idle-timeout queries.
 	switch (uiAction)
 	{
@@ -1551,6 +1687,25 @@ BOOL WINAPI SystemParametersInfoW_WCECL(
 
 LONG WINAPI SetWindowLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
 {
+	if (WceIsForceWindowedEnabled() && (nIndex == GWL_STYLE || nIndex == GWL_EXSTYLE))
+	{
+		WcePreserveLastError preserveError;
+		const LONG current = ::GetWindowLongW(hWnd, GWL_STYLE);
+		if (!(current & WS_CHILD))
+		{
+			if (nIndex == GWL_EXSTYLE)
+				dwNewLong &= ~WS_EX_TOPMOST;
+			else
+			{
+				dwNewLong &= ~WS_MAXIMIZE;
+				if ((current & WS_CAPTION) == WS_CAPTION)
+				{
+					dwNewLong |= WS_CAPTION | WS_SYSMENU | (current & WS_THICKFRAME);
+					if (!(current & WS_POPUP)) dwNewLong &= ~WS_POPUP;
+				}
+			}
+		}
+	}
 	if (nIndex == GWL_STYLE)
 	{
 		LONG oldStyle = GetWindowLongW(hWnd, GWL_STYLE);
@@ -1763,7 +1918,20 @@ int WINAPI MoveWindow_WCECL(
 	int nHeight,
 	BOOL bRepaint)
 {
+	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hWnd, GWL_STYLE) & WS_CHILD))
+	{
+		WcePreserveLastError preserveError;
+		WceClampWindowSize(hWnd, &nWidth, &nHeight);
+	}
 	return MoveWindow(hWnd, x, y, nWidth, nHeight, bRepaint);
+}
+
+extern "C" LONG WINAPI ChangeDisplaySettingsExW_WCECL(LPCWSTR lpszDeviceName, DEVMODEW* lpDevMode,
+	HWND hwnd, DWORD dwFlags, LPVOID lParam)
+{
+	if (WceIsForceWindowedEnabled() && lpDevMode != NULL && dwFlags != CDS_TEST)
+		return DISP_CHANGE_SUCCESSFUL;
+	return ::ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam);
 }
 
 DWORD WINAPI MsgWaitForMultipleObjectsEx_WCECL(

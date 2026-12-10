@@ -14,6 +14,8 @@
 #include <string.h>
 #include <wchar.h>
 
+#include "wce_window_mode.h"
+
 // WinCE aygshell.h definitions
 #define SHCMBF_EMPTYBAR          0x01
 #define SHCMBF_HIDDEN            0x02
@@ -1186,6 +1188,13 @@ static void RemoveSyntheticCaptionOk(HWND hwnd)
         DrawMenuBar(hwnd);
 }
 
+// Host desktop work area used to keep windowed-mode windows on-screen.
+static void GetHostWorkArea(RECT* rcWork)
+{
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, rcWork, 0))
+        SetRect(rcWork, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+}
+
 // Keep a dialog on-screen without changing its size. Dialogs larger than the
 // work area are aligned to its top-left corner rather than shrunk.
 static void ClampDialogToWorkArea(HWND hDlg)
@@ -1220,12 +1229,16 @@ static void ClampDialogToWorkArea(HWND hDlg)
 }
 
 // Size a dialog to the owner/parent client area for top-level windows, or to
-// the desktop work area when there is no usable owner.
+// the desktop work area when there is no usable owner. Under ForceWindowed the
+// dialog keeps its own size/frame, and an explicit virtual screen size centers
+// the dialog at the emulated resolution instead of filling the desktop.
 static void FitDialogFullScreen(HWND hDlg)
 {
     RECT rcTarget = {};
     BOOL haveTarget = FALSE;
     const LONG style = GetWindowLongW(hDlg, GWL_STYLE);
+    WceWindowModeConfig wm = {};
+    WceQueryWindowModeConfigFromCoredll(&wm);
 
     if (!(style & WS_CHILD))
     {
@@ -1251,6 +1264,70 @@ static void FitDialogFullScreen(HWND hDlg)
 
     if (!haveTarget)
     {
+        // Top-level dialog without an owner and a configured virtual screen:
+        // use the emulated client size and center it in the host work area.
+        if (!(style & WS_CHILD) &&
+            wm.screenWidth > 0 && wm.screenHeight > 0)
+        {
+            RECT rcWork = {};
+            GetHostWorkArea(&rcWork);
+            const int workW = rcWork.right - rcWork.left;
+            const int workH = rcWork.bottom - rcWork.top;
+
+            RECT rc = {};
+            rc.right = wm.screenWidth;
+            rc.bottom = wm.screenHeight;
+            const LONG exStyle = GetWindowLongW(hDlg, GWL_EXSTYLE);
+            AdjustWindowRectEx(&rc, style, GetMenu(hDlg) != NULL, exStyle);
+
+            int cx = rc.right - rc.left;
+            int cy = rc.bottom - rc.top;
+            if (cx > workW)
+                cx = workW;
+            if (cy > workH)
+                cy = workH;
+            if (cx < 0)
+                cx = 0;
+            if (cy < 0)
+                cy = 0;
+
+            const int x = rcWork.left + (workW > cx ? (workW - cx) / 2 : 0);
+            const int y = rcWork.top + (workH > cy ? (workH - cy) / 2 : 0);
+            SetWindowPos(hDlg, NULL, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE);
+            return;
+        }
+
+        // ForceWindowed without a virtual size: keep the dialog's current size
+        // when it fits the work area, and clamp only its position.
+        if (!(style & WS_CHILD) && wm.forceWindowed != 0)
+        {
+            RECT rcWork = {};
+            GetHostWorkArea(&rcWork);
+            const int workW = rcWork.right - rcWork.left;
+            const int workH = rcWork.bottom - rcWork.top;
+
+            RECT rc = {};
+            if (!GetWindowRect(hDlg, &rc))
+                SetRect(&rc, rcWork.left, rcWork.top, rcWork.left, rcWork.top);
+
+            int cx = rc.right - rc.left;
+            int cy = rc.bottom - rc.top;
+            if (cx <= 0 || cy <= 0)
+            {
+                cx = workW;
+                cy = workH;
+            }
+            if (cx > workW)
+                cx = workW;
+            if (cy > workH)
+                cy = workH;
+
+            SetWindowPos(hDlg, NULL, rc.left, rc.top, cx, cy,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+            ClampDialogToWorkArea(hDlg);
+            return;
+        }
+
         if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcTarget, 0))
             SetRect(&rcTarget, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
     }
@@ -1398,6 +1475,19 @@ BOOL WINAPI SHInitDialog_WCE(WCE_SHINITDLGINFO* pshidi)
 
     const DWORD flags = pshidi->dwFlags;
 
+    WceWindowModeConfig wm = {};
+    WceQueryWindowModeConfigFromCoredll(&wm);
+
+    // ForceWindowed keeps the dialog caption even for a FULLSCREENNOMENUBAR
+    // dialog; only the menu bar is removed below. FitDialogFullScreen then
+    // applies the windowed or virtual-screen sizing.
+    if (wm.forceWindowed != 0 && (flags & SHIDIF_FULLSCREENNOMENUBAR) != 0)
+    {
+        const LONG style = GetWindowLongW(pshidi->hDlg, GWL_STYLE);
+        if (!(style & WS_CHILD) && !(style & WS_CAPTION))
+            UpdateWindowStyle(pshidi->hDlg, style | WS_CAPTION | WS_SYSMENU);
+    }
+
     if (flags & (SHIDIF_EMPTYMENU | SHIDIF_FULLSCREENNOMENUBAR))
     {
         RemoveSyntheticCaptionOk(pshidi->hDlg);
@@ -1432,6 +1522,9 @@ BOOL WINAPI SHFullScreen_WCE(HWND hwndRequester, DWORD dwState)
     if (!hwndRequester || !IsWindow(hwndRequester))
         return FALSE;
 
+    WceWindowModeConfig wm = {};
+    WceQueryWindowModeConfigFromCoredll(&wm);
+
     if (dwState & SHFS_HIDESIPBUTTON)
     {
         CoredllSipProcs sip = {};
@@ -1442,63 +1535,105 @@ BOOL WINAPI SHFullScreen_WCE(HWND hwndRequester, DWORD dwState)
 
     if (dwState & SHFS_HIDETASKBAR)
     {
-        const LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
+        LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
         if (!(style & WS_CHILD))
         {
-            if (GetPropW(hwndRequester, kPropFsActive) == NULL)
+            if (wm.forceWindowed != 0)
             {
-                RECT rc = {};
-                BOOL gotRect = FALSE;
-                if (IsIconic(hwndRequester))
+                // ForceWindowed never takes over the desktop: keep the window
+                // frame and (optionally) size the client area to the virtual
+                // screen instead of stripping the frame and covering the
+                // monitor.
+                if (wm.screenWidth > 0 && wm.screenHeight > 0)
                 {
-                    WINDOWPLACEMENT wp = {};
-                    wp.length = sizeof(wp);
-                    if (GetWindowPlacement(hwndRequester, &wp))
+                    if ((style & (WS_CAPTION | WS_SYSMENU)) != (WS_CAPTION | WS_SYSMENU))
                     {
-                        rc = wp.rcNormalPosition;
-                        gotRect = TRUE;
+                        style |= WS_CAPTION | WS_SYSMENU;
+                        UpdateWindowStyle(hwndRequester, style);
                     }
-                }
-                else
-                {
-                    gotRect = GetWindowRect(hwndRequester, &rc);
-                }
-                if (gotRect)
-                {
-                    SetPropInt(hwndRequester, kPropFsStyle, static_cast<int>(style));
-                    SetPropInt(hwndRequester, kPropFsL, rc.left);
-                    SetPropInt(hwndRequester, kPropFsT, rc.top);
-                    SetPropInt(hwndRequester, kPropFsR, rc.right);
-                    SetPropInt(hwndRequester, kPropFsB, rc.bottom);
-                    SetPropW(hwndRequester, kPropFsActive, reinterpret_cast<HANDLE>(1));
-                }
-            }
 
-            const LONG fsStyle = style & ~(WS_CAPTION | WS_THICKFRAME);
-            if (fsStyle != style)
-                SetWindowLongW(hwndRequester, GWL_STYLE, fsStyle);
+                    RECT rc = {};
+                    rc.right = wm.screenWidth;
+                    rc.bottom = wm.screenHeight;
+                    const LONG exStyle = GetWindowLongW(hwndRequester, GWL_EXSTYLE);
+                    AdjustWindowRectEx(&rc, style, GetMenu(hwndRequester) != NULL, exStyle);
 
-            RECT target = {};
-            MONITORINFO mi = {};
-            mi.cbSize = sizeof(mi);
-            HMONITOR hMon = MonitorFromWindow(hwndRequester, MONITOR_DEFAULTTONEAREST);
-            if (hMon && GetMonitorInfoW(hMon, &mi))
-            {
-                target = mi.rcMonitor;
+                    int width = rc.right - rc.left;
+                    int height = rc.bottom - rc.top;
+                    RECT rcWork = {};
+                    GetHostWorkArea(&rcWork);
+                    const int workW = rcWork.right - rcWork.left;
+                    const int workH = rcWork.bottom - rcWork.top;
+                    if (workW > 0 && width > workW)
+                        width = workW;
+                    if (workH > 0 && height > workH)
+                        height = workH;
+
+                    SetWindowPos(hwndRequester, NULL, 0, 0, width, height,
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                }
             }
             else
             {
-                SetRect(&target, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-            }
+                if (GetPropW(hwndRequester, kPropFsActive) == NULL)
+                {
+                    RECT rc = {};
+                    BOOL gotRect = FALSE;
+                    if (IsIconic(hwndRequester))
+                    {
+                        WINDOWPLACEMENT wp = {};
+                        wp.length = sizeof(wp);
+                        if (GetWindowPlacement(hwndRequester, &wp))
+                        {
+                            rc = wp.rcNormalPosition;
+                            gotRect = TRUE;
+                        }
+                    }
+                    else
+                    {
+                        gotRect = GetWindowRect(hwndRequester, &rc);
+                    }
+                    if (gotRect)
+                    {
+                        SetPropInt(hwndRequester, kPropFsStyle, static_cast<int>(style));
+                        SetPropInt(hwndRequester, kPropFsL, rc.left);
+                        SetPropInt(hwndRequester, kPropFsT, rc.top);
+                        SetPropInt(hwndRequester, kPropFsR, rc.right);
+                        SetPropInt(hwndRequester, kPropFsB, rc.bottom);
+                        SetPropW(hwndRequester, kPropFsActive, reinterpret_cast<HANDLE>(1));
+                    }
+                }
 
-            SetWindowPos(hwndRequester, NULL, target.left, target.top,
-                         target.right - target.left, target.bottom - target.top,
-                         SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+                const LONG fsStyle = style & ~(WS_CAPTION | WS_THICKFRAME);
+                if (fsStyle != style)
+                    SetWindowLongW(hwndRequester, GWL_STYLE, fsStyle);
+
+                RECT target = {};
+                MONITORINFO mi = {};
+                mi.cbSize = sizeof(mi);
+                HMONITOR hMon = MonitorFromWindow(hwndRequester, MONITOR_DEFAULTTONEAREST);
+                if (hMon && GetMonitorInfoW(hMon, &mi))
+                {
+                    target = mi.rcMonitor;
+                }
+                else
+                {
+                    SetRect(&target, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+                }
+
+                SetWindowPos(hwndRequester, NULL, target.left, target.top,
+                             target.right - target.left, target.bottom - target.top,
+                             SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
         }
     }
 
     if (dwState & SHFS_SHOWTASKBAR)
     {
+        if (wm.forceWindowed != 0 &&
+            GetPropW(hwndRequester, kPropFsActive) == NULL)
+            return TRUE;
+
         if (GetPropW(hwndRequester, kPropFsActive) != NULL)
         {
             RECT rc = {};
@@ -1547,10 +1682,19 @@ BOOL WINAPI SHSipInfo_WCE(UINT uiAction, UINT uiParam, PVOID pvParam, UINT fWinI
         if (sip.pSipGetInfo)
             return sip.pSipGetInfo(si);
 
-        // COREDLL unavailable: report the desktop work area with the SIP down.
+        // COREDLL unavailable: report the configured virtual screen when set,
+        // otherwise the desktop work area, with the SIP down.
+        WceWindowModeConfig wm = {};
+        WceQueryWindowModeConfigFromCoredll(&wm);
         si->fdwFlags = 0;
-        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &si->rcVisibleDesktop, 0))
+        if (wm.screenWidth > 0 && wm.screenHeight > 0)
+        {
+            SetRect(&si->rcVisibleDesktop, 0, 0, wm.screenWidth, wm.screenHeight);
+        }
+        else if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &si->rcVisibleDesktop, 0))
+        {
             SetRect(&si->rcVisibleDesktop, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        }
         SetRect(&si->rcSipRect, 0, si->rcVisibleDesktop.bottom, si->rcVisibleDesktop.right, si->rcVisibleDesktop.bottom);
         return TRUE;
     }

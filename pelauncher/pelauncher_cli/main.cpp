@@ -11,6 +11,7 @@
 #include "logging.h"
 #include "loader.h"
 #include "util.h"
+#include "wce_window_mode.h"
 
 #include <stdio.h>
 #include <string>
@@ -29,7 +30,35 @@ static VOID PrintUsage()
     fputws(L"  --clear-dll-cache  Clear the persistent WinCE DLL cache (may be used alone)\n", stdout);
     fputws(L"  --high-dpi         Enable Per-Monitor High-DPI awareness (WinCE targets)\n", stdout);
     fputws(L"  --no-high-dpi      Force DPI-unaware scaling (WinCE targets; overrides env/wcecl.ini)\n", stdout);
+    fputws(L"  --windowed         Force WinCE targets into windowed mode\n", stdout);
+    fputws(L"  --no-windowed      Force windowed mode off (WinCE targets; overrides env/wcecl.ini)\n", stdout);
+    fputws(L"  --screen-size <v>  Virtual screen size: <W>x<H>, a preset name, or auto\n", stdout);
+    fputws(L"                     (qvga, qvga-land, hvga, vga, vga-land, wvga, wvga-port, svga;\n", stdout);
+    fputws(L"                     each dimension 160..4096; overrides env/wcecl.ini)\n", stdout);
     fflush(stdout);
+}
+
+// Parse a --screen-size value into the canonical form (L"auto" for 0x0,
+// otherwise L"<W>x<H>"). Prints a clear error and returns FALSE when invalid.
+static BOOL SetScreenSizeFromArg(LPCWSTR Value)
+{
+    int32_t W = 0;
+    int32_t H = 0;
+    if (!WceParseScreenSizeStringW(Value, &W, &H))
+    {
+        fwprintf(stderr, L"error: invalid --screen-size value: %s\n", Value);
+        fputws(L"       expected auto, a preset (qvga, vga, wvga, ...), or <W>x<H> with W,H in 160..4096\n", stderr);
+        return FALSE;
+    }
+    if (W == 0 && H == 0)
+        ScreenSizeSpec = L"auto";
+    else
+    {
+        WCHAR Buf[32] = { };
+        swprintf_s(Buf, 32, L"%dx%d", (int)W, (int)H);
+        ScreenSizeSpec = Buf;
+    }
+    return TRUE;
 }
 
 // Default stub lives in the same directory as the CLI executable.
@@ -206,6 +235,45 @@ int main()
             continue;
         }
 
+        if (wcscmp(argv[i], L"--windowed") == 0)
+        {
+            ForceWindowedMode = 1;
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--no-windowed") == 0)
+        {
+            ForceWindowedMode = 0;
+            continue;
+        }
+
+        if (wcscmp(argv[i], L"--screen-size") == 0)
+        {
+            if (i + 1 >= argc)
+            {
+                fputws(L"error: --screen-size requires a value (WxH, preset, or auto)\n", stderr);
+                PrintUsage();
+                LocalFree(argv);
+                return 2;
+            }
+            if (!SetScreenSizeFromArg(argv[++i]))
+            {
+                LocalFree(argv);
+                return 2;
+            }
+            continue;
+        }
+
+        if (wcsncmp(argv[i], L"--screen-size=", 14) == 0)
+        {
+            if (!SetScreenSizeFromArg(argv[i] + 14))
+            {
+                LocalFree(argv);
+                return 2;
+            }
+            continue;
+        }
+
         Target = argv[i];
     }
 
@@ -295,9 +363,11 @@ int main()
         fwprintf(stdout, L"Target : %s\n", FilePathSafe);
         fwprintf(stdout, L"Stub   : %s\n", StubPath);
         fwprintf(stdout, L"Args   : %s\n", FilePathArgs);
-        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d high-dpi=%s\n",
+        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d high-dpi=%s windowed=%s screen-size=%s\n",
             (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update,
-            HighDpiMode < 0 ? L"auto" : (HighDpiMode ? L"on" : L"off"));
+            HighDpiMode < 0 ? L"auto" : (HighDpiMode ? L"on" : L"off"),
+            ForceWindowedMode < 0 ? L"auto" : (ForceWindowedMode ? L"on" : L"off"),
+            ScreenSizeSpec.empty() ? L"auto" : ScreenSizeSpec.c_str());
         fputws(L"------------------------------\n", stdout);
         fflush(stdout);
     }

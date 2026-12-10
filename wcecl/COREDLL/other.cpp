@@ -2,6 +2,7 @@
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
 #include "stdio_wcecl.h"
+#include "wce_device_config.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <io.h>
@@ -248,7 +249,9 @@ void CeLogSetZones(DWORD dwZoneUser,        // User-defined zones
 	DWORD dwZoneCE,          // Predefined zones
 	DWORD dwZoneProcess)
 {
-	// wtf!?
+	(void)dwZoneUser;
+	(void)dwZoneCE;
+	(void)dwZoneProcess;
 }
 
 void* _fileno_WCECL(FILE* file)
@@ -266,6 +269,27 @@ void* _fileno_WCECL(FILE* file)
 
 int WINAPI GetSystemMetrics_WCECL(int i)
 {
+	// Report the emulated WinCE display size only when the launcher/INI
+	// requested an explicit ScreenSize.  Otherwise keep the host values
+	// (including multi-monitor virtual-screen metrics).
+	int virtualWidth = 0;
+	int virtualHeight = 0;
+	if (WceGetVirtualScreenSize(&virtualWidth, &virtualHeight))
+	{
+		switch (i)
+		{
+		case SM_CXSCREEN:
+		case SM_CXFULLSCREEN:
+		case SM_CXVIRTUALSCREEN:
+			return virtualWidth;
+		case SM_CYSCREEN:
+		case SM_CYFULLSCREEN:
+		case SM_CYVIRTUALSCREEN:
+			return virtualHeight;
+		default:
+			break;
+		}
+	}
 	return GetSystemMetrics(i);
 }
 

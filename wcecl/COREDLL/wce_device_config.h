@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include "wce_window_mode.h"
+
 // Issue #57 / #62: Configurable emulated WinCE device identification strings,
 // process-local idle timeout SPI values, and WinCE OS version info.
 //
@@ -47,6 +49,29 @@ const WceOsVersion& WceGetOsVersion();
 
 // Runtime High-DPI opt-in (WCECL_HIGH_DPI env var or wcecl.ini HighDpi=1|0, default false).
 bool WceIsHighDpiEnabled();
+
+// Runtime window mode configuration resolved from WCECL_FORCE_WINDOWED,
+// WCECL_SCREEN_SIZE / WCECL_SCREEN_WIDTH + WCECL_SCREEN_HEIGHT, and
+// wcecl.ini ([App:<ExeName>] > [Device]).
+const WceWindowModeConfig& WceGetWindowModeConfig();
+bool WceIsForceWindowedEnabled();
+
+// Returns the configured virtual screen size. Both dimensions are zero when
+// no valid explicit size is configured. Returns true only when both
+// dimensions are non-zero (a virtual screen override is active).
+bool WceGetVirtualScreenSize(int* outWidth, int* outHeight);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// C ABI for consumer DLLs (aygshell.dll, gx.dll). cbSize may be 0 or at least
+// sizeof(WceWindowModeConfig). Returns FALSE for a NULL or undersized buffer.
+BOOL WINAPI WceclGetWindowModeConfig(WceWindowModeConfig* outCfg);
+
+#ifdef __cplusplus
+} // extern "C"
+#endif
 
 DWORD WceGetBatteryIdleTimeout();
 DWORD WceGetExternalIdleTimeout();

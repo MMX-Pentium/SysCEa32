@@ -41,6 +41,8 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& dllStoreDir,
     bool noDllCache,
     int highDpiMode,
+    int forceWindowedMode,
+    const std::wstring& screenSizeSpec,
     const std::wstring& wceclRootDir,
     const std::vector<std::wstring>& extraDirs);
 

@@ -2,6 +2,7 @@
 // Verified against WinCE 6.0 ARM ROM (wince6_arm_NK.bin) & docviewer.exe / W97READER.dll diagnostics.
 
 #include "stdafx.h"
+#include "wce_device_config.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include <ctype.h>
@@ -238,9 +239,12 @@ struct WceRawFrameBuffer
     void* bits = NULL;
     int width = 0;
     int height = 0;
+    int stride = 0;
     HWND targetHwnd = NULL;
     UINT_PTR timerId = 0;
     DWORD lastHash = 0;
+    int lastPresentWidth = 0;
+    int lastPresentHeight = 0;
 
     ~WceRawFrameBuffer()
     {
@@ -257,7 +261,7 @@ static WceRawFrameBuffer g_rfb;
 static DWORD RfbPixelHashLocked()
 {
     const volatile DWORD* pixels = static_cast<const volatile DWORD*>(g_rfb.bits);
-    const size_t count = static_cast<size_t>(g_rfb.width) * g_rfb.height / 2;
+    const size_t count = static_cast<size_t>(g_rfb.stride) * g_rfb.height / sizeof(DWORD);
     DWORD hash = 2166136261u;
     for (size_t i = 0; i < count; ++i)
         hash = (hash ^ pixels[i]) * 16777619u;
@@ -282,16 +286,37 @@ static void CALLBACK RfbPresentTimerProc(HWND hwnd, UINT, UINT_PTR timerId, DWOR
     else if (g_rfb.bits)
     {
         const DWORD hash = RfbPixelHashLocked();
-        if (hash != g_rfb.lastHash)
+        int vw = 0, vh = 0;
+        RECT client = {};
+        const bool virtualScreen = WceGetVirtualScreenSize(&vw, &vh) &&
+            ::GetClientRect(hwnd, &client) && client.right > 0 && client.bottom > 0;
+        const int destWidth = virtualScreen ? client.right : g_rfb.width;
+        const int destHeight = virtualScreen ? client.bottom : g_rfb.height;
+        if (hash != g_rfb.lastHash || (virtualScreen &&
+            (destWidth != g_rfb.lastPresentWidth || destHeight != g_rfb.lastPresentHeight)))
         {
             HDC dst = ::GetDC(hwnd);
             if (dst)
             {
-                if (::BitBlt(dst, 0, 0, g_rfb.width, g_rfb.height,
-                             g_rfb.memDC, 0, 0, SRCCOPY))
+                // A virtual framebuffer can be larger than the host work area.
+                // Fit the complete frame into the client instead of clipping it.
+                BOOL presented = FALSE;
+                if (virtualScreen && (destWidth != g_rfb.width || destHeight != g_rfb.height))
+                {
+                    const int oldMode = ::SetStretchBltMode(dst, COLORONCOLOR);
+                    presented = ::StretchBlt(dst, 0, 0, destWidth, destHeight,
+                        g_rfb.memDC, 0, 0, g_rfb.width, g_rfb.height, SRCCOPY);
+                    if (oldMode) ::SetStretchBltMode(dst, oldMode);
+                }
+                else
+                    presented = ::BitBlt(dst, 0, 0, g_rfb.width, g_rfb.height,
+                        g_rfb.memDC, 0, 0, SRCCOPY);
+                if (presented)
                 {
                     ::GdiFlush();
                     g_rfb.lastHash = hash;
+                    g_rfb.lastPresentWidth = destWidth;
+                    g_rfb.lastPresentHeight = destHeight;
                 }
                 ::ReleaseDC(hwnd, dst);
             }
@@ -315,7 +340,8 @@ static bool RfbCreateSurfaceLocked(int width, int height)
     bmi.header.biPlanes = 1;
     bmi.header.biBitCount = 16;
     bmi.header.biCompression = BI_BITFIELDS;
-    bmi.header.biSizeImage = width * height * 2;
+    const int stride = (width * 2 + 3) & ~3;
+    bmi.header.biSizeImage = stride * height;
     bmi.masks[0] = 0xF800;
     bmi.masks[1] = 0x07E0;
     bmi.masks[2] = 0x001F;
@@ -345,7 +371,10 @@ static bool RfbCreateSurfaceLocked(int width, int height)
     g_rfb.bits = bits;
     g_rfb.width = width;
     g_rfb.height = height;
-    memset(bits, 0, static_cast<size_t>(width) * height * 2);
+    g_rfb.stride = stride;
+    g_rfb.lastPresentWidth = 0;
+    g_rfb.lastPresentHeight = 0;
+    memset(bits, 0, static_cast<size_t>(stride) * height);
     g_rfb.lastHash = RfbPixelHashLocked();
     return true;
 }
@@ -427,20 +456,30 @@ int WINAPI ExtEscape_WCECL(
         }
 
         HWND hwnd = hdc ? ::WindowFromDC(hdc) : NULL;
-        int width = hdc ? ::GetDeviceCaps(hdc, HORZRES) : 0;
-        int height = hdc ? ::GetDeviceCaps(hdc, VERTRES) : 0;
-        RECT rc = {};
-        if (hwnd && ::IsWindow(hwnd) && ::GetClientRect(hwnd, &rc) &&
-            rc.right - rc.left >= 16 && rc.bottom - rc.top >= 16)
+        int width = 0;
+        int height = 0;
+        // GETRAWFRAMEBUFFER must describe the emulated display, not the host
+        // window: a guest that asked for an explicit virtual screen draws in
+        // those coordinates.  Without an explicit size, preserve the previous
+        // target-window/DC sizing heuristic.
+        const bool virtualScreen = WceGetVirtualScreenSize(&width, &height);
+        if (!virtualScreen)
         {
-            width = rc.right - rc.left;
-            height = rc.bottom - rc.top;
+            width = hdc ? ::GetDeviceCaps(hdc, HORZRES) : 0;
+            height = hdc ? ::GetDeviceCaps(hdc, VERTRES) : 0;
+            RECT rc = {};
+            if (hwnd && ::IsWindow(hwnd) && ::GetClientRect(hwnd, &rc) &&
+                rc.right - rc.left >= 16 && rc.bottom - rc.top >= 16)
+            {
+                width = rc.right - rc.left;
+                height = rc.bottom - rc.top;
+            }
         }
         if (width < 16) width = 240;
         if (height < 16) height = 320;
         if (width > 4096) width = 4096;
         if (height > 4096) height = 4096;
-        if (width & 1) ++width;
+        if (!virtualScreen && (width & 1)) ++width;
 
         ::AcquireSRWLockExclusive(&g_rfbLock);
         if (!RfbCreateSurfaceLocked(width, height))
@@ -479,7 +518,7 @@ int WINAPI ExtEscape_WCECL(
         info.wBPP = 16;
         info.pFramePointer = g_rfb.bits;
         info.cxStride = 2;
-        info.cyStride = width * 2;
+        info.cyStride = g_rfb.stride;
         info.cxPixels = width;
         info.cyPixels = height;
         memcpy(lpszOutData, &info, sizeof(info));
