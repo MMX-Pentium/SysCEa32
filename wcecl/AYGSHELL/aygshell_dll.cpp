@@ -54,6 +54,7 @@
 #define SIP_UP                   0
 #define SIP_DOWN                 1
 #define SIP_FORCEDOWN            2
+#define SHA_INPUTDIALOG          0x0001
 #define SHRG_RETURNCMD           0x0001
 #define GN_CONTEXTMENU           1000
 
@@ -1743,24 +1744,54 @@ BOOL WINAPI SHSipPreference_WCE(HWND hwnd, int st)
 
 BOOL WINAPI SHHandleWMActivate_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_SHACTIVATEINFO* psai, DWORD dwFlags)
 {
+    // WinCE passes the newly activated window in lParam; desktop focus is
+    // driven by WM_ACTIVATE itself, so no extra handling is needed.
     (void)lParam;
-    (void)dwFlags;
     if (!psai || psai->cbSize < sizeof(WCE_SHACTIVATEINFO))
-        return FALSE;
-
-    BOOL active = (LOWORD(wParam) != WA_INACTIVE);
-    if (active)
     {
-        psai->fActive = 1;
-        if (psai->hwndLastFocus && IsWindow(psai->hwndLastFocus))
-            SetFocus(psai->hwndLastFocus);
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
     }
-    else
+
+    const BOOL active = (LOWORD(wParam) != WA_INACTIVE);
+    const BOOL isInputDialog = (dwFlags & SHA_INPUTDIALOG) != 0;
+
+    if (!active)
     {
         psai->fActive = 0;
+
         HWND focused = GetFocus();
         if (focused && (focused == hwnd || IsChild(hwnd, focused)))
             psai->hwndLastFocus = focused;
+
+        // Remember the SIP state so activation can restore it.
+        WCE_SIPINFO si = {};
+        si.cbSize = sizeof(si);
+        BOOL sipUp = FALSE;
+        if (SHSipInfo_WCE(SPI_GETSIPINFO, 0, &si, 0))
+            sipUp = (si.fdwFlags & 1u) != 0;
+        psai->fSipUp = sipUp ? 1u : 0u;
+        psai->fSipOnDeactivation = sipUp ? 1u : 0u;
+
+        // Input dialogs keep the SIP open across deactivation.
+        if (!isInputDialog && sipUp)
+            SHSipPreference_WCE(hwnd, SIP_DOWN);
+        return TRUE;
+    }
+
+    psai->fActive = 1;
+
+    if (psai->hwndLastFocus && IsWindow(psai->hwndLastFocus) &&
+        (psai->hwndLastFocus == hwnd || IsChild(hwnd, psai->hwndLastFocus)))
+    {
+        SetFocus(psai->hwndLastFocus);
+    }
+
+    if (!isInputDialog)
+    {
+        // fSipUp holds the state to restore, whether preset by the app or
+        // captured on deactivation.
+        SHSipPreference_WCE(hwnd, psai->fSipUp ? SIP_UP : SIP_DOWN);
     }
     return TRUE;
 }
@@ -1845,7 +1876,58 @@ HFONT WINAPI SHCreateSystemFont_WCE(int iSize, int iWeight)
 
 BOOL WINAPI SHNavigateBack_WCE(void)
 {
-    return TRUE;
+    // Process-local back navigation: the desktop shell has no navigation
+    // stack, so fall back to the owner window or the preceding top-level
+    // window of this process in Z-order.
+    const DWORD pid = GetCurrentProcessId();
+
+    HWND hCur = GetActiveWindow();
+    if (!hCur)
+    {
+        HWND hFg = GetForegroundWindow();
+        DWORD fgPid = 0;
+        if (hFg && GetWindowThreadProcessId(hFg, &fgPid) && fgPid == pid)
+            hCur = hFg;
+    }
+    if (!hCur || !IsWindow(hCur))
+        return FALSE;
+
+    HWND hOwner = GetWindow(hCur, GW_OWNER);
+    if (hOwner && IsWindow(hOwner) && IsWindowVisible(hOwner) && IsWindowEnabled(hOwner))
+    {
+        DWORD ownerPid = 0;
+        GetWindowThreadProcessId(hOwner, &ownerPid);
+        if (ownerPid == pid)
+        {
+            SetActiveWindow(hOwner);
+            SetForegroundWindow(hOwner);
+            return TRUE;
+        }
+    }
+
+    // Bounded Z-order walk towards the bottom of the desktop.
+    HWND cand = GetWindow(hCur, GW_HWNDNEXT);
+    for (int i = 0; cand && i < 256; ++i, cand = GetWindow(cand, GW_HWNDNEXT))
+    {
+        DWORD candPid = 0;
+        if (cand == hCur)
+            continue;
+        if (!GetWindowThreadProcessId(cand, &candPid) || candPid != pid)
+            continue;
+        if (!IsWindowVisible(cand) || !IsWindowEnabled(cand))
+            continue;
+        if ((GetWindowLongW(cand, GWL_STYLE) & WS_CHILD) != 0)
+            continue;
+        if ((GetWindowLongW(cand, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0)
+            continue;
+        SetActiveWindow(cand);
+        SetForegroundWindow(cand);
+        return TRUE;
+    }
+
+    // Never close or hide the only window; just report that there is no
+    // previous window to go back to.
+    return FALSE;
 }
 
 BOOL WINAPI SHTrackPopupMenu_WCE(HMENU hmenu, UINT fuFlags, int x, int y, HWND hwnd, LPTPMPARAMS lptpm)
@@ -2109,9 +2191,29 @@ LPWSTR WINAPI Shell_LoadStringAlloc_WCE(HINSTANCE hInst, UINT uID)
     return NULL;
 }
 
-// Compatibility no-op stubs for less common aygshell APIs
+// Compatibility stubs for less common aygshell APIs
 BOOL WINAPI SHHandleActivate_WCE(HWND h, WPARAM w, LPARAM l, WCE_SHACTIVATEINFO* p, DWORD f) { return SHHandleWMActivate_WCE(h, w, l, p, f); }
-BOOL WINAPI SHHandleSipChange_WCE(HWND h, WPARAM w, LPARAM l, WCE_SHACTIVATEINFO* p) { return SHHandleWMSettingChange_WCE(h, w, l, p); }
+
+BOOL WINAPI SHHandleSipChange_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_SHACTIVATEINFO* psai)
+{
+    // Called for SIP state changes regardless of wParam, unlike
+    // SHHandleWMSettingChange_WCE which filters on SPI_SETSIPINFO.
+    (void)hwnd;
+    (void)wParam;
+    (void)lParam;
+    if (!psai || psai->cbSize < sizeof(WCE_SHACTIVATEINFO))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    WCE_SIPINFO si = {};
+    si.cbSize = sizeof(si);
+    if (SHSipInfo_WCE(SPI_GETSIPINFO, 0, &si, 0))
+        psai->fSipUp = (si.fdwFlags & 1u) ? 1u : 0u;
+    return TRUE;
+}
+
 void WINAPI CancelSIPUp_WCE(void) {}
 BOOL WINAPI SHAppNotifyDone_WCE(void) { return TRUE; }
 BOOL WINAPI SHChangeNotifyRegister_WCE(HWND h, void* p) { (void)h; (void)p; return TRUE; }

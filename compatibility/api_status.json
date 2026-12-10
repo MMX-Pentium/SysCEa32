@@ -7064,9 +7064,8 @@
       "note": "Phase 3 (#94) verified on Windows 11 ARMNT via phase3_wave_test (8/8 PASS)"
     },
     "COREDLL.dll!_XcptFilter": {
-      "status": "STUB_FAILURE",
-      "issue": 39,
-      "note": "Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch"
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by issue39_78_test (12-code CRT exception action table, signal() integration, FPE subcodes & TLS save/restore, #39)"
     },
     "COREDLL.dll!__CxxFrameHandler": {
       "status": "STUB_FAILURE",
@@ -7388,9 +7387,8 @@
       "note": "Verified on real device by api_compat_crt_rt_test/SoftFloat64"
     },
     "COREDLL.dll!_except_handler4_common": {
-      "status": "STUB_FAILURE",
-      "issue": 39,
-      "note": "Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch"
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by issue39_78_test (4-arg WinCE ARM __C_specific_handler scope/filter/finally/unwind dispatch + Thumb-2->A32 SEH bridge, #39)"
     },
     "COREDLL.dll!_fcloseall": {
       "status": "IMPLEMENTED",
@@ -10672,9 +10670,8 @@
       "note": "WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
     },
     "aygshell.dll!SHHandleActivate": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHHandleActivate_WCE (line 1436) forwards to SHHandleWMActivate_WCE, which ignores lParam and dwFlags and never updates psai->fSipUp or fSipOnDeactivation (lines 1188-1209)."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by issue39_78_test (SHA_INPUTDIALOG, focus & SIP state save/restore via SHHandleWMActivate, #78)"
     },
     "aygshell.dll!SHHandleHotkey": {
       "status": "STUB_FAILURE",
@@ -10683,14 +10680,12 @@
       "note": "WM/Pocket PC aygshell API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
     },
     "aygshell.dll!SHHandleSipChange": {
-      "status": "STUB_SUCCESS",
-      "issue": 78,
-      "note": "SHHandleSipChange_WCE (line 1437) forwards to SHHandleWMSettingChange_WCE, which ignores hwnd, wParam and lParam and returns TRUE after only a cbSize check (lines 1212-1219)."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by issue39_78_test (unconditional SIP state sync to SHACTIVATEINFO.fSipUp, #78)"
     },
     "aygshell.dll!SHHandleWMActivate": {
-      "status": "PARTIAL",
-      "issue": 78,
-      "note": "SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by issue39_78_test (SHA_INPUTDIALOG, focus & SIP state save/restore, #78)"
     },
     "aygshell.dll!SHHandleWMSettingChange": {
       "status": "IMPLEMENTED",
@@ -10896,9 +10891,8 @@
       "note": "Verified on real device by api_compat_bc_ui_dlg_test/G02_MessageBoxes"
     },
     "aygshell.dll!SHNavigateBack": {
-      "status": "STUB_SUCCESS",
-      "issue": 78,
-      "note": "SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation."
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by issue39_78_test (process-local owner/Z-order back navigation, #78)"
     },
     "aygshell.dll!SHNewProfileObj": {
       "status": "STUB_FAILURE",

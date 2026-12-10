@@ -15,7 +15,8 @@
 //   ctx->Cpsr &= ~0x20u;               // T bit MUST be clear
 //   return EXCEPTION_CONTINUE_EXECUTION;
 //
-// Thumb mode (CPSR.T == 1) is never touched by this handler.
+// Thumb faults are only offered to WinCE SEH after native virtual unwinding
+// reaches a verified WinCE frame; instruction emulation remains A32-only.
 
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
@@ -305,7 +306,7 @@ static const DWORD g_wceCallA32SehFilterCode[8] = {
 	0xE12FFF1Eu  // bx   lr
 };
 
-static int WceCallA32SehFilter(DWORD target, PEXCEPTION_POINTERS excPtrs, DWORD frameR11)
+int WceSehInvokeA32Filter(DWORD target, PEXCEPTION_POINTERS excPtrs, DWORD frameR11)
 {
 	typedef int (*WceA32SehFilterBridgeFn)(DWORD, PEXCEPTION_POINTERS, DWORD);
 	const ULONG_PTR volatile rawAddr = reinterpret_cast<ULONG_PTR>(g_wceCallA32SehFilterCode);
@@ -313,9 +314,15 @@ static int WceCallA32SehFilter(DWORD target, PEXCEPTION_POINTERS excPtrs, DWORD 
 	return bridge(target, excPtrs, frameR11);
 }
 
-static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
+void WceSehInvokeA32Finally(DWORD targetAddr, DWORD frameR11)
 {
-	if (size == 0 || size > ~ULONG_PTR(0) - addr)
+	// The shared bridge moves its second argument into r0 and supplies r11.
+	(void)WceSehInvokeA32Filter(targetAddr, reinterpret_cast<PEXCEPTION_POINTERS>(ULONG_PTR(1)), frameR11);
+}
+
+bool WceSehIsReadableRange(ULONG_PTR addr, SIZE_T size)
+{
+	if (addr == 0 || size == 0 || size > ~ULONG_PTR(0) - addr)
 		return false;
 	const ULONG_PTR end = addr + size;
 	while (addr < end)
@@ -323,6 +330,11 @@ static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 		MEMORY_BASIC_INFORMATION mbi;
 		if (!VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) ||
 			mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+			return false;
+		const DWORD protection = mbi.Protect & 0xFFu;
+		if (protection != PAGE_READONLY && protection != PAGE_READWRITE &&
+			protection != PAGE_WRITECOPY && protection != PAGE_EXECUTE_READ &&
+			protection != PAGE_EXECUTE_READWRITE && protection != PAGE_EXECUTE_WRITECOPY)
 			return false;
 		const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(mbi.BaseAddress);
 		if (mbi.RegionSize > ~ULONG_PTR(0) - base)
@@ -333,6 +345,11 @@ static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 		addr = next;
 	}
 	return true;
+}
+
+static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
+{
+	return WceSehIsReadableRange(addr, size);
 }
 
 static bool WceIsWritableRange(ULONG_PTR addr, SIZE_T size)
@@ -553,7 +570,8 @@ static bool WceUnwindOneArmFrame(CONTEXT& cur, DWORD pc,
 	return true;
 }
 
-static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
+static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo,
+	const CONTEXT* initialContext = NULL, bool isReturnAddr = false)
 {
 	WceThreadTlsNode* node = WceGetThreadTlsNode();
 	if (node && node->sehDepth >= 4)
@@ -572,10 +590,15 @@ static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
 		ULONG_PTR modBase;
 		ULONG_PTR modEnd;
 	} frames[16];
-	CONTEXT cur = *exceptionInfo->ContextRecord;
-	DWORD pc = cur.Pc & ~1u;
+	CONTEXT cur = initialContext ? *initialContext : *exceptionInfo->ContextRecord;
 	for (unsigned depth = 0; depth < 16; ++depth)
 	{
+		const DWORD resumePc = cur.Pc & ~1u;
+		const DWORD adjustment = isReturnAddr ? ((cur.Cpsr & 0x20u) ? 2u : 4u) : 0u;
+		if (resumePc < 0x10000u + adjustment)
+			break;
+		// Scope lookup uses the call site, never the return address at EndAddress.
+		const DWORD pc = resumePc - adjustment;
 		ULONG_PTR modBase, modEnd;
 		const WcePdataRuntimeEntry* entries;
 		DWORD count;
@@ -611,8 +634,9 @@ static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
 							int filterRes;
 							if (s.handlerAddr == 1u)
 								filterRes = 1;
-							else if (s.handlerAddr >= modBase && s.handlerAddr < modEnd)
-								filterRes = WceCallA32SehFilter(s.handlerAddr, exceptionInfo, cur.R11);
+							else if (s.handlerAddr >= modBase && s.handlerAddr < modEnd &&
+								WceIsReadableRange(s.handlerAddr & ~1u, 4))
+								filterRes = WceSehInvokeA32Filter(s.handlerAddr, exceptionInfo, cur.R11);
 							else
 								continue;
 							if (filterRes < 0)
@@ -632,12 +656,14 @@ static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
 										const WceScopeRecord& fj = unwindScopes[j];
 										if (fj.jumpTarget == 0 && frames[f].pc >= fj.beginAddr &&
 											frames[f].pc < fj.endAddr && fj.handlerAddr >= frames[f].modBase &&
-											fj.handlerAddr < frames[f].modEnd)
-											WceCallA32SehFilter(fj.handlerAddr, (PEXCEPTION_POINTERS)(ULONG_PTR)1, frames[f].ctx.R11);
+											fj.handlerAddr < frames[f].modEnd &&
+											WceIsReadableRange(fj.handlerAddr & ~1u, 4))
+											WceSehInvokeA32Finally(fj.handlerAddr, frames[f].ctx.R11);
 									}
 								}
 								*exceptionInfo->ContextRecord = cur;
 								exceptionInfo->ContextRecord->Pc = s.jumpTarget & ~1u;
+								exceptionInfo->ContextRecord->ContextFlags &= ~CONTEXT_UNWOUND_TO_CALL;
 								if (s.jumpTarget & 1u)
 									exceptionInfo->ContextRecord->Cpsr |= 0x20u;
 								else
@@ -671,10 +697,177 @@ static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
 		const DWORD rawLr = cur.Lr;
 		if ((rawLr & ~1u) < 0x10000u)
 			break;
-		pc = (rawLr & ~1u) - ((rawLr & 1u) ? 2u : 4u);
-		if (pc == prevPc)
+		cur.Pc = rawLr & ~1u;
+		if (rawLr & 1u)
+			cur.Cpsr |= 0x20u;
+		else
+			cur.Cpsr &= ~0x20u;
+		isReturnAddr = true;
+		if (cur.Pc - ((rawLr & 1u) ? 2u : 4u) == prevPc)
 			break;
-		cur.Pc = pc;
+	}
+	return false;
+}
+
+static bool WceUnwindAlignVeneerFrame(CONTEXT& cur, DWORD pc, ULONG_PTR stackHigh)
+{
+	if ((pc & 3u) != 0 || pc < 0x10008u || !WceIsReadableRange(pc - 8u, 16u))
+		return false;
+
+	const DWORD prev1 = *reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(pc - 4u));
+	if (prev1 != 0xE12FFF3Cu) // blx r12
+		return false;
+
+	const DWORD insn0 = *reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(pc));
+	const DWORD insn1 = *reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(pc + 4u));
+
+	// __wce_a32_align_call0: push {lr}; blx r12; pop {lr}; bx lr
+	if (*reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(pc - 8u)) == 0xE52DE004u &&
+		insn0 == 0xE49DE004u && insn1 == 0xE12FFF1Eu)
+	{
+		if (cur.Sp >= stackHigh || stackHigh - cur.Sp < 4u || !WceIsReadableRange(cur.Sp, 4u))
+			return false;
+		const DWORD lr = *reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(cur.Sp));
+		if ((lr & ~1u) < 0x10000u)
+			return false;
+		cur.Sp += 4u;
+		cur.Lr = lr;
+		cur.Pc = lr & ~1u;
+		cur.Cpsr = (cur.Cpsr & ~0x20u) | ((lr & 1u) ? 0x20u : 0u);
+		return true;
+	}
+
+	// __wce_a32_align_call: blx r12; add sp, sp, #128; pop {r4-r9, lr}; bx lr
+	if (insn0 == 0xE28DD080u && insn1 == 0xE8BD43F0u &&
+		WceIsReadableRange(pc, 12u) &&
+		*reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(pc + 8u)) == 0xE12FFF1Eu)
+	{
+		if (cur.Sp >= stackHigh || stackHigh - cur.Sp < 156u)
+			return false;
+		const DWORD saveBase = cur.Sp + 128u;
+		if (!WceIsReadableRange(saveBase, 28u))
+			return false;
+		const DWORD* saved = reinterpret_cast<const DWORD*>(static_cast<ULONG_PTR>(saveBase));
+		const DWORD lr = saved[6];
+		if ((lr & ~1u) < 0x10000u)
+			return false;
+		cur.R4 = saved[0];
+		cur.R5 = saved[1];
+		cur.R6 = saved[2];
+		cur.R7 = saved[3];
+		cur.R8 = saved[4];
+		cur.R9 = saved[5];
+		cur.Lr = lr;
+		cur.Sp = saveBase + 28u;
+		cur.Pc = lr & ~1u;
+		cur.Cpsr = (cur.Cpsr & ~0x20u) | ((lr & 1u) ? 0x20u : 0u);
+		return true;
+	}
+
+	return false;
+}
+
+static bool WceDispatchThumbToWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
+{
+	CONTEXT cur = *exceptionInfo->ContextRecord;
+	const NT_TIB* tib = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
+	const ULONG_PTR stackLow = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+	const ULONG_PTR stackHigh = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	if (cur.Sp < stackLow || cur.Sp >= stackHigh || (cur.Sp & 3u) != 0 ||
+		!WceIsReadableRange(cur.Sp, stackHigh - cur.Sp))
+		return false;
+	for (unsigned depth = 0; depth < 16; ++depth)
+	{
+		const DWORD pc = cur.Pc & ~1u;
+		ULONG_PTR modBase, modEnd;
+		const WcePdataRuntimeEntry* entries;
+		DWORD count;
+		if (depth > 0 && pc >= 4u && (pc & 3u) == 0 &&
+			WceFindWinCeModulePdata(pc - 4u, modBase, modEnd, entries, count))
+		{
+			const WcePdataRuntimeEntry* guestEntry = WceLookupPdataEntry(entries, count, pc - 4u);
+			if (!guestEntry || (guestEntry->flags & 0x40000000u) == 0)
+				return false;
+			// ARMNT unwinders need not know about A32: derive execution mode
+			// from the verified WinCE runtime entry rather than retained CPSR.T.
+			cur.Pc = pc;
+			cur.Cpsr &= ~0x20u;
+			// Keep the real Thumb fault context for CONTINUE_EXECUTION filters.
+			// Commit only on a positive/negative WinCE filter result, never search.
+			CONTEXT result = *exceptionInfo->ContextRecord;
+			EXCEPTION_RECORD candidateRecord = *exceptionInfo->ExceptionRecord;
+			EXCEPTION_POINTERS candidate = { &candidateRecord, &result };
+			if (!WceDispatchWinCeSeh(&candidate, &cur, true))
+				return false;
+			*exceptionInfo->ExceptionRecord = candidateRecord;
+			*exceptionInfo->ContextRecord = result;
+			return true;
+		}
+		// Any secondary fault in veneer/native metadata/stack unwinding must not
+		// recursively enter this bridge. The guard ends before guest filters on
+		// the next iteration.
+		WceVehEmulGuard unwindGuard;
+		// ARMNT RtlVirtualUnwind keeps CPSR.T set even when returning into one
+		// of WCECL's A32 stack-aligning entry veneers (__wce_a32_align_call0 /
+		// __wce_a32_align_call), which have no ARMNT .pdata entries. Step out
+		// of the veneer regardless of CPSR.T so odd-aligned guest callers reach SEH.
+		if (depth > 0 && WceUnwindAlignVeneerFrame(cur, pc, stackHigh))
+			continue;
+		if ((cur.Cpsr & 0x20u) == 0)
+			return false;
+		if (pc < 0x10000u)
+			return false;
+		const DWORD lookupPc = (depth > 0 || (cur.ContextFlags & CONTEXT_UNWOUND_TO_CALL) != 0)
+			? pc - 2u : pc;
+		DWORD imageBase = 0;
+		PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry(lookupPc, &imageBase, NULL);
+		const DWORD oldSp = cur.Sp;
+		const DWORD oldPc = cur.Pc;
+		if (entry)
+		{
+			if (!WceIsReadableRange(reinterpret_cast<ULONG_PTR>(entry), sizeof(*entry)))
+				return false;
+			PVOID handlerData = NULL;
+			DWORD establisherFrame = 0;
+			RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, lookupPc, entry, &cur,
+				&handlerData, &establisherFrame, NULL);
+		}
+		else
+		{
+			// Native ARMNT leaf functions need no unwind entry: LR is their
+			// caller and SP is unchanged. Only trust this rule for executable
+			// image code, never arbitrary addresses or manually mapped guests.
+			MEMORY_BASIC_INFORMATION mbi;
+			if (!VirtualQuery(reinterpret_cast<LPCVOID>(ULONG_PTR(lookupPc)), &mbi, sizeof(mbi)) ||
+				mbi.Type != MEM_IMAGE || mbi.State != MEM_COMMIT ||
+				(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0)
+				return false;
+			const DWORD protection = mbi.Protect & 0xFFu;
+			if (protection != PAGE_EXECUTE && protection != PAGE_EXECUTE_READ &&
+				protection != PAGE_EXECUTE_READWRITE && protection != PAGE_EXECUTE_WRITECOPY)
+				return false;
+			const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(mbi.AllocationBase);
+			if (!WceIsReadableRange(base, sizeof(IMAGE_DOS_HEADER)))
+				return false;
+			const IMAGE_DOS_HEADER* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+			if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+				ULONG_PTR(dos->e_lfanew) > ~ULONG_PTR(0) - base ||
+				!WceIsReadableRange(base + dos->e_lfanew, sizeof(IMAGE_NT_HEADERS32)))
+				return false;
+			const IMAGE_NT_HEADERS32* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
+			if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_ARMNT ||
+				(cur.Lr & ~1u) < 0x10000u || (cur.Lr & ~1u) == pc)
+				return false;
+			cur.Pc = cur.Lr & ~1u;
+			cur.Cpsr = (cur.Cpsr & ~0x20u) | ((cur.Lr & 1u) ? 0x20u : 0u);
+			cur.ContextFlags |= CONTEXT_UNWOUND_TO_CALL;
+		}
+		// Leaf frames may retain SP, but must advance PC. All other progress
+		// must remain inside this thread's committed, readable stack.
+		if (cur.Sp < oldSp || cur.Sp >= stackHigh || (cur.Sp & 3u) != 0 ||
+			(cur.Sp == oldSp && cur.Pc == oldPc) ||
+			!WceIsReadableRange(cur.Sp, sizeof(DWORD)))
+			return false;
 	}
 	return false;
 }
@@ -1212,16 +1405,25 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 	EXCEPTION_RECORD* const record = exceptionInfo->ExceptionRecord;
 	CONTEXT* const context = exceptionInfo->ContextRecord;
 
-	// Never intervene in Thumb mode.
-	if ((context->Cpsr & 0x20u) != 0)
-	{
-		return EXCEPTION_CONTINUE_SEARCH;
-	}
-
 	// If a secondary exception occurs inside our own instruction emulation
 	// path, bail out immediately so the fault is never recursively masked.
 	if (g_wceVehEmulDepth > 0)
 	{
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
+	// VEH handler jumps resume with CONTINUE_EXECUTION, which the OS forbids
+	// for non-continuable records. Leave those to native frame-based dispatch.
+	if ((record->ExceptionFlags & EXCEPTION_NONCONTINUABLE) != 0)
+		return EXCEPTION_CONTINUE_SEARCH;
+
+	if ((context->Cpsr & 0x20u) != 0)
+	{
+		const DWORD lastError = GetLastError();
+		if (record->ExceptionCode != 0x80000003u && record->ExceptionCode != 0x80000004u &&
+			record->ExceptionCode != 0x40010006u && record->ExceptionCode != 0x4001000Au &&
+			WceDispatchThumbToWinCeSeh(exceptionInfo))
+			return EXCEPTION_CONTINUE_EXECUTION;
+		SetLastError(lastError);
 		return EXCEPTION_CONTINUE_SEARCH;
 	}
 

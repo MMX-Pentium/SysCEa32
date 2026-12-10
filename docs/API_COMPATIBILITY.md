@@ -13,8 +13,8 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1890 | 5 | 1275 | 13 | 22 | 580 | 0 | 0 | 588 | 67.5% |
-| `aygshell.dll` | `aygshell.dll` | 429 | 0 | 57 | 2 | 14 | 356 | 0 | 0 | 352 | 13.3% |
+| `COREDLL.dll` | `COREDLL.dll` | 1890 | 5 | 1277 | 13 | 22 | 578 | 0 | 0 | 588 | 67.6% |
+| `aygshell.dll` | `aygshell.dll` | 429 | 0 | 61 | 0 | 12 | 356 | 0 | 0 | 352 | 14.2% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
 | `commdlg.dll` | `commdlg.dll` | 9 | 0 | 1 | 8 | 0 | 0 | 0 | 0 | 0 | 11.1% |
 | `doclist.dll` | `doclist.dll` | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
@@ -31,7 +31,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **18 shims** | **3547** | **5** | **2431** | **23** | **37** | **1056** | **0** | **0** | **1060** | **68.5%** |
+| **Total** | **18 shims** | **3547** | **5** | **2437** | **21** | **35** | **1054** | **0** | **0** | **1060** | **68.7%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -83,7 +83,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
 | **Total** | **3547** | **3135** | **412** | **226** | **12** | **0** | **3309** |
 
-## Active Silent-Success Stubs (`STUB_SUCCESS`) (22)
+## Active Silent-Success Stubs (`STUB_SUCCESS`) (20)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -93,9 +93,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHChangeNotifyRegister` | `@113` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHCloseApps` | `@10` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHForceBaseState` | `@33` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `aygshell.dll!SHHandleSipChange` | `@30` | `STUB_SUCCESS` | #78 | SHHandleSipChange_WCE (line 1437) forwards to SHHandleWMSettingChange_WCE, which ignores hwnd, wParam and lParam and returns TRUE after only a cbSize check (lines 1212-1219). |
 | `aygshell.dll!SHInputDialog` | `@39` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
-| `aygshell.dll!SHNavigateBack` | `@183` | `STUB_SUCCESS` | #78 | SHNavigateBack_WCE (lines 1278-1281) is a no-op that returns TRUE without any navigation. |
 | `aygshell.dll!SHNotificationAdd` | `@155` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNotificationRemove` | `@157` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
 | `aygshell.dll!SHNotificationUpdate` | `@156` | `STUB_SUCCESS` | #47 | No-op compatibility stub returning success/0 without performing desktop action (#47) |
@@ -110,7 +108,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!RectangleAnimation` | `@294` | `STUB_SUCCESS` | #93 | Visual zoom-rect animation no-op returning TRUE on ARMNT host |
 | `COREDLL.dll!SetDialogAutoScrollBar` | `@2705` | `STUB_SUCCESS` | #88 | SetDialogAutoScrollBar ignores hDlg and returns TRUE without enabling any scroll bar (other.cpp:351-355). |
 
-## Active Failure Stubs (`STUB_FAILURE`) (12)
+## Active Failure Stubs (`STUB_FAILURE`) (10)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -119,20 +117,16 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `aygshell.dll!SHGetInputContext` | `@232` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `aygshell.dll!SHNotificationGetData` | `@173` | `STUB_FAILURE` | #47 | No-op compatibility stub returning failure/FALSE/empty (#47) |
 | `COREDLL.dll!__CxxFrameHandler` | `@1550` | `STUB_FAILURE` | #39 | __CxxFrameHandler discards all four arguments and always returns ExceptionContinueSearch without handling the exception (phaseh_core_wcecl.cpp:613-624). |
-| `COREDLL.dll!_except_handler4_common` | `@87` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
-| `COREDLL.dll!_XcptFilter` | `@1645` | `STUB_FAILURE` | #39 | Unconditionally returns ExceptionContinueSearch without SEH/CRT filter dispatch |
 | `COREDLL.dll!CeGetFileNotificationInfo` | `@1798` | `STUB_FAILURE` | #88 | CeGetFileNotificationInfo zeroes both byte counts, ignores dwFlags, and returns FALSE with ERROR_NO_MORE_ITEMS for any real buffer request (phaseh_core_wcecl.cpp:681-706). |
 | `COREDLL.dll!CeGetUserNotificationPreferences` | `@478` | `STUB_FAILURE` | #88 | CeGetUserNotificationPreferences ignores hWndParent, never fills lpNotification, and immediately returns FALSE with ERROR_CANCELLED (phaseh_core_wcecl.cpp:273-283). |
 | `COREDLL.dll!CredDelete` | `@1881` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredRead` | `@1879` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 | `COREDLL.dll!CredWrite` | `@1878` | `STUB_FAILURE` | #86 | WinCE Credential Manager unimplemented; returns ERROR_NOT_SUPPORTED / ERROR_NOT_FOUND |
 
-## Partial / Issue-Tracked APIs (`PARTIAL`) (22)
+## Partial / Issue-Tracked APIs (`PARTIAL`) (20)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
-| `aygshell.dll!SHHandleActivate` | `@31` | `PARTIAL` | #78 | SHHandleActivate_WCE (line 1436) forwards to SHHandleWMActivate_WCE, which ignores lParam and dwFlags and never updates psai->fSipUp or fSipOnDeactivation (lines 1188-1209). |
-| `aygshell.dll!SHHandleWMActivate` | `@84` | `PARTIAL` | #78 | SHHandleWMActivate_WCE (lines 1188-1209) updates fActive and hwndLastFocus but explicitly ignores lParam and dwFlags and never sets the SIP state fields. |
 | `commdlg.dll!ChooseColor` | `@1` | `PARTIAL` | - | Wraps Desktop ChooseColorW with struct validation, fallback lpCustColors, and hook/template flag sanitization (pending real-device verification) |
 | `commdlg.dll!ChooseColorW` | `AUTO` | `PARTIAL` | - | Named alias for ChooseColor (pending real-device verification) |
 | `commdlg.dll!ChooseFontW` | `@2` | `PARTIAL` | - | Wraps Desktop ChooseFontW with struct validation, CF_SCREENFONTS default, and hook/template flag sanitization (pending real-device verification) |

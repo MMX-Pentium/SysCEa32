@@ -11,6 +11,12 @@
 // not used here (it is redefined to __cdecl for WinCE API compatibility).
 LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS ExceptionInfo);
 
+// Shared WinCE scope-handler bridges. Targets use the guest's r11 frame;
+// termination handlers receive abnormal_termination == 1 in r0.
+bool WceSehIsReadableRange(ULONG_PTR addr, SIZE_T size);
+int WceSehInvokeA32Filter(DWORD targetAddr, PEXCEPTION_POINTERS excPtrs, DWORD frameR11);
+void WceSehInvokeA32Finally(DWORD targetAddr, DWORD frameR11);
+
 // Unified WinCE 64-slot per-thread TLS helpers shared between KDataStruct
 // (0xFFFFC800 offset 0x00 lpvTls) and COREDLL TlsCall/TlsGetValue/TlsSetValue.
 DWORD* WceGetThreadTlsArray();
