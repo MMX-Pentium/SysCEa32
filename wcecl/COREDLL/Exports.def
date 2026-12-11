@@ -466,7 +466,7 @@ EXPORTS
     _wtol @78
     Random @80
     GlobalMemoryStatus = GlobalMemoryStatus_WCECL @88
-    CreateDIBSection @90
+    CreateDIBSection = CreateDIBSection_WCECL @90
     EqualRgn @91
     CreateAcceleratorTableW @92
     DestroyAcceleratorTable @93
@@ -668,8 +668,8 @@ EXPORTS
     AddFontResourceW = AddFontResourceW_WCECL @893
     CreateFontIndirectW @895
     ExtTextOutW @896
-    MaskBlt @904
-    StretchBlt @905
+    MaskBlt = MaskBlt_WCECL @904
+    StretchBlt = StretchBlt_WCECL @905
     CreateDCW = CreateDCW_WCECL @909
     GetBkColor @913
     GetBkMode @914
