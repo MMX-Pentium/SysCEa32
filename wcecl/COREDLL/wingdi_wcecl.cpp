@@ -1,294 +1,5 @@
 // wingdi_wcecl.cpp : wce/wingdi.h functions
 #include "stdafx.h"
-#include "wce_device_config.h"
-#include "wce_vfs.h"
-
-
-// ---------------------------------------------------------------------------
-// WinCE 2bpp DIBs (e.g. grayscale Pocket PC games) have no desktop GDI
-// equivalent: host CreateDIBSection rejects biBitCount=2. Translate such
-// requests to a 32bpp host DIB and hand the caller a shadow 2bpp buffer as
-// ppvBits. Before the bitmap is used as a blt source, reconcile the two:
-// shadow writes (via ppvBits) expand through the guest palette to host
-// bits; host-side GDI drawing into the bitmap packs back to the nearest
-// guest palette index. Change detection is by checksum, so whichever side
-// the app touched wins. Known limitations: ROPs into a 2bpp destination
-// run on 32bpp colors then quantize, where CE runs them on indices;
-// destination drawing through unwrapped APIs (TextOut, LineTo, SetDIBits,
-// ...) reaches ppvBits only via the next source-use sync, not immediately;
-// SetDIBColorTable/GetDIBColorTable/GetDIBits(2bpp) are not translated.
-// (An 8bpp host DIB was tried first: GDI color
-// mapping into its palette produced indices outside 0..3, and repeating
-// the guest colors across the palette mapped white to index 0.)
-namespace {
-
-struct Wce2bppDib
-{
-	Wce2bppDib* next;
-	HBITMAP     host;
-	int         width;
-	int         height; // absolute value
-	bool        topDown;
-	bool        isDibSection;
-	int         shadowStride;
-	int         hostStride;
-	BYTE*       shadow;   // guest-visible 2bpp bits
-	BYTE*       hostBits; // 32bpp DIB bits
-	RGBQUAD     palette[4];
-	DWORD       shadowHash;
-	DWORD       hostHash;
-};
-
-SRWLOCK     g_2bppLock = SRWLOCK_INIT;
-Wce2bppDib* g_2bppHead = NULL;
-
-int DibStride(int width, int bpp)
-{
-	return ((width * bpp + 31) / 32) * 4;
-}
-
-DWORD HashBits(const BYTE* p, size_t n)
-{
-	DWORD h = 2166136261u;
-	for (size_t i = 0; i < n; ++i)
-	{
-		h ^= p[i];
-		h *= 16777619u;
-	}
-	return h;
-}
-
-// Caller must hold g_2bppLock exclusively.
-void Expand2bpp(Wce2bppDib* dib)
-{
-	for (int y = 0; y < dib->height; ++y)
-	{
-		const BYTE* src = dib->shadow + static_cast<size_t>(y) * dib->shadowStride;
-		BYTE* dst = dib->hostBits + static_cast<size_t>(y) * dib->hostStride;
-		for (int x = 0; x < dib->width; ++x)
-		{
-			const RGBQUAD& c = dib->palette[(src[x / 4] >> (6 - 2 * (x % 4))) & 3];
-			dst[x * 4 + 0] = c.rgbBlue;
-			dst[x * 4 + 1] = c.rgbGreen;
-			dst[x * 4 + 2] = c.rgbRed;
-			dst[x * 4 + 3] = 0xFF; // opaque: CE 2bpp has no alpha
-		}
-	}
-	dib->shadowHash = HashBits(dib->shadow,
-		static_cast<size_t>(dib->shadowStride) * dib->height);
-	dib->hostHash = HashBits(dib->hostBits,
-		static_cast<size_t>(dib->hostStride) * dib->height);
-}
-
-// Caller must hold g_2bppLock exclusively.
-void Pack2bpp(Wce2bppDib* dib)
-{
-	for (int y = 0; y < dib->height; ++y)
-	{
-		const BYTE* src = dib->hostBits + static_cast<size_t>(y) * dib->hostStride;
-		BYTE* dst = dib->shadow + static_cast<size_t>(y) * dib->shadowStride;
-		::memset(dst, 0, dib->shadowStride);
-		for (int x = 0; x < dib->width; ++x)
-		{
-			const int b = src[x * 4 + 0];
-			const int g = src[x * 4 + 1];
-			const int r = src[x * 4 + 2];
-			int best = 0;
-			int bestDist = 0x7FFFFFFF;
-			for (int i = 0; i < 4; ++i)
-			{
-				const int db = b - dib->palette[i].rgbBlue;
-				const int dg = g - dib->palette[i].rgbGreen;
-				const int dr = r - dib->palette[i].rgbRed;
-				// Luminance-weighted: white must land on green, not
-				// tie-break to red, in a black/red/red/green palette.
-				const int dist = 114 * db * db + 587 * dg * dg + 299 * dr * dr;
-				if (dist < bestDist)
-				{
-					bestDist = dist;
-					best = i;
-				}
-			}
-			dst[x / 4] |= static_cast<BYTE>(best << (6 - 2 * (x % 4)));
-		}
-	}
-	dib->shadowHash = HashBits(dib->shadow,
-		static_cast<size_t>(dib->shadowStride) * dib->height);
-	dib->hostHash = HashBits(dib->hostBits,
-		static_cast<size_t>(dib->hostStride) * dib->height);
-}
-
-// Caller must hold g_2bppLock exclusively.
-Wce2bppDib* Find2bppLocked(HGDIOBJ obj)
-{
-	for (Wce2bppDib* d = g_2bppHead; d != NULL; d = d->next)
-	{
-		if (d->host == obj)
-			return d;
-	}
-	return NULL;
-}
-
-// Caller must hold g_2bppLock exclusively.
-void Sync2bppLocked(Wce2bppDib* dib)
-{
-	const DWORD sh = HashBits(dib->shadow,
-		static_cast<size_t>(dib->shadowStride) * dib->height);
-	if (sh != dib->shadowHash)
-	{
-		Expand2bpp(dib); // guest wrote via ppvBits
-		return;
-	}
-	const DWORD hh = HashBits(dib->hostBits,
-		static_cast<size_t>(dib->hostStride) * dib->height);
-	if (hh != dib->hostHash)
-	{
-		Pack2bpp(dib); // GDI drew into the bitmap
-		Expand2bpp(dib); // normalize host bits to palette colors
-	}
-}
-
-void Register2bpp(Wce2bppDib* dib)
-{
-	::AcquireSRWLockExclusive(&g_2bppLock);
-	dib->next = g_2bppHead;
-	g_2bppHead = dib;
-	::ReleaseSRWLockExclusive(&g_2bppLock);
-}
-
-} // namespace
-
-extern "C" void WceSync2bppBitmap(HGDIOBJ bmp)
-{
-	if (bmp == NULL)
-		return;
-	::AcquireSRWLockExclusive(&g_2bppLock);
-	if (Wce2bppDib* dib = Find2bppLocked(bmp))
-		Sync2bppLocked(dib);
-	::ReleaseSRWLockExclusive(&g_2bppLock);
-}
-
-// After GDI draws into a 2bpp bitmap (blt destination, PatBlt, ...),
-// pack host bits back into the shadow immediately: apps read ppvBits
-// directly (e.g. collision tests) with no intervening source blt.
-extern "C" void WcePack2bppDest(HDC hdcDest)
-{
-	if (hdcDest == NULL)
-		return;
-	HGDIOBJ bmp = ::GetCurrentObject(hdcDest, OBJ_BITMAP);
-	if (bmp == NULL)
-		return;
-	::AcquireSRWLockExclusive(&g_2bppLock);
-	if (Wce2bppDib* dib = Find2bppLocked(bmp))
-	{
-		Pack2bpp(dib);
-		Expand2bpp(dib); // normalize host bits to palette colors
-	}
-	::ReleaseSRWLockExclusive(&g_2bppLock);
-}
-
-extern "C" void WceSync2bppSource(HDC hdcSrc)
-{
-	if (hdcSrc == NULL)
-		return;
-	if (::GetObjectType(hdcSrc) == OBJ_BITMAP)
-	{
-		WceSync2bppBitmap(reinterpret_cast<HGDIOBJ>(hdcSrc));
-		return;
-	}
-	HGDIOBJ bmp = ::GetCurrentObject(hdcSrc, OBJ_BITMAP);
-	if (bmp != NULL)
-		WceSync2bppBitmap(bmp);
-}
-
-extern "C" HBITMAP WINAPI CreateDIBSection_WCECL(
-	HDC hdc,
-	const BITMAPINFO* pbmi,
-	UINT usage,
-	void** ppvBits,
-	HANDLE hSection,
-	DWORD offset)
-{
-	if (pbmi == NULL || pbmi->bmiHeader.biSize != sizeof(BITMAPINFOHEADER) ||
-		pbmi->bmiHeader.biBitCount != 2 ||
-		pbmi->bmiHeader.biCompression != BI_RGB || hSection != NULL ||
-		usage != DIB_RGB_COLORS)
-	{
-		return ::CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset);
-	}
-	const BITMAPINFOHEADER& hdr = pbmi->bmiHeader;
-	const int width = hdr.biWidth;
-	if (width <= 0 || width > 32768 || hdr.biHeight == 0 ||
-		hdr.biHeight == INT_MIN || hdr.biPlanes != 1)
-	{
-		return ::CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset);
-	}
-	const int height = hdr.biHeight < 0 ? -hdr.biHeight : hdr.biHeight;
-	if (height > 32768)
-	{
-		return ::CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset);
-	}
-	if (ppvBits != NULL)
-		*ppvBits = NULL;
-
-	// Host 32bpp DIB; guest palette kept in the registry entry.
-	RGBQUAD guest[4];
-	static const BYTE kGray[4] = { 0x00, 0x55, 0xAA, 0xFF };
-	for (int i = 0; i < 4; ++i)
-	{
-		guest[i].rgbRed = guest[i].rgbGreen = guest[i].rgbBlue = kGray[i];
-		guest[i].rgbReserved = 0;
-	}
-	const DWORD guestColors = hdr.biClrUsed != 0 && hdr.biClrUsed < 4
-		? hdr.biClrUsed : 4;
-	for (DWORD i = 0; i < guestColors; ++i)
-		guest[i] = pbmi->bmiColors[i];
-
-	BITMAPINFO host;
-	::memset(&host, 0, sizeof(host));
-	host.bmiHeader = hdr;
-	host.bmiHeader.biBitCount = 32;
-	host.bmiHeader.biClrUsed = 0;
-	host.bmiHeader.biClrImportant = 0;
-	host.bmiHeader.biSizeImage = 0;
-
-	void* hostBits = NULL;
-	HBITMAP bmp = ::CreateDIBSection(hdc, &host,
-		DIB_RGB_COLORS, &hostBits, NULL, 0);
-	if (bmp == NULL || hostBits == NULL)
-	{
-		if (bmp != NULL)
-			::DeleteObject(bmp);
-		return NULL;
-	}
-
-	Wce2bppDib* dib = static_cast<Wce2bppDib*>(::calloc(1, sizeof(Wce2bppDib)));
-	const int shadowStride = DibStride(width, 2);
-	BYTE* shadow = static_cast<BYTE*>(::calloc(1, static_cast<size_t>(shadowStride) * height));
-	if (dib == NULL || shadow == NULL)
-	{
-		::free(dib);
-		::free(shadow);
-		::DeleteObject(bmp);
-		::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-		return NULL;
-	}
-	dib->host = bmp;
-	dib->width = width;
-	dib->height = height;
-	dib->topDown = hdr.biHeight < 0;
-	dib->isDibSection = true;
-	dib->shadowStride = shadowStride;
-	dib->hostStride = DibStride(width, 32);
-	dib->shadow = shadow;
-	dib->hostBits = static_cast<BYTE*>(hostBits);
-	::memcpy(dib->palette, guest, sizeof(guest));
-	Expand2bpp(dib); // establishes hashes
-	Register2bpp(dib);
-	if (ppvBits != NULL)
-		*ppvBits = shadow;
-	return bmp;
-}
 
 // Functions
 int EndDoc_WCECL(HDC hdc)
@@ -336,52 +47,6 @@ int WINAPI GetObjectW_WCECL(
 	int cbBuffer,
 	LPVOID lpvObject)
 {
-	::AcquireSRWLockExclusive(&g_2bppLock);
-	if (Wce2bppDib* dib = Find2bppLocked(hgdiobj))
-	{
-		int result = 0;
-		if (lpvObject == NULL)
-		{
-			result = dib->isDibSection ? sizeof(DIBSECTION) : sizeof(BITMAP);
-		}
-		else if (cbBuffer >= static_cast<int>(sizeof(BITMAP)))
-		{
-			BITMAP bm;
-			::memset(&bm, 0, sizeof(bm));
-			bm.bmType = 0;
-			bm.bmWidth = dib->width;
-			bm.bmHeight = dib->height;
-			bm.bmWidthBytes = dib->shadowStride;
-			bm.bmPlanes = 1;
-			bm.bmBitsPixel = 2;
-			bm.bmBits = dib->shadow;
-			if (dib->isDibSection &&
-				cbBuffer >= static_cast<int>(sizeof(DIBSECTION)))
-			{
-				DIBSECTION ds;
-				::memset(&ds, 0, sizeof(ds));
-				ds.dsBm = bm;
-				ds.dsBmih.biSize = sizeof(BITMAPINFOHEADER);
-				ds.dsBmih.biWidth = dib->width;
-				ds.dsBmih.biHeight = dib->topDown ? -dib->height : dib->height;
-				ds.dsBmih.biPlanes = 1;
-				ds.dsBmih.biBitCount = 2;
-				ds.dsBmih.biCompression = BI_RGB;
-				ds.dsBmih.biSizeImage = dib->shadowStride * dib->height;
-				ds.dsBmih.biClrUsed = 4;
-				::memcpy(lpvObject, &ds, sizeof(ds));
-				result = sizeof(DIBSECTION);
-			}
-			else
-			{
-				::memcpy(lpvObject, &bm, sizeof(bm));
-				result = sizeof(BITMAP);
-			}
-		}
-		::ReleaseSRWLockExclusive(&g_2bppLock);
-		return result;
-	}
-	::ReleaseSRWLockExclusive(&g_2bppLock);
 	// source: https://docs.microsoft.com/en-us/previous-versions/windows/embedded/ee506071(v%3dwinembedded.60)
 	auto result = ::GetObjectW(hgdiobj, cbBuffer, lpvObject);
 	return result;
@@ -401,35 +66,7 @@ HGDIOBJ WINAPI GetStockObject_WCECL(int i)
 
 BOOL WINAPI DeleteObject_WCECL(HGDIOBJ hObject)
 {
-	// Unregister before deleting so a reused handle value can never match
-	// this entry; re-register if the host delete fails (still selected).
-	Wce2bppDib* dib = NULL;
-	::AcquireSRWLockExclusive(&g_2bppLock);
-	for (Wce2bppDib** pp = &g_2bppHead; *pp != NULL; pp = &(*pp)->next)
-	{
-		if ((*pp)->host == hObject)
-		{
-			dib = *pp;
-			*pp = dib->next;
-			dib->next = NULL;
-			break;
-		}
-	}
-	::ReleaseSRWLockExclusive(&g_2bppLock);
-
 	auto result = ::DeleteObject(hObject);
-	if (dib != NULL)
-	{
-		if (result)
-		{
-			::free(dib->shadow);
-			::free(dib);
-		}
-		else
-		{
-			Register2bpp(dib);
-		}
-	}
 	return result;
 }
 
@@ -442,27 +79,12 @@ HBRUSH WINAPI CreateSolidBrush_WCECL(COLORREF crColor)
 COLORREF WINAPI SetPixel_WCECL(HDC hdc, int x, int y, COLORREF color)
 {
 	auto result = SetPixel(hdc, x, y, color);
-	if (result != CLR_INVALID)
-		WcePack2bppDest(hdc);
 	return result;
 }
 
 int WINAPI GetDeviceCaps_WCECL(HDC hdc, int nIndex)
 {
 	auto result = ::GetDeviceCaps(hdc, nIndex);
-	if (nIndex == HORZRES || nIndex == DESKTOPHORZRES ||
-		nIndex == VERTRES || nIndex == DESKTOPVERTRES)
-	{
-		int virtualWidth = 0, virtualHeight = 0;
-		// Memory DCs must retain the selected bitmap's actual dimensions.
-		if (WceGetVirtualScreenSize(&virtualWidth, &virtualHeight) && ::GetObjectType(hdc) == OBJ_DC)
-		{
-			if (nIndex == HORZRES || nIndex == DESKTOPHORZRES)
-				result = virtualWidth;
-			else
-				result = virtualHeight;
-		}
-	}
 	// WinCE displays never reported more than 24 bits per pixel, and CE
 	// software rejects deeper values outright: imgdcmp2's
 	// DecompressImageIndirect accepts only iBitDepth 2/4/8/16/24 and
@@ -533,40 +155,12 @@ static HBRUSH NormalizeWceBrushHandle(HBRUSH hbr)
 int WINAPI FillRect_WCECL(HDC hdc, CONST RECT* lprc, HBRUSH hbr)
 {
 	auto result = FillRect(hdc, lprc, NormalizeWceBrushHandle(hbr));
-	if (result)
-		WcePack2bppDest(hdc);
 	return result;
 }
 
 BOOL WINAPI BitBlt_WCECL(HDC hdc, int x, int y, int cx, int cy, HDC hdcSrc, int x1, int y1, DWORD rop)
 {
-	WceSync2bppSource(hdcSrc);
 	auto result = BitBlt(hdc, x, y, cx, cy, hdcSrc, x1, y1, rop);
-	if (result)
-		WcePack2bppDest(hdc);
-	return result;
-}
-
-BOOL WINAPI StretchBlt_WCECL(HDC hdcDest, int xDest, int yDest, int wDest, int hDest,
-	HDC hdcSrc, int xSrc, int ySrc, int wSrc, int hSrc, DWORD rop)
-{
-	WceSync2bppSource(hdcSrc);
-	BOOL result = ::StretchBlt(hdcDest, xDest, yDest, wDest, hDest,
-		hdcSrc, xSrc, ySrc, wSrc, hSrc, rop);
-	if (result)
-		WcePack2bppDest(hdcDest);
-	return result;
-}
-
-BOOL WINAPI MaskBlt_WCECL(HDC hdcDest, int xDest, int yDest, int w, int h,
-	HDC hdcSrc, int xSrc, int ySrc, HBITMAP hbmMask, int xMask, int yMask, DWORD rop)
-{
-	WceSync2bppSource(hdcSrc);
-	WceSync2bppBitmap(hbmMask);
-	BOOL result = ::MaskBlt(hdcDest, xDest, yDest, w, h,
-		hdcSrc, xSrc, ySrc, hbmMask, xMask, yMask, rop);
-	if (result)
-		WcePack2bppDest(hdcDest);
 	return result;
 }
 
@@ -577,10 +171,7 @@ int WINAPI CombineRgn_WCECL(HRGN hrgnDst, HRGN hrgnSrc1, HRGN hrgnSrc2, int iMod
 
 BOOL WINAPI PatBlt_WCECL(HDC hdc, int x, int y, int w, int h, DWORD rop)
 {
-	BOOL result = PatBlt(hdc, x, y, w, h, rop);
-	if (result)
-		WcePack2bppDest(hdc);
-	return result;
+	return PatBlt(hdc, x, y, w, h, rop);
 }
 
 int WINAPI SetBkMode_WCECL(HDC hDc, int mode)
@@ -642,43 +233,6 @@ HBITMAP WINAPI CreateBitmap_WCECL(
 	UINT nBitcount,
 	const void* lpBits)
 {
-	if (nPlanes == 1 && nBitcount == 2 && nWidth > 0 && nHeight > 0)
-	{
-		// Same 2bpp translation as CreateDIBSection, with the initial
-		// bits expanded once. The shadow stays registered so GDI
-		// drawing into the bitmap packs back like a DIB section.
-		BITMAPINFOHEADER hdr;
-		::memset(&hdr, 0, sizeof(hdr));
-		hdr.biSize = sizeof(hdr);
-		hdr.biWidth = nWidth;
-		hdr.biHeight = nHeight;
-		hdr.biPlanes = 1;
-		hdr.biBitCount = 2;
-		hdr.biCompression = BI_RGB;
-		void* shadow = NULL;
-		HBITMAP bmp = CreateDIBSection_WCECL(NULL,
-			reinterpret_cast<const BITMAPINFO*>(&hdr), DIB_RGB_COLORS,
-			&shadow, NULL, 0);
-		if (bmp == NULL)
-			return NULL;
-		::AcquireSRWLockExclusive(&g_2bppLock);
-		if (Wce2bppDib* dib = Find2bppLocked(bmp))
-		{
-			dib->isDibSection = false;
-			if (lpBits != NULL)
-			{
-				// CreateBitmap scan lines are WORD-aligned, unlike DIBs.
-				const int srcStride = ((nWidth * 2 + 15) / 16) * 2;
-				const BYTE* src = static_cast<const BYTE*>(lpBits);
-				for (int y = 0; y < dib->height; ++y)
-					::memcpy(dib->shadow + static_cast<size_t>(y) * dib->shadowStride,
-						src + static_cast<size_t>(y) * srcStride, srcStride);
-			}
-			Expand2bpp(dib);
-		}
-		::ReleaseSRWLockExclusive(&g_2bppLock);
-		return bmp;
-	}
 	return CreateBitmap(nWidth, nHeight, nPlanes, nBitcount, lpBits);
 }
 
@@ -811,34 +365,5 @@ DWORD WINAPI SetLayout_WCECL(HDC hDc, DWORD l)
 {
 	return SetLayout(hDc, l);
 }
-
-extern "C" HDC WINAPI CreateDCW_WCECL(
-	LPCWSTR pwszDriver,
-	LPCWSTR pwszDevice,
-	LPCWSTR pszPort,
-	const DEVMODEW* pdm)
-{
-	// WinCE apps may pass NULL/NULL or case-variant "DISPLAY" for a display DC.
-	if (!pwszDriver && !pwszDevice)
-		return ::CreateDCW(L"DISPLAY", NULL, NULL, pdm);
-	if (pwszDriver && _wcsicmp(pwszDriver, L"DISPLAY") == 0)
-		return ::CreateDCW(L"DISPLAY", pwszDevice, NULL, pdm);
-
-	std::wstring portPath;
-	if (pszPort && pszPort[0] && (wcschr(pszPort, L'\\') || wcschr(pszPort, L'/')))
-	{
-		VfsResult r = WceVfsResolve(pszPort, VfsIntent::Create);
-		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
-		{
-			if (r.needMaterializeParents)
-				WceVfsMaterializeParents(r.hostPath);
-			portPath = r.hostPath;
-		}
-	}
-	return ::CreateDCW(
-		pwszDriver,
-		pwszDevice,
-		portPath.empty() ? pszPort : portPath.c_str(),
-		pdm);
-}
 // Stubs
+

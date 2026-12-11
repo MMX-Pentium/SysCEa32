@@ -466,7 +466,7 @@ EXPORTS
     _wtol @78
     Random @80
     GlobalMemoryStatus = GlobalMemoryStatus_WCECL @88
-    CreateDIBSection = CreateDIBSection_WCECL @90
+    CreateDIBSection @90
     EqualRgn @91
     CreateAcceleratorTableW @92
     DestroyAcceleratorTable @93
@@ -480,7 +480,7 @@ EXPORTS
     GetCommState @113
     GetCommTimeouts @114
     GetTempPathW = GetTempPathW_WCECL @162
-    GetFileInformationByHandle = GetFileInformationByHandle_WCECL @174
+    GetFileInformationByHandle @174
     GetACP @186
     GetOEMCP @187
     GetCPInfo @188
@@ -598,7 +598,7 @@ EXPORTS
     DestroyCursor @724
     DestroyIcon @725
     DrawIconEx @726
-    ExtractIconExW = ExtractIconExW_WCECL @727
+    ExtractIconExW @727
     ClipCursor @731
     GetCursor @733
     GetCursorPos @734
@@ -651,7 +651,7 @@ EXPORTS
     RemoveMenu @843
     DestroyMenu @844
     TrackPopupMenuEx @845
-    LoadMenuW = LoadMenuW_WCECL @846
+    LoadMenuW @846
     CheckMenuItem @848
     DeleteMenu @850
     CreateMenu @851
@@ -661,16 +661,16 @@ EXPORTS
     GetSubMenu @855
     DrawMenuBar @856
     GetMessageSource @872
-    GetClassLongW = GetClassLongW_WCECL @879
-    SetClassLongW = SetClassLongW_WCECL @880
-    SetSysColors = SetSysColors_WCECL @890
+    GetClassLongW @879
+    SetClassLongW @880
+    SetSysColors @890
     RegisterWindowMessageW @891
     AddFontResourceW = AddFontResourceW_WCECL @893
     CreateFontIndirectW @895
     ExtTextOutW @896
-    MaskBlt = MaskBlt_WCECL @904
-    StretchBlt = StretchBlt_WCECL @905
-    CreateDCW = CreateDCW_WCECL @909
+    MaskBlt @904
+    StretchBlt @905
+    CreateDCW @909
     GetBkColor @913
     GetBkMode @914
     GetCurrentObject @915
@@ -785,7 +785,7 @@ EXPORTS
     type_info @1580
     CryptProtectData @1599
     CryptUnprotectData @1600
-    ChangeDisplaySettingsEx = ChangeDisplaySettingsExW_WCECL @1611
+    ChangeDisplaySettingsEx = ChangeDisplaySettingsExW @1611
     MoveToEx @1651
     GetCurrentPositionEx @1653
     GetDIBColorTable @1665
@@ -1191,9 +1191,6 @@ EXPORTS
     ; Internal WCECL cross-shim helpers
     WceclResolveReadPathW = WceclResolveReadPathW
     WceclInitAudioSession = WceclInitAudioSession
-    WceclSetCommDlgError = WceclSetCommDlgError
-    WceclGetCommDlgError = WceclGetCommDlgError
-    WceclGetWindowModeConfig = WceclGetWindowModeConfig
 
     ; --- Phase 2 (#93 / #91): Real-app corpus & Opera Mini 5 exports ---
     GetCharABCWidths = GetCharABCWidths_WCECL @1779
@@ -1697,14 +1694,14 @@ EXPORTS
     UnregisterFunc1 = p4_1156_UnregisterFunc1_WCECL @1156
     SHCreateExplorerInstance = p4_1163_SHCreateExplorerInstance_WCECL @1163
     lineSetCurrentLocation = p4_1168_lineSetCurrentLocation_WCECL @1168
-    SipStatus = SipStatus_WCECL @1169
-    SipRegisterNotification = SipRegisterNotification_WCECL @1170
-    SipGetInfo = SipGetInfo_WCECL @1172
-    SipSetInfo = SipSetInfo_WCECL @1173
-    SipEnumIM = SipEnumIM_WCECL @1174
-    SipGetCurrentIM = SipGetCurrentIM_WCECL @1175
-    SipSetCurrentIM = SipSetCurrentIM_WCECL @1176
-    SipSetDefaultRect = SipSetDefaultRect_WCECL @1214
+    SipStatus = p4_1169_SipStatus_WCECL @1169
+    SipRegisterNotification = p4_1170_SipRegisterNotification_WCECL @1170
+    SipGetInfo = p4_1172_SipGetInfo_WCECL @1172
+    SipSetInfo = p4_1173_SipSetInfo_WCECL @1173
+    SipEnumIM = p4_1174_SipEnumIM_WCECL @1174
+    SipGetCurrentIM = p4_1175_SipGetCurrentIM_WCECL @1175
+    SipSetCurrentIM = p4_1176_SipSetCurrentIM_WCECL @1176
+    SipSetDefaultRect = p4_1214_SipSetDefaultRect_WCECL @1214
     DefaultImcGet = p4_1218_DefaultImcGet_WCECL @1218
     DefaultImeWndGet = p4_1219_DefaultImeWndGet_WCECL @1219
     ImmProcessKey = p4_1220_ImmProcessKey_WCECL @1220
