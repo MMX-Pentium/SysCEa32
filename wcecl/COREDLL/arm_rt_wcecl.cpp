@@ -711,11 +711,12 @@ extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcNa
         if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
         WCHAR msg[384] = {};
         if (IS_INTRESOURCE(lpProcName))
-            swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' @%u\n",
+            _snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-GPA-A] NULL mod='%s' @%u\n",
                 modName, static_cast<unsigned>(reinterpret_cast<ULONG_PTR>(lpProcName) & 0xFFFFu));
         else
-            swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' proc='%hs'\n",
+            _snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-GPA-A] NULL mod='%s' proc='%hs'\n",
                 modName, lpProcName);
+        msg[_countof(msg) - 1] = L'\0';
         ::OutputDebugStringW(msg);
         ::SetLastError(ERROR_INVALID_PARAMETER);
         return NULL;

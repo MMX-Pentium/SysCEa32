@@ -61,8 +61,9 @@ void WceA32Trace(const WCHAR* format, ...)
 	va_list args;
 
 	va_start(args, format);
-	vswprintf_s(buffer, _countof(buffer), format, args);
+	_vsnwprintf_s(buffer, _countof(buffer), _TRUNCATE, format, args);
 	va_end(args);
+	buffer[_countof(buffer) - 1] = L'\0';
 
 	OutputDebugStringW(buffer);
 }
@@ -223,6 +224,209 @@ static DWORD WceA32SkipInstruction(CONTEXT* context)
 	context->Pc = instructionAddress + 4;
 	context->Cpsr &= ~0x20u;
 	return instructionAddress;
+}
+
+// Probes and diagnostics must not change the interrupted caller's LastError,
+// including when a recovery helper declines the exception.
+struct WceVehLastErrorGuard {
+	DWORD value;
+	WceVehLastErrorGuard() : value(::GetLastError()) { }
+	~WceVehLastErrorGuard() { ::SetLastError(value); }
+};
+
+static bool WceReturnToLr(CONTEXT* ctx)
+{
+	if ((ctx->Lr & ~1u) == 0 || (ctx->Lr & ~1u) == (ctx->Pc & ~1u))
+		return false;
+	if ((ctx->Lr & 1u) == 0 && (ctx->Lr & 2u) != 0)
+		return false;
+	// On Windows ARMNT, NtContinue derives CPSR.T from Pc bit 0: preserve
+	// Lr bit 0 (0=A32, 1=Thumb) alongside CPSR.T.
+	ctx->Pc = ctx->Lr;
+	ctx->Cpsr = (ctx->Cpsr & ~0x20u) | ((ctx->Lr & 1u) ? 0x20u : 0u);
+	return true;
+}
+
+static bool WceEmulateWin32Psl(CONTEXT* context, DWORD trap)
+{
+	WceVehLastErrorGuard lastError;
+	// Constant-initialized Windows TLS: these are compatibility state, not
+	// actual host privilege or address-space permission changes.
+	static __declspec(thread) BOOL kMode = FALSE;
+	static __declspec(thread) DWORD procPermissions = 0xFFFFFFFFu;
+	const DWORD argument = context->R0;
+	switch (trap)
+	{
+	case 0xF000FE50u: // SH_WIN32 #108: SetKMode
+		if (!WceReturnToLr(context))
+			return false;
+		context->R0 = static_cast<DWORD>(kMode);
+		kMode = argument != 0 ? TRUE : FALSE;
+		return true;
+	case 0xF000FEE0u: // SH_WIN32 #72: SetProcPermissions
+		if (!WceReturnToLr(context))
+			return false;
+		context->R0 = procPermissions;
+		procPermissions = argument;
+		return true;
+	case 0xF000FE98u: // SH_WIN32 #90: compatibility no-op
+		if (!WceReturnToLr(context))
+			return false;
+		context->R0 = 0;
+		{
+			static LONG logged = 0;
+			if (WceA32TraceEnabled() && ::InterlockedCompareExchange(&logged, 1, 0) == 0)
+				WceA32Trace(L"[WCE-VEH] PSL SH_WIN32 #90 @0xF000FE98 -> 0\n");
+		}
+		return true;
+	default:
+		return false;
+	}
+}
+
+static bool WceQueryStackAllocation(NT_TIB* tib, MEMORY_BASIC_INFORMATION& mbi)
+{
+	const ULONG_PTR stackBase = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	const ULONG_PTR stackLimit = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+	if (stackBase < 0x1000u || stackLimit == 0 || stackLimit >= stackBase)
+		return false;
+	if (!::VirtualQuery(reinterpret_cast<LPCVOID>(stackLimit), &mbi, sizeof(mbi)) &&
+		!::VirtualQuery(reinterpret_cast<LPCVOID>(stackBase - 0x1000u), &mbi, sizeof(mbi)))
+		return false;
+	const ULONG_PTR allocBase = reinterpret_cast<ULONG_PTR>(mbi.AllocationBase);
+	return allocBase != 0 && allocBase <= stackLimit && allocBase < stackBase;
+}
+
+static bool WceRecoverStackJump(ULONG_PTR faultAddr)
+{
+	WceVehLastErrorGuard lastError;
+	NT_TIB* const tib = reinterpret_cast<NT_TIB*>(NtCurrentTeb());
+	const ULONG_PTR stackBase = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	const ULONG_PTR stackLimit = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+	if (faultAddr == 0 || faultAddr >= stackLimit || stackLimit > stackBase)
+		return false;
+	MEMORY_BASIC_INFORMATION mbiStack = { };
+	if (!WceQueryStackAllocation(tib, mbiStack))
+		return false;
+	const ULONG_PTR allocBase = reinterpret_cast<ULONG_PTR>(mbiStack.AllocationBase);
+	const ULONG_PTR faultPage = faultAddr & ~static_cast<ULONG_PTR>(0xFFFu);
+	// Subtraction avoids overflowing allocBase + one page. Never consume the
+	// bottom reserved page, even when no room for a new guard remains.
+	if (faultPage < allocBase || faultPage - allocBase < 0x1000u || faultPage >= stackLimit)
+		return false;
+	MEMORY_BASIC_INFORMATION mbiFault = { };
+	if (!::VirtualQuery(reinterpret_cast<LPCVOID>(faultPage), &mbiFault, sizeof(mbiFault)) ||
+		mbiFault.AllocationBase != mbiStack.AllocationBase || mbiFault.State != MEM_RESERVE)
+		return false;
+	const SIZE_T size = stackLimit - faultPage;
+	if (!::VirtualAlloc(reinterpret_cast<LPVOID>(faultPage), size, MEM_COMMIT, PAGE_READWRITE))
+		return false;
+	// VirtualAlloc does not reset protection on already committed pages.
+	// Explicitly clear any old guard inside the newly accessible interval.
+	DWORD oldProtection = 0;
+	if (!::VirtualProtect(reinterpret_cast<LPVOID>(faultPage), size, PAGE_READWRITE, &oldProtection))
+		return false;
+	BOOL guardInstalled = FALSE;
+	if (faultPage - allocBase >= 0x2000u)
+	{
+		MEMORY_BASIC_INFORMATION mbiGuard = { };
+		if (::VirtualQuery(reinterpret_cast<LPCVOID>(faultPage - 0x1000u), &mbiGuard, sizeof(mbiGuard)) &&
+			mbiGuard.AllocationBase == mbiStack.AllocationBase &&
+			mbiGuard.State == MEM_RESERVE)
+		{
+			guardInstalled = ::VirtualAlloc(reinterpret_cast<LPVOID>(faultPage - 0x1000u),
+				0x1000u, MEM_COMMIT, PAGE_READWRITE | PAGE_GUARD) != NULL;
+		}
+	}
+	tib->StackLimit = reinterpret_cast<PVOID>(faultPage);
+	WceA32Trace(L"[WCE-VEH] stack jump commit 0x%08X..0x%08X guard=%u\n",
+		(unsigned)faultPage, (unsigned)stackLimit, (unsigned)guardInstalled);
+	return true;
+}
+
+static bool WceIsPlausibleA32Thunk(ULONG_PTR address)
+{
+	if (!WceIsReadableRange(address, sizeof(DWORD)))
+		return false;
+	DWORD insn = 0;
+	memcpy(&insn, reinterpret_cast<const void*>(address), sizeof(insn));
+	// Require an unconditional A32 (cond == AL == 0xE) entry instruction:
+	// covers ATL/WTL thunks (ldr/mov/b/bl/bx/push/sub sp) and JIT stubs while
+	// rejecting NULL, small ints, pointers, UTF-16/ASCII strings, and 0xF* poison.
+	return ((insn >> 28) & 0xFu) == 0xEu;
+}
+
+static bool WceRecoverA32HeapExecute(CONTEXT* context, ULONG_PTR faultAddr)
+{
+	WceVehLastErrorGuard lastError;
+	if ((context->Cpsr & 0x20u) != 0 || faultAddr != (context->Pc & ~1u) ||
+		(faultAddr & 3u) != 0)
+		return false;
+	MEMORY_BASIC_INFORMATION mbiPage = { };
+	if (!::VirtualQuery(reinterpret_cast<LPCVOID>(faultAddr), &mbiPage, sizeof(mbiPage)) ||
+		mbiPage.State != MEM_COMMIT || mbiPage.Type != MEM_PRIVATE ||
+		(mbiPage.Protect & PAGE_GUARD) != 0)
+		return false;
+	const DWORD pageProt = mbiPage.Protect & 0xFFu;
+	// Accept PAGE_EXECUTE_READWRITE too so a second thread racing on the same
+	// private heap page after Thread 1's VirtualProtect retries cleanly.
+	if (pageProt != PAGE_READWRITE && pageProt != PAGE_EXECUTE_READWRITE)
+		return false;
+	NT_TIB* const tib = reinterpret_cast<NT_TIB*>(NtCurrentTeb());
+	MEMORY_BASIC_INFORMATION mbiStack = { };
+	// Fail closed if we cannot identify the current stack allocation.
+	if (!WceQueryStackAllocation(tib, mbiStack))
+		return false;
+	const ULONG_PTR allocBase = reinterpret_cast<ULONG_PTR>(mbiStack.AllocationBase);
+	const ULONG_PTR stackBase = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	if ((faultAddr >= allocBase && faultAddr < stackBase) || !WceIsPlausibleA32Thunk(faultAddr))
+		return false;
+	const ULONG_PTR page = faultAddr & ~static_cast<ULONG_PTR>(0xFFFu);
+	// Guard against infinite VEH retry if a non-NX execute fault occurs on an
+	// already-RWX page: grant at most one consecutive already-RWX retry per PC
+	// on this thread (sufficient for a concurrent thread winning VirtualProtect).
+	static __declspec(thread) ULONG_PTR lastRwxRetryPc = 0;
+	DWORD oldProtection = 0;
+	if (pageProt == PAGE_READWRITE)
+	{
+		if (!::VirtualProtect(reinterpret_cast<LPVOID>(page), 0x1000u, PAGE_EXECUTE_READWRITE, &oldProtection))
+			return false;
+		lastRwxRetryPc = 0;
+	}
+	else
+	{
+		if (lastRwxRetryPc == faultAddr)
+			return false;
+		lastRwxRetryPc = faultAddr;
+	}
+	::FlushInstructionCache(::GetCurrentProcess(), reinterpret_cast<LPCVOID>(page), 0x1000u);
+	// A thunk's trailing code/literals may straddle the next page within the
+	// same allocation. Promotion there is optional and independently validated.
+	if ((faultAddr & 0xFFFu) > 0x1000u - 24u && page <= ~ULONG_PTR(0) - 0x1000u)
+	{
+		const ULONG_PTR nextPage = page + 0x1000u;
+		MEMORY_BASIC_INFORMATION mbiNext = { };
+		if (!(nextPage >= allocBase && nextPage < stackBase) &&
+			::VirtualQuery(reinterpret_cast<LPCVOID>(nextPage), &mbiNext, sizeof(mbiNext)) &&
+			mbiNext.AllocationBase == mbiPage.AllocationBase &&
+			mbiNext.State == MEM_COMMIT && mbiNext.Type == MEM_PRIVATE &&
+			(mbiNext.Protect & PAGE_GUARD) == 0)
+		{
+			const DWORD nextProt = mbiNext.Protect & 0xFFu;
+			if (nextProt == PAGE_EXECUTE_READWRITE ||
+				(nextProt == PAGE_READWRITE &&
+				 ::VirtualProtect(reinterpret_cast<LPVOID>(nextPage), 0x1000u, PAGE_EXECUTE_READWRITE, &oldProtection)))
+				::FlushInstructionCache(::GetCurrentProcess(), reinterpret_cast<LPCVOID>(nextPage), 0x1000u);
+		}
+	}
+	// On Windows ARMNT, exception CONTEXT.Pc arrives with bit 0 set even
+	// when CPSR.T==0, and NtContinue derives CPSR.T from Pc bit 0. Clear
+	// bit 0 explicitly so retry executes the heap thunk in A32 mode.
+	context->Pc = static_cast<DWORD>(faultAddr);
+	context->Cpsr &= ~0x20u;
+	WceA32Trace(L"[WCE-VEH] A32 DEP heap promotion PC=0x%08X page=0x%08X alreadyRwx=%u\n",
+		(unsigned)faultAddr, (unsigned)page, (unsigned)(pageProt == PAGE_EXECUTE_READWRITE));
+	return true;
 }
 
 static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instructionAddress)
@@ -700,6 +904,35 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 	if ((record->ExceptionFlags & EXCEPTION_NONCONTINUABLE) != 0)
 		return EXCEPTION_CONTINUE_SEARCH;
 
+	// Stack growth and direct PSL calls are independent of the interrupted
+	// instruction's ISA. Keep the historical TerminateProcess path below intact.
+	if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2)
+	{
+		WceVehEmulGuard emulGuard;
+		const ULONG_PTR accessType = record->ExceptionInformation[0];
+		const ULONG_PTR faultAddress = record->ExceptionInformation[1];
+		const DWORD pc = context->Pc & ~1u;
+		if ((accessType == 0u || accessType == 1u) && WceRecoverStackJump(faultAddress))
+		{
+			// Normalize Pc bit 0 to match CPSR.T before NtContinue retries the
+			// faulting instruction (ARMNT delivers A32 faults with Pc bit 0=1).
+			if ((context->Cpsr & 0x20u) == 0)
+			{
+				context->Pc &= ~1u;
+				context->Cpsr &= ~0x20u;
+			}
+			else
+			{
+				context->Pc |= 1u;
+			}
+			return EXCEPTION_CONTINUE_EXECUTION;
+		}
+		if (accessType == 8u && faultAddress >= 0xF0000000u && faultAddress < 0xF0010000u &&
+			pc == static_cast<DWORD>(faultAddress) &&
+			WceEmulateWin32Psl(context, static_cast<DWORD>(faultAddress)))
+			return EXCEPTION_CONTINUE_EXECUTION;
+	}
+
 	if ((context->Cpsr & 0x20u) != 0)
 	{
 		const DWORD lastError = GetLastError();
@@ -720,14 +953,14 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 			DWORD instruction = 0;
 			if (WceSafeReadA32Insn(instructionAddress, instruction))
 			{
-				const bool isSwp = (instruction & 0x0FB00FF0u) == 0x01000090u;
-				const bool isMidr = (instruction & 0x0FFF0FFFu) == 0x0E100F10u &&
+				const DWORD cond = (instruction >> 28) & 0xFu;
+				const bool isSwp = cond != 0xFu && (instruction & 0x0FB00FF0u) == 0x01000090u;
+				const bool isMidr = cond != 0xFu && (instruction & 0x0FFF0FFFu) == 0x0E100F10u &&
 					(((instruction >> 12) & 0xFu) != 15u);
 
-				// Only consume condition-false illegal instructions for opcodes
-				// we explicitly own (SWP/SWPB, MRC p15 MIDR). Never silently
-				// skip unrelated illegal/UDF opcodes.
-				if ((isSwp || isMidr) && !WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+				// ARMv4 conditional undefined opcodes are NOPs when false.
+				// AL and the unconditional extension space must never be skipped.
+				if (cond < 0xEu && !WceA32ConditionPassed(context->Cpsr, cond))
 				{
 					WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
 						(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
@@ -803,6 +1036,9 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 					return EXCEPTION_CONTINUE_EXECUTION;
 				}
 			}
+
+			if (accessType == 8u && WceRecoverA32HeapExecute(context, faultAddress))
+				return EXCEPTION_CONTINUE_EXECUTION;
 
 			if ((accessType == 0u || accessType == 1u) &&
 				faultAddress >= WCE_KDATA_BASE && faultAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)

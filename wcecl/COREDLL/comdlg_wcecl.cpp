@@ -67,9 +67,10 @@ static DWORD SanitizeOfnFlags(DWORD guestFlags, bool isSave)
     if ((guestFlags & kUnsupportedHookTemplateFlags) != 0)
     {
         WCHAR msg[192] = {};
-        swprintf_s(msg, _countof(msg),
+        _snwprintf_s(msg, _countof(msg), _TRUNCATE,
             L"[WCECL-COMDLG] Stripped unsupported OFN hook/template flags: 0x%08lX\n",
             static_cast<unsigned long>(guestFlags & kUnsupportedHookTemplateFlags));
+        msg[_countof(msg) - 1] = L'\0';
         ::OutputDebugStringW(msg);
     }
 

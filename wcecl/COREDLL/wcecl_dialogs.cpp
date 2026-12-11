@@ -6,10 +6,10 @@ VOID DisplayAssert32ErrorDialog(LPCWSTR ExpressionText, LPCWSTR Comment, BOOL Sh
 {
 	WCHAR Buffer[512];
 	DWORD Error = ShowLastError ? GetLastError() : 0xD3ADB33F;
-	WCHAR ErrorBuffer[256];
+	WCHAR ErrorBuffer[256] = { };
 
-	if (Error == 0) wcscpy_s(ErrorBuffer, 256, L"Unknown");
-	else if (Error == 0xD3ADB33F) wcscpy_s(ErrorBuffer, 256, L"Not Win32 Error");
+	if (Error == 0) wcsncpy_s(ErrorBuffer, _countof(ErrorBuffer), L"Unknown", _TRUNCATE);
+	else if (Error == 0xD3ADB33F) wcsncpy_s(ErrorBuffer, _countof(ErrorBuffer), L"Not Win32 Error", _TRUNCATE);
 	else FormatMessageW(
 		FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
 		NULL,
@@ -19,14 +19,15 @@ VOID DisplayAssert32ErrorDialog(LPCWSTR ExpressionText, LPCWSTR Comment, BOOL Sh
 		(sizeof(ErrorBuffer) / sizeof(WCHAR)),
 		NULL);
 
-	swprintf_s(
-		Buffer, 512,
+	_snwprintf_s(
+		Buffer, _countof(Buffer), _TRUNCATE,
 		L"%s%sExpression\n\n%s\n\nis TRUE.\n\n\nError %d - %s\n\nNote: this dialog shows every time when expression is true, however there may be correct cases when it's really expected to be true.",
 		Comment,
 		wcslen(Comment) >= 1 ? L"\n\n\n" : L"",
 		ExpressionText,
 		Error,
 		ErrorBuffer);
+	Buffer[_countof(Buffer) - 1] = L'\0';
 
 	MessageBoxW(NULL, Buffer, L"Windows CE Compatbility Layer", MB_OK);
 }

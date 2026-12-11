@@ -134,9 +134,29 @@ wint_t ungetwc_wcecl(wint_t c, FILE* stream) { return ungetwc(c, stream); }
 wint_t getwchar_wcecl(void) { return getwchar(); }
 wint_t putwchar_wcecl(wchar_t c) { return putwchar(c); }
 
-int vfprintf_wcecl(FILE* stream, const char* fmt, va_list ap) { return vfprintf(stream, fmt, ap); }
+// WinCE guest binaries routinely pass NULL format strings, NULL buffers with a
+// non-zero count, or (NULL, 0) size-probe pairs. Desktop UCRT treats the first
+// two as invalid parameters and calls __fastfail(7) (0xC0000409), which no
+// SEH/VEH frame can intercept. Every formatted-I/O wrapper therefore validates
+// its arguments first and fails with errno == EINVAL / the documented error
+// return instead of entering the UCRT terminate path.
+
+int vfprintf_wcecl(FILE* stream, const char* fmt, va_list ap)
+{
+    if (!stream || !fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    return vfprintf(stream, fmt, ap);
+}
 int fprintf_wcecl(FILE* stream, const char* fmt, ...)
 {
+    if (!stream || !fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
     va_list ap;
     va_start(ap, fmt);
     int r = vfprintf(stream, fmt, ap);
@@ -146,6 +166,11 @@ int fprintf_wcecl(FILE* stream, const char* fmt, ...)
 
 int printf_wcecl(const char* fmt, ...)
 {
+    if (!fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
     va_list ap;
     va_start(ap, fmt);
     int r = vprintf(fmt, ap);
@@ -153,9 +178,22 @@ int printf_wcecl(const char* fmt, ...)
     return r;
 }
 
-int vwprintf_wcecl(const wchar_t* fmt, va_list ap) { return vwprintf(fmt, ap); }
+int vwprintf_wcecl(const wchar_t* fmt, va_list ap)
+{
+    if (!fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    return vwprintf(fmt, ap);
+}
 int wprintf_wcecl(const wchar_t* fmt, ...)
 {
+    if (!fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
     va_list ap;
     va_start(ap, fmt);
     int r = vwprintf(fmt, ap);
@@ -163,29 +201,82 @@ int wprintf_wcecl(const wchar_t* fmt, ...)
     return r;
 }
 
-int vsprintf_wcecl(char* buf, const char* fmt, va_list ap) { return vsprintf(buf, fmt, ap); }
-int _vsnprintf_wcecl(char* buf, size_t count, const char* fmt, va_list ap) { return _vsnprintf(buf, count, fmt, ap); }
+int vsprintf_wcecl(char* buf, const char* fmt, va_list ap)
+{
+    if (!buf || !fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    return vsprintf(buf, fmt, ap);
+}
+
+int _vsnprintf_wcecl(char* buf, size_t count, const char* fmt, va_list ap)
+{
+    if (!fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    if (!buf)
+    {
+        // WinCE callers probe the required length with (NULL, 0).
+        if (count == 0)
+            return _vscprintf(fmt, ap);
+        errno = EINVAL;
+        return -1;
+    }
+    return _vsnprintf(buf, count, fmt, ap);
+}
 int _snprintf_wcecl(char* buf, size_t count, const char* fmt, ...)
 {
+    if (!fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
     va_list ap;
     va_start(ap, fmt);
-    int r = _vsnprintf(buf, count, fmt, ap);
+    int r = _vsnprintf_wcecl(buf, count, fmt, ap);
     va_end(ap);
     return r;
 }
 
 int vswprintf_wcecl(wchar_t* buf, const wchar_t* fmt, va_list ap)
 {
+    if (!buf || !fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
     return _vswprintf(buf, fmt, ap);
 }
 
 int _vsnwprintf_wcecl(wchar_t* buf, size_t count, const wchar_t* fmt, va_list ap)
 {
+    if (!fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    if (!buf)
+    {
+        // WinCE callers probe the required length with (NULL, 0).
+        if (count == 0)
+            return _vscwprintf(fmt, ap);
+        errno = EINVAL;
+        return -1;
+    }
     return _vsnwprintf(buf, count, fmt, ap);
 }
 
 int sscanf_wcecl(const char* buf, const char* fmt, ...)
 {
+    if (!buf || !fmt)
+    {
+        errno = EINVAL;
+        return -1;
+    }
     va_list ap;
     va_start(ap, fmt);
     int r = vsscanf(buf, fmt, ap);
@@ -195,6 +286,11 @@ int sscanf_wcecl(const char* buf, const char* fmt, ...)
 
 int fscanf_wcecl(FILE* stream, const char* fmt, ...)
 {
+    if (!stream || !fmt)
+    {
+        errno = EINVAL;
+        return EOF;
+    }
     va_list ap;
     va_start(ap, fmt);
     int r = vfscanf(stream, fmt, ap);
@@ -204,6 +300,11 @@ int fscanf_wcecl(FILE* stream, const char* fmt, ...)
 
 int fwscanf_wcecl(FILE* stream, const wchar_t* fmt, ...)
 {
+    if (!stream || !fmt)
+    {
+        errno = EINVAL;
+        return EOF;
+    }
     va_list ap;
     va_start(ap, fmt);
     int r = vfwscanf(stream, fmt, ap);

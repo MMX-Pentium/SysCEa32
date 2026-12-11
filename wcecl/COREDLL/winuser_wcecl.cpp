@@ -540,7 +540,16 @@ HWND WINAPI CreateWindowExW_WCECL(
 		WcePreserveLastError preserveError;
 		style &= ~WS_MAXIMIZE;
 		const bool fullscreenLike = WceIsFullscreenLikeSize(NULL, nWidth, nHeight, X, Y);
-		if (hWndParent == NULL || fullscreenLike)
+		// Keep WS_EX_TOPMOST for tiny hot-corner / overlay toolwindows (e.g.
+		// QuickLaunch.exe's 20x20 screen-corner popup), which must stay above
+		// other windows instead of being pushed behind them.
+		const bool smallToolOverlay =
+			((ex & WS_EX_TOOLWINDOW) != 0) &&
+			((style & WS_POPUP) != 0) &&
+			!fullscreenLike &&
+			nWidth > 0 && nWidth <= 128 &&
+			nHeight > 0 && nHeight <= 128;
+		if ((hWndParent == NULL || fullscreenLike) && !smallToolOverlay)
 			ex &= ~WS_EX_TOPMOST;
 		if ((style & WS_POPUP) && hWndParent == NULL && !(style & WS_CAPTION) && fullscreenLike)
 		{
@@ -671,6 +680,44 @@ HWND WINAPI CreateWindowExW_WCECL(
 	if (result != NULL)
 	{
 		CheckWsEx(hInstance, result, dwExStyle);
+	}
+	else
+	{
+		// Failure-only trace (FoxitReader.exe diagnosis): report the first
+		// 32 failed creations without disturbing the guest's LastError.
+		static volatile LONG s_createWindowFailureLogCount = 0;
+		const DWORD createError = ::GetLastError();
+		if (::InterlockedIncrement(&s_createWindowFailureLogCount) <= 32)
+		{
+			WCHAR className[128];
+			if (lpClassName == NULL)
+			{
+				_snwprintf_s(className, _countof(className), _TRUNCATE, L"(null)");
+			}
+			else if (IS_INTRESOURCE(lpClassName))
+			{
+				_snwprintf_s(className, _countof(className), _TRUNCATE, L"#%u",
+					static_cast<unsigned>(reinterpret_cast<UINT_PTR>(lpClassName)));
+			}
+			else
+			{
+				_snwprintf_s(className, _countof(className), _TRUNCATE, L"%s", lpClassName);
+			}
+			className[_countof(className) - 1] = L'\0';
+
+			WCHAR msg[512];
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE,
+				L"[WCE-WIN] CreateWindowExW FAILED class='%s' style=0x%08X ex=0x%08X parent=0x%08X hInst=0x%08X err=%lu\n",
+				className,
+				static_cast<unsigned>(dwStyle),
+				static_cast<unsigned>(dwExStyle),
+				static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hWndParent)),
+				static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInstance)),
+				static_cast<unsigned long>(createError));
+			msg[_countof(msg) - 1] = L'\0';
+			::OutputDebugStringW(msg);
+			::SetLastError(createError);
+		}
 	}
 
 	return result;
@@ -1004,9 +1051,14 @@ LONG WINAPI DispatchMessageW_WCECL(CONST MSG *lpMsg)
 //   were a loaded module. Load the bitmap here and pass it by handle.
 static bool IsToolbarWindow(HWND hWnd)
 {
-	WCHAR cls[32] = { };
-	return GetClassNameW(hWnd, cls, 32) != 0 &&
-		lstrcmpW(cls, L"ToolbarWindow32") == 0;
+	WCHAR cls[64] = { };
+	int len = GetClassNameW(hWnd, cls, 64);
+	if (len <= 0)
+		return false;
+	static const WCHAR kToolbar[] = L"ToolbarWindow32";
+	const int tbLen = static_cast<int>(_countof(kToolbar) - 1);
+	// Match both raw ToolbarWindow32 and MFC WinCE's superclassed WCE_ToolbarWindow32.
+	return len >= tbLen && _wcsicmp(cls + (len - tbLen), kToolbar) == 0;
 }
 
 // Bitmaps added to a toolbar by handle (see TB_ADDBITMAP conversion in

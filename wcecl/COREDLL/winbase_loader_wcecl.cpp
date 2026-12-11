@@ -605,8 +605,9 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 			WCHAR modName[MAX_PATH] = {};
 			if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-GPA] NULL mod='%s' @%u\n",
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-GPA] NULL mod='%s' @%u\n",
 				modName, static_cast<unsigned>(reinterpret_cast<ULONG_PTR>(lpProcName) & 0xFFFFu));
+			msg[_countof(msg) - 1] = L'\0';
 			::OutputDebugStringW(msg);
 			::SetLastError(ERROR_INVALID_PARAMETER);
 			return NULL;
@@ -660,7 +661,8 @@ FARPROC WINAPI GetProcAddressW_WCECL(
 		WCHAR modName[MAX_PATH] = {};
 		if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-GPA] NULL mod='%s' proc='%s'\n", modName, lpProcName);
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-GPA] NULL mod='%s' proc='%s'\n", modName, lpProcName);
+		msg[_countof(msg) - 1] = L'\0';
 		::OutputDebugStringW(msg);
 		::SetLastError(ERROR_INVALID_PARAMETER);
 		return NULL;
@@ -744,8 +746,9 @@ HINSTANCE WINAPI LoadLibraryW_WCECL(LPCWSTR lpLibFileName)
 	if (!hMod)
 	{
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-LL] NULL lib='%s' err=%u\n",
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-LL] NULL lib='%s' err=%u\n",
 			lpLibFileName, static_cast<unsigned>(::GetLastError()));
+		msg[_countof(msg) - 1] = L'\0';
 		::OutputDebugStringW(msg);
 	}
 	return hMod;

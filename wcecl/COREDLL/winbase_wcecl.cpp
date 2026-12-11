@@ -250,10 +250,99 @@ BOOL WINAPI FlushInstructionCache_WCECL(
 	LPCVOID lpBaseAddress,
 	SIZE_T dwSize)
 {
-	return ::FlushInstructionCache(
-		NormalizeWceProcessHandle(hProcess),
-		lpBaseAddress,
-		dwSize);
+	const HANDLE normalized = NormalizeWceProcessHandle(hProcess);
+	const bool targetsCurrentProcess =
+		hProcess == NULL ||
+		hProcess == ::GetCurrentProcess() ||
+		hProcess == reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(0x42)) ||
+		normalized == ::GetCurrentProcess();
+
+	// WinCE process heaps were executable, but Windows on ARM keeps private
+	// pages PAGE_READWRITE (DEP). ATL/WTL apps (e.g. MDict.exe) build a
+	// CWndProcThunk on the heap and only call FlushInstructionCache before
+	// jumping to it, so promote the matching pages to executable here.
+	if (targetsCurrentProcess &&
+		lpBaseAddress != NULL &&
+		dwSize > 0 &&
+		dwSize <= 1024u * 1024u)
+	{
+		const DWORD savedError = ::GetLastError();
+
+		// Never mark stack pages executable: locate the current thread's
+		// stack reservation (lowest allocation base through StackBase).
+		ULONG_PTR stackAllocationBase = 0;
+		ULONG_PTR stackLow = 0;
+		ULONG_PTR stackHigh = 0;
+		NT_TIB* tib = reinterpret_cast<NT_TIB*>(NtCurrentTeb());
+		if (tib != NULL && tib->StackBase != NULL && tib->StackLimit != NULL)
+		{
+			stackLow = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+			stackHigh = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+			MEMORY_BASIC_INFORMATION stackMbi = { };
+			if (::VirtualQuery(tib->StackLimit, &stackMbi, sizeof(stackMbi)) != 0 &&
+				stackMbi.AllocationBase != NULL)
+			{
+				stackAllocationBase = reinterpret_cast<ULONG_PTR>(stackMbi.AllocationBase);
+				if (stackAllocationBase < stackLow)
+					stackLow = stackAllocationBase;
+			}
+		}
+
+		const ULONG_PTR pageSize = 0x1000u;
+		const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(lpBaseAddress);
+		const ULONG_PTR size = static_cast<ULONG_PTR>(dwSize);
+		const ULONG_PTR maxAddress = ~static_cast<ULONG_PTR>(0);
+		const ULONG_PTR end = (base > maxAddress - size) ? maxAddress : base + size;
+		ULONG_PTR address = base & ~(pageSize - 1);
+		while (address < end)
+		{
+			MEMORY_BASIC_INFORMATION mbi = { };
+			if (::VirtualQuery(reinterpret_cast<LPCVOID>(address), &mbi, sizeof(mbi)) == 0)
+			{
+				if (address > maxAddress - pageSize)
+					break;
+				address += pageSize;
+				continue;
+			}
+
+			const ULONG_PTR regionBase = reinterpret_cast<ULONG_PTR>(mbi.BaseAddress);
+			const ULONG_PTR regionEnd =
+				(regionBase > maxAddress - mbi.RegionSize) ? maxAddress : regionBase + mbi.RegionSize;
+			const ULONG_PTR chunkEnd = (regionEnd < end) ? regionEnd : end;
+			if (chunkEnd <= address)
+			{
+				// Defensive: never spin on a bogus region size.
+				if (address > maxAddress - pageSize)
+					break;
+				address += pageSize;
+				continue;
+			}
+
+			const bool inStack =
+				(stackAllocationBase != 0 &&
+				 reinterpret_cast<ULONG_PTR>(mbi.AllocationBase) == stackAllocationBase) ||
+				(stackHigh > stackLow && address < stackHigh && chunkEnd > stackLow);
+			if (!inStack &&
+				mbi.State == MEM_COMMIT &&
+				mbi.Type == MEM_PRIVATE &&
+				(mbi.Protect & 0xFFu) == PAGE_READWRITE &&
+				(mbi.Protect & PAGE_GUARD) == 0)
+			{
+				DWORD oldProtect = 0;
+				::VirtualProtect(
+					reinterpret_cast<LPVOID>(address),
+					chunkEnd - address,
+					PAGE_EXECUTE_READWRITE,
+					&oldProtect);
+			}
+
+			address = chunkEnd;
+		}
+
+		::SetLastError(savedError);
+	}
+
+	return ::FlushInstructionCache(normalized, lpBaseAddress, dwSize);
 }
 
 HANDLE WINAPI OpenProcess_WCECL(

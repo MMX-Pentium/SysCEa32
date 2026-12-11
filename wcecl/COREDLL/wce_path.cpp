@@ -198,9 +198,10 @@ static BOOL CALLBACK InitWcePathsOnce(PINIT_ONCE, PVOID, PVOID*)
 	if (g_dllCacheDir.empty())
 	{
 		WCHAR pidDir[MAX_PATH] = { };
-		swprintf_s(pidDir, MAX_PATH, L"%s\\WCECL_dllcache\\%lu",
+		_snwprintf_s(pidDir, _countof(pidDir), _TRUNCATE, L"%s\\WCECL_dllcache\\%lu",
 			g_tempDir.empty() ? L"." : g_tempDir.c_str(),
 			static_cast<unsigned long>(::GetCurrentProcessId()));
+		pidDir[_countof(pidDir) - 1] = L'\0';
 		g_dllCacheDir = pidDir;
 	}
 
@@ -632,7 +633,8 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 		}
 		if (!collision) break;
 		wchar_t suffix[32] = { };
-		swprintf_s(suffix, 32, L"\\sub_%u", ++subdir);
+		_snwprintf_s(suffix, _countof(suffix), _TRUNCATE, L"\\sub_%u", ++subdir);
+		suffix[_countof(suffix) - 1] = L'\0';
 		destDir = g_dynOverlayDir + suffix;
 	}
 	WceCacheEnsureDirRecursive(destDir);
@@ -673,7 +675,8 @@ BOOL WcePatchWinCeDllToCache(LPCWSTR srcDllPath, std::wstring& outShadowPath)
 			for (;;)
 			{
 				wchar_t suffix[32] = { };
-				swprintf_s(suffix, 32, L"\\alt_%u", ++altSeq);
+				_snwprintf_s(suffix, _countof(suffix), _TRUNCATE, L"\\alt_%u", ++altSeq);
+				suffix[_countof(suffix) - 1] = L'\0';
 				std::wstring altDir = destDir + suffix;
 				std::wstring candidate = altDir + L"\\" + item.base;
 				const std::wstring candidateKey = WceCacheToLowerW(candidate);

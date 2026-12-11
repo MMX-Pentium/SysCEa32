@@ -122,16 +122,19 @@ static std::set<HWAVEOUT> g_closedSoftWaveHandles;
 static std::map<HWAVEOUT, WAVEFORMATEX> g_desktopWaveWfx;
 
 // Diagnostic tracing for the soft waveOut backend (#54: "no sound in
-// any app"). Follows the swprintf_s + OutputDebugStringW style used
-// elsewhere in COREDLL so the backend selection and every WASAPI
+// any app"). Follows the _snwprintf_s(_TRUNCATE) + OutputDebugStringW
+// style used elsewhere in COREDLL so the backend selection and every WASAPI
 // failure point are visible in a debugger / DebugView.
 static void WceWaveTrace(const WCHAR* format, ...)
 {
 	WCHAR msg[512] = {};
+	if (!format)
+		return;
 	va_list ap;
 	va_start(ap, format);
-	vswprintf_s(msg, _countof(msg), format, ap);
+	_vsnwprintf_s(msg, _countof(msg), _TRUNCATE, format, ap);
 	va_end(ap);
+	msg[_countof(msg) - 1] = L'\0';
 	::OutputDebugStringW(msg);
 }
 
@@ -174,17 +177,17 @@ static void WceVolLogChannels(const WCHAR* roleName, const WCHAR* when,
 		WCHAR one[40] = {};
 		if (SUCCEEDED(hrCh))
 		{
-			swprintf_s(one, _countof(one), L"%s%.3f", i ? L" " : L"",
+			_snwprintf_s(one, _countof(one), _TRUNCATE, L"%s%.3f", i ? L" " : L"",
 				(double)v);
 		}
 		else
 		{
 			// A channel whose value could not be read must not
 			// be silently shown as 0.000.
-			swprintf_s(one, _countof(one), L"%sch%u=ERR(0x%08X)",
+			_snwprintf_s(one, _countof(one), _TRUNCATE, L"%sch%u=ERR(0x%08X)",
 				i ? L" " : L"", (unsigned)i, (unsigned)hrCh);
 		}
-		wcscat_s(list, _countof(list), one);
+		wcsncat_s(list, _countof(list), one, _TRUNCATE);
 	}
 	WceWaveTrace(L"[WCE-VOL] role=%s %s: master=%.3f mute=%d channels=%u [%s]\n",
 		roleName, when, (double)master, mute ? 1 : 0,

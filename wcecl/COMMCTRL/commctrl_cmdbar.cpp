@@ -3,6 +3,35 @@
 
 #include "commctrl_internal.h"
 
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+
+// Failure-only diagnostics for CommandBar setup. Preserves GetLastError,
+// reports at most the first 32 failures, and emits each entry in a single
+// OutputDebugStringW call so lines cannot interleave.
+static volatile LONG g_wceCmdBarFailureLogCount = 0;
+
+#define LogCmdBarFailure(...) \
+    do { \
+        if (::InterlockedIncrement(&g_wceCmdBarFailureLogCount) <= 32) { \
+            const DWORD wceCmdBarSavedError_ = ::GetLastError(); \
+            WCHAR wceCmdBarMessage_[416]; \
+            const WCHAR wceCmdBarPrefix_[] = L"[WCE-CMDBAR] "; \
+            const size_t wceCmdBarPrefixLen_ = _countof(wceCmdBarPrefix_) - 1; \
+            memcpy(wceCmdBarMessage_, wceCmdBarPrefix_, sizeof(wceCmdBarPrefix_)); \
+            _snwprintf_s(wceCmdBarMessage_ + wceCmdBarPrefixLen_, \
+                         _countof(wceCmdBarMessage_) - wceCmdBarPrefixLen_ - 1, \
+                         _TRUNCATE, __VA_ARGS__); \
+            wceCmdBarMessage_[_countof(wceCmdBarMessage_) - 2] = L'\0'; \
+            size_t wceCmdBarLen_ = wcslen(wceCmdBarMessage_); \
+            wceCmdBarMessage_[wceCmdBarLen_] = L'\n'; \
+            wceCmdBarMessage_[wceCmdBarLen_ + 1] = L'\0'; \
+            ::OutputDebugStringW(wceCmdBarMessage_); \
+            ::SetLastError(wceCmdBarSavedError_); \
+        } \
+    } while (0)
+
 // A control inserted into the command bar (combo box via
 // CommandBar_InsertComboBox, arbitrary control via
 // CommandBar_InsertControl). On WinCE such a control occupies an item
@@ -31,6 +60,10 @@ struct WceCommandBarState
     BOOL shown;
     BOOL showCalled;
     int menuIndex;
+    // TRUE when the menu was inserted with the WinCE append-to-end
+    // sentinel (0xFFFF); CommandBar_GetMenu then accepts both the
+    // normalized slot and the caller's TB_BUTTONCOUNT-based guesses.
+    BOOL menuAppended;
     DWORD adornmentFlags;
     HWND hwndHelp;
     HWND hwndOk;
@@ -60,6 +93,21 @@ static WceCommandBarState* GetCmdBarState(HWND hwndCB)
 static LRESULT CALLBACK CommandBarSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 static void LayoutCommandBarItems(HWND hwndCB);
 
+static BOOL IsToolbarOrCommandBarClass(const WCHAR* className)
+{
+    if (!className || !className[0])
+        return FALSE;
+    // MFC for WinCE superclasses system controls without WH_CBT by prepending
+    // "WCE_" (e.g. "WCE_ToolbarWindow32" in FoxitReader.exe's CCeCommandBar).
+    static const WCHAR kToolbar[] = TOOLBARCLASSNAMEW;
+    const size_t tbLen = (sizeof(kToolbar) / sizeof(kToolbar[0])) - 1;
+    const size_t len = wcslen(className);
+    if (len >= tbLen && _wcsicmp(className + (len - tbLen), kToolbar) == 0)
+        return TRUE;
+    return _wcsicmp(className, L"CommandBar") == 0 ||
+           _wcsicmp(className, L"WCE_CommandBar") == 0;
+}
+
 static WceCommandBarState* EnsureCmdBarState(HWND hwndCB)
 {
     if (!hwndCB || !IsWindow(hwndCB))
@@ -69,7 +117,7 @@ static WceCommandBarState* EnsureCmdBarState(HWND hwndCB)
         return st;
     WCHAR className[64] = { };
     if (!GetClassNameW(hwndCB, className, 64) ||
-        lstrcmpW(className, TOOLBARCLASSNAMEW) != 0)
+        !IsToolbarOrCommandBarClass(className))
         return NULL;
     st = static_cast<WceCommandBarState*>(calloc(1, sizeof(WceCommandBarState)));
     if (!st)
@@ -530,6 +578,217 @@ extern "C" BOOL WINAPI CommandBar_Show_WCE(HWND hwndCB, BOOL fShow)
     return TRUE;
 }
 
+// Apply the LR_LOADMAP3DCOLORS remapping to a packed-DIB palette.
+// RGBQUAD stores red/green/blue in reverse memory order; COLORREF is
+// 0x00BBGGRR, so always go through GetRValue/GetGValue/GetBValue.
+static void MapCommandBarDib3DColors(RGBQUAD* colors, size_t count)
+{
+    for (size_t i = 0; i < count; ++i)
+    {
+        RGBQUAD* c = &colors[i];
+        int sysColor = -1;
+        if (c->rgbRed == 128 && c->rgbGreen == 128 && c->rgbBlue == 128)
+            sysColor = COLOR_3DSHADOW;
+        else if (c->rgbRed == 192 && c->rgbGreen == 192 && c->rgbBlue == 192)
+            sysColor = COLOR_3DFACE;
+        else if (c->rgbRed == 223 && c->rgbGreen == 223 && c->rgbBlue == 223)
+            sysColor = COLOR_3DLIGHT;
+        if (sysColor < 0)
+            continue;
+        COLORREF mapped = GetSysColor(sysColor);
+        c->rgbRed = GetRValue(mapped);
+        c->rgbGreen = GetGValue(mapped);
+        c->rgbBlue = GetBValue(mapped);
+        c->rgbReserved = 0;
+    }
+}
+
+// Decode an RT_BITMAP resource payload (packed DIB: header, color
+// table, pixel bits; no BITMAPFILEHEADER) into an HBITMAP. Handles both
+// BITMAPINFOHEADER and the legacy BITMAPCOREHEADER, including the
+// RGBTRIPLE -> RGBQUAD expansion needed by CreateDIBitmap.
+static HBITMAP CreateCommandBarBitmapFromDib(const void* pRes, DWORD cbRes)
+{
+    if (!pRes || cbRes < sizeof(DWORD))
+        return NULL;
+
+    DWORD biSize = 0;
+    memcpy(&biSize, pRes, sizeof(biSize));
+    if (biSize < sizeof(BITMAPCOREHEADER) || biSize > cbRes)
+        return NULL;
+
+    const BYTE* pSrc = static_cast<const BYTE*>(pRes);
+    const size_t cbSrc = cbRes;
+    const BOOL coreHeader = biSize == sizeof(BITMAPCOREHEADER);
+    BITMAPINFOHEADER bih = { };
+    size_t cbHeader = 0;
+    size_t cbColor = 0;
+    size_t colorCount = 0;
+    size_t cbOutHeader = sizeof(BITMAPINFOHEADER);
+    size_t cbOutColor = 0;
+
+    if (coreHeader)
+    {
+        BITMAPCOREHEADER bch = { };
+        memcpy(&bch, pSrc, sizeof(bch));
+        if (bch.bcWidth == 0 || bch.bcHeight == 0 || bch.bcBitCount == 0)
+            return NULL;
+        bih.biSize = sizeof(BITMAPINFOHEADER);
+        bih.biWidth = bch.bcWidth;
+        bih.biHeight = bch.bcHeight;
+        bih.biPlanes = bch.bcPlanes;
+        bih.biBitCount = bch.bcBitCount;
+        bih.biCompression = BI_RGB;
+        cbHeader = sizeof(BITMAPCOREHEADER);
+        if (bch.bcBitCount <= 8)
+        {
+            colorCount = static_cast<size_t>(1) << bch.bcBitCount;
+            bih.biClrUsed = static_cast<DWORD>(colorCount);
+            cbColor = colorCount * sizeof(RGBTRIPLE);
+            cbOutColor = colorCount * sizeof(RGBQUAD);
+        }
+    }
+    else
+    {
+        if (biSize < sizeof(BITMAPINFOHEADER))
+            return NULL;
+        memcpy(&bih, pSrc, sizeof(BITMAPINFOHEADER));
+        if (bih.biWidth <= 0 || bih.biHeight == 0 || bih.biHeight == INT_MIN ||
+            bih.biBitCount == 0)
+            return NULL;
+        cbHeader = biSize;
+        cbOutHeader = biSize;
+        if (bih.biCompression == BI_BITFIELDS && biSize < 52)
+        {
+            // Three DWORD channel masks follow the 40-byte header.
+            cbColor = 3 * sizeof(DWORD);
+            cbOutColor = cbColor;
+        }
+        else if (bih.biBitCount <= 8)
+        {
+            DWORD entries = bih.biClrUsed
+                                ? bih.biClrUsed
+                                : (1u << bih.biBitCount);
+            if (entries > 256)
+                return NULL;
+            colorCount = entries;
+            cbColor = colorCount * sizeof(RGBQUAD);
+            cbOutColor = cbColor;
+        }
+        else if (bih.biCompression == BI_RGB && bih.biClrUsed != 0)
+        {
+            if (bih.biClrUsed > 256)
+                return NULL;
+            colorCount = bih.biClrUsed;
+            cbColor = colorCount * sizeof(RGBQUAD);
+            cbOutColor = cbColor;
+        }
+    }
+
+    if (cbHeader > cbSrc || cbColor > cbSrc - cbHeader)
+        return NULL;
+    if (bih.biCompression == BI_RGB || bih.biCompression == BI_BITFIELDS)
+    {
+        const uint64_t rowBits =
+            static_cast<uint64_t>(static_cast<uint32_t>(bih.biWidth)) *
+            static_cast<uint64_t>(bih.biBitCount);
+        const uint64_t stride = ((rowBits + 31u) / 32u) * 4u;
+        const uint64_t absHeight = static_cast<uint64_t>(
+            bih.biHeight < 0 ? -bih.biHeight : bih.biHeight);
+        if (stride == 0 || absHeight > (cbSrc - cbHeader - cbColor) / stride)
+            return NULL;
+    }
+
+    BYTE* pCopy = static_cast<BYTE*>(malloc(cbOutHeader + cbOutColor));
+    if (!pCopy)
+        return NULL;
+    if (coreHeader)
+        memcpy(pCopy, &bih, sizeof(bih));
+    else
+        memcpy(pCopy, pSrc, cbOutHeader);
+
+    BYTE* pColorOut = pCopy + cbOutHeader;
+    const BYTE* pColorSrc = pSrc + cbHeader;
+    if (coreHeader)
+    {
+        const RGBTRIPLE* srcTriples = reinterpret_cast<const RGBTRIPLE*>(pColorSrc);
+        RGBQUAD* dstQuads = reinterpret_cast<RGBQUAD*>(pColorOut);
+        for (size_t i = 0; i < colorCount; ++i)
+        {
+            dstQuads[i].rgbBlue = srcTriples[i].rgbtBlue;
+            dstQuads[i].rgbGreen = srcTriples[i].rgbtGreen;
+            dstQuads[i].rgbRed = srcTriples[i].rgbtRed;
+            dstQuads[i].rgbReserved = 0;
+        }
+    }
+    else if (cbColor != 0)
+    {
+        memcpy(pColorOut, pColorSrc, cbColor);
+    }
+    if (bih.biBitCount <= 8 && colorCount != 0)
+        MapCommandBarDib3DColors(reinterpret_cast<RGBQUAD*>(pColorOut), colorCount);
+
+    const void* pBits = pSrc + cbHeader + cbColor;
+    HDC hdc = GetDC(NULL);
+    if (!hdc)
+    {
+        free(pCopy);
+        return NULL;
+    }
+    HBITMAP hbm = CreateDIBitmap(
+        hdc,
+        reinterpret_cast<const BITMAPINFOHEADER*>(pCopy),
+        CBM_INIT,
+        pBits,
+        reinterpret_cast<const BITMAPINFO*>(pCopy),
+        DIB_RGB_COLORS);
+    ReleaseDC(NULL, hdc);
+    free(pCopy);
+    return hbm;
+}
+
+static HBITMAP LoadCommandBarBitmapResource(HMODULE hMod, WORD idBitmap)
+{
+    if (!hMod)
+        return NULL;
+    HRSRC hRes = FindResourceW(hMod, MAKEINTRESOURCEW(idBitmap), RT_BITMAP);
+    if (!hRes)
+        return NULL;
+    DWORD cbRes = SizeofResource(hMod, hRes);
+    if (cbRes == 0)
+        return NULL;
+    HGLOBAL hGlob = LoadResource(hMod, hRes);
+    if (!hGlob)
+        return NULL;
+    const void* pRes = LockResource(hGlob);
+    if (!pRes)
+        return NULL;
+    return CreateCommandBarBitmapFromDib(pRes, cbRes);
+}
+
+// Manual-map / UPX fallback: LoadImageW cannot see resources in an image
+// that the host loader did not map. Try the guest module's resource
+// directory directly, then the process main module as a last resort.
+static HBITMAP LoadCommandBarBitmapFallback(HINSTANCE hInst, WORD idBitmap)
+{
+    const DWORD origErr = GetLastError();
+    HBITMAP hbm = NULL;
+    if (hInst)
+        hbm = LoadCommandBarBitmapResource(hInst, idBitmap);
+    HMODULE hSelf = GetModuleHandleW(NULL);
+    if (!hbm && hSelf && hSelf != hInst)
+    {
+        hbm = static_cast<HBITMAP>(LoadImageW(
+            hSelf, MAKEINTRESOURCEW(idBitmap), IMAGE_BITMAP, 0, 0,
+            LR_LOADMAP3DCOLORS));
+        if (!hbm)
+            hbm = LoadCommandBarBitmapResource(hSelf, idBitmap);
+    }
+    if (!hbm)
+        SetLastError(origErr);
+    return hbm;
+}
+
 extern "C" int WINAPI CommandBar_AddBitmap_WCE(
     HWND hwndCB,
     HINSTANCE hInst,
@@ -559,7 +818,16 @@ extern "C" int WINAPI CommandBar_AddBitmap_WCE(
         TBADDBITMAP tbab = { };
         tbab.hInst = hInst;
         tbab.nID = static_cast<UINT_PTR>(static_cast<DWORD>(idBitmap));
-        return static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
+        int idx = static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
+        if (idx < 0)
+        {
+            LogCmdBarFailure(
+                L"CommandBar_AddBitmap: TB_ADDBITMAP failed hInst=0x%08X idBitmap=%d images=%d err=%lu",
+                static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInst)),
+                idBitmap, iNumImages,
+                static_cast<unsigned long>(GetLastError()));
+        }
+        return idx;
     }
 
     // Load the bitmap ourselves and add it by handle. Passing the guest
@@ -575,13 +843,30 @@ extern "C" int WINAPI CommandBar_AddBitmap_WCE(
         hInst, MAKEINTRESOURCEW(idBitmap), IMAGE_BITMAP, 0, 0,
         LR_LOADMAP3DCOLORS));
     if (!hbm)
+    {
+        // Manual-map / UPX images: decode RT_BITMAP ourselves.
+        hbm = LoadCommandBarBitmapFallback(hInst, static_cast<WORD>(idBitmap));
+    }
+    if (!hbm)
+    {
+        LogCmdBarFailure(
+            L"CommandBar_AddBitmap: bitmap load failed hInst=0x%08X idBitmap=%d images=%d err=%lu",
+            static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInst)),
+            idBitmap, iNumImages,
+            static_cast<unsigned long>(GetLastError()));
         return -1;
+    }
     TBADDBITMAP tbab = { };
     tbab.hInst = NULL;
     tbab.nID = reinterpret_cast<UINT_PTR>(hbm);
     int idx = static_cast<int>(SendMessageW(hwndCB, TB_ADDBITMAP, static_cast<WPARAM>(iNumImages), reinterpret_cast<LPARAM>(&tbab)));
     if (idx < 0)
     {
+        LogCmdBarFailure(
+            L"CommandBar_AddBitmap: TB_ADDBITMAP(handle) failed hInst=0x%08X idBitmap=%d images=%d err=%lu",
+            static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInst)),
+            idBitmap, iNumImages,
+            static_cast<unsigned long>(GetLastError()));
         DeleteObject(hbm);
         return idx;
     }
@@ -733,6 +1018,49 @@ extern "C" BOOL WINAPI CommandBar_InsertControl_WCE(HWND hwndCB, HWND hwndCtrl, 
     return TRUE;
 }
 
+// Load a menu from an RT_MENU resource payload. Kept local (rather than
+// calling the COREDLL LoadMenuW wrapper) because commctrl.dll imports the
+// desktop user32 entry point directly.
+static HMENU LoadMenuIndirectFromResource(HMODULE hMod, LPCWSTR lpMenuName)
+{
+    if (!hMod || !lpMenuName)
+        return NULL;
+    HRSRC hRes = ::FindResourceW(hMod, lpMenuName, RT_MENU);
+    if (!hRes)
+        return NULL;
+    HGLOBAL hGlob = ::LoadResource(hMod, hRes);
+    if (!hGlob)
+        return NULL;
+    LPCVOID pMenu = ::LockResource(hGlob);
+    return pMenu ? ::LoadMenuIndirectW(pMenu) : NULL;
+}
+
+// Manual-map / UPX fallback mirroring COREDLL's LoadMenuW_WCECL: try the
+// requested module, then its resource directory directly, then the
+// process main module.
+static HMENU LoadMenuWithResourceFallback(HINSTANCE hInst, LPCWSTR lpMenuName)
+{
+    if (!lpMenuName)
+        return NULL;
+    const DWORD origErr = GetLastError();
+    HMENU hMenu = hInst ? ::LoadMenuW(hInst, lpMenuName) : NULL;
+    if (!hMenu && hInst)
+        hMenu = LoadMenuIndirectFromResource(hInst, lpMenuName);
+    if (!hMenu)
+    {
+        HMODULE hSelf = ::GetModuleHandleW(NULL);
+        if (hSelf && hSelf != hInst)
+        {
+            hMenu = ::LoadMenuW(hSelf, lpMenuName);
+            if (!hMenu)
+                hMenu = LoadMenuIndirectFromResource(hSelf, lpMenuName);
+        }
+    }
+    if (!hMenu)
+        ::SetLastError(origErr);
+    return hMenu;
+}
+
 static BOOL AttachMenuToParent(HWND hwndCB, HMENU hMenu, WORD iButton)
 {
     if (!hwndCB || !hMenu || !IsWindow(hwndCB))
@@ -746,7 +1074,21 @@ static BOOL AttachMenuToParent(HWND hwndCB, HMENU hMenu, WORD iButton)
         // The menu bar is rendered as the parent's native menu, so it
         // cannot occupy a toolbar slot; remember the requested index
         // so CommandBar_GetMenu/DrawMenuBar can honor it.
-        st->menuIndex = iButton;
+        if (iButton == 0xFFFF)
+        {
+            // WinCE append-to-end sentinel: normalize to the logical
+            // slot after the current buttons, but remember that the
+            // caller used the sentinel because MFC then queries with
+            // TB_BUTTONCOUNT-1 rather than the normalized index.
+            LRESULT buttonCount = SendMessageW(hwndCB, TB_BUTTONCOUNT, 0, 0);
+            st->menuIndex = buttonCount >= 0 ? static_cast<int>(buttonCount) : 0;
+            st->menuAppended = TRUE;
+        }
+        else
+        {
+            st->menuIndex = iButton;
+            st->menuAppended = FALSE;
+        }
     }
     if (hwndParent)
     {
@@ -764,10 +1106,22 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubar_WCE(
 {
     if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
-    HMENU hMenu = LoadMenuW(hInst, MAKEINTRESOURCEW(idMenu));
-    if (!hMenu && hInst != GetModuleHandleW(NULL))
-        hMenu = LoadMenuW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(idMenu));
-    return AttachMenuToParent(hwndCB, hMenu, iButton);
+    HMENU hMenu = LoadMenuWithResourceFallback(hInst, MAKEINTRESOURCEW(idMenu));
+    BOOL attached = hMenu ? AttachMenuToParent(hwndCB, hMenu, iButton) : FALSE;
+    if (!hMenu || !attached)
+    {
+        const DWORD savedErr = GetLastError();
+        LogCmdBarFailure(
+            L"CommandBar_InsertMenubar: %s hInst=0x%08X idMenu=%u iButton=%u err=%lu",
+            hMenu ? L"AttachMenuToParent failed" : L"menu load failed",
+            static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInst)),
+            static_cast<unsigned>(idMenu), static_cast<unsigned>(iButton),
+            static_cast<unsigned long>(savedErr));
+        if (hMenu && !attached)
+            DestroyMenu(hMenu);
+        SetLastError(savedErr);
+    }
+    return attached;
 }
 
 extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
@@ -779,6 +1133,7 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
     if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
     HMENU hMenu = NULL;
+    BOOL loadedMenu = FALSE;
     if (hInst == NULL)
     {
         // Per WinCE spec: when hInst is NULL, pszMenu is an HMENU handle.
@@ -786,15 +1141,73 @@ extern "C" BOOL WINAPI CommandBar_InsertMenubarEx_WCE(
         if (candidate && IsMenu(candidate))
             hMenu = candidate;
         else
-            hMenu = LoadMenuW(GetModuleHandleW(NULL), pszMenu);
+        {
+            hMenu = LoadMenuWithResourceFallback(NULL, pszMenu);
+            loadedMenu = (hMenu != NULL);
+        }
     }
     else
     {
-        hMenu = LoadMenuW(hInst, pszMenu);
-        if (!hMenu && hInst != GetModuleHandleW(NULL))
-            hMenu = LoadMenuW(GetModuleHandleW(NULL), pszMenu);
+        hMenu = LoadMenuWithResourceFallback(hInst, pszMenu);
+        loadedMenu = (hMenu != NULL);
     }
-    return AttachMenuToParent(hwndCB, hMenu, iButton);
+    BOOL attached = hMenu ? AttachMenuToParent(hwndCB, hMenu, iButton) : FALSE;
+    if (!hMenu || !attached)
+    {
+        const WCHAR* reason = hMenu ? L"AttachMenuToParent failed" : L"menu load failed";
+        const unsigned hInstValue = static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInst));
+        const unsigned buttonValue = static_cast<unsigned>(iButton);
+        const DWORD savedErr = GetLastError();
+        const unsigned long errValue = static_cast<unsigned long>(savedErr);
+        if (hInst == NULL)
+        {
+            // pszMenu is a menu handle in this mode; never dereference it.
+            LogCmdBarFailure(
+                L"CommandBar_InsertMenubarEx: %s hInst=0x%08X pszMenu=0x%08X iButton=%u err=%lu",
+                reason, hInstValue,
+                static_cast<unsigned>(reinterpret_cast<UINT_PTR>(pszMenu)),
+                buttonValue, errValue);
+        }
+        else if (IS_INTRESOURCE(pszMenu))
+        {
+            LogCmdBarFailure(
+                L"CommandBar_InsertMenubarEx: %s hInst=0x%08X pszMenu=#%u iButton=%u err=%lu",
+                reason, hInstValue,
+                static_cast<unsigned>(reinterpret_cast<UINT_PTR>(pszMenu)),
+                buttonValue, errValue);
+        }
+        else
+        {
+            LogCmdBarFailure(
+                L"CommandBar_InsertMenubarEx: %s hInst=0x%08X pszMenu='%s' iButton=%u err=%lu",
+                reason, hInstValue, pszMenu, buttonValue, errValue);
+        }
+        if (loadedMenu && hMenu && !attached)
+            DestroyMenu(hMenu);
+        SetLastError(savedErr);
+    }
+    return attached;
+}
+
+static BOOL IsMenuButtonSlot(HWND hwndCB, const WceCommandBarState* st, WORD iButton)
+{
+    if (!st || !st->hasMenubar)
+        return FALSE;
+    if (iButton == 0xFFFF)
+        return TRUE;
+    if (st->menuIndex >= 0 && iButton == st->menuIndex)
+        return TRUE;
+    if (st->menuAppended)
+    {
+        // An appended menu has no stable CE slot until later button
+        // insertions settle; accept the common TB_BUTTONCOUNT-based
+        // probes (0, count, count-1) in addition to the sentinel.
+        int count = CommandBarButtonCount(hwndCB);
+        if (iButton == 0 || iButton == count ||
+            (count > 0 && iButton == count - 1))
+            return TRUE;
+    }
+    return FALSE;
 }
 
 extern "C" HMENU WINAPI CommandBar_GetMenu_WCE(HWND hwndCB, WORD iButton)
@@ -803,11 +1216,7 @@ extern "C" HMENU WINAPI CommandBar_GetMenu_WCE(HWND hwndCB, WORD iButton)
         return NULL;
     WceCommandBarState* st = GetCmdBarState(hwndCB);
     if (st && st->hasMenubar)
-    {
-        if (st->menuIndex >= 0 && iButton != st->menuIndex)
-            return NULL;
-        return st->hMenu;
-    }
+        return IsMenuButtonSlot(hwndCB, st, iButton) ? st->hMenu : NULL;
     if (iButton != 0)
         return NULL;
     HWND hwndParent = st ? st->hwndParent : GetParent(hwndCB);
@@ -818,10 +1227,24 @@ extern "C" BOOL WINAPI CommandBar_AddAdornments_WCE(HWND hwndCB, DWORD dwFlags, 
 {
     (void)dwReserved; // reserved; set to zero per WinCE docs
     if (!hwndCB || !IsWindow(hwndCB))
+    {
+        LogCmdBarFailure(
+            L"CommandBar_AddAdornments: invalid command bar hwndCB=0x%08X dwFlags=0x%08X err=%lu",
+            static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hwndCB)),
+            static_cast<unsigned>(dwFlags),
+            static_cast<unsigned long>(GetLastError()));
         return FALSE;
+    }
     WceCommandBarState* st = EnsureCmdBarState(hwndCB);
     if (!st)
+    {
+        LogCmdBarFailure(
+            L"CommandBar_AddAdornments: could not create command bar state hwndCB=0x%08X dwFlags=0x%08X err=%lu",
+            static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hwndCB)),
+            static_cast<unsigned>(dwFlags),
+            static_cast<unsigned long>(GetLastError()));
         return FALSE;
+    }
 
     // The Close adornment is already provided by the desktop parent
     // window's caption. Help/OK get real buttons at the right end of
@@ -875,7 +1298,7 @@ extern "C" HWND WINAPI CommandBar_GetItemWindow_WCE(HWND hwndCB, WORD iButton)
     if (!st)
         return NULL;
     PruneCommandBarItems(hwndCB, st);
-    if (st->hasMenubar && st->menuIndex == iButton)
+    if (IsMenuButtonSlot(hwndCB, st, iButton))
         return hwndCB;
     int toolbarIndex = CeIndexToToolbarIndex(st, iButton);
     for (int i = 0; i < st->itemCount; ++i)
@@ -1014,10 +1437,15 @@ extern "C" BOOL WINAPI CommandBar_DrawMenuBar_WCE(HWND hwndCB, WORD iButton)
     if (!hwndCB || !IsWindow(hwndCB))
         return FALSE;
     WceCommandBarState* st = GetCmdBarState(hwndCB);
-    if (st && st->hasMenubar && st->menuIndex >= 0 && iButton != st->menuIndex)
+    if (st && st->hasMenubar)
+    {
+        if (!IsMenuButtonSlot(hwndCB, st, iButton))
+            return FALSE;
+    }
+    else if (iButton != 0)
+    {
         return FALSE;
-    if ((!st || !st->hasMenubar) && iButton != 0)
-        return FALSE;
+    }
     HWND hwndParent = st ? st->hwndParent : GetParent(hwndCB);
     BOOL result = hwndParent ? DrawMenuBar(hwndParent) : TRUE;
     if (IsWindowVisible(hwndCB))

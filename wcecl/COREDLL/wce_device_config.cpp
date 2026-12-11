@@ -55,10 +55,13 @@ void LogDeviceConfigMsg(const WCHAR* msg)
 void LogHighDpiTrace(const WCHAR* format, ...)
 {
 	WCHAR msg[512] = {};
+	if (!format)
+		return;
 	va_list ap;
 	va_start(ap, format);
-	vswprintf_s(msg, _countof(msg), format, ap);
+	_vsnwprintf_s(msg, _countof(msg), _TRUNCATE, format, ap);
 	va_end(ap);
+	msg[_countof(msg) - 1] = L'\0';
 	::OutputDebugStringW(msg);
 }
 
@@ -267,7 +270,7 @@ bool ParseStrictUInt32(const std::wstring& raw, DWORD* outVal, const WCHAR* srcL
 		if (c < L'0' || c > L'9')
 		{
 			WCHAR msg[256] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid uint32 in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid uint32 in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -275,7 +278,7 @@ bool ParseStrictUInt32(const std::wstring& raw, DWORD* outVal, const WCHAR* srcL
 		if (acc > 0xFFFFFFFFull)
 		{
 			WCHAR msg[256] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN uint32 overflow in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN uint32 overflow in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -298,7 +301,7 @@ bool ParseStrictBool(const std::wstring& raw, bool* outVal, const WCHAR* srcLabe
 		return true;
 	}
 	WCHAR msg[256] = {};
-	swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid bool in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+	_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid bool in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
 	LogDeviceConfigMsg(msg);
 	return false;
 }
@@ -309,7 +312,7 @@ bool ParseScreenSizeValue(const std::wstring& raw, const WCHAR* srcLabel, int32_
 		return true;
 
 	WCHAR msg[384] = {};
-	swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid ScreenSize in %s value='%s'\n", srcLabel, raw.c_str());
+	_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid ScreenSize in %s value='%s'\n", srcLabel, raw.c_str());
 	LogDeviceConfigMsg(msg);
 	return false;
 }
@@ -327,7 +330,7 @@ bool ApplyScreenSizePair(
 	if (!rawWidth || !rawHeight)
 	{
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN partial ScreenWidth/ScreenHeight in %s (both keys required, ignored)\n", srcLabel);
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN partial ScreenWidth/ScreenHeight in %s (both keys required, ignored)\n", srcLabel);
 		LogDeviceConfigMsg(msg);
 		return false;
 	}
@@ -344,7 +347,7 @@ bool ApplyScreenSizePair(
 	if (widthZero != heightZero)
 	{
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN partial ScreenWidth/ScreenHeight in %s (w='%s' h='%s', ignored)\n",
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN partial ScreenWidth/ScreenHeight in %s (w='%s' h='%s', ignored)\n",
 			srcLabel, rawWidth->c_str(), rawHeight->c_str());
 		LogDeviceConfigMsg(msg);
 		return false;
@@ -355,7 +358,7 @@ bool ApplyScreenSizePair(
 			|| height < WCECL_MIN_VIRTUAL_SCREEN || height > WCECL_MAX_VIRTUAL_SCREEN))
 	{
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid ScreenWidth/ScreenHeight in %s (w='%s' h='%s', expected 0 or %d..%d, ignored)\n",
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid ScreenWidth/ScreenHeight in %s (w='%s' h='%s', expected 0 or %d..%d, ignored)\n",
 			srcLabel, rawWidth->c_str(), rawHeight->c_str(),
 			WCECL_MIN_VIRTUAL_SCREEN, WCECL_MAX_VIRTUAL_SCREEN);
 		LogDeviceConfigMsg(msg);
@@ -413,7 +416,7 @@ bool ParseBufferUnit(const std::wstring& raw, WceSpiBufferUnit* outUnit, const W
 		return true;
 	}
 	WCHAR msg[256] = {};
-	swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid PlatformTypeBufferUnit in %s: '%s'\n", srcLabel, raw.c_str());
+	_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid PlatformTypeBufferUnit in %s: '%s'\n", srcLabel, raw.c_str());
 	LogDeviceConfigMsg(msg);
 	return false;
 }
@@ -440,7 +443,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		if (warnMissing)
 		{
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN WCECL_CONFIG not found/readable: '%s' (err=%lu)\n",
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN WCECL_CONFIG not found/readable: '%s' (err=%lu)\n",
 				path.c_str(), static_cast<unsigned long>(::GetLastError()));
 			LogDeviceConfigMsg(msg);
 		}
@@ -452,7 +455,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 	{
 		::CloseHandle(hFile);
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN INI skipped (size exceeds 64 KiB limit): '%s'\n", path.c_str());
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN INI skipped (size exceeds 64 KiB limit): '%s'\n", path.c_str());
 		LogDeviceConfigMsg(msg);
 		return false;
 	}
@@ -466,7 +469,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		{
 			::CloseHandle(hFile);
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN failed reading INI '%s'\n", path.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN failed reading INI '%s'\n", path.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -484,7 +487,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		if ((payloadBytes & 1u) != 0)
 		{
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN odd UTF-16LE byte length in INI '%s'\n", path.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN odd UTF-16LE byte length in INI '%s'\n", path.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -510,7 +513,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 			if (wlen <= 0)
 			{
 				WCHAR msg[384] = {};
-				swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid UTF-8 in INI '%s'\n", path.c_str());
+				_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid UTF-8 in INI '%s'\n", path.c_str());
 				LogDeviceConfigMsg(msg);
 				return false;
 			}
@@ -582,7 +585,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		if (it != targetMap.end())
 		{
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN duplicate INI key '%s' in '%s' (using last value)\n",
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN duplicate INI key '%s' in '%s' (using last value)\n",
 				key.c_str(), path.c_str());
 			LogDeviceConfigMsg(msg);
 		}
@@ -829,9 +832,10 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	g_windowModeConfig.screenHeight = screenHeight;
 
 	WCHAR msg[640] = {};
-	swprintf_s(
+	_snwprintf_s(
 		msg,
 		_countof(msg),
+		_TRUNCATE,
 		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu) os=%lu.%lu.%lu (pid=%lu, csd='%s') highdpi=%d\n",
 		g_deviceStrings.platformType,
 		bufUnit == WceSpiBufferUnit::Chars ? L"Chars" : L"Bytes",
@@ -850,9 +854,10 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	LogDeviceConfigMsg(msg);
 
 	WCHAR modeMsg[256] = {};
-	swprintf_s(
+	_snwprintf_s(
 		modeMsg,
 		_countof(modeMsg),
+		_TRUNCATE,
 		L"[WCE-CFG] windowed=%d screen=%ldx%ld (pid=%lu)\n",
 		g_windowModeConfig.forceWindowed ? 1 : 0,
 		static_cast<long>(g_windowModeConfig.screenWidth),

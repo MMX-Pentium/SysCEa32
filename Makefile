@@ -143,7 +143,9 @@ $(eval $(call DEFINE_SHIM_OBJ,wcecl/WININET,wininet_obj,wininet_dll.cpp,$(SHIM_C
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/CESHELL,ceshell_obj,ceshell_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/CELLCORE,cellcore_obj,cellcore_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/SHLWAPI,shlwapi_obj,shlwapi_dll.cpp,$(SHIM_CXXFLAGS)))
-$(eval $(call DEFINE_SHIM_OBJ,wcecl/OLE32,ole32_obj,ole32_dll.cpp,$(SHIM_CXXFLAGS)))
+OLE32_SRCS := ole32_dll.cpp ole32_imaging.cpp
+OLE32_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/ole32_obj/%.o,$(OLE32_SRCS))
+$(foreach s,$(OLE32_SRCS),$(eval $(call DEFINE_SHIM_OBJ,wcecl/OLE32,ole32_obj,$(s),$(SHIM_CXXFLAGS))))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/OLEAUT32,oleaut32_obj,oleaut32_dll.cpp,$(SHIM_CXXFLAGS)))
 $(eval $(call DEFINE_SHIM_OBJ,wcecl/URLMON,urlmon_obj,urlmon_dll.cpp,$(SHIM_CXXFLAGS)))
 
@@ -162,7 +164,7 @@ $(eval $(call DEFINE_SHIM_DLL,wceinet,wceinet,wceinet,wcecl/WININET,Exports.def,
 $(eval $(call DEFINE_SHIM_DLL,ceshell,ceshell,ceshell,wcecl/CESHELL,Exports.def,$(BUILD_DIR)/ceshell_obj/ceshell_dll.o,-lkernel32 -luser32 -lgdi32 -ladvapi32))
 $(eval $(call DEFINE_SHIM_DLL,cellcore,cellcore,cellcore,wcecl/CELLCORE,Exports.def,$(BUILD_DIR)/cellcore_obj/cellcore_dll.o,-lkernel32 -luser32))
 $(eval $(call DEFINE_SHIM_DLL,wceshlw,wceshlw,wceshlw,wcecl/SHLWAPI,Exports.def,$(BUILD_DIR)/shlwapi_obj/shlwapi_dll.o,-lkernel32))
-$(eval $(call DEFINE_SHIM_DLL,wce32,wce32,wce32,wcecl/OLE32,Exports.def,$(BUILD_DIR)/ole32_obj/ole32_dll.o,-lkernel32))
+$(eval $(call DEFINE_SHIM_DLL,wce32,wce32,wce32,wcecl/OLE32,Exports.def,$(OLE32_OBJS),-lkernel32 -lgdi32))
 $(eval $(call DEFINE_SHIM_DLL,wceoleau,wceoleau,wceoleau,wcecl/OLEAUT32,Exports.def,$(BUILD_DIR)/oleaut32_obj/oleaut32_dll.o,-lkernel32))
 $(eval $(call DEFINE_SHIM_DLL,wceurl,wceurl,wceurl,wcecl/URLMON,Exports.def,$(BUILD_DIR)/urlmon_obj/urlmon_dll.o,-lkernel32))
 
@@ -185,10 +187,14 @@ $(PELAUNCHER_STUB_RES): $(PELAUNCHER_STUB_DIR)/stub.rc $(PELAUNCHER_STUB_MANIFES
 	@mkdir -p $(BUILD_DIR)
 	$(WINDRES) -I$(PELAUNCHER_STUB_DIR) $< -O coff -o $@
 
+# WinCE apps such as jbpianoplus.exe request up to 4MB of stack reserve and
+# allocate large frames (e.g. 192KB) without _chkstk. Because Windows cannot
+# invoke user-mode VEH when SP itself has already jumped into MEM_RESERVE,
+# reserve 4MB and initially commit 512KB here.
 $(OUT_DIR)/pelauncher_stub.exe: $(PELAUNCHER_STUB_DIR)/main.cpp $(PELAUNCHER_STUB_RES)
 	@mkdir -p $(OUT_DIR)
 	$(CXX) $(PELAUNCHER_CXXFLAGS) -mwindows -municode $< $(PELAUNCHER_STUB_RES) -o $@ $(LDFLAGS) \
-		-Wl,--image-base,0x10000000 -Xlinker --stack -Xlinker 0x100000,0x10000
+		-Wl,--image-base,0x10000000 -Xlinker --stack -Xlinker 0x400000,0x80000
 
 $(PELAUNCHER_BUILD)/%.o: $(PELAUNCHER_DIR)/%.cpp
 	@mkdir -p $(PELAUNCHER_BUILD)

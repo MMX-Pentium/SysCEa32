@@ -22,11 +22,14 @@
 #include <string.h>
 
 #include "wce_dynload.h"
+#include "ole32_imaging.h"
 
 // Legacy ole32 export omitted from current SDK headers.
 extern "C" HRESULT WINAPI CoSetState(IUnknown* state);
 
 WCE_DEFINE_SYSTEM_DLL_LOADER(SystemOle32, L"ole32.dll")
+
+HMODULE WceImagingSystemOle32() { return SystemOle32(); }
 
 namespace {
 
@@ -807,6 +810,71 @@ static IUnknown* UnwrapUnknown(IUnknown* unk)
     return unk;
 }
 
+// --- REGDB_E_CLASSNOTREG diagnostics -------------------------------------
+// wce32.dll must stay free of <string>/libc++, and this path can run before
+// any guest CRT is usable, so the CLSID/IID text is produced with pure
+// integer hex formatting into fixed stack buffers. No swprintf_s means no
+// chance of a truncation-triggered __fastfail(7) hiding the COM failure.
+static WCHAR* WceAppendHexDigits(WCHAR* out, unsigned long value, int digits)
+{
+    static const WCHAR kHexDigits[] = L"0123456789ABCDEF";
+    for (int shift = (digits - 1) * 4; shift >= 0; shift -= 4)
+        *out++ = kHexDigits[(value >> shift) & 0xFu];
+    return out;
+}
+
+static void WceFormatGuidForLog(REFGUID guid, WCHAR out[40])
+{
+    // "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}" + NUL == 39 WCHARs.
+    WCHAR* p = out;
+    *p++ = L'{';
+    p = WceAppendHexDigits(p, guid.Data1, 8);
+    *p++ = L'-';
+    p = WceAppendHexDigits(p, guid.Data2, 4);
+    *p++ = L'-';
+    p = WceAppendHexDigits(p, guid.Data3, 4);
+    *p++ = L'-';
+    p = WceAppendHexDigits(p, guid.Data4[0], 2);
+    p = WceAppendHexDigits(p, guid.Data4[1], 2);
+    *p++ = L'-';
+    for (int i = 2; i < 8; ++i)
+        p = WceAppendHexDigits(p, guid.Data4[i], 2);
+    *p++ = L'}';
+    *p = L'\0';
+}
+
+static WCHAR* WceAppendTextTo(WCHAR* dst, const WCHAR* end, const WCHAR* text)
+{
+    while (text && *text && dst < end)
+        *dst++ = *text++;
+    return dst;
+}
+
+static volatile LONG g_wceOle32ClassNotRegLogCount = 0;
+
+static void WceLogClassNotRegistered(const WCHAR* api, REFCLSID clsid, REFIID iid)
+{
+    if (::InterlockedIncrement(&g_wceOle32ClassNotRegLogCount) > 32)
+        return;
+    WCHAR clsidText[40];
+    WCHAR iidText[40];
+    WceFormatGuidForLog(clsid, clsidText);
+    WceFormatGuidForLog(iid, iidText);
+
+    WCHAR msg[192];
+    WCHAR* p = msg;
+    WCHAR* const end = msg + _countof(msg) - 1;
+    p = WceAppendTextTo(p, end, L"[WCE-OLE32] ");
+    p = WceAppendTextTo(p, end, api);
+    p = WceAppendTextTo(p, end, L" REGDB_E_CLASSNOTREG clsid=");
+    p = WceAppendTextTo(p, end, clsidText);
+    p = WceAppendTextTo(p, end, L" iid=");
+    p = WceAppendTextTo(p, end, iidText);
+    p = WceAppendTextTo(p, end, L"\n");
+    *p = L'\0';
+    ::OutputDebugStringW(msg);
+}
+
 } // namespace
 
 #define FORWARD(ret, name, params, args, missing) \
@@ -933,9 +1001,33 @@ FORWARD(HRESULT, CLSIDFromString,
     (LPCOLESTR lpsz, LPCLSID pclsid),
     (lpsz, pclsid), E_NOTIMPL)
 
-FORWARD(HRESULT, CoCreateInstance,
-    (REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID *ppv),
-    (rclsid, pUnkOuter, dwClsContext, riid, ppv), E_NOTIMPL)
+// Explicit wrappers (not FORWARD) so a host-side REGDB_E_CLASSNOTREG is
+// diagnosable: the guest-visible HRESULT and LastError are preserved exactly,
+// only an OutputDebugStringW line with the requested CLSID/IID is added.
+extern "C" HRESULT WINAPI CoCreateInstance_WCE(
+    REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID *ppv)
+{
+    if (IsEqualCLSID(rclsid, CLSID_WceImagingFactory))
+        return WceCreateImagingFactory(pUnkOuter, riid, ppv);
+    auto fn = reinterpret_cast<decltype(&::CoCreateInstance)>(
+        WCE_RESOLVE_PROC_CACHED(SystemOle32(), "CoCreateInstance"));
+    if (!fn)
+    {
+        SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+        return E_NOTIMPL;
+    }
+    // WCECL wrapper objects (IStream/IStorage/IEnumSTATSTG) must not leak into
+    // host ole32 when used as the aggregation unknown; UnwrapUnknown is the
+    // same identity-preserving convention used by OleRun/OleDraw.
+    const HRESULT hr = fn(rclsid, UnwrapUnknown(pUnkOuter), dwClsContext, riid, ppv);
+    if (hr == REGDB_E_CLASSNOTREG)
+    {
+        const DWORD savedError = ::GetLastError();
+        WceLogClassNotRegistered(L"CoCreateInstance", rclsid, riid);
+        ::SetLastError(savedError);
+    }
+    return hr;
+}
 
 FORWARD(void, CoFreeUnusedLibraries,
     (),
@@ -945,9 +1037,27 @@ FORWARD(void, CoFreeUnusedLibrariesEx,
     (DWORD dwUnloadDelay, DWORD dwReserved),
     (dwUnloadDelay, dwReserved), )
 
-FORWARD(HRESULT, CoGetClassObject,
-    (REFCLSID rclsid, DWORD dwClsContext, LPVOID pvReserved, REFIID riid, LPVOID *ppv),
-    (rclsid, dwClsContext, pvReserved, riid, ppv), E_NOTIMPL)
+extern "C" HRESULT WINAPI CoGetClassObject_WCE(
+    REFCLSID rclsid, DWORD dwClsContext, LPVOID pvReserved, REFIID riid, LPVOID *ppv)
+{
+    if (IsEqualCLSID(rclsid, CLSID_WceImagingFactory))
+        return WceGetImagingFactoryClassObject(riid, ppv);
+    auto fn = reinterpret_cast<decltype(&::CoGetClassObject)>(
+        WCE_RESOLVE_PROC_CACHED(SystemOle32(), "CoGetClassObject"));
+    if (!fn)
+    {
+        SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+        return E_NOTIMPL;
+    }
+    const HRESULT hr = fn(rclsid, dwClsContext, pvReserved, riid, ppv);
+    if (hr == REGDB_E_CLASSNOTREG)
+    {
+        const DWORD savedError = ::GetLastError();
+        WceLogClassNotRegistered(L"CoGetClassObject", rclsid, riid);
+        ::SetLastError(savedError);
+    }
+    return hr;
+}
 
 FORWARD(HRESULT, CoInitializeEx,
     (LPVOID pvReserved, DWORD dwCoInit),

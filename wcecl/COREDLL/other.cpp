@@ -259,6 +259,7 @@ DWORD WINAPI RasHangUp_WCECL(HRASCONN Arg1) // @343
 void terminate_WCECL()
 {
 	// std::terminate semantics: abnormal termination, not exit(0).
+	OutputDebugStringW(L"[WCE-CRT] terminate_WCECL() invoked -> abort()\n");
 	abort();
 }
 
