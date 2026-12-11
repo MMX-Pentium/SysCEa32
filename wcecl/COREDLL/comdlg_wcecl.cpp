@@ -30,10 +30,15 @@ static void SetCustomCommDlgError(DWORD err)
 
 // Sanitize guest OPENFILENAMEW::Flags for desktop GetOpenFileNameW / GetSaveFileNameW.
 // - Always adds OFN_NOCHANGEDIR so the desktop dialog cannot mutate host CWD.
-// - Strips hook/template/multiselect flags and WinCE-only/unknown bits
-//   (OFN_ENABLEHOOK, OFN_ENABLETEMPLATE, OFN_ENABLETEMPLATEHANDLE, OFN_ALLOWMULTISELECT,
+// - Strips hook/template flags and WinCE-only/unknown bits
+//   (OFN_ENABLEHOOK, OFN_ENABLETEMPLATE, OFN_ENABLETEMPLATEHANDLE,
 //   WinCE OFN_PROJECT = 0x00400000, 0x00800000, 0x00100000, etc.).
-static DWORD SanitizeOfnFlags(DWORD guestFlags)
+//   The custom hook/template behavior cannot be reproduced on the desktop dialog,
+//   so stripping those bits is always reported via OutputDebugStringW (#45).
+// - OFN_ALLOWMULTISELECT is honored for open dialogs only, and is always paired
+//   with OFN_EXPLORER so the host returns the clean NUL-separated
+//   "dir\0file1\0file2\0\0" format instead of the legacy space-separated one.
+static DWORD SanitizeOfnFlags(DWORD guestFlags, bool isSave)
 {
     constexpr DWORD kSafeDesktopOfnFlags =
         OFN_READONLY |
@@ -56,7 +61,27 @@ static DWORD SanitizeOfnFlags(DWORD guestFlags)
         OFN_DONTADDTORECENT |
         OFN_FORCESHOWHIDDEN;
 
-    return (guestFlags & kSafeDesktopOfnFlags) | OFN_NOCHANGEDIR;
+    constexpr DWORD kUnsupportedHookTemplateFlags =
+        OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE;
+
+    if ((guestFlags & kUnsupportedHookTemplateFlags) != 0)
+    {
+        WCHAR msg[192] = {};
+        _snwprintf_s(msg, _countof(msg), _TRUNCATE,
+            L"[WCECL-COMDLG] Stripped unsupported OFN hook/template flags: 0x%08lX\n",
+            static_cast<unsigned long>(guestFlags & kUnsupportedHookTemplateFlags));
+        msg[_countof(msg) - 1] = L'\0';
+        ::OutputDebugStringW(msg);
+    }
+
+    DWORD hostFlags = (guestFlags & kSafeDesktopOfnFlags) | OFN_NOCHANGEDIR;
+
+    if (!isSave && (guestFlags & OFN_ALLOWMULTISELECT) != 0)
+    {
+        hostFlags |= OFN_ALLOWMULTISELECT | OFN_EXPLORER;
+    }
+
+    return hostFlags;
 }
 
 // Build a canonical \Host\<Drive>\... VFS path from a drive-letter host path (e.g. C:\foo\bar or \\?\C:\foo\bar).
@@ -127,7 +152,7 @@ static BOOL RunCommonFileDialog(LPOPENFILENAMEW lpofn, bool isSave)
     hostOfn.nFilterIndex = lpofn->nFilterIndex;
     hostOfn.lpstrTitle = lpofn->lpstrTitle;
     hostOfn.lpstrDefExt = lpofn->lpstrDefExt;
-    hostOfn.Flags = SanitizeOfnFlags(lpofn->Flags);
+    hostOfn.Flags = SanitizeOfnFlags(lpofn->Flags, isSave);
 
     // Input path translation: lpstrInitialDir
     std::wstring hostInitialDir;
@@ -143,6 +168,15 @@ static BOOL RunCommonFileDialog(LPOPENFILENAMEW lpofn, bool isSave)
 
     // Input path translation: lpstrFile into a generous host buffer.
     DWORD initialBufLen = (lpofn->nMaxFile > 1024u) ? lpofn->nMaxFile : 1024u;
+    if (!isSave && (hostOfn.Flags & OFN_ALLOWMULTISELECT) != 0)
+    {
+        // The host dialog needs room for "dir\0file1\0file2\0...\0\0"; use a
+        // large fixed floor so many selections succeed, but never shrink a
+        // larger guest buffer.
+        constexpr DWORD kMultiSelectHostBufWchars = 32768u;
+        if (initialBufLen < kMultiSelectHostBufWchars)
+            initialBufLen = kMultiSelectHostBufWchars;
+    }
     std::vector<WCHAR> hostFileBuf(initialBufLen, L'\0');
 
     size_t inLen = wcsnlen(lpofn->lpstrFile, lpofn->nMaxFile);
@@ -182,6 +216,81 @@ static BOOL RunCommonFileDialog(LPOPENFILENAMEW lpofn, bool isSave)
         // User cancelled or host dialog failed; leave lpofn->lpstrFile untouched
         // and let CommDlgExtendedError_WCECL() forward to ::CommDlgExtendedError().
         return FALSE;
+    }
+
+    constexpr DWORD kOutputOfnFlags = OFN_READONLY | OFN_EXTENSIONDIFFERENT;
+
+    // Multi-select output translation (open dialog only).
+    // With OFN_EXPLORER the host returns "dir\0file1\0file2\0...\0\0" when more
+    // than one file is selected. A single selection is a plain full path handled
+    // by the normal path below.
+    if (!isSave && (hostOfn.Flags & OFN_ALLOWMULTISELECT) != 0)
+    {
+        size_t firstLen = wcsnlen(hostFileBuf.data(), hostFileBuf.size());
+        if (firstLen + 1 < hostFileBuf.size() && hostFileBuf[firstLen + 1] != L'\0')
+        {
+            std::wstring hostDir(hostFileBuf.data(), firstLen);
+
+            std::vector<std::wstring> names;
+            size_t pos = firstLen + 1;
+            while (pos < hostFileBuf.size() && hostFileBuf[pos] != L'\0')
+            {
+                size_t nameLen = wcsnlen(hostFileBuf.data() + pos, hostFileBuf.size() - pos);
+                if (nameLen == 0)
+                    break;
+                names.emplace_back(hostFileBuf.data() + pos, nameLen);
+                pos += nameLen + 1;
+            }
+
+            std::wstring vfsDir = WceHostToVfs(hostDir, false);
+            if (vfsDir.empty())
+                vfsDir = hostDir;
+
+            // Drop the trailing separator, but keep "\" and "C:\" roots intact.
+            while (vfsDir.size() > 1 && vfsDir.back() == L'\\' &&
+                   !(vfsDir.size() == 3 && vfsDir[1] == L':'))
+            {
+                vfsDir.pop_back();
+            }
+
+            std::vector<WCHAR> outBuf;
+            outBuf.reserve(vfsDir.size() + 2 + names.size() * 16);
+            outBuf.insert(outBuf.end(), vfsDir.begin(), vfsDir.end());
+            outBuf.push_back(L'\0');
+            for (const std::wstring& name : names)
+            {
+                outBuf.insert(outBuf.end(), name.begin(), name.end());
+                outBuf.push_back(L'\0');
+            }
+            outBuf.push_back(L'\0');
+
+            // Short guest buffer check (Win32 FNERR_BUFFERTOOSMALL convention).
+            if (outBuf.size() > lpofn->nMaxFile)
+            {
+                lpofn->lpstrFile[0] = (outBuf.size() <= 0xFFFFu)
+                    ? static_cast<WCHAR>(outBuf.size()) : static_cast<WCHAR>(0xFFFFu);
+                if (lpofn->nMaxFile >= 2)
+                    lpofn->lpstrFile[1] = L'\0';
+                SetCustomCommDlgError(FNERR_BUFFERTOOSMALL);
+                return FALSE;
+            }
+
+            wmemcpy(lpofn->lpstrFile, outBuf.data(), outBuf.size());
+
+            // Per Win32: nFileOffset points at the first file name and
+            // nFileExtension is zero for multi-select results.
+            lpofn->nFileOffset = (vfsDir.size() + 1 <= 0xFFFFu)
+                ? static_cast<WORD>(vfsDir.size() + 1) : static_cast<WORD>(0);
+            lpofn->nFileExtension = 0;
+
+            lpofn->nFilterIndex = hostOfn.nFilterIndex;
+            lpofn->Flags = (lpofn->Flags & ~kOutputOfnFlags) | (hostOfn.Flags & kOutputOfnFlags);
+
+            if (lpofn->lpstrFileTitle && lpofn->nMaxFileTitle > 0)
+                lpofn->lpstrFileTitle[0] = L'\0';
+
+            return TRUE;
+        }
     }
 
     // Output path conversion & validation.
@@ -236,9 +345,12 @@ static BOOL RunCommonFileDialog(LPOPENFILENAMEW lpofn, bool isSave)
         return FALSE;
     }
 
-    // Copy converted path back to guest buffer.
+    // Copy converted path back to guest buffer (double-NUL terminated so
+    // callers scanning multi-select results never read past a single path).
     wmemcpy(lpofn->lpstrFile, outPath.c_str(), outPath.size());
     lpofn->lpstrFile[outPath.size()] = L'\0';
+    if (outPath.size() + 2 <= lpofn->nMaxFile)
+        lpofn->lpstrFile[outPath.size() + 1] = L'\0';
 
     // Recalculate nFileOffset and nFileExtension from outPath.
     size_t lastSlash = outPath.find_last_of(L"\\/");
@@ -256,7 +368,6 @@ static BOOL RunCommonFileDialog(LPOPENFILENAMEW lpofn, bool isSave)
 
     // Update filter index and output-relevant flag bits.
     lpofn->nFilterIndex = hostOfn.nFilterIndex;
-    constexpr DWORD kOutputOfnFlags = OFN_READONLY | OFN_EXTENSIONDIFFERENT;
     lpofn->Flags = (lpofn->Flags & ~kOutputOfnFlags) | (hostOfn.Flags & kOutputOfnFlags);
 
     // Populate lpstrFileTitle with basename if requested.
@@ -295,4 +406,19 @@ extern "C" DWORD WINAPI CommDlgExtendedError_WCECL(void)
         return g_wceCommDlgErr;
     }
     return ::CommDlgExtendedError();
+}
+
+// Internal helpers shared with commdlg.dll so COREDLL file dialogs and
+// commdlg.dll!CommDlgExtendedError always observe a single TLS error slot.
+extern "C" VOID WINAPI WceclSetCommDlgError(BOOL hasCustom, DWORD err)
+{
+    if (hasCustom)
+        SetCustomCommDlgError(err);
+    else
+        ResetCustomCommDlgError();
+}
+
+extern "C" DWORD WINAPI WceclGetCommDlgError(void)
+{
+    return CommDlgExtendedError_WCECL();
 }

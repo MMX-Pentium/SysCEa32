@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "wince_dll": "doclist.dll",
+  "sources": [
+    {
+      "id": "wince-arm-rom",
+      "kind": "pe",
+      "filename": "DocList.dll",
+      "sha256": "4e68e67aae341a750c43ec442c20155a84b71ed20dfef74b9f5ec44468ba0d81",
+      "entry_count": 1,
+      "origin": "Windows CE / Pocket PC ARM ROM EAT metadata (DocList.dll)"
+    }
+  ],
+  "exports": [
+    {
+      "name": "DocList_Create",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince-arm-rom"
+      ]
+    }
+  ]
+}

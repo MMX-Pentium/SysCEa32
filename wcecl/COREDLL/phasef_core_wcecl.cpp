@@ -265,21 +265,6 @@ BOOL WINAPI IsDBCSLeadByteEx_WCECL(UINT CodePage, BYTE TestChar)
     return ::IsDBCSLeadByteEx(CodePage, TestChar);
 }
 
-int WINAPI ExtEscape_WCECL(
-    HDC hdc,
-    int nEscape,
-    int cbInput,
-    LPCSTR lpszInData,
-    int cbOutput,
-    LPSTR lpszOutData)
-{
-    // WinCE GETRAWFRAMEBUFFER (0x00020001) is Pocket PC hardware-specific; return 0 (unsupported)
-    // so apps fall back cleanly to GDI BitBlt / DIBSection.
-    if (nEscape == 0x00020001)
-        return 0;
-    return ::ExtEscape(hdc, nEscape, cbInput, lpszInData, cbOutput, lpszOutData);
-}
-
 BOOL WINAPI KernelIoControl_WCECL(
     DWORD dwIoControlCode,
     LPVOID lpInBuf,

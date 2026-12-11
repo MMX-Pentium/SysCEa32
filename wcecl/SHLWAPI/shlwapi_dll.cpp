@@ -12,66 +12,24 @@
 #include <wchar.h>
 #include <wctype.h>
 
-static HMODULE LoadSystemDll(LPCWSTR name)
-{
-    HMODULE module = LoadLibraryExW(name, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-    {
-        WCHAR path[MAX_PATH];
-        UINT n = GetSystemDirectoryW(path, MAX_PATH);
-        size_t length = wcslen(name) + 1;
-        if (n && n + 1 + length <= MAX_PATH)
-        {
-            path[n++] = L'\\';
-            memcpy(path + n, name, length * sizeof(WCHAR));
-            module = LoadLibraryExW(path, NULL, 0);
-        }
-    }
-    return module;
-}
+#include "wce_dynload.h"
 
-#define SYSTEM_DLL(id, name) \
-    static BOOL CALLBACK Init##id(PINIT_ONCE, PVOID, PVOID* context) \
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemShlwapi, L"shlwapi.dll")
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemAdvapi32, L"advapi32.dll")
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemWininet, L"wininet.dll")
+
+// CE ROM auto-ordinals 1..108 are unrelated to the Desktop ordinal table;
+// only the private Desktop ordinals >= 151 are valid fallbacks.
+#define WCE_RESOLVE_SHLWAPI_PROC(ProcNameStr, Ordinal) \
+    ([]() -> void* \
     { \
-        *context = LoadSystemDll(name); \
-        return TRUE; \
-    } \
-    static HMODULE System##id() \
-    { \
-        static INIT_ONCE once = INIT_ONCE_STATIC_INIT; \
-        PVOID context = NULL; \
-        InitOnceExecuteOnce(&once, Init##id, NULL, &context); \
-        return static_cast<HMODULE>(context); \
-    }
-
-SYSTEM_DLL(Shlwapi, L"shlwapi.dll")
-SYSTEM_DLL(Advapi32, L"advapi32.dll")
-SYSTEM_DLL(Wininet, L"wininet.dll")
-#undef SYSTEM_DLL
-
-static void* ResolveProc(void* volatile* cache, HMODULE module, LPCSTR name, WORD ordinal = 0)
-{
-    void* proc = InterlockedCompareExchangePointer(cache, NULL, NULL);
-    if (proc || !module)
-        return proc;
-    proc = reinterpret_cast<void*>(GetProcAddress(module, name));
-    if (!proc && ordinal)
-        proc = reinterpret_cast<void*>(GetProcAddress(module, MAKEINTRESOURCEA(ordinal)));
-    if (proc)
-    {
-        void* previous = InterlockedCompareExchangePointer(cache, proc, NULL);
-        if (previous)
-            proc = previous;
-    }
-    return proc;
-}
-
-static void* ResolveShlwapi(void* volatile* cache, LPCSTR name, WORD ordinal)
-{
-    // CE ROM auto-ordinals 1..108 are unrelated to the Desktop ordinal table.
-    return ResolveProc(cache, SystemShlwapi(), name,
-                       ordinal >= 151 && ordinal <= 476 ? ordinal : 0);
-}
+        static void* volatile s_slot = NULL; \
+        static void* volatile s_ordinalSlot = NULL; \
+        void* p = WceResolveProcCached(SystemShlwapi(), ProcNameStr, &s_slot); \
+        if (!p && (Ordinal) >= 151 && (Ordinal) <= 476) \
+            p = WceResolveProcCached(SystemShlwapi(), MAKEINTRESOURCEA(Ordinal), &s_ordinalSlot); \
+        return p; \
+    }())
 
 extern "C" {
 
@@ -80,8 +38,8 @@ BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }
 #define FORWARD(ret, name, ordinal, params, args, missing) \
     ret WINAPI name##_WCE params \
     { \
-        static PVOID cache = NULL; \
-        auto fn = reinterpret_cast<ret (WINAPI*) params>(ResolveShlwapi(&cache, #name, ordinal)); \
+        auto fn = reinterpret_cast<ret (WINAPI*) params>( \
+            WCE_RESOLVE_SHLWAPI_PROC(#name, ordinal)); \
         if (fn) return fn args; \
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED); \
         return missing; \
@@ -90,16 +48,16 @@ BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }
 #define FORWARD_VOID(name, ordinal, params, args) \
     void WINAPI name##_WCE params \
     { \
-        static PVOID cache = NULL; \
-        auto fn = reinterpret_cast<void (WINAPI*) params>(ResolveShlwapi(&cache, #name, ordinal)); \
+        auto fn = reinterpret_cast<void (WINAPI*) params>( \
+            WCE_RESOLVE_SHLWAPI_PROC(#name, ordinal)); \
         if (fn) fn args; \
     }
 
 #define FORWARD_REG(name, params, args) \
     LONG WINAPI name##_WCE params \
     { \
-        static PVOID cache = NULL; \
-        auto fn = reinterpret_cast<decltype(&::name)>(ResolveProc(&cache, SystemAdvapi32(), #name)); \
+        auto fn = reinterpret_cast<decltype(&::name)>( \
+            WCE_RESOLVE_PROC_CACHED(SystemAdvapi32(), #name)); \
         return fn ? fn args : ERROR_CALL_NOT_IMPLEMENTED; \
     }
 
@@ -108,13 +66,12 @@ BOOL WINAPI PathFileExistsW_WCE(LPCWSTR path)
 {
     if (!path)
         return FALSE;
-    static PVOID coreCache = NULL, hostCache = NULL;
     auto attributes = reinterpret_cast<decltype(&GetFileAttributesW)>(
-        ResolveProc(&coreCache, GetModuleHandleW(L"COREDLL.dll"), "GetFileAttributesW"));
+        WCE_RESOLVE_CORE_PROC_CACHED("GetFileAttributesW"));
     if (attributes)
         return attributes(path) != INVALID_FILE_ATTRIBUTES;
     auto fn = reinterpret_cast<decltype(&PathFileExistsW)>(
-        ResolveShlwapi(&hostCache, "PathFileExistsW", 10));
+        WCE_RESOLVE_SHLWAPI_PROC("PathFileExistsW", 10));
     if (fn)
         return fn(path);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -125,9 +82,8 @@ BOOL WINAPI PathFileExistsA_WCE(LPCSTR path)
 {
     if (!path)
         return FALSE;
-    static PVOID coreCache = NULL, hostCache = NULL;
     auto attributes = reinterpret_cast<decltype(&GetFileAttributesW)>(
-        ResolveProc(&coreCache, GetModuleHandleW(L"COREDLL.dll"), "GetFileAttributesW"));
+        WCE_RESOLVE_CORE_PROC_CACHED("GetFileAttributesW"));
     if (attributes)
     {
         int length = MultiByteToWideChar(CP_ACP, 0, path, -1, NULL, 0);
@@ -145,7 +101,7 @@ BOOL WINAPI PathFileExistsA_WCE(LPCSTR path)
         return exists;
     }
     auto fn = reinterpret_cast<decltype(&PathFileExistsA)>(
-        ResolveShlwapi(&hostCache, "PathFileExistsA", 9));
+        WCE_RESOLVE_SHLWAPI_PROC("PathFileExistsA", 9));
     if (fn)
         return fn(path);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -160,13 +116,12 @@ BOOL WINAPI IsCharXDigitW_WCE(WCHAR ch) { return iswxdigit(ch) != 0; }
 
 LONG WINAPI RegEnumKeyW_WCE(HKEY key, DWORD index, LPWSTR name, DWORD count)
 {
-    static PVOID coreCache = NULL, hostCache = NULL;
     auto enumerate = reinterpret_cast<decltype(&RegEnumKeyExW)>(
-        ResolveProc(&coreCache, GetModuleHandleW(L"COREDLL.dll"), "RegEnumKeyExW"));
+        WCE_RESOLVE_CORE_PROC_CACHED("RegEnumKeyExW"));
     if (enumerate)
         return enumerate(key, index, name, &count, NULL, NULL, NULL, NULL);
     auto fn = reinterpret_cast<decltype(&RegEnumKeyW)>(
-        ResolveProc(&hostCache, SystemAdvapi32(), "RegEnumKeyW"));
+        WCE_RESOLVE_PROC_CACHED(SystemAdvapi32(), "RegEnumKeyW"));
     return fn ? fn(key, index, name, count) : ERROR_CALL_NOT_IMPLEMENTED;
 }
 
@@ -180,11 +135,10 @@ PVOID WINAPI SHInterlockedCompareExchange_WCE(PVOID* dest, PVOID exchange, PVOID
 BOOL WINAPI SHGetPathFromIDListWrapW_WCE(LPCITEMIDLIST pidl, LPWSTR path)
 {
     using Fn = BOOL (WINAPI*)(LPCITEMIDLIST, LPWSTR);
-    static PVOID shellCache = NULL, hostCache = NULL;
     auto fn = reinterpret_cast<Fn>(
-        ResolveProc(&shellCache, GetModuleHandleW(L"ceshell.dll"), "SHGetPathFromIDList"));
+        WCE_RESOLVE_PROC_CACHED(GetModuleHandleW(L"ceshell.dll"), "SHGetPathFromIDList"));
     if (!fn)
-        fn = reinterpret_cast<Fn>(ResolveShlwapi(&hostCache, "SHGetPathFromIDListWrapW", 334));
+        fn = reinterpret_cast<Fn>(WCE_RESOLVE_SHLWAPI_PROC("SHGetPathFromIDListWrapW", 334));
     if (fn)
         return fn(pidl, path);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -193,9 +147,8 @@ BOOL WINAPI SHGetPathFromIDListWrapW_WCE(LPCITEMIDLIST pidl, LPWSTR path)
 
 BOOL WINAPI UrlCrackW_WCE(LPCWSTR url, DWORD length, DWORD flags, LPURL_COMPONENTSW components)
 {
-    static PVOID hostCache = NULL;
     auto fn = reinterpret_cast<decltype(&InternetCrackUrlW)>(
-        ResolveProc(&hostCache, SystemWininet(), "InternetCrackUrlW"));
+        WCE_RESOLVE_PROC_CACHED(SystemWininet(), "InternetCrackUrlW"));
     if (fn)
         return fn(url, length, flags, components);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -204,8 +157,8 @@ BOOL WINAPI UrlCrackW_WCE(LPCWSTR url, DWORD length, DWORD flags, LPURL_COMPONEN
 
 int WINAPI wvnsprintfA_WCE(LPSTR out, int count, LPCSTR format, va_list args)
 {
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<decltype(&wvnsprintfA)>(ResolveShlwapi(&cache, "wvnsprintfA", 108));
+    auto fn = reinterpret_cast<decltype(&wvnsprintfA)>(
+        WCE_RESOLVE_SHLWAPI_PROC("wvnsprintfA", 108));
     if (fn)
         return fn(out, count, format, args);
     return count > 0 ? _vsnprintf(out, count, format, args) : -1;
@@ -222,8 +175,8 @@ int WINAPIV wnsprintfA_WCE(LPSTR out, int count, LPCSTR format, ...)
 
 int WINAPIV wnsprintfW_WCE(LPWSTR out, int count, LPCWSTR format, ...)
 {
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<decltype(&wvnsprintfW)>(ResolveShlwapi(&cache, "wvnsprintfW", 0));
+    auto fn = reinterpret_cast<decltype(&wvnsprintfW)>(
+        WCE_RESOLVE_SHLWAPI_PROC("wvnsprintfW", 0));
     va_list args;
     va_start(args, format);
     int result = fn ? fn(out, count, format, args) :

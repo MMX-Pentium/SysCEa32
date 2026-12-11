@@ -6,4 +6,4 @@
 
 #include "stdafx.h"
 
-VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR targetFilePath);
+VOID TraceChildDebugEvents(HWND hDlg, HANDLE hProcess, DWORD targetPid, LPCWSTR targetFilePath, PVOID targetRemoteBase = NULL);

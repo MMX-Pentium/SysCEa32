@@ -10,54 +10,9 @@
 #include <icmpapi.h>
 #include <string.h>
 
-static HMODULE LoadSystemIphlpapi()
-{
-    HMODULE module = LoadLibraryExW(L"iphlpapi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-    {
-        WCHAR path[MAX_PATH];
-        UINT n = GetSystemDirectoryW(path, MAX_PATH);
-        static const WCHAR suffix[] = L"\\iphlpapi.dll";
-        if (n && n + sizeof(suffix) / sizeof(WCHAR) <= MAX_PATH)
-        {
-            memcpy(path + n, suffix, sizeof(suffix));
-            module = LoadLibraryExW(path, NULL, 0);
-        }
-    }
-    return module;
-}
+#include "wce_dynload.h"
 
-static BOOL CALLBACK InitSystemIphlpapi(PINIT_ONCE, PVOID, PVOID* context)
-{
-    *context = LoadSystemIphlpapi();
-    return TRUE;
-}
-
-static HMODULE SystemIphlpapi()
-{
-    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
-    PVOID context = NULL;
-    InitOnceExecuteOnce(&once, InitSystemIphlpapi, NULL, &context);
-    return static_cast<HMODULE>(context);
-}
-
-static void* ResolveProc(void* volatile* cache, LPCSTR name)
-{
-    void* proc = InterlockedCompareExchangePointer(cache, NULL, NULL);
-    if (proc)
-        return proc;
-    HMODULE module = SystemIphlpapi();
-    if (!module)
-        return NULL;
-    proc = reinterpret_cast<void*>(GetProcAddress(module, name));
-    if (proc)
-    {
-        void* prev = InterlockedCompareExchangePointer(cache, proc, NULL);
-        if (prev)
-            proc = prev;
-    }
-    return proc;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemIphlpapi, L"iphlpapi.dll")
 
 extern "C" {
 
@@ -70,8 +25,8 @@ BOOL WINAPI DllEntry(HINSTANCE instance, DWORD reason, LPVOID reserved)
 #define FORWARD(ret, name, params, args, missing) \
     ret WINAPI name##_WCE params \
     { \
-        static PVOID s_pfn = NULL; \
-        auto fn = reinterpret_cast<ret (WINAPI*) params>(ResolveProc(&s_pfn, #name)); \
+        auto fn = reinterpret_cast<ret (WINAPI*) params>( \
+            WCE_RESOLVE_PROC_CACHED(SystemIphlpapi(), #name)); \
         if (fn) return fn args; \
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED); \
         return missing; \

@@ -151,3 +151,25 @@ BOOL WINAPI SHCreateShortcut_WCECL(LPWSTR szShortcut, LPWSTR szTarget)
 		DeleteFileW(hostPath);
 	return ok;
 }
+
+extern "C" UINT WINAPI ExtractIconExW_WCECL(
+	LPCWSTR lpszFile,
+	int nIconIndex,
+	HICON* phiconLarge,
+	HICON* phiconSmall,
+	UINT nIcons)
+{
+	std::wstring path;
+	if (lpszFile && lpszFile[0])
+	{
+		VfsResult r = WceVfsResolve(lpszFile, VfsIntent::Read);
+		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
+			path = r.hostPath;
+	}
+	return ::ExtractIconExW(
+		path.empty() ? lpszFile : path.c_str(),
+		nIconIndex,
+		phiconLarge,
+		phiconSmall,
+		nIcons);
+}

@@ -5,6 +5,14 @@
 #include "state.h"
 #include <stdio.h>
 
+// Append with EM_SETSEL + EM_REPLACESEL instead of GetWindowText/SetWindowText
+// so each line costs O(1) instead of copying the whole log buffer (O(N^2)
+// overall). Keep a generous cap and trim the oldest half in one operation long
+// before the edit control's own limit, so long-running child logs cannot grow
+// without bound.
+static const int kLogMaxChars = 1024 * 1024;
+static const int kLogKeepChars = 512 * 1024;
+
 VOID AppendLog(HWND hDlg, LPCWSTR Text)
 {
     if (!Text) return;
@@ -19,21 +27,31 @@ VOID AppendLog(HWND hDlg, LPCWSTR Text)
     }
 
     HWND hwndOutput = GetDlgItem(hDlg, IDC_LOGBOX);
-    int outLength = GetWindowTextLength(hwndOutput) + lstrlen(Text) + 1;
+    if (!hwndOutput)
+        return;
 
-    TCHAR* buf = (TCHAR*)GlobalAlloc(GPTR, outLength * sizeof(TCHAR));
-    if (!buf) return;
+    LRESULT length = SendMessageW(hwndOutput, WM_GETTEXTLENGTH, 0, 0);
+    if (length < 0)
+        length = 0;
 
-    GetWindowText(hwndOutput, buf, outLength);
-    _tcscat_s(buf, outLength, Text);
-    SetWindowText(hwndOutput, buf);
-    GlobalFree(buf);
+    if (length > kLogMaxChars)
+    {
+        const LRESULT keepFrom = length - kLogKeepChars;
+        SendMessageW(hwndOutput, EM_SETSEL, 0, (LPARAM)keepFrom);
+        SendMessageW(hwndOutput, EM_REPLACESEL, FALSE, (LPARAM)L"");
+        length = kLogKeepChars;
+    }
 
-    SendMessage(GetDlgItem(hDlg, IDC_LOGBOX), LOWORD(WM_VSCROLL), SB_BOTTOM, 0);
+    SendMessageW(hwndOutput, EM_SETSEL, (WPARAM)length, (LPARAM)length);
+    SendMessageW(hwndOutput, EM_REPLACESEL, FALSE, (LPARAM)Text);
+    SendMessageW(hwndOutput, WM_VSCROLL, SB_BOTTOM, 0);
 }
 
 VOID SetStatus(HWND hDlg, LPCWSTR Text)
 {
+    // --quiet console runs have no log sink; skip the work entirely.
+    if (!hDlg && QuietMode)
+        return;
     AppendLog(hDlg, Text);
     AppendLog(hDlg, hDlg ? L"\r\n" : L"\n");
 }
@@ -55,6 +73,10 @@ VOID SetStatusInitial(HWND hDlg)
 
 VOID Logf(HWND hDlg, LPCWSTR fmt, ...)
 {
+    // Avoid formatting (vswprintf_s) when nothing would be shown.
+    if (!hDlg && QuietMode)
+        return;
+
     WCHAR buf[1024] = { };
     va_list args;
     va_start(args, fmt);

@@ -2,8 +2,10 @@
 #include "stdafx.h"
 #include "a32_veh_wcecl.h"
 #include "stdio_wcecl.h"
+#include "wce_device_config.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
+#include "wce_ui_helpers.h"
 #include <io.h>
 #include <tlhelp32.h>
 
@@ -139,8 +141,10 @@ LCID WINAPI ConvertDefaultLocale_WCECL(LCID Locale)
 
 int _snwprintf_WCECL(wchar_t * buf, size_t bufCount, const wchar_t * fmt, ...)
 {
+#if defined(_MSC_VER)
 #pragma warning( push )
 #pragma warning( disable: 4995 4996)
+#endif
 	va_list args;
 	va_start(args, fmt);
 
@@ -148,37 +152,47 @@ int _snwprintf_WCECL(wchar_t * buf, size_t bufCount, const wchar_t * fmt, ...)
 
 	va_end(args);
 
+#if defined(_MSC_VER)
 #pragma warning( pop )
+#endif
 
 	return result;
 }
 
 int __cdecl swscanf_WCECL(const wchar_t * buf, const wchar_t * fmt, ...)
 {
+#if defined(_MSC_VER)
 #pragma warning( push )
 #pragma warning( disable: 4995 4996 )
+#endif
 	va_list args;
 	va_start(args, fmt);
 
 	auto result = vswscanf(buf, fmt, args);
 
 	va_end(args);
+#if defined(_MSC_VER)
 #pragma warning( pop )
+#endif
 
 	return result;
 }
 
 int swprintf_WCECL(wchar_t * buf, const wchar_t * _format, ...)
 {
+#if defined(_MSC_VER)
 #pragma warning( push )
 #pragma warning( disable: 4995 4996 )
+#endif
 	va_list args;
 	va_start(args, _format);
 
 	auto result = vswprintf(buf, _format, args);
 
 	va_end(args);
+#if defined(_MSC_VER)
 #pragma warning( pop )
+#endif
 
 	return result;
 }
@@ -186,15 +200,19 @@ int swprintf_WCECL(wchar_t * buf, const wchar_t * _format, ...)
 
 int sprintf_WCECL(char* buffer, const char* format, ...)
 {
+#if defined(_MSC_VER)
 #pragma warning( push )
 #pragma warning( disable: 4995 4996 )
+#endif
 	va_list args;
 	va_start(args, format);
 
 	auto result = vsprintf(buffer, format, args);
 
 	va_end(args);
+#if defined(_MSC_VER)
 #pragma warning( pop )
+#endif
 
 	return result;
 }
@@ -241,6 +259,7 @@ DWORD WINAPI RasHangUp_WCECL(HRASCONN Arg1) // @343
 void terminate_WCECL()
 {
 	// std::terminate semantics: abnormal termination, not exit(0).
+	OutputDebugStringW(L"[WCE-CRT] terminate_WCECL() invoked -> abort()\n");
 	abort();
 }
 
@@ -248,7 +267,9 @@ void CeLogSetZones(DWORD dwZoneUser,        // User-defined zones
 	DWORD dwZoneCE,          // Predefined zones
 	DWORD dwZoneProcess)
 {
-	// wtf!?
+	(void)dwZoneUser;
+	(void)dwZoneCE;
+	(void)dwZoneProcess;
 }
 
 void* _fileno_WCECL(FILE* file)
@@ -266,6 +287,27 @@ void* _fileno_WCECL(FILE* file)
 
 int WINAPI GetSystemMetrics_WCECL(int i)
 {
+	// Report the emulated WinCE display size only when the launcher/INI
+	// requested an explicit ScreenSize.  Otherwise keep the host values
+	// (including multi-monitor virtual-screen metrics).
+	int virtualWidth = 0;
+	int virtualHeight = 0;
+	if (WceGetVirtualScreenSize(&virtualWidth, &virtualHeight))
+	{
+		switch (i)
+		{
+		case SM_CXSCREEN:
+		case SM_CXFULLSCREEN:
+		case SM_CXVIRTUALSCREEN:
+			return virtualWidth;
+		case SM_CYSCREEN:
+		case SM_CYFULLSCREEN:
+		case SM_CYVIRTUALSCREEN:
+			return virtualHeight;
+		default:
+			break;
+		}
+	}
 	return GetSystemMetrics(i);
 }
 
@@ -294,25 +336,14 @@ void WINAPI SetLastError_WCECL(DWORD dwErrorCode)
 	SetLastError(dwErrorCode);
 }
 
-static int NormalizeWceSysColorIndex(int index)
-{
-	// Windows CE sets SYS_COLOR_INDEX_FLAG (0x40000000) on all COLOR_* constants.
-	int idx = index & ~0x40000000;
-	if (idx == 25) // WinCE COLOR_STATIC
-		return COLOR_BTNFACE;
-	if (idx == 26) // WinCE COLOR_STATICTEXT
-		return COLOR_WINDOWTEXT;
-	return idx;
-}
-
 DWORD WINAPI GetSysColor_WCECL(int index) 
 {
-	return GetSysColor(NormalizeWceSysColorIndex(index));
+	return GetSysColor(WceNormalizeSysColorIndex(index));
 }
 
 HBRUSH WINAPI GetSysColorBrush_WCECL(int nIndex)
 {
-	return GetSysColorBrush(NormalizeWceSysColorIndex(nIndex));
+	return GetSysColorBrush(WceNormalizeSysColorIndex(nIndex));
 }
 
 DWORD GetProcessVersion_WCECL(DWORD ProcessId)

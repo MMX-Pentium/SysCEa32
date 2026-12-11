@@ -7,8 +7,8 @@
 // hDlg == NULL), so a plain `cmd.exe` redirect captures the full log.
 
 #include "stdafx.h"
+#include "cli_options.h"
 #include "state.h"
-#include "logging.h"
 #include "loader.h"
 #include "util.h"
 
@@ -27,65 +27,28 @@ static VOID PrintUsage()
     fputws(L"  --skip-peb64       Do not update the WOW64 PEB64 ImageBaseAddress\n", stdout);
     fputws(L"  --no-dll-cache     Disable the persistent WinCE DLL cache\n", stdout);
     fputws(L"  --clear-dll-cache  Clear the persistent WinCE DLL cache (may be used alone)\n", stdout);
+    fputws(L"  --high-dpi         Enable Per-Monitor High-DPI awareness (WinCE targets)\n", stdout);
+    fputws(L"  --no-high-dpi      Force DPI-unaware scaling (WinCE targets; overrides env/wcecl.ini)\n", stdout);
+    fputws(L"  --windowed         Force WinCE targets into windowed mode\n", stdout);
+    fputws(L"  --no-windowed      Force windowed mode off (WinCE targets; overrides env/wcecl.ini)\n", stdout);
+    fputws(L"  --screen-size <v>  Virtual screen size: <W>x<H>, a preset name, or auto\n", stdout);
+    fputws(L"                     (qvga, qvga-land, hvga, vga, vga-land, wvga, wvga-port, svga;\n", stdout);
+    fputws(L"                     each dimension 160..4096; overrides env/wcecl.ini)\n", stdout);
     fflush(stdout);
 }
 
-// Default stub lives in the same directory as the CLI executable.
-static BOOL ResolveDefaultStub(LPWSTR Buffer, size_t Count)
+static int ReportParseError(const LaunchParseResult& parsed)
 {
-    WCHAR ModulePath[MAX_PATH] = { };
-    if (!GetModuleFileNameW(NULL, ModulePath, MAX_PATH))
-        return FALSE;
-
-    WCHAR* Slash = wcsrchr(ModulePath, L'\\');
-    if (!Slash)
-        return FALSE;
-    *(Slash + 1) = L'\0';
-
-    if (wcscat_s(ModulePath, MAX_PATH, L"pelauncher_stub.exe") != 0)
-        return FALSE;
-
-    return wcscpy_s(Buffer, Count, ModulePath) == 0;
-}
-
-// Serialize one argument using the standard Windows command-line quoting
-// rules (the inverse of CommandLineToArgvW): quote when the argument is
-// empty or contains space/tab/quote, escape embedded quotes as \", and
-// double any run of backslashes that immediately precedes a quote or the
-// closing quote (#37).
-static BOOL AppendTargetArg(LPWSTR Buffer, size_t Count, LPCWSTR Arg)
-{
-    std::wstring Piece;
-    if (Buffer[0])
-        Piece += L' ';
-
-    BOOL Quote = (Arg[0] == L'\0' || wcschr(Arg, L' ') != NULL || wcschr(Arg, L'\t') != NULL || wcschr(Arg, L'"') != NULL);
-    if (!Quote)
+    fputws(parsed.errorMessage.c_str(), stderr);
+    fputwc(L'\n', stderr);
+    if (!parsed.errorHint.empty())
     {
-        Piece += Arg;
+        fputws(parsed.errorHint.c_str(), stderr);
+        fputwc(L'\n', stderr);
     }
-    else
-    {
-        Piece += L'"';
-        size_t Backslashes = 0;
-        for (const WCHAR* p = Arg; *p; ++p)
-        {
-            if (*p == L'\\')
-            {
-                ++Backslashes;
-                continue;
-            }
-            if (*p == L'"')
-                Piece.append(Backslashes * 2 + 1, L'\\');
-            else
-                Piece.append(Backslashes, L'\\');
-            Backslashes = 0;
-            Piece += *p;
-        }
-        Piece.append(Backslashes * 2, L'\\');
-        Piece += L'"';
-    }
-    return wcscat_s(Buffer, Count, Piece.c_str()) == 0;
+    if (parsed.showUsage)
+        PrintUsage();
+    return 2;
 }
 
 int main()
@@ -98,104 +61,24 @@ int main()
         return 2;
     }
 
-    LPCWSTR Target = NULL;
-    LPCWSTR Stub = NULL;
-    std::vector<LPCWSTR> TargetArgs;
-
-    for (int i = 1; i < argc; ++i)
+    const LaunchParseResult parsed = ParseLaunchCommandLine(argc - 1, argv + 1, LaunchCommandLineMode::Console);
+    if (parsed.status == LaunchParseResult::Status::HelpRequested)
     {
-        if (Target)
-        {
-            TargetArgs.push_back(argv[i]);
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--stub") == 0)
-        {
-            if (i + 1 >= argc)
-            {
-                fputws(L"error: --stub requires a path\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            Stub = argv[++i];
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--dll-dir") == 0)
-        {
-            if (i + 1 >= argc)
-            {
-                fputws(L"error: --dll-dir requires a directory path\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            ExtraDllDirs.emplace_back(argv[++i]);
-            continue;
-        }
-
-        if (wcsncmp(argv[i], L"--dll-dir=", 10) == 0)
-        {
-            if (argv[i][10] == L'\0')
-            {
-                fputws(L"error: --dll-dir= requires a directory path\n", stderr);
-                PrintUsage();
-                LocalFree(argv);
-                return 2;
-            }
-            ExtraDllDirs.emplace_back(argv[i] + 10);
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--help") == 0 || wcscmp(argv[i], L"-h") == 0 || wcscmp(argv[i], L"/?") == 0)
-        {
-            PrintUsage();
-            LocalFree(argv);
-            return 0;
-        }
-
-        if (wcscmp(argv[i], L"--debug") == 0)
-        {
-            DebugTraceChild = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--quiet") == 0)
-        {
-            QuietMode = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--force-unmap") == 0)
-        {
-            ForceUnmapStub = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--skip-peb64") == 0)
-        {
-            SkipPeb64Update = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--no-dll-cache") == 0)
-        {
-            DisableDllCache = TRUE;
-            continue;
-        }
-
-        if (wcscmp(argv[i], L"--clear-dll-cache") == 0)
-        {
-            ClearDllCache = TRUE;
-            continue;
-        }
-
-        Target = argv[i];
+        PrintUsage();
+        LocalFree(argv);
+        return 0;
+    }
+    if (parsed.status == LaunchParseResult::Status::Error)
+    {
+        const int result = ReportParseError(parsed);
+        LocalFree(argv);
+        return result;
     }
 
-    if (!Target)
+    ApplyLaunchOptionsToState(parsed.options);
+    const LaunchOptions& options = parsed.options;
+
+    if (!options.hasTarget)
     {
         if (ClearDllCache)
         {
@@ -215,27 +98,26 @@ int main()
         return 2;
     }
 
-    if (wcscpy_s(FilePathSafe, MAX_PATH, Target) != 0)
+    if (wcscpy_s(FilePathSafe, MAX_PATH, options.target.c_str()) != 0)
     {
         fputws(L"error: target path is too long\n", stderr);
         LocalFree(argv);
         return 2;
     }
 
-    FilePathArgs[0] = L'\0';
-    for (size_t i = 0; i < TargetArgs.size(); ++i)
+    const std::wstring targetArgs = JoinQuotedArgs(options.targetArgs);
+    if (targetArgs.size() >= ARGS_LEN)
     {
-        if (!AppendTargetArg(FilePathArgs, ARGS_LEN, TargetArgs[i]))
-        {
-            fputws(L"error: target arguments are too long\n", stderr);
-            LocalFree(argv);
-            return 2;
-        }
+        fputws(L"error: target arguments are too long\n", stderr);
+        LocalFree(argv);
+        return 2;
     }
+    FilePathArgs[0] = L'\0';
+    wcscpy_s(FilePathArgs, ARGS_LEN, targetArgs.c_str());
 
-    if (Stub)
+    if (options.stubSpecified)
     {
-        if (wcscpy_s(StubPath, MAX_PATH, Stub) != 0)
+        if (wcscpy_s(StubPath, MAX_PATH, options.stubPath.c_str()) != 0)
         {
             fputws(L"error: stub path is too long\n", stderr);
             LocalFree(argv);
@@ -281,8 +163,11 @@ int main()
         fwprintf(stdout, L"Target : %s\n", FilePathSafe);
         fwprintf(stdout, L"Stub   : %s\n", StubPath);
         fwprintf(stdout, L"Args   : %s\n", FilePathArgs);
-        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d\n",
-            (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update);
+        fwprintf(stdout, L"Options: debug=%d force-unmap=%d skip-peb64=%d high-dpi=%s windowed=%s screen-size=%s\n",
+            (int)DebugTraceChild, (int)ForceUnmapStub, (int)SkipPeb64Update,
+            HighDpiMode < 0 ? L"auto" : (HighDpiMode ? L"on" : L"off"),
+            ForceWindowedMode < 0 ? L"auto" : (ForceWindowedMode ? L"on" : L"off"),
+            ScreenSizeSpec.empty() ? L"auto" : ScreenSizeSpec.c_str());
         fputws(L"------------------------------\n", stdout);
         fflush(stdout);
     }

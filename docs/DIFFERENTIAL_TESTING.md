@@ -8,7 +8,7 @@
 python3 tests/ce_diff/build.py
 ```
 
-Outputs are generated in `tests/ce_diff/dist/` (and copied to `/home/mmxpen/projects/winarm/testapps/` when present):
+Outputs are generated in `tests/ce_diff/dist/` (pass `--deploy-dir <dir>` or set `WCECL_TESTAPPS_DIR` to copy them to a staging folder):
 - `ce_diff_probe.exe`
 - `ce_diff_helper.dll`
 - `run_ce_diff_armnt.cmd` / `run_ce_diff_armnt.ps1`

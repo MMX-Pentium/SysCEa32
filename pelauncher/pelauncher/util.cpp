@@ -27,25 +27,42 @@ VOID Display32ErrorDialog(HWND Parent, DWORD code)
     MessageBoxW(Parent, Buffer, L"PE Launcher", MB_OK);
 }
 
+// Pure arithmetic formatter so --quiet launches never load shlwapi.dll.
+// Kept under the historical StrFormatByteSizeW name/signature (util.h) so the
+// loader call sites stay unchanged.
 PWSTR WINAPI StrFormatByteSizeW(HWND hDlg, LONGLONG qdw, PWSTR pszBuf, UINT cchBuf)
 {
-    HMODULE module = LoadLibrary(L"shlwapi.dll");
-    if (module == NULL)
-    {
-        Display32ErrorDialog(hDlg, GetLastError());
+    (void)hDlg;
+    if (!pszBuf || cchBuf == 0)
         return NULL;
+
+    const unsigned long long bytes = qdw > 0 ? (unsigned long long)qdw : 0ULL;
+    static const wchar_t* const kUnits[] = { L"KB", L"MB", L"GB" };
+
+    unsigned long long unit = 1024ULL;
+    int unitIndex = 0;
+    while (unitIndex < 2 && bytes >= unit * 1024ULL)
+    {
+        unit *= 1024ULL;
+        ++unitIndex;
     }
 
-    StrFormatByteSizeW_Import func = (StrFormatByteSizeW_Import)GetProcAddress(module, "StrFormatByteSizeW");
-    if (!func)
+    int written = 0;
+    if (bytes < 1024ULL)
     {
-        Display32ErrorDialog(hDlg, GetLastError());
-        FreeLibrary(module);
-        return NULL;
+        written = swprintf_s(pszBuf, cchBuf, L"%llu B", bytes);
+    }
+    else
+    {
+        const unsigned long long whole = bytes / unit;
+        const unsigned int frac = (unsigned int)(((bytes % unit) * 100ULL) / unit);
+        written = swprintf_s(pszBuf, cchBuf, L"%llu.%02u %s", whole, frac, kUnits[unitIndex]);
     }
 
-    PWSTR result = func(qdw, pszBuf, cchBuf);
-    FreeLibrary(module);
-    return result;
+    if (written < 0)
+    {
+        pszBuf[0] = L'\0';
+        return NULL;
+    }
+    return pszBuf;
 }
-

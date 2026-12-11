@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <map>
+#include <stdarg.h>
 #include <string>
 #include <vector>
 
@@ -37,11 +38,141 @@ WceOsVersion g_osVersion = {
 std::atomic<DWORD> g_batteryIdleTimeout{0};
 std::atomic<DWORD> g_externalIdleTimeout{0};
 std::atomic<DWORD> g_wakeupIdleTimeout{0};
+bool g_highDpiEnabled = false;
+WceWindowModeConfig g_windowModeConfig = {
+	static_cast<uint32_t>(sizeof(WceWindowModeConfig)),
+	0,
+	0,
+	0,
+};
 
 void LogDeviceConfigMsg(const WCHAR* msg)
 {
 	if (msg)
 		::OutputDebugStringW(msg);
+}
+
+void LogHighDpiTrace(const WCHAR* format, ...)
+{
+	WCHAR msg[512] = {};
+	if (!format)
+		return;
+	va_list ap;
+	va_start(ap, format);
+	_vsnwprintf_s(msg, _countof(msg), _TRUNCATE, format, ap);
+	va_end(ap);
+	msg[_countof(msg) - 1] = L'\0';
+	::OutputDebugStringW(msg);
+}
+
+INIT_ONCE g_highDpiOnce = INIT_ONCE_STATIC_INIT;
+
+BOOL CALLBACK ApplyProcessDpiAwarenessCallback(PINIT_ONCE, PVOID, PVOID*)
+{
+	const DWORD savedErr = ::GetLastError();
+
+	if (!g_highDpiEnabled)
+	{
+		LogHighDpiTrace(L"[WCE-DPI] HighDpi=0 (DPI unaware / OS scaled)\n");
+		::SetLastError(savedErr);
+		return TRUE;
+	}
+
+	// 1. Windows 10 1703+ / Windows 11: user32!SetProcessDpiAwarenessContext
+	HMODULE hUser32 = ::GetModuleHandleW(L"user32.dll");
+	if (hUser32)
+	{
+		typedef BOOL(WINAPI* SetProcessDpiAwarenessContextFn)(HANDLE);
+		auto pSetCtx = reinterpret_cast<SetProcessDpiAwarenessContextFn>(
+			::GetProcAddress(hUser32, "SetProcessDpiAwarenessContext"));
+		if (pSetCtx)
+		{
+			// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4, PER_MONITOR_AWARE = -3, SYSTEM_AWARE = -2
+			if (pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4))))
+			{
+				LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitorV2)\n");
+				::SetLastError(savedErr);
+				return TRUE;
+			}
+			DWORD err = ::GetLastError();
+			if (err != ERROR_ACCESS_DENIED)
+			{
+				if (pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3))))
+				{
+					LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitor)\n");
+					::SetLastError(savedErr);
+					return TRUE;
+				}
+				err = ::GetLastError();
+				if (err != ERROR_ACCESS_DENIED &&
+					pSetCtx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-2))))
+				{
+					LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via SetProcessDpiAwarenessContext(System)\n");
+					::SetLastError(savedErr);
+					return TRUE;
+				}
+				err = ::GetLastError();
+			}
+			// Do not mask ERROR_ACCESS_DENIED by falling through to legacy SetProcessDPIAware().
+			LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 SetProcessDpiAwarenessContext failed (gle=%u)\n",
+				static_cast<unsigned>(err));
+			::SetLastError(savedErr);
+			return TRUE;
+		}
+	}
+
+	// 2. Windows 8.1 / Windows RT 8.1: System32 shcore.dll!SetProcessDpiAwareness
+	// Safe here because WceclInitAudioSession runs outside Loader Lock before guest WinMain.
+	HMODULE hShcore = ::LoadLibraryExW(L"shcore.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (hShcore)
+	{
+		typedef HRESULT(WINAPI* SetProcessDpiAwarenessFn)(int);
+		auto pSetAwareness = reinterpret_cast<SetProcessDpiAwarenessFn>(
+			::GetProcAddress(hShcore, "SetProcessDpiAwareness"));
+		if (pSetAwareness)
+		{
+			// PROCESS_PER_MONITOR_DPI_AWARE = 2, PROCESS_SYSTEM_DPI_AWARE = 1
+			HRESULT hrDpi = pSetAwareness(2);
+			const WCHAR* modeName = L"PerMonitor";
+			if (FAILED(hrDpi) && hrDpi != E_ACCESSDENIED)
+			{
+				hrDpi = pSetAwareness(1);
+				modeName = L"System";
+			}
+			::FreeLibrary(hShcore);
+			if (SUCCEEDED(hrDpi))
+			{
+				LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via shcore!SetProcessDpiAwareness(%s)\n", modeName);
+			}
+			else
+			{
+				LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 shcore!SetProcessDpiAwareness failed (hr=0x%08X)\n",
+					static_cast<unsigned>(hrDpi));
+			}
+			::SetLastError(savedErr);
+			return TRUE;
+		}
+		::FreeLibrary(hShcore);
+	}
+
+	// 3. Legacy fallback (only when neither SetProcessDpiAwarenessContext nor shcore exists)
+	if (hUser32)
+	{
+		typedef BOOL(WINAPI* SetProcessDPIAwareFn)(void);
+		auto pSetAware = reinterpret_cast<SetProcessDPIAwareFn>(
+			::GetProcAddress(hUser32, "SetProcessDPIAware"));
+		if (pSetAware && pSetAware())
+		{
+			LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 applied via user32!SetProcessDPIAware()\n");
+			::SetLastError(savedErr);
+			return TRUE;
+		}
+	}
+
+	LogHighDpiTrace(L"[WCE-DPI] HighDpi=1 requested but no host DPI API succeeded (gle=%u)\n",
+		static_cast<unsigned>(::GetLastError()));
+	::SetLastError(savedErr);
+	return TRUE;
 }
 
 std::wstring TrimAscii(const std::wstring& s)
@@ -139,7 +270,7 @@ bool ParseStrictUInt32(const std::wstring& raw, DWORD* outVal, const WCHAR* srcL
 		if (c < L'0' || c > L'9')
 		{
 			WCHAR msg[256] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid uint32 in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid uint32 in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -147,13 +278,126 @@ bool ParseStrictUInt32(const std::wstring& raw, DWORD* outVal, const WCHAR* srcL
 		if (acc > 0xFFFFFFFFull)
 		{
 			WCHAR msg[256] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN uint32 overflow in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN uint32 overflow in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
 	}
 	*outVal = static_cast<DWORD>(acc);
 	return true;
+}
+
+bool ParseStrictBool(const std::wstring& raw, bool* outVal, const WCHAR* srcLabel, const WCHAR* keyName)
+{
+	std::wstring low = ToLowerAscii(raw);
+	if (low == L"1" || low == L"true" || low == L"on" || low == L"yes")
+	{
+		*outVal = true;
+		return true;
+	}
+	if (low == L"0" || low == L"false" || low == L"off" || low == L"no")
+	{
+		*outVal = false;
+		return true;
+	}
+	WCHAR msg[256] = {};
+	_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid bool in %s key=%s value='%s'\n", srcLabel, keyName, raw.c_str());
+	LogDeviceConfigMsg(msg);
+	return false;
+}
+
+bool ParseScreenSizeValue(const std::wstring& raw, const WCHAR* srcLabel, int32_t* outWidth, int32_t* outHeight)
+{
+	if (WceParseScreenSizeStringW(raw.c_str(), outWidth, outHeight))
+		return true;
+
+	WCHAR msg[384] = {};
+	_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid ScreenSize in %s value='%s'\n", srcLabel, raw.c_str());
+	LogDeviceConfigMsg(msg);
+	return false;
+}
+
+bool ApplyScreenSizePair(
+	const std::wstring* rawWidth,
+	const std::wstring* rawHeight,
+	const WCHAR* srcLabel,
+	int32_t* outWidth,
+	int32_t* outHeight)
+{
+	if (!rawWidth && !rawHeight)
+		return false;
+
+	if (!rawWidth || !rawHeight)
+	{
+		WCHAR msg[384] = {};
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN partial ScreenWidth/ScreenHeight in %s (both keys required, ignored)\n", srcLabel);
+		LogDeviceConfigMsg(msg);
+		return false;
+	}
+
+	DWORD width = 0;
+	DWORD height = 0;
+	const bool widthOk = ParseStrictUInt32(*rawWidth, &width, srcLabel, L"ScreenWidth");
+	const bool heightOk = ParseStrictUInt32(*rawHeight, &height, srcLabel, L"ScreenHeight");
+	if (!widthOk || !heightOk)
+		return false;
+
+	const bool widthZero = (width == 0);
+	const bool heightZero = (height == 0);
+	if (widthZero != heightZero)
+	{
+		WCHAR msg[384] = {};
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN partial ScreenWidth/ScreenHeight in %s (w='%s' h='%s', ignored)\n",
+			srcLabel, rawWidth->c_str(), rawHeight->c_str());
+		LogDeviceConfigMsg(msg);
+		return false;
+	}
+
+	if (!widthZero
+		&& (width < WCECL_MIN_VIRTUAL_SCREEN || width > WCECL_MAX_VIRTUAL_SCREEN
+			|| height < WCECL_MIN_VIRTUAL_SCREEN || height > WCECL_MAX_VIRTUAL_SCREEN))
+	{
+		WCHAR msg[384] = {};
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid ScreenWidth/ScreenHeight in %s (w='%s' h='%s', expected 0 or %d..%d, ignored)\n",
+			srcLabel, rawWidth->c_str(), rawHeight->c_str(),
+			WCECL_MIN_VIRTUAL_SCREEN, WCECL_MAX_VIRTUAL_SCREEN);
+		LogDeviceConfigMsg(msg);
+		return false;
+	}
+
+	*outWidth = static_cast<int32_t>(width);
+	*outHeight = static_cast<int32_t>(height);
+	return true;
+}
+
+bool TryResolveScreenSizeFromScope(
+	const std::map<std::wstring, std::wstring>& section,
+	const WCHAR* srcLabel,
+	int32_t* outWidth,
+	int32_t* outHeight)
+{
+	auto itSize = section.find(L"screensize");
+	if (itSize != section.end() && ParseScreenSizeValue(itSize->second, srcLabel, outWidth, outHeight))
+		return true;
+
+	auto itWidth = section.find(L"screenwidth");
+	auto itHeight = section.find(L"screenheight");
+	const std::wstring* rawWidth = (itWidth != section.end()) ? &itWidth->second : NULL;
+	const std::wstring* rawHeight = (itHeight != section.end()) ? &itHeight->second : NULL;
+	return ApplyScreenSizePair(rawWidth, rawHeight, srcLabel, outWidth, outHeight);
+}
+
+bool ResolveEnvScreenSize(int32_t* outWidth, int32_t* outHeight)
+{
+	const std::wstring screenSize = GetEnvTrimmedW(WCECL_ENV_SCREEN_SIZE);
+	if (!screenSize.empty() && ParseScreenSizeValue(screenSize, WCECL_ENV_SCREEN_SIZE, outWidth, outHeight))
+		return true;
+
+	const std::wstring screenWidth = GetEnvTrimmedW(WCECL_ENV_SCREEN_WIDTH);
+	const std::wstring screenHeight = GetEnvTrimmedW(WCECL_ENV_SCREEN_HEIGHT);
+	const std::wstring* rawWidth = screenWidth.empty() ? NULL : &screenWidth;
+	const std::wstring* rawHeight = screenHeight.empty() ? NULL : &screenHeight;
+	return ApplyScreenSizePair(rawWidth, rawHeight, L"environment", outWidth, outHeight);
 }
 
 bool ParseBufferUnit(const std::wstring& raw, WceSpiBufferUnit* outUnit, const WCHAR* srcLabel)
@@ -172,7 +416,7 @@ bool ParseBufferUnit(const std::wstring& raw, WceSpiBufferUnit* outUnit, const W
 		return true;
 	}
 	WCHAR msg[256] = {};
-	swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid PlatformTypeBufferUnit in %s: '%s'\n", srcLabel, raw.c_str());
+	_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid PlatformTypeBufferUnit in %s: '%s'\n", srcLabel, raw.c_str());
 	LogDeviceConfigMsg(msg);
 	return false;
 }
@@ -199,7 +443,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		if (warnMissing)
 		{
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN WCECL_CONFIG not found/readable: '%s' (err=%lu)\n",
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN WCECL_CONFIG not found/readable: '%s' (err=%lu)\n",
 				path.c_str(), static_cast<unsigned long>(::GetLastError()));
 			LogDeviceConfigMsg(msg);
 		}
@@ -211,7 +455,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 	{
 		::CloseHandle(hFile);
 		WCHAR msg[384] = {};
-		swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN INI skipped (size exceeds 64 KiB limit): '%s'\n", path.c_str());
+		_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN INI skipped (size exceeds 64 KiB limit): '%s'\n", path.c_str());
 		LogDeviceConfigMsg(msg);
 		return false;
 	}
@@ -225,7 +469,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		{
 			::CloseHandle(hFile);
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN failed reading INI '%s'\n", path.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN failed reading INI '%s'\n", path.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -243,7 +487,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		if ((payloadBytes & 1u) != 0)
 		{
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN odd UTF-16LE byte length in INI '%s'\n", path.c_str());
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN odd UTF-16LE byte length in INI '%s'\n", path.c_str());
 			LogDeviceConfigMsg(msg);
 			return false;
 		}
@@ -269,7 +513,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 			if (wlen <= 0)
 			{
 				WCHAR msg[384] = {};
-				swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN invalid UTF-8 in INI '%s'\n", path.c_str());
+				_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN invalid UTF-8 in INI '%s'\n", path.c_str());
 				LogDeviceConfigMsg(msg);
 				return false;
 			}
@@ -341,7 +585,7 @@ bool ParseIniFile(const std::wstring& path, const std::wstring& appSectionNameLo
 		if (it != targetMap.end())
 		{
 			WCHAR msg[384] = {};
-			swprintf_s(msg, _countof(msg), L"[WCE-CFG] WARN duplicate INI key '%s' in '%s' (using last value)\n",
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-CFG] WARN duplicate INI key '%s' in '%s' (using last value)\n",
 				key.c_str(), path.c_str());
 			LogDeviceConfigMsg(msg);
 		}
@@ -388,6 +632,38 @@ void ResolveKeyWithFallback(
 	}
 }
 
+void ResolveWindowModeConfig(
+	const std::vector<ParsedIniSections>& inis,
+	bool* outForceWindowed,
+	int32_t* outWidth,
+	int32_t* outHeight)
+{
+	bool forceWindowed = false;
+	int32_t width = 0;
+	int32_t height = 0;
+
+	ResolveKeyWithFallback(WCECL_ENV_FORCE_WINDOWED, L"forcewindowed", inis,
+		[&forceWindowed](const std::wstring& v, const WCHAR* src) -> bool
+		{
+			return ParseStrictBool(v, &forceWindowed, src, L"ForceWindowed");
+		});
+
+	if (!ResolveEnvScreenSize(&width, &height))
+	{
+		bool resolved = false;
+		for (size_t i = 0; i < inis.size() && !resolved; ++i)
+		{
+			resolved = TryResolveScreenSizeFromScope(inis[i].appSection, L"INI[App]", &width, &height);
+			if (!resolved)
+				resolved = TryResolveScreenSizeFromScope(inis[i].deviceSection, L"INI[Device]", &width, &height);
+		}
+	}
+
+	*outForceWindowed = forceWindowed;
+	*outWidth = width;
+	*outHeight = height;
+}
+
 BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 {
 	const DWORD savedErr = ::GetLastError();
@@ -403,6 +679,10 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	DWORD osMajor = 6;
 	DWORD osMinor = 0;
 	DWORD osBuild = 0;
+	bool highDpi = false;
+	bool forceWindowed = false;
+	int32_t screenWidth = 0;
+	int32_t screenHeight = 0;
 	g_osCsdVersion.clear();
 
 	std::wstring targetExe = GetEnvTrimmedW(L"WCECL_TARGET_EXE");
@@ -522,6 +802,13 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 		},
 		true);
 	ResolveKeyWithFallback(L"WCECL_OS_CSD", L"oscsdversion", loadedInis, assignStr(g_osCsdVersion), true);
+	ResolveKeyWithFallback(L"WCECL_HIGH_DPI", L"highdpi", loadedInis,
+		[&highDpi](const std::wstring& v, const WCHAR* src) -> bool
+		{
+			return ParseStrictBool(v, &highDpi, src, L"HighDpi");
+		});
+
+	ResolveWindowModeConfig(loadedInis, &forceWindowed, &screenWidth, &screenHeight);
 
 	g_deviceStrings.platformType = g_platformType.c_str();
 	g_deviceStrings.oemInfo = g_oemInfo.c_str();
@@ -538,12 +825,18 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 	g_batteryIdleTimeout.store(batTimeout, std::memory_order_relaxed);
 	g_externalIdleTimeout.store(extTimeout, std::memory_order_relaxed);
 	g_wakeupIdleTimeout.store(wakeTimeout, std::memory_order_relaxed);
+	g_highDpiEnabled = highDpi;
+	g_windowModeConfig.cbSize = static_cast<uint32_t>(sizeof(WceWindowModeConfig));
+	g_windowModeConfig.forceWindowed = forceWindowed ? 1u : 0u;
+	g_windowModeConfig.screenWidth = screenWidth;
+	g_windowModeConfig.screenHeight = screenHeight;
 
 	WCHAR msg[640] = {};
-	swprintf_s(
+	_snwprintf_s(
 		msg,
 		_countof(msg),
-		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu) os=%lu.%lu.%lu (pid=%lu, csd='%s')\n",
+		_TRUNCATE,
+		L"[WCE-CFG] type='%s' (%s) oem='%s' name='%s' mfr='%s' idle=(%lu,%lu,%lu) os=%lu.%lu.%lu (pid=%lu, csd='%s') highdpi=%d\n",
 		g_deviceStrings.platformType,
 		bufUnit == WceSpiBufferUnit::Chars ? L"Chars" : L"Bytes",
 		g_deviceStrings.oemInfo,
@@ -556,8 +849,21 @@ BOOL CALLBACK InitDeviceConfigOnce(PINIT_ONCE, PVOID, PVOID*)
 		static_cast<unsigned long>(g_osVersion.minorVersion),
 		static_cast<unsigned long>(g_osVersion.buildNumber),
 		static_cast<unsigned long>(g_osVersion.platformId),
-		g_osVersion.csdVersion);
+		g_osVersion.csdVersion,
+		g_highDpiEnabled ? 1 : 0);
 	LogDeviceConfigMsg(msg);
+
+	WCHAR modeMsg[256] = {};
+	_snwprintf_s(
+		modeMsg,
+		_countof(modeMsg),
+		_TRUNCATE,
+		L"[WCE-CFG] windowed=%d screen=%ldx%ld (pid=%lu)\n",
+		g_windowModeConfig.forceWindowed ? 1 : 0,
+		static_cast<long>(g_windowModeConfig.screenWidth),
+		static_cast<long>(g_windowModeConfig.screenHeight),
+		static_cast<unsigned long>(::GetCurrentProcessId()));
+	LogDeviceConfigMsg(modeMsg);
 
 	::SetLastError(savedErr);
 	return TRUE;
@@ -580,6 +886,65 @@ const WceOsVersion& WceGetOsVersion()
 {
 	EnsureDeviceConfigInit();
 	return g_osVersion;
+}
+
+bool WceIsHighDpiEnabled()
+{
+	EnsureDeviceConfigInit();
+	return g_highDpiEnabled;
+}
+
+void WceApplyProcessDpiAwareness()
+{
+	const DWORD savedErr = ::GetLastError();
+	EnsureDeviceConfigInit();
+	::InitOnceExecuteOnce(&g_highDpiOnce, ApplyProcessDpiAwarenessCallback, NULL, NULL);
+	::SetLastError(savedErr);
+}
+
+const WceWindowModeConfig& WceGetWindowModeConfig()
+{
+	EnsureDeviceConfigInit();
+	return g_windowModeConfig;
+}
+
+bool WceIsForceWindowedEnabled()
+{
+	EnsureDeviceConfigInit();
+	return g_windowModeConfig.forceWindowed != 0;
+}
+
+bool WceGetVirtualScreenSize(int* outWidth, int* outHeight)
+{
+	EnsureDeviceConfigInit();
+	if (outWidth)
+		*outWidth = g_windowModeConfig.screenWidth;
+	if (outHeight)
+		*outHeight = g_windowModeConfig.screenHeight;
+	return g_windowModeConfig.screenWidth > 0 && g_windowModeConfig.screenHeight > 0;
+}
+
+extern "C" BOOL WINAPI WceclGetWindowModeConfig(WceWindowModeConfig* outCfg)
+{
+	if (!outCfg)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+
+	const uint32_t cbSize = outCfg->cbSize;
+	if (cbSize != 0 && cbSize < sizeof(WceWindowModeConfig))
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+
+	const WceWindowModeConfig& cfg = WceGetWindowModeConfig();
+	outCfg->cbSize = static_cast<uint32_t>(sizeof(WceWindowModeConfig));
+	outCfg->forceWindowed = cfg.forceWindowed;
+	outCfg->screenWidth = cfg.screenWidth;
+	outCfg->screenHeight = cfg.screenHeight;
+	return TRUE;
 }
 
 DWORD WceGetBatteryIdleTimeout()

@@ -19,6 +19,15 @@ extern BOOL SkipPeb64Update;
 extern BOOL QuietMode;
 extern BOOL DisableDllCache;
 extern BOOL ClearDllCache;
+// High-DPI mode for target WinCE process: -1 = inherit env/wcecl.ini (default OFF), 0 = OFF, 1 = ON.
+extern int HighDpiMode;
+// Forced windowed mode for target WinCE process: -1 = inherit env/wcecl.ini (default OFF), 0 = OFF, 1 = ON.
+extern int ForceWindowedMode;
+// Virtual screen size for target WinCE process: empty = inherit env/wcecl.ini (default Auto),
+// L"auto" = explicit disable (0x0), or a normalized L"<W>x<H>" such as L"480x640".
+extern std::wstring ScreenSizeSpec;
+// Startup warnings collected before the dialog exists (appended to the log box on init).
+extern std::wstring PendingLaunchWarning;
 BOOL WceClearPersistentDllCache();
 extern DWORD LastChildExitCode;
 extern std::vector<std::wstring> ExtraDllDirs;

@@ -13,6 +13,8 @@
 #include <windows.h>
 #include <wininet.h>
 
+#include "wce_dynload.h"
+
 // Keep the CE-only entry points and the private/undocumented WinInet APIs that
 // are absent from the MinGW wininet.h/winineti.h headers.
 #ifndef INVALID_SET_FILE_POINTER
@@ -27,72 +29,15 @@ typedef struct _WCE_INTERNET_CACHE_CONFIG_INFOW
 typedef struct _WCE_INTERNET_SECURITY_INFO
     INTERNET_SECURITY_INFO, *LPINTERNET_SECURITY_INFO;
 
-static PVOID s_hHostWininet = nullptr;
-
 // Lazy, thread-safe load of the Desktop SysArm32 wininet.dll.
-static HMODULE WceHostWininet(void)
-{
-    HMODULE module = reinterpret_cast<HMODULE>(
-        InterlockedCompareExchangePointer(&s_hHostWininet, nullptr, nullptr));
-    if (module)
-        return module;
-
-    module = LoadLibraryExW(L"wininet.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-    {
-        WCHAR path[MAX_PATH];
-        UINT length = GetSystemDirectoryW(path, MAX_PATH);
-        if (length > 0 && length < MAX_PATH - 12)
-        {
-            if (path[length - 1] != L'\\')
-                path[length++] = L'\\';
-            const WCHAR suffix[] = L"wininet.dll";
-            for (UINT i = 0; i < (sizeof(suffix) / sizeof(suffix[0])); ++i)
-                path[length + i] = suffix[i];
-            module = LoadLibraryExW(path, nullptr, 0);
-        }
-    }
-    if (!module)
-        return nullptr;
-
-    PVOID previous = InterlockedCompareExchangePointer(&s_hHostWininet, module, nullptr);
-    if (previous)
-    {
-        FreeLibrary(module);
-        return static_cast<HMODULE>(previous);
-    }
-    return module;
-}
-
-// Resolve one host export once.  The cache slot is published with
-// InterlockedCompareExchangePointer so concurrent callers never see a
-// partially written pointer.
-static void *WceResolveExport(void *volatile *cache, const char *name)
-{
-    void *proc = InterlockedCompareExchangePointer(cache, nullptr, nullptr);
-    if (proc)
-        return proc;
-
-    HMODULE module = WceHostWininet();
-    if (!module)
-        return nullptr;
-
-    proc = reinterpret_cast<void *>(GetProcAddress(module, name));
-    if (proc)
-    {
-        void *previous = InterlockedCompareExchangePointer(cache, proc, nullptr);
-        if (previous)
-            proc = previous;
-    }
-    return proc;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(WceHostWininet, L"wininet.dll")
 
 #define WCE_FORWARD(ret, name, fail_value, params, args)                    \
     extern "C" ret WINAPI name##_WCE params                                 \
     {                                                                       \
         typedef ret (WINAPI *WceFn) params;                                 \
-        static PVOID s_pfn = nullptr;                                       \
-        WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, #name));\
+        WceFn fn = reinterpret_cast<WceFn>(                                 \
+            WCE_RESOLVE_PROC_CACHED(WceHostWininet(), #name));              \
         if (!fn)                                                            \
         {                                                                   \
             SetLastError(ERROR_CALL_NOT_IMPLEMENTED);                       \
@@ -105,8 +50,8 @@ static void *WceResolveExport(void *volatile *cache, const char *name)
     extern "C" void WINAPI name##_WCE params                                \
     {                                                                       \
         typedef void (WINAPI *WceFn) params;                                \
-        static PVOID s_pfn = nullptr;                                       \
-        WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, #name));\
+        WceFn fn = reinterpret_cast<WceFn>(                                 \
+            WCE_RESOLVE_PROC_CACHED(WceHostWininet(), #name));              \
         if (!fn)                                                            \
         {                                                                   \
             SetLastError(ERROR_CALL_NOT_IMPLEMENTED);                       \
@@ -114,64 +59,6 @@ static void *WceResolveExport(void *volatile *cache, const char *name)
         }                                                                   \
         fn args;                                                            \
     }
-
-// Resolve one COREDLL export once.  COREDLL is always present in a WinCE
-// process, but a failed lookup is retried rather than cached as "missing".
-static void *WceResolveCoreExport(void *volatile *cache, const char *name)
-{
-    void *proc = InterlockedCompareExchangePointer(cache, nullptr, nullptr);
-    if (proc)
-        return proc;
-
-    HMODULE module = GetModuleHandleW(L"COREDLL.dll");
-    if (!module)
-        return nullptr;
-
-    proc = reinterpret_cast<void *>(GetProcAddress(module, name));
-    if (proc)
-    {
-        void *previous = InterlockedCompareExchangePointer(cache, proc, nullptr);
-        if (previous)
-            proc = previous;
-    }
-    return proc;
-}
-
-// Translate a WinCE local file path to its host path through the COREDLL VFS
-// resolver.  Returns the original path when the resolver is unavailable or
-// declines the path (for example, when it is already a host path).
-static LPCWSTR WceResolveLocalPathW(LPCWSTR path, WCHAR (&host)[MAX_PATH * 2])
-{
-    if (!path)
-        return path;
-    typedef DWORD (WINAPI *WceResolveFn)(LPCWSTR, LPWSTR, DWORD);
-    static PVOID s_pfnResolve = nullptr;
-    WceResolveFn resolve = reinterpret_cast<WceResolveFn>(
-        WceResolveCoreExport(&s_pfnResolve, "WceclResolveReadPathW"));
-    if (!resolve)
-        return path;
-    DWORD length = resolve(path, host, ARRAYSIZE(host));
-    return (length > 0 && length < ARRAYSIZE(host)) ? host : path;
-}
-
-static LPCSTR WceResolveLocalPathA(LPCSTR path, char (&host)[MAX_PATH * 4])
-{
-    if (!path)
-        return path;
-
-    WCHAR wide[MAX_PATH * 2];
-    int wideChars = MultiByteToWideChar(CP_ACP, 0, path, -1, wide, ARRAYSIZE(wide));
-    if (wideChars <= 0)
-        return path;
-
-    WCHAR resolved[MAX_PATH * 2];
-    if (WceResolveLocalPathW(wide, resolved) == wide)
-        return path;
-
-    int bytes = WideCharToMultiByte(CP_ACP, 0, resolved, -1, host,
-                                    static_cast<int>(ARRAYSIZE(host)), nullptr, nullptr);
-    return (bytes > 0) ? host : path;
-}
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 {
@@ -256,29 +143,31 @@ WCE_FORWARD(WINBOOL, FtpGetCurrentDirectoryW, FALSE, (HINTERNET p0, LPWSTR p1, L
 extern "C" WINBOOL WINAPI FtpGetFileA_WCE(HINTERNET p0, LPCSTR p1, LPCSTR p2, WINBOOL p3, DWORD p4, DWORD p5, DWORD_PTR p6)
 {
     typedef WINBOOL (WINAPI *WceFn)(HINTERNET, LPCSTR, LPCSTR, WINBOOL, DWORD, DWORD, DWORD_PTR);
-    static PVOID s_pfn = nullptr;
-    WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, "FtpGetFileA"));
+    WceFn fn = reinterpret_cast<WceFn>(
+        WCE_RESOLVE_PROC_CACHED(WceHostWininet(), "FtpGetFileA"));
     if (!fn)
     {
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
         return FALSE;
     }
-    char host[MAX_PATH * 4];
-    return fn(p0, p1, WceResolveLocalPathA(p2, host), p3, p4, p5, p6);
+    char hostBuf[1024];
+    LPCSTR target = p2 ? WceResolveReadPathBufViaCoredllA(p2, hostBuf, 1024) : NULL;
+    return fn(p0, p1, target, p3, p4, p5, p6);
 }
 
 extern "C" WINBOOL WINAPI FtpGetFileEx_WCE(HINTERNET p0, LPCSTR p1, LPCWSTR p2, WINBOOL p3, DWORD p4, DWORD p5, DWORD_PTR p6)
 {
     typedef WINBOOL (WINAPI *WceFn)(HINTERNET, LPCSTR, LPCWSTR, WINBOOL, DWORD, DWORD, DWORD_PTR);
-    static PVOID s_pfn = nullptr;
-    WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, "FtpGetFileEx"));
+    WceFn fn = reinterpret_cast<WceFn>(
+        WCE_RESOLVE_PROC_CACHED(WceHostWininet(), "FtpGetFileEx"));
     if (!fn)
     {
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
         return FALSE;
     }
-    WCHAR host[MAX_PATH * 2];
-    return fn(p0, p1, WceResolveLocalPathW(p2, host), p3, p4, p5, p6);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = p2 ? WceResolveReadPathBufViaCoredllW(p2, hostBuf, 1024) : NULL;
+    return fn(p0, p1, target, p3, p4, p5, p6);
 }
 
 WCE_FORWARD(DWORD, FtpGetFileSize, 0, (HINTERNET p0, LPDWORD p1), (p0, p1))
@@ -286,15 +175,16 @@ WCE_FORWARD(DWORD, FtpGetFileSize, 0, (HINTERNET p0, LPDWORD p1), (p0, p1))
 extern "C" WINBOOL WINAPI FtpGetFileW_WCE(HINTERNET p0, LPCWSTR p1, LPCWSTR p2, WINBOOL p3, DWORD p4, DWORD p5, DWORD_PTR p6)
 {
     typedef WINBOOL (WINAPI *WceFn)(HINTERNET, LPCWSTR, LPCWSTR, WINBOOL, DWORD, DWORD, DWORD_PTR);
-    static PVOID s_pfn = nullptr;
-    WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, "FtpGetFileW"));
+    WceFn fn = reinterpret_cast<WceFn>(
+        WCE_RESOLVE_PROC_CACHED(WceHostWininet(), "FtpGetFileW"));
     if (!fn)
     {
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
         return FALSE;
     }
-    WCHAR host[MAX_PATH * 2];
-    return fn(p0, p1, WceResolveLocalPathW(p2, host), p3, p4, p5, p6);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = p2 ? WceResolveReadPathBufViaCoredllW(p2, hostBuf, 1024) : NULL;
+    return fn(p0, p1, target, p3, p4, p5, p6);
 }
 
 WCE_FORWARD(HINTERNET, FtpOpenFileA, NULL, (HINTERNET p0, LPCSTR p1, DWORD p2, DWORD p3, DWORD_PTR p4), (p0, p1, p2, p3, p4))
@@ -304,43 +194,46 @@ WCE_FORWARD(HINTERNET, FtpOpenFileW, NULL, (HINTERNET p0, LPCWSTR p1, DWORD p2, 
 extern "C" WINBOOL WINAPI FtpPutFileA_WCE(HINTERNET p0, LPCSTR p1, LPCSTR p2, DWORD p3, DWORD_PTR p4)
 {
     typedef WINBOOL (WINAPI *WceFn)(HINTERNET, LPCSTR, LPCSTR, DWORD, DWORD_PTR);
-    static PVOID s_pfn = nullptr;
-    WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, "FtpPutFileA"));
+    WceFn fn = reinterpret_cast<WceFn>(
+        WCE_RESOLVE_PROC_CACHED(WceHostWininet(), "FtpPutFileA"));
     if (!fn)
     {
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
         return FALSE;
     }
-    char host[MAX_PATH * 4];
-    return fn(p0, WceResolveLocalPathA(p1, host), p2, p3, p4);
+    char hostBuf[1024];
+    LPCSTR target = p1 ? WceResolveReadPathBufViaCoredllA(p1, hostBuf, 1024) : NULL;
+    return fn(p0, target, p2, p3, p4);
 }
 
 extern "C" WINBOOL WINAPI FtpPutFileEx_WCE(HINTERNET p0, LPCWSTR p1, LPCSTR p2, DWORD p3, DWORD_PTR p4)
 {
     typedef WINBOOL (WINAPI *WceFn)(HINTERNET, LPCWSTR, LPCSTR, DWORD, DWORD_PTR);
-    static PVOID s_pfn = nullptr;
-    WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, "FtpPutFileEx"));
+    WceFn fn = reinterpret_cast<WceFn>(
+        WCE_RESOLVE_PROC_CACHED(WceHostWininet(), "FtpPutFileEx"));
     if (!fn)
     {
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
         return FALSE;
     }
-    WCHAR host[MAX_PATH * 2];
-    return fn(p0, WceResolveLocalPathW(p1, host), p2, p3, p4);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = p1 ? WceResolveReadPathBufViaCoredllW(p1, hostBuf, 1024) : NULL;
+    return fn(p0, target, p2, p3, p4);
 }
 
 extern "C" WINBOOL WINAPI FtpPutFileW_WCE(HINTERNET p0, LPCWSTR p1, LPCWSTR p2, DWORD p3, DWORD_PTR p4)
 {
     typedef WINBOOL (WINAPI *WceFn)(HINTERNET, LPCWSTR, LPCWSTR, DWORD, DWORD_PTR);
-    static PVOID s_pfn = nullptr;
-    WceFn fn = reinterpret_cast<WceFn>(WceResolveExport(&s_pfn, "FtpPutFileW"));
+    WceFn fn = reinterpret_cast<WceFn>(
+        WCE_RESOLVE_PROC_CACHED(WceHostWininet(), "FtpPutFileW"));
     if (!fn)
     {
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
         return FALSE;
     }
-    WCHAR host[MAX_PATH * 2];
-    return fn(p0, WceResolveLocalPathW(p1, host), p2, p3, p4);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = p1 ? WceResolveReadPathBufViaCoredllW(p1, hostBuf, 1024) : NULL;
+    return fn(p0, target, p2, p3, p4);
 }
 
 WCE_FORWARD(WINBOOL, FtpRemoveDirectoryA, FALSE, (HINTERNET p0, LPCSTR p1), (p0, p1))

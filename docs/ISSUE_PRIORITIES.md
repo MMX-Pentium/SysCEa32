@@ -1,6 +1,6 @@
 # オープン Issue 優先順位・予想難易度一覧
 
-本ドキュメントは、**2026-12-07 時点** でオープン中の全 **24 件** の GitHub Issue（`MMX-Pentium/WCECL-and-PELauncher-for-ARMNT`）について、互換性インパクト・修正コスト・設計リスクを踏まえた **優先順位** と **予想難易度** を整理した作業ガイドです。
+本ドキュメントは、**2026-12-08 時点** でオープン中の全 **22 件** の GitHub Issue（`MMX-Pentium/WCECL-and-PELauncher-for-ARMNT`）について、互換性インパクト・修正コスト・設計リスクを踏まえた **優先順位** と **予想難易度** を整理した作業ガイドです。
 
 ---
 
@@ -23,13 +23,11 @@
 
 ---
 
-## 2. `P1`（最優先: 3 件）
+## 2. `P1`（最優先: 1 件）
 
 | 順位 | Issue | 予想難易度 | 主な対象・理由 |
 |---:|---|---|---|
-| 1 | [#66](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/66) `A32 VEH の二次例外・再入・エミュレーション対象判定を堅牢化する` | **Lv.4（高）** | 例外処理コア（`a32_veh_wcecl.cpp`）。再入・ネスト例外誤判定は即クラッシュに繋がるため慎重な検証が必須（[#39](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/39) の前提基盤）。 |
-| 2 | [#64](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/64) `ARMNT ローダーの PEB64 レイアウト依存と更新失敗時の処理を堅牢化する` | **Lv.4（高）** | RunPE 時の非公開 PEB64 構造依存・OS ビルド差耐性向上。診断・フォールバック設計を含め実機リグレッション検証が重い。 |
-| 3 | [#11](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/11) `WinCE Message Queue がプロセスローカル実装のため IPC が成立しない` | **Lv.4（高）** | Named Pipe / 共有メモリ＋イベントによるプロセス間リングバッファ再設計が必要。単一プロセス内既存テストとの互換維持も必須。 |
+| 1 | [#11](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/11) `WinCE Message Queue がプロセスローカル実装のため IPC が成立しない` | **Lv.4（高）** | Named Pipe / 共有メモリ＋イベントによるプロセス間リングバッファ再設計が必要。単一プロセス内既存テストとの互換維持も必須。 |
 
 ---
 
@@ -37,7 +35,7 @@
 
 | 順位 | Issue | 予想難易度 | 主な対象・理由 |
 |---:|---|---|---|
-| 1 | [#73](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/73) `差分プローブを非 COREDLL シム DLL へ拡張する` | **Lv.2〜3（中低〜中）** | `build.py` の複数 DLL インポート対応＋`commctrl` / `ws2` / `toolhelp` / `shcore` / `aygshell` / `gx` プローブ拡張。実 CE 6.0 差分基盤の横展開。 |
+| 1 | [#73](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/73) `差分プローブを非 COREDLL シム DLL へ拡張する` | **Lv.2〜3（中低〜中）** | `build.py` の複数 DLL インポート対応＋`commctrl` / `ws2` / `toolhelp` / `shcore` / `aygshell` / `gx` 等シム群への差分プローブ拡張。実 CE 6.0 差分基盤の横展開。 |
 | 2 | [#42](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/42) `CreateWindowExW が枠なしトップレベルウィンドウへ WS_OVERLAPPEDWINDOW を強制付与しクライアント領域が縮む` | **Lv.3（中）** | 全 GUI アプリ共通経路のため、既存ゲーム・ツールバーアプリの表示崩れを起こさない回帰検証が重要。 |
 | 3 | [#35](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/35) `子プロセスの作業ディレクトリと PEB ProcessParameters がスタブのまま引き継がれる` | **Lv.3（中）** | `CreateProcessW_WCECL` と `pelauncher` 間の VFS カレントディレクトリ／パラメータ受け渡し設計。 |
 | 4 | [#78](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/78) `ダイアログのキャプション OK ボタン（WS_EX_CAPTIONOKBTN）および aygshell ダイアログ/SIP 補助 API の部分実装を補完する` | **Lv.3（中）** | `CreateDialogIndirectParamW` の OK ボタン生成＋`SHInitDialog` / `SHDoneButton` 等の Pocket PC UI 連携。 |
@@ -45,7 +43,7 @@
 | 6 | [#47](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/47) `aygshell の「成功を返す無実装スタブ」群で機能が黙って死ぬ` | **Lv.3（中）** | 18 API が対象。`DEFERRED` 分類可能な項目と実機能（ショートカット・タスク切替等）が必要な項目の切り分けを含む。 |
 | 7 | [#79](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/79) `GAPI (gx.dll) のディスプレイフラグ・入力フックおよび ExtEscape(GETRAWFRAMEBUFFER) 対応` | **Lv.3（中）** | フルスクリーン・キーフック・直接フレームバッファを使うゲーム／マルチメディア向け互換改善。 |
 | 8 | [#74](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/74) `COREDLL オプトイン API トレーシング基盤を実装する` | **Lv.3〜4（中〜高）** | ARMv4 呼出規約・構造体ポインタダンプ・ローダーロック配慮と `wcecl.ini` 連動が必要。デバッグ効率を大きく引き上げる。 |
-| 9 | [#39](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/39) `_except_handler4_common と _XcptFilter が無条件 ContinueSearch のスタブで、ゲストのSEH/CRT例外変換が成立しない` | **Lv.4（高）** | `#66`（VEH 堅牢化）および MSVC ARM SEH コンテキスト・`__try/__except` との整合設計が必要。 |
+| 9 | [#39](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/39) `_except_handler4_common と _XcptFilter が無条件 ContinueSearch のスタブで、ゲストのSEH/CRT例外変換が成立しない` | **Lv.4（高）** | MSVC ARM SEH コンテキスト・`__try/__except` との整合設計が必要（前提の `#66` は完了済み）。 |
 
 ---
 
@@ -65,10 +63,10 @@
 
 | 区分 | Issue | 予想難易度 | 位置づけ・備考 |
 |---|---|---|---|
-| ロードマップ（継続中） | [#59](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/59) `API compatibility manifest, coverage tracking and automated regression audits` | **Lv.2（中低・残作業）** | MVP（`api_status.json`, `api_audit.py`, CI）および `#76`（全 8 シム DLL `UNKNOWN=0` 達成）は完了。残は CE 基準エクスポート比較の拡充等。 |
+| ロードマップ（継続中） | [#59](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/59) `API compatibility manifest, coverage tracking and automated regression audits` | **Lv.2（中低・残作業）** | 全 16 シム 3,493/3,493 (100.0%)、`UNKNOWN=0` / `MISSING=0` / `MissOrd=0` / `OrdMis=0`（Phase 0〜5・`#91`〜`#97`・`#101`）まで達成済み。残は追加実アプリ調査や未検証 API の段階昇格。 |
 | ロードマップ（継続中） | [#72](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/72) `Improve Windows CE API behavioral compatibility through differential testing` | **Lv.3（中・継続）** | MVP・Wave 1〜3（133 ケース `MISMATCH=0`）・CI 統合まで完了。子タスクは `#73`, `#74`, `#75`, `#82` へ分割済み。 |
 | 親トラッカー | [#81](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/81) `COREDLL / SHCORE / WS2 の未分類部分実装・スタブ群の整理と方針決定` | **Lv.2〜3（親管理）** | 全 66 API を Wave 別サブ Issue（`#84`〜`#89`）へ分割済み（`P2` 帯の `#89` / `#87` / `#84` / `#85` 計 53 API 完了、残は `P3` `#86` / `#88` の 13 API）。 |
-| 長期課題 | [#58](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/58) `Windows RT 8.1対応` | **Lv.4〜5（高〜極高）** | RT 8.1 固有の API セット・ARMv7 Thumb-2 環境差・デプロイ制約・署名要件の調査とビルド分離。 |
+| 長期課題 | [#58](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/58) `Windows RT 8.1対応` | **Lv.4〜5（高〜極高）** | 事前基盤（`#98` / `#64` / `#66` / `_WIN32_WINNT=0x0603` 互換）は完了済み。次は RT 8.1 実機での `pelauncher_cli --debug` による `0xC000001D` 原因特定および UCRT/ARMv7 対応へ着手可能。 |
 | 長期課題 | [#52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52) `Unported WinCE proprietary subsystems and deep CE COM stacks (CEDB, DirectShow, PIM/HTMLView)` | **Lv.5（極高）** | CEDB/EDB エンジン・DirectShow フィルタ・POOM/HTMLView の独自再実装が必要（29 API 紐付け済み）。 |
 | 長期課題 | [#51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51) `WinCE kernel driver and physical memory emulation (VirtualCopy / hardware driver DLLs)` | **Lv.5（極高）** | カーネル権限・物理メモリマップ・デバイスドライバモデルエミュレーション（4 API 紐付け済み）。原則非対象領域。 |
 | 長期課題 | [#60](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/60) `ロードマップ:24H2以降の対応およびaarch64ネイティブ対応の構想` | **Lv.5（極高）** | Windows 11 24H2+ の WOW/ARM32 状況を見据えた AArch64 上での A32 動的バイナリ変換・インタプリタ構想。 |
@@ -77,7 +75,7 @@
 
 ## 6. 推奨着手順（実践ガイド）
 
-1. **まず低コスト・高効果で片付くもの（Quick Wins）**: `#73`（他シム DLL の差分プローブ追加）（`#50` / `#15` / `#76` / `#80` / `#89` / `#87` / `#84` / `#85` 完了済み）
-2. **中核安定化・実アプリ互換強化**: `#42` → `#35` → `#66`（→ `#39`）→ `#64` → `#11` → `#78` / `#74`（`#33` / `#77` 完了済み）
+1. **Windows RT 8.1 着手準備完了**: `#98` / `#64` / `#66` / `_WIN32_WINNT=0x0603` 完了済み → `#58` の実機 `--debug` 切り分けへ移行可能
+2. **中核安定化・実アプリ互換強化**: `#73` → `#42` → `#35` → `#39` → `#11` → `#78` / `#74`（`#33` / `#77` / `#91`〜`#98` / `#101` 完了済み）
 3. **実アプリ遭遇時・環境追加時のオンデマンド対応**: `#45`, `#47`, `#79`, `#86`, `#88`, `#75`, `#82`, `#5`
 4. **基盤完成後の長期研究**: `#58`, `#52`, `#51`, `#60`

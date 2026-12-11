@@ -1,13 +1,18 @@
 #include "stdafx.h"
 #include "resource.h"
 
+#include "cli_options.h"
 #include "state.h"
 #include "logging.h"
 #include "util.h"
 #include "loader.h"
 #include "platform.h"
+#include "wce_window_mode.h"
 
 static HFONT g_hLogFont = NULL;
+static bool g_highDpiExplicit = false;
+static bool g_forceWindowedExplicit = false;
+static bool g_screenSizeExplicit = false;
 
 static VOID UpdatePath(HWND hDlg)
 {
@@ -61,11 +66,26 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_HIGH_DPI), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), FALSE);
+    EnableWindow(GetDlgItem(hDlg, IDC_SCREEN_SIZE), FALSE);
     EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), FALSE);
 
     SetStatus(hDlg, L"Initializing...");
 
     DisableDllCache = (SendMessage(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), BM_GETCHECK, 0, 0) != BST_CHECKED);
+    if (g_highDpiExplicit)
+        HighDpiMode = (SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
+    else
+        HighDpiMode = -1;
+    if (g_forceWindowedExplicit)
+        ForceWindowedMode = (SendMessage(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
+    else
+        ForceWindowedMode = -1;
+    // ScreenSizeSpec was validated and normalized by DoLaunch; when the user
+    // did not touch the control, leave it empty so wcecl.ini still applies.
+    if (!g_screenSizeExplicit)
+        ScreenSizeSpec.clear();
     SetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", DisableDllCache ? L"1" : NULL);
     int result = RunPortableExecutable(hDlg);
     ClearDllCache = FALSE;
@@ -87,6 +107,9 @@ DWORD WINAPI ProcessThreadProc(CONST LPVOID lpParam)
     EnableWindow(GetDlgItem(hDlg, IDC_DO_NOT_EXIT), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDC_WAIT_FOR_EXIT), WaitForExitPreviousState);
     EnableWindow(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDC_HIGH_DPI), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), TRUE);
+    EnableWindow(GetDlgItem(hDlg, IDC_SCREEN_SIZE), TRUE);
     EnableWindow(GetDlgItem(hDlg, IDCLEAR_CACHE), TRUE);
 
     SetStatusInitial(hDlg);
@@ -108,6 +131,27 @@ VOID DoLaunch(HWND hDlg)
         return;
     }
 
+    // Validate the optional screen-size override before any launch state is
+    // touched, so a typo aborts cleanly with all controls still enabled.
+    if (g_screenSizeExplicit)
+    {
+        WCHAR screenText[64] = { };
+        GetWindowTextW(GetDlgItem(hDlg, IDC_SCREEN_SIZE), screenText, 64);
+        std::wstring normalized;
+        if (!NormalizeScreenSizeSpec(screenText, normalized))
+        {
+            Logf(hDlg, L"Error: invalid screen size '%s' (expected Auto, a preset name, or <W>x<H> in 160..4096); launch aborted.",
+                screenText);
+            MessageBox(hDlg,
+                L"Invalid screen size.\n\n"
+                L"Use Auto, a preset such as vga or wvga, or a <width>x<height> value such as 480x640.\n"
+                L"Each dimension must be between 160 and 4096.",
+                L"PELauncher", MB_OK | MB_ICONWARNING);
+            return;
+        }
+        ScreenSizeSpec = normalized;
+    }
+
     HANDLE hThread = CreateThread(
         NULL,
         0,
@@ -124,6 +168,12 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
     if (Msg == WM_INITDIALOG)
     {
         SetStatusInitial(hDlg);
+
+        if (!PendingLaunchWarning.empty())
+        {
+            Logf(hDlg, L"%s", PendingLaunchWarning.c_str());
+            PendingLaunchWarning.clear();
+        }
 
         if (!g_hLogFont)
         {
@@ -147,17 +197,9 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
             // Only adopt the default stub when it actually exists; if it is
             // missing, StubPath stays empty and DoLaunch reports the error
             // instead of silently using pelauncher.exe itself as the stub (#38).
-            WCHAR candidate[MAX_PATH] = { };
-            if (GetModuleFileNameW(NULL, candidate, MAX_PATH))
-            {
-                WCHAR* slash = wcsrchr(candidate, L'\\');
-                if (slash)
-                {
-                    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - candidate), L"pelauncher_stub.exe");
-                    if (FileExists(candidate))
-                        wcscpy_s(StubPath, MAX_PATH, candidate);
-                }
-            }
+            std::wstring candidate;
+            if (ResolveDefaultStub(candidate) && FileExists(candidate.c_str()))
+                wcscpy_s(StubPath, MAX_PATH, candidate.c_str());
         }
         UpdateStub(hDlg);
 
@@ -172,6 +214,55 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         WCHAR noCacheEnv[8] = {};
         if (GetEnvironmentVariableW(L"WCECL_NO_DLL_CACHE", noCacheEnv, 8) && wcscmp(noCacheEnv, L"1") == 0) DisableDllCache = TRUE;
         SendMessage(GetDlgItem(hDlg, IDC_USE_DLL_CACHE), BM_SETCHECK, DisableDllCache ? BST_UNCHECKED : BST_CHECKED, 0);
+
+        BOOL initHighDpi = FALSE;
+        g_highDpiExplicit = (HighDpiMode >= 0);
+        if (HighDpiMode >= 0)
+        {
+            initHighDpi = (HighDpiMode != 0);
+        }
+        else
+        {
+            if (GetLaunchEnvBoolW(L"WCECL_HIGH_DPI", false))
+                initHighDpi = TRUE;
+        }
+        SendMessage(GetDlgItem(hDlg, IDC_HIGH_DPI), BM_SETCHECK, initHighDpi ? BST_CHECKED : BST_UNCHECKED, 0);
+
+        // Screen: editable dropdown of common virtual resolutions.
+        HWND hScreenSize = GetDlgItem(hDlg, IDC_SCREEN_SIZE);
+        static const WCHAR* const kScreenSizePresets[] =
+        {
+            L"Auto", L"240x320", L"320x240", L"320x480",
+            L"480x640", L"640x480", L"800x480", L"800x600"
+        };
+        for (size_t i = 0; i < _countof(kScreenSizePresets); ++i)
+            SendMessage(hScreenSize, CB_ADDSTRING, 0, (LPARAM)(LPCWSTR)kScreenSizePresets[i]);
+
+        BOOL initForceWindowed = FALSE;
+        g_forceWindowedExplicit = (ForceWindowedMode >= 0);
+        if (ForceWindowedMode >= 0)
+        {
+            initForceWindowed = (ForceWindowedMode != 0);
+        }
+        else
+        {
+            if (GetLaunchEnvBoolW(WCECL_ENV_FORCE_WINDOWED, false))
+                initForceWindowed = TRUE;
+        }
+        SendMessage(GetDlgItem(hDlg, IDC_FORCE_WINDOWED), BM_SETCHECK, initForceWindowed ? BST_CHECKED : BST_UNCHECKED, 0);
+
+        const bool cliScreenSizeExplicit = !ScreenSizeSpec.empty();
+        std::wstring initScreenSize;
+        if (cliScreenSizeExplicit)
+            initScreenSize = ScreenSizeSpec;
+        else
+            initScreenSize = GetLaunchEnvStringW(WCECL_ENV_SCREEN_SIZE);
+        if (initScreenSize.empty())
+            initScreenSize = L"Auto";
+        // SetWindowTextW on a CBS_DROPDOWN combobox synchronously triggers
+        // CBN_EDITCHANGE, so establish g_screenSizeExplicit AFTER populating it.
+        SetWindowTextW(hScreenSize, initScreenSize.c_str());
+        g_screenSizeExplicit = cliScreenSizeExplicit;
 
         if (RunArgument)
         {
@@ -228,6 +319,21 @@ LRESULT CALLBACK DlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
         if (HIWORD(wParam) == EN_CHANGE && LOWORD(wParam) == IDC_EXE_PATH)
         {
             UpdateButton(hDlg);
+            return TRUE;
+        }
+        else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_HIGH_DPI)
+        {
+            g_highDpiExplicit = true;
+            return TRUE;
+        }
+        else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_FORCE_WINDOWED)
+        {
+            g_forceWindowedExplicit = true;
+            return TRUE;
+        }
+        else if ((HIWORD(wParam) == CBN_SELCHANGE || HIWORD(wParam) == CBN_EDITCHANGE) && LOWORD(wParam) == IDC_SCREEN_SIZE)
+        {
+            g_screenSizeExplicit = true;
             return TRUE;
         }
         else if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_DO_NOT_EXIT)

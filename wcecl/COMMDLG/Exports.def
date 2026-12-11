@@ -1,0 +1,14 @@
+LIBRARY commdlg
+
+EXPORTS
+    ChooseColor = ChooseColor_WCE @1
+    ChooseFontW = ChooseFontW_WCE @2
+    CommDlgExtendedError = CommDlgExtendedError_WCE @3
+    PageSetupDlgW = PageSetupDlgW_WCE @4
+    PrintDlg = PrintDlg_WCE @5
+
+    ; Named-only aliases & convenience exports (placed after fixed ordinals)
+    ChooseColorW = ChooseColor_WCE
+    PrintDlgW = PrintDlg_WCE
+    GetOpenFileNameW = GetOpenFileNameW_WCE
+    GetSaveFileNameW = GetSaveFileNameW_WCE

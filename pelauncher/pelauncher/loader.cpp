@@ -15,367 +15,15 @@
 #include "util.h"
 #include "wce_dll_cache.h"
 #include "wce_pe_patcher.h"
+#include "wce_host_platform.h"
+#include "child_peb.h"
+#include "wce_trampoline.h"
 
-// Not declared by the MinGW headers, exported by ntdll.
-extern "C" NTSTATUS NTAPI NtUnmapViewOfSection(HANDLE ProcessHandle, PVOID BaseAddress);
-
-static LPCWSTR MemStateName(DWORD State)
+// Console --quiet runs have no log sink, so skip expensive diagnostics that
+// only exist to be printed (e.g. the 32MB VirtualQueryEx address-space scan).
+static bool IsLoggingActive(HWND hDlg)
 {
-    switch (State)
-    {
-    case MEM_COMMIT:  return L"COMMIT";
-    case MEM_RESERVE: return L"RESERVE";
-    case MEM_FREE:    return L"FREE";
-    default:          return L"?";
-    }
-}
-
-static LPCWSTR MemProtectName(DWORD Protect)
-{
-    switch (Protect & 0xFF)
-    {
-    case PAGE_NOACCESS:          return L"NOACCESS";
-    case PAGE_READONLY:          return L"READONLY";
-    case PAGE_READWRITE:         return L"READWRITE";
-    case PAGE_WRITECOPY:         return L"WRITECOPY";
-    case PAGE_EXECUTE:           return L"EXECUTE";
-    case PAGE_EXECUTE_READ:      return L"EXECUTE_READ";
-    case PAGE_EXECUTE_READWRITE: return L"EXECUTE_READWRITE";
-    case PAGE_EXECUTE_WRITECOPY: return L"EXECUTE_WRITECOPY";
-    default:                     return L"?";
-    }
-}
-
-static LPCWSTR MemTypeName(DWORD Type)
-{
-    switch (Type)
-    {
-    case MEM_IMAGE:   return L"IMAGE";
-    case MEM_MAPPED:  return L"MAPPED";
-    case MEM_PRIVATE: return L"PRIVATE";
-    case 0:           return L"NONE";
-    default:          return L"?";
-    }
-}
-
-// [start, start+size) and [otherStart, otherEnd) intersect?
-static BOOL RangesOverlap(ULONGLONG start, SIZE_T size, ULONGLONG otherStart, ULONGLONG otherEnd)
-{
-    const ULONGLONG end = start + size;
-    return start < otherEnd && otherStart < end;
-}
-
-// Sum the contiguous regions that belong to one mapped image. Sections with
-// different protections are reported as separate regions by VirtualQueryEx.
-static BOOL QueryMappedImageSpan(HANDLE hProcess, ULONG_PTR base, ULONGLONG* spanStart, SIZE_T* spanSize)
-{
-    *spanStart = base;
-    *spanSize = 0;
-
-    if (!base)
-        return FALSE;
-
-    ULONGLONG end = base;
-    ULONG_PTR address = base;
-
-    for (unsigned i = 0; i < 1024; ++i)
-    {
-        MEMORY_BASIC_INFORMATION mbi;
-        SecureZeroMemory(&mbi, sizeof(mbi));
-
-        if (VirtualQueryEx(hProcess, (LPCVOID)address, &mbi, sizeof(mbi)) != sizeof(mbi))
-            break;
-        if ((ULONG_PTR)mbi.AllocationBase != base)
-            break;
-        if (mbi.State == MEM_FREE)
-            break;
-
-        const ULONGLONG regionEnd = (ULONGLONG)(ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
-        if (regionEnd <= end)
-            break;
-
-        end = regionEnd;
-
-        const ULONG_PTR next = (ULONG_PTR)end;
-        if ((ULONGLONG)next != end)
-            break;
-        address = next;
-    }
-
-    *spanSize = (SIZE_T)(end - base);
-    return end > base;
-}
-
-// One VirtualQueryEx result, including allocation base and protection modifiers.
-static BOOL LogMemoryRegion(HWND hDlg, HANDLE hProcess, ULONG_PTR Address, LPCWSTR Label)
-{
-    MEMORY_BASIC_INFORMATION mbi;
-    SecureZeroMemory(&mbi, sizeof(mbi));
-
-    if (VirtualQueryEx(hProcess, (LPCVOID)Address, &mbi, sizeof(mbi)) != sizeof(mbi))
-    {
-        Logf(hDlg, L"  %s 0x%08X: VirtualQueryEx failed: %u", Label, (unsigned)Address, GetLastError());
-        return FALSE;
-    }
-
-    Logf(hDlg, L"  %s 0x%08X: Base=0x%08X Size=0x%08X State=0x%04X(%-7s) Protect=0x%02X(%-16s) Type=0x%08X(%s) AllocBase=0x%08X",
-        Label, (unsigned)Address,
-        (unsigned)(ULONG_PTR)mbi.BaseAddress, (unsigned)mbi.RegionSize,
-        (unsigned)mbi.State, MemStateName(mbi.State),
-        (unsigned)(mbi.Protect & 0xFF), MemProtectName(mbi.Protect),
-        (unsigned)mbi.Type, MemTypeName(mbi.Type),
-        (unsigned)(ULONG_PTR)mbi.AllocationBase);
-    return TRUE;
-}
-
-// Walk the child address space region by region, printing Base/Size/State/Protect/Type.
-static VOID LogMemoryMap(HWND hDlg, HANDLE hProcess, ULONG_PTR Start, ULONG_PTR End)
-{
-    Logf(hDlg, L"Child memory map 0x%08X-0x%08X:", (unsigned)Start, (unsigned)End);
-
-    ULONG_PTR Address = Start;
-    while (Address < End)
-    {
-        MEMORY_BASIC_INFORMATION mbi;
-        SecureZeroMemory(&mbi, sizeof(mbi));
-
-        if (VirtualQueryEx(hProcess, (LPCVOID)Address, &mbi, sizeof(mbi)) != sizeof(mbi))
-        {
-            Logf(hDlg, L"  VirtualQueryEx(0x%08X) failed: %u", (unsigned)Address, GetLastError());
-            return;
-        }
-
-        Logf(hDlg, L"  Base=0x%08X Size=0x%08X State=0x%04X(%-7s) Protect=0x%02X(%-16s) Type=0x%08X(%s)",
-            (unsigned)(ULONG_PTR)mbi.BaseAddress, (unsigned)mbi.RegionSize,
-            (unsigned)mbi.State, MemStateName(mbi.State),
-            (unsigned)(mbi.Protect & 0xFF), MemProtectName(mbi.Protect),
-            (unsigned)mbi.Type, MemTypeName(mbi.Type));
-
-        ULONG_PTR Next = (ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
-        if (Next <= Address)
-            break;
-        Address = Next;
-    }
-}
-
-#define WCE_TRAMPOLINE_PAGE_SIZE  4096
-#define WCE_TRAMPOLINE_ARG_OFFSET 0x100
-// String slots inside the extended trampoline page, before the argument area.
-#define WCE_TRAMPOLINE_DLL_NAME_OFFSET  0x88  // UTF-16 "COREDLL.dll" (24 bytes)
-#define WCE_TRAMPOLINE_PROC_NAME_OFFSET 0xA0  // ANSI "WceclInitAudioSession" (22 bytes)
-
-// Build the WinCE entry trampoline in the child. The WinCE entry point follows
-// the Windows CE signature
-//     int WINAPI WinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
-// while the ARMNT thread start thunk enters ENTRY_REG directly. The trampoline
-// supplies the four arguments, calls the real entry with BLX (so both A32 with
-// bit0=0 and Thumb with bit0=1 work), and returns the entry's exit code to the
-// caller through r0.
-//
-// Before the entry runs, the extended trampoline also resets the process audio
-// session (issue #54): inside the child it calls
-// kernel32!LoadLibraryW(L"COREDLL.dll"), resolves the COREDLL-internal export
-// "WceclInitAudioSession" with kernel32!GetProcAddress, and calls it with no
-// arguments. The kernel32 addresses are taken from the parent's kernel32,
-// which is mapped at the same base in the child, and GetProcAddress returns
-// the target address with the correct ARM/Thumb interworking bit, so a plain
-// BLX reaches it. Going through LoadLibraryW (rather than calling into the
-// stub image or a pre-resolved COREDLL address) means COREDLL is loaded and
-// initialized by the host loader in the child before the init function runs.
-// If LoadLibraryW/GetProcAddress cannot be resolved in the parent, the legacy
-// trampoline without the audio-init prologue is emitted instead; if the DLL
-// or the export is missing in the child, the prologue branches skip the call
-// and fall through to the normal entry sequence.
-//
-// The instruction words below were verified with:
-//   clang -target armv7-none-eabi -c trampoline.s
-//   llvm-objdump -d trampoline.o
-// Legacy trampoline: 12 words; the literal words at +0x30 hold:
-//   +0x30 hInstance   = remoteBase
-//   +0x34 lpCmdLine   = trampBase + 0x100
-//   +0x38 realEntry   = remoteBase + entryRVA (bit0 preserved)
-//   +0x3C ExitProcess = parent kernel32 address
-// Extended trampoline: 26 words; the literal words at +0x68 hold:
-//   +0x68 LoadLibraryW  = parent kernel32 address
-//   +0x6C GetProcAddress = parent kernel32 address
-//   +0x70 lpDllName     = trampBase + WCE_TRAMPOLINE_DLL_NAME_OFFSET
-//   +0x74 lpProcName    = trampBase + WCE_TRAMPOLINE_PROC_NAME_OFFSET
-//   +0x78 hInstance     = remoteBase
-//   +0x7C lpCmdLine     = trampBase + 0x100
-//   +0x80 realEntry     = remoteBase + entryRVA (bit0 preserved)
-//   +0x84 ExitProcess   = parent kernel32 address
-static PVOID PrepareWceEntryTrampoline(HWND hDlg, HANDLE hProcess,
-    PVOID remoteBase, DWORD entryRVA)
-{
-    PVOID const trampBase = VirtualAllocEx(hProcess, NULL, WCE_TRAMPOLINE_PAGE_SIZE,
-        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!trampBase)
-    {
-        Logf(hDlg, L"WinCE PE trampoline: VirtualAllocEx(0x%X) failed: %u",
-            WCE_TRAMPOLINE_PAGE_SIZE, GetLastError());
-        return NULL;
-    }
-
-    const DWORD_PTR tramp = (DWORD_PTR)trampBase;
-    const DWORD_PTR realEntry = (DWORD_PTR)remoteBase + entryRVA;
-    HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
-    FARPROC pExitProcess = GetProcAddress(hKernel32, "ExitProcess");
-    FARPROC pLoadLibraryW = GetProcAddress(hKernel32, "LoadLibraryW");
-    FARPROC pGetProcAddress = GetProcAddress(hKernel32, "GetProcAddress");
-    const bool audioInit = pLoadLibraryW != NULL && pGetProcAddress != NULL;
-    if (!audioInit)
-    {
-        Logf(hDlg, L"WinCE PE trampoline: LoadLibraryW=0x%p GetProcAddress=0x%p; audio session init unavailable, using legacy trampoline",
-            (void*)pLoadLibraryW, (void*)pGetProcAddress);
-    }
-
-    // Legacy sequence: supply the WinMain arguments and call the real entry.
-    static const DWORD trampolineCodeLegacy[] =
-    {
-        0xE92D4010u, // push  {r4, lr}         (SP stays 8-byte aligned)
-        0xE59F0024u, // ldr   r0, [pc, #0x24]  -> +0x30 (hInstance)
-        0xE3A01000u, // mov   r1, #0           (hPrevInstance = NULL)
-        0xE59F2020u, // ldr   r2, [pc, #0x20]  -> +0x34 (lpCmdLine)
-        0xE3A03001u, // mov   r3, #1           (nCmdShow = SW_SHOWNORMAL)
-        0xE59F401Cu, // ldr   r4, [pc, #0x1C]  -> +0x38 (real entry)
-        0xE12FFF34u, // blx   r4               (A32 or Thumb, bit0 decides)
-        0xE59F4018u, // ldr   r4, [pc, #0x18]  -> +0x3C (kernel32!ExitProcess)
-        0xE3540000u, // cmp   r4, #0
-        0x112FFF34u, // blxne r4               (ExitProcess(r0) terminates background threads)
-        0xE8BD4010u, // pop   {r4, lr}
-        0xE12FFF1Eu, // bx    lr               (fallback return to BaseThreadInitThunk)
-    };
-
-    // Extended sequence: resolve and call COREDLL!WceclInitAudioSession inside
-    // the child first (each failure branches forward to +0x3C), then run the
-    // same argument setup and entry call as the legacy sequence. Only r4 is
-    // kept across the calls; it is callee-saved, and push {r4, lr} preserves
-    // the 8-byte stack alignment the legacy sequence relies on.
-    static const DWORD trampolineCode[] =
-    {
-        0xE92D4010u, // push  {r4, lr}         (SP stays 8-byte aligned)
-        0xE59F405Cu, // ldr   r4, [pc, #0x5C]  -> +0x68 (kernel32!LoadLibraryW)
-        0xE3540000u, // cmp   r4, #0
-        0x0A00000Au, // beq   +0x3C            (no LoadLibraryW: skip audio init)
-        0xE59F0058u, // ldr   r0, [pc, #0x58]  -> +0x70 (address of L"COREDLL.dll")
-        0xE12FFF34u, // blx   r4               (LoadLibraryW -> r0 = HMODULE)
-        0xE3500000u, // cmp   r0, #0
-        0x0A000006u, // beq   +0x3C            (DLL not loaded: skip audio init)
-        0xE59F104Cu, // ldr   r1, [pc, #0x4C]  -> +0x74 (address of "WceclInitAudioSession")
-        0xE59F4040u, // ldr   r4, [pc, #0x40]  -> +0x6C (kernel32!GetProcAddress)
-        0xE12FFF34u, // blx   r4               (GetProcAddress(HMODULE, name) -> r0)
-        0xE3500000u, // cmp   r0, #0
-        0x0A000001u, // beq   +0x3C            (export missing: skip audio init)
-        0xE1A04000u, // mov   r4, r0
-        0xE12FFF34u, // blx   r4               (WceclInitAudioSession())
-        0xE59F0034u, // ldr   r0, [pc, #0x34]  -> +0x78 (hInstance)
-        0xE3A01000u, // mov   r1, #0           (hPrevInstance = NULL)
-        0xE59F2030u, // ldr   r2, [pc, #0x30]  -> +0x7C (lpCmdLine)
-        0xE3A03001u, // mov   r3, #1           (nCmdShow = SW_SHOWNORMAL)
-        0xE59F402Cu, // ldr   r4, [pc, #0x2C]  -> +0x80 (real entry)
-        0xE12FFF34u, // blx   r4               (A32 or Thumb, bit0 decides)
-        0xE59F4028u, // ldr   r4, [pc, #0x28]  -> +0x84 (kernel32!ExitProcess)
-        0xE3540000u, // cmp   r4, #0
-        0x112FFF34u, // blxne r4               (ExitProcess(r0) terminates background threads)
-        0xE8BD4010u, // pop   {r4, lr}
-        0xE12FFF1Eu, // bx    lr               (fallback return to BaseThreadInitThunk)
-    };
-
-    BYTE page[WCE_TRAMPOLINE_PAGE_SIZE];
-    SecureZeroMemory(page, sizeof(page));
-    if (audioInit)
-    {
-        memcpy(page, trampolineCode, sizeof(trampolineCode));
-
-        WriteU32LE(page + 0x68, (DWORD)(ULONG_PTR)pLoadLibraryW);
-        WriteU32LE(page + 0x6C, (DWORD)(ULONG_PTR)pGetProcAddress);
-        WriteU32LE(page + 0x70, (DWORD)(tramp + WCE_TRAMPOLINE_DLL_NAME_OFFSET));
-        WriteU32LE(page + 0x74, (DWORD)(tramp + WCE_TRAMPOLINE_PROC_NAME_OFFSET));
-        WriteU32LE(page + 0x78, (DWORD)(DWORD_PTR)remoteBase);
-        WriteU32LE(page + 0x7C, (DWORD)(tramp + WCE_TRAMPOLINE_ARG_OFFSET));
-        WriteU32LE(page + 0x80, (DWORD)realEntry);
-        WriteU32LE(page + 0x84, (DWORD)(ULONG_PTR)pExitProcess);
-
-        static const WCHAR coredllName[] = L"COREDLL.dll";
-        memcpy(page + WCE_TRAMPOLINE_DLL_NAME_OFFSET, coredllName, sizeof(coredllName));
-        static const char audioInitProcName[] = "WceclInitAudioSession";
-        memcpy(page + WCE_TRAMPOLINE_PROC_NAME_OFFSET, audioInitProcName, sizeof(audioInitProcName));
-    }
-    else
-    {
-        memcpy(page, trampolineCodeLegacy, sizeof(trampolineCodeLegacy));
-
-        WriteU32LE(page + 0x30, (DWORD)(DWORD_PTR)remoteBase);
-        WriteU32LE(page + 0x34, (DWORD)(tramp + WCE_TRAMPOLINE_ARG_OFFSET));
-        WriteU32LE(page + 0x38, (DWORD)realEntry);
-        WriteU32LE(page + 0x3C, (DWORD)(ULONG_PTR)pExitProcess);
-    }
-
-    WCHAR args[1024] = { 0 };
-    if (FilePathArgs[0])
-    {
-        wcsncpy(args, FilePathArgs, _countof(args) - 1);
-        args[_countof(args) - 1] = 0;
-    }
-    memcpy(page + WCE_TRAMPOLINE_ARG_OFFSET, args, sizeof(args));
-
-    SIZE_T written = 0;
-    if (!WriteProcessMemory(hProcess, trampBase, page, sizeof(page), &written) ||
-        written != sizeof(page))
-    {
-        Logf(hDlg, L"WinCE PE trampoline: WriteProcessMemory(0x%p) failed: %u (written=%llu)",
-            trampBase, GetLastError(), (unsigned long long)written);
-        VirtualFreeEx(hProcess, trampBase, 0, MEM_RELEASE);
-        return NULL;
-    }
-
-    if (!FlushInstructionCache(hProcess, trampBase, WCE_TRAMPOLINE_PAGE_SIZE))
-    {
-        Logf(hDlg, L"WinCE PE trampoline: FlushInstructionCache(0x%p) failed: %u",
-            trampBase, GetLastError());
-        VirtualFreeEx(hProcess, trampBase, 0, MEM_RELEASE);
-        return NULL;
-    }
-
-    Logf(hDlg, L"WinCE PE trampoline: base=0x%p size=0x%X PAGE_EXECUTE_READWRITE",
-        trampBase, WCE_TRAMPOLINE_PAGE_SIZE);
-    Logf(hDlg, L"WinCE PE trampoline: hInstance=0x%p lpCmdLine=0x%p (base+0x%X) nCmdShow=1 realEntry=0x%p (bit0=%u, RVA=0x%X)",
-        remoteBase, (void*)(tramp + WCE_TRAMPOLINE_ARG_OFFSET), WCE_TRAMPOLINE_ARG_OFFSET,
-        (void*)realEntry, (unsigned)(realEntry & 1u), (unsigned)entryRVA);
-    if (audioInit)
-    {
-        Logf(hDlg, L"WinCE PE trampoline: audio session init in child via LoadLibraryW=0x%p GetProcAddress=0x%p (%hs!%hs)",
-            (void*)pLoadLibraryW, (void*)pGetProcAddress, "COREDLL.dll", "WceclInitAudioSession");
-    }
-    Logf(hDlg, L"WinCE PE trampoline: code=%s; FlushInstructionCache OK",
-        audioInit
-            ? L"push {r4,lr}; ldr r4,LoadLibraryW; cmp r4,#0; beq entry; ldr r0,COREDLL.dll; blx r4 (LoadLibraryW); cmp r0,#0; beq entry; ldr r1,WceclInitAudioSession; ldr r4,GetProcAddress; blx r4 (GetProcAddress); cmp r0,#0; beq entry; mov r4,r0; blx r4 (WceclInitAudioSession); ldr r0,lit; mov r1,#0; ldr r2,lit; mov r3,#1; ldr r4,lit; blx r4; ldr r4,ExitProcess; cmp r4,#0; blxne r4; pop {r4,lr}; bx lr"
-            : L"push {r4,lr}; ldr r0,lit; mov r1,#0; ldr r2,lit; mov r3,#1; ldr r4,lit; blx r4; pop {r4,lr}; bx lr");
-
-    return trampBase;
-}
-
-static bool CheckRemoteRangeFree(HANDLE hProcess, ULONG_PTR base, SIZE_T size)
-{
-    if (!hProcess || !size)
-        return false;
-    ULONG_PTR addr = base;
-    const ULONGLONG end = (ULONGLONG)base + size;
-    for (unsigned step = 0; step < 512 && (ULONGLONG)addr < end; ++step)
-    {
-        MEMORY_BASIC_INFORMATION mbi = {};
-        if (VirtualQueryEx(hProcess, (LPCVOID)addr, &mbi, sizeof(mbi)) != sizeof(mbi))
-            return false;
-        if (mbi.State != MEM_FREE)
-            return false;
-        const ULONGLONG regionEnd = (ULONGLONG)(ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
-        if (regionEnd <= (ULONGLONG)addr)
-            return false;
-        if (regionEnd >= end)
-            return true;
-        addr = (ULONG_PTR)regionEnd;
-    }
-    return false;
+    return hDlg != NULL || !QuietMode;
 }
 
 // RAII guard for suspended child process, debug attachment, CONTEXT buffer,
@@ -674,13 +322,17 @@ int RunPortableExecutable(HWND hDlg)
             std::wstring dllStoreDir = noDllCache ? L"" : wceDllCacheRoot + L"\\store";
             childEnvBlock = BuildWceChildEnvironmentBlock(
                 targetFull, stubDir, targetDir, launcherCliPath, wceDllCacheDir,
-                wceDllCacheRoot, dllStoreDir, noDllCache, wceclRootDir, extraDirs);
+                wceDllCacheRoot, dllStoreDir, noDllCache, HighDpiMode,
+                ForceWindowedMode, ScreenSizeSpec, wceclRootDir, extraDirs);
             const wchar_t* cacheMode = staging.noDllCache ? (staging.isTempFallback ? L"disabled/temp" : L"disabled") : (staging.isTempFallback ? L"fallback/temp" : L"persistent");
             Logf(hDlg, L"WinCE DLL staging: %u DLL(s) (cache=%s, store hit=%u miss=%u, gen=%s) in %lu ms -> '%s'",
                 staging.stagedCount, cacheMode, staging.storeHits, staging.storeMisses,
                 staging.genHit ? L"hit" : L"miss", (unsigned long)staging.elapsedMs, staging.cacheDir.c_str());
             Logf(hDlg, L"WinCE env: WCECL_TARGET_EXE='%s' root='%s' cache='%s'",
                 targetFull.c_str(), wceclRootDir.c_str(), wceDllCacheDir.c_str());
+            Logf(hDlg, L"WinCE window mode: force-windowed=%s screen-size='%s' (inherit = WCECL env or wcecl.ini)",
+                ForceWindowedMode < 0 ? L"inherit" : (ForceWindowedMode ? L"on" : L"off"),
+                ScreenSizeSpec.empty() ? L"inherit" : ScreenSizeSpec.c_str());
         }
     }
 
@@ -708,18 +360,29 @@ int RunPortableExecutable(HWND hDlg)
         envPtr = childEnvBlock.data();
     }
 
-    ULONG_PTR pebBase = 0;
-    void* pebImageBaseField = NULL;
-    ULONG_PTR stubImageBase = 0;
-#if !defined(Env64)
-    ULONGLONG peb64ImageBase = 0;
-    ULONG_PTR peb64ImageBaseField = 0;
-    BOOL peb64Detected = FALSE;
-#endif
+    const WceHostProfile& host = WceGetCurrentHostProfile();
+    Logf(hDlg, L"Host platform: %hs (OS %u.%u.%u, sku=0x%X, arch=%hs pm=0x%04X nm=0x%04X wow64=%d, quirks=0x%08X%hs%hs)",
+        host.name,
+        (unsigned)host.osMajor, (unsigned)host.osMinor, (unsigned)host.osBuild,
+        (unsigned)host.productInfo,
+        WceProcessArchStateName(host.arch.state),
+        (unsigned)host.arch.processMachine,
+        (unsigned)host.arch.nativeMachine,
+        host.arch.isWow64Known ? (host.arch.isWow64 ? 1 : 0) : -1,
+        (unsigned)host.quirks,
+        host.overridden ? ", override from " : "",
+        host.overridden ? WceHostPlatformName(host.detectedId) : "");
+    if (wcePeImage && host.HasQuirk(WCE_HOST_QUIRK_NEEDS_EXTERNAL_A32_ENABLER))
+    {
+        Logf(hDlg, L"Host platform note: '%hs' requires an external A32 enabler driver for ARM (CPSR.T=0) execution",
+            host.name);
+    }
+
+    WceChildPebInfo pebInfo;
     void* remoteBase = NULL;
     BOOL usedRelocationFallback = FALSE;
     const ULONGLONG preferredBase64 = peImg.preferredBase;
-    const int maxLaunchAttempts = (!canRelocate) ? 12 : 1;
+    const int maxLaunchAttempts = (!canRelocate) ? host.fixedBaseMaxLaunchAttempts : 1;
 
     for (int attempt = 1; attempt <= maxLaunchAttempts; ++attempt)
     {
@@ -728,14 +391,7 @@ int RunPortableExecutable(HWND hDlg)
         SecureZeroMemory(&startup_info, sizeof(startup_info));
         SecureZeroMemory(&process_info, sizeof(process_info));
         startup_info.cb = sizeof(startup_info);
-        pebBase = 0;
-        pebImageBaseField = NULL;
-        stubImageBase = 0;
-#if !defined(Env64)
-        peb64ImageBase = 0;
-        peb64ImageBaseField = 0;
-        peb64Detected = FALSE;
-#endif
+        pebInfo = WceChildPebInfo{};
         remoteBase = NULL;
         usedRelocationFallback = FALSE;
 
@@ -755,7 +411,7 @@ int RunPortableExecutable(HWND hDlg)
         Logf(hDlg, L"Child created suspended: PID=%u TID=%u",
             (unsigned)launch.pi.dwProcessId, (unsigned)launch.pi.dwThreadId);
 
-        if (attempt == 1)
+        if (attempt == 1 && IsLoggingActive(hDlg))
         {
             // Dump the child address space on the initial attempt while suspended.
             LogMemoryMap(hDlg, launch.pi.hProcess, 0x00000000, 0x02000000);
@@ -788,81 +444,11 @@ int RunPortableExecutable(HWND hDlg)
 #endif
         }
 
-        // The register pointing at the PEB is not guaranteed to be valid on every
-        // platform (SysArm32 in particular), so ask the kernel and prefer its answer.
-        PROCESS_BASIC_INFORMATION pbi;
-        ULONG pbiLength = 0;
-        SecureZeroMemory(&pbi, sizeof(pbi));
+        DWORD pebErr = ERROR_SUCCESS;
+        if (!InspectChildPeb(hDlg, launch.pi.hProcess, launch.ctx, attempt, pebInfo, pebErr))
+            return launch.Abort(pebErr);
 
-        NTSTATUS pbiStatus = NtQueryInformationProcess(
-            launch.pi.hProcess,
-            ProcessBasicInformation,
-            &pbi,
-            sizeof(pbi),
-            &pbiLength);
-
-        pebBase = (ULONG_PTR)pbi.PebBaseAddress;
-        ULONG_PTR ctxPeb = (ULONG_PTR)launch.ctx->PEB_PTR_REG;
-
-        if (attempt == 1)
-        {
-            if (pbiStatus >= 0)
-                Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation): status=0x%08X PEB=0x%08X len=%u",
-                    (unsigned)pbiStatus, (unsigned)pebBase, (unsigned)pbiLength);
-            else
-                Logf(hDlg, L"NtQueryInformationProcess(ProcessBasicInformation) failed: status=0x%08X",
-                    (unsigned)pbiStatus);
-
-            Logf(hDlg, L"PEB check: ctx->PEB_PTR_REG=0x%08X PebBaseAddress=0x%08X %s",
-                (unsigned)ctxPeb, (unsigned)pebBase,
-                (pbiStatus >= 0 && pebBase == ctxPeb) ? L"(match)" : L"(mismatch)");
-        }
-
-        if (pbiStatus < 0 || pebBase == 0)
-            pebBase = ctxPeb;
-
-        if (!pebBase)
-        {
-            Logf(hDlg, L"PEB address is null; cannot continue");
-            return launch.Abort(ERROR_BAD_ENVIRONMENT);
-        }
-
-        pebImageBaseField = (void*)(pebBase + PEB_IMAGEBASE_OFF);
-        SIZE_T pebRead = 0;
-        if (ReadProcessMemory(launch.pi.hProcess, pebImageBaseField, &stubImageBase, sizeof(stubImageBase), &pebRead))
-        {
-            if (attempt == 1)
-                Logf(hDlg, L"Stub ImageBaseAddress (PEB+0x%X)=0x%p", PEB_IMAGEBASE_OFF, (void*)stubImageBase);
-        }
-        else if (attempt == 1)
-        {
-            Logf(hDlg, L"ReadProcessMemory(PEB ImageBaseAddress) failed: %u", GetLastError());
-        }
-
-#if !defined(Env64)
-        if (pebBase >= 0x1000)
-        {
-            peb64ImageBaseField = pebBase - 0x1000 + 0x10;
-            SIZE_T peb64Read = 0;
-            if (ReadProcessMemory(launch.pi.hProcess, (LPCVOID)peb64ImageBaseField,
-                    &peb64ImageBase, sizeof(peb64ImageBase), &peb64Read))
-            {
-                if (attempt == 1)
-                {
-                    Logf(hDlg, L"PEB64 ImageBaseAddress (0x%08X = PEB32-0x1000+0x10)=0x%llX (stub=0x%llX)",
-                        (unsigned)peb64ImageBaseField,
-                        (unsigned long long)peb64ImageBase,
-                        (unsigned long long)stubImageBase);
-                }
-                if (stubImageBase && (ULONG_PTR)peb64ImageBase == stubImageBase)
-                {
-                    peb64Detected = TRUE;
-                    if (attempt == 1)
-                        Logf(hDlg, L"PEB64 detected: ImageBaseAddress matches the stub image");
-                }
-            }
-        }
-#endif
+        const ULONG_PTR stubImageBase = pebInfo.stubImageBase;
 
         BOOL unmapStub = ForceUnmapStub;
         MEMORY_BASIC_INFORMATION preferredInfo;
@@ -908,12 +494,7 @@ int RunPortableExecutable(HWND hDlg)
         }
 
         if (unmapStub && stubImageBase)
-        {
-            NTSTATUS unmapStatus = NtUnmapViewOfSection(launch.pi.hProcess, (PVOID)stubImageBase);
-            Logf(hDlg, L"NtUnmapViewOfSection(0x%p) status=0x%08X (%s)",
-                (void*)stubImageBase, (unsigned)unmapStatus,
-                unmapStatus >= 0 ? L"success" : L"failure");
-        }
+            UnmapChildStubImage(hDlg, launch.pi.hProcess, stubImageBase);
 
         if (!canRelocate)
         {
@@ -974,7 +555,8 @@ int RunPortableExecutable(HWND hDlg)
         {
             Logf(hDlg, L"Fixed base 0x%p acquired on retry attempt %d/%d (PID=%u)",
                 preferredBase, attempt, maxLaunchAttempts, (unsigned)launch.pi.dwProcessId);
-            LogMemoryMap(hDlg, launch.pi.hProcess, 0x00000000, 0x02000000);
+            if (IsLoggingActive(hDlg))
+                LogMemoryMap(hDlg, launch.pi.hProcess, 0x00000000, 0x02000000);
         }
         break;
     }
@@ -1049,24 +631,22 @@ int RunPortableExecutable(HWND hDlg)
         }
     }
 
+    // The flattened image is now in the child and the original file buffer is
+    // no longer referenced (firstSection pointed into it). Release both before
+    // waiting so the launcher does not hold the whole PE while the WinCE app
+    // runs.
+    std::vector<char>().swap(binary);
+    std::vector<BYTE>().swap(image);
+
     if (wcePeImage)
     {
-        // Keep the whole WinCE image writable/executable. In particular, the
-        // import address table may live in a section whose on-disk
-        // characteristics are read-only (.rdata); ntdll must still be able to
-        // patch it when it resolves imports after ResumeThread.
-        DWORD oldImageProtect = 0;
-        if (VirtualProtectEx(launch.pi.hProcess, remoteBase, sizeOfImage,
-                PAGE_EXECUTE_READWRITE, &oldImageProtect))
-        {
-            Logf(hDlg, L"WinCE PE IAT support: VirtualProtectEx(0x%p, 0x%X, PAGE_EXECUTE_READWRITE) old=0x%X",
-                remoteBase, (unsigned)sizeOfImage, oldImageProtect);
-        }
-        else
-        {
-            Logf(hDlg, L"WinCE PE IAT support: VirtualProtectEx failed: %u (allocation remains PAGE_EXECUTE_READWRITE)",
-                GetLastError());
-        }
+        // The remote image was allocated with MEM_COMMIT|MEM_RESERVE and
+        // PAGE_EXECUTE_READWRITE above and its protection has not changed since
+        // (sections are copied with WriteProcessMemory, which preserves the
+        // allocation protection). The previous explicit
+        // VirtualProtectEx(PAGE_EXECUTE_READWRITE) was therefore a no-op; skip
+        // the extra cross-process call but keep the intent visible in the log.
+        Logf(hDlg, L"WinCE PE IAT support: remote image remains PAGE_EXECUTE_READWRITE (IAT writable for ntdll loader)");
     }
 
     // ARM cores cache instructions separately from data; the copy above is only
@@ -1076,46 +656,9 @@ int RunPortableExecutable(HWND hDlg)
     else
         Logf(hDlg, L"FlushInstructionCache failed: %u", GetLastError());
 
-    PVOID newBase = remoteBase;
-    if (!WriteProcessMemory(launch.pi.hProcess, pebImageBaseField, &newBase, sizeof(newBase), NULL))
-    {
-        DWORD err = GetLastError();
-        Logf(hDlg, L"Write PEB ImageBase failed: %u", err);
-        return launch.Abort(err);
-    }
-    Logf(hDlg, L"PEB ImageBaseAddress updated: 0x%p -> 0x%p",
-        (void*)stubImageBase, remoteBase);
-
-#if !defined(Env64)
-    if (peb64Detected)
-    {
-        if (SkipPeb64Update)
-        {
-            Logf(hDlg, L"PEB64 ImageBaseAddress update skipped by --skip-peb64 (still 0x%llX)",
-                (unsigned long long)peb64ImageBase);
-        }
-        else
-        {
-            ULONGLONG newPeb64Base = (ULONGLONG)(ULONG_PTR)remoteBase;
-            SIZE_T peb64Written = 0;
-            if (WriteProcessMemory(launch.pi.hProcess, (LPVOID)peb64ImageBaseField,
-                    &newPeb64Base, sizeof(newPeb64Base), &peb64Written))
-            {
-                Logf(hDlg, L"PEB64 ImageBaseAddress updated: 0x%llX -> 0x%llX",
-                    (unsigned long long)peb64ImageBase, (unsigned long long)newPeb64Base);
-            }
-            else
-            {
-                Logf(hDlg, L"WriteProcessMemory(PEB64 ImageBaseAddress 0x%08X) failed: %u",
-                    (unsigned)peb64ImageBaseField, GetLastError());
-            }
-        }
-    }
-    else
-    {
-        Logf(hDlg, L"PEB64 not detected; only PEB32 ImageBaseAddress was updated");
-    }
-#endif
+    DWORD pebWriteErr = ERROR_SUCCESS;
+    if (!UpdateChildPebImageBase(hDlg, launch.pi.hProcess, pebInfo, remoteBase, SkipPeb64Update, pebWriteErr))
+        return launch.Abort(pebWriteErr);
 
     SetStatus(hDlg, L"Setting thread context...");
 
@@ -1157,7 +700,7 @@ int RunPortableExecutable(HWND hDlg)
     Logf(hDlg, L"ResumeThread: previous suspend count=%u", (unsigned)suspendCount);
 
     if (DebugTraceChild)
-        TraceChildDebugEvents(hDlg, launch.pi.hProcess, launch.pi.dwProcessId, FilePath);
+        TraceChildDebugEvents(hDlg, launch.pi.hProcess, launch.pi.dwProcessId, FilePath, remoteBase);
 
     // In console mode there is no checkbox, so always wait for the child.
     BOOL waitForExit = hDlg

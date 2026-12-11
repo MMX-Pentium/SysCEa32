@@ -15,207 +15,60 @@
 //   ctx->Cpsr &= ~0x20u;               // T bit MUST be clear
 //   return EXCEPTION_CONTINUE_EXECUTION;
 //
-// Thumb mode (CPSR.T == 1) is never touched by this handler.
+// Thumb faults are only offered to WinCE SEH after native virtual unwinding
+// reaches a verified WinCE frame; instruction emulation remains A32-only.
 
 #include "stdafx.h"
-#include "a32_veh_wcecl.h"
+#include "a32_veh_internal.h"
 
 #include <stdarg.h>
 #include <stddef.h>
 
 #if defined(_M_ARM) || defined(__arm__)
 
-#define WCE_KDATA_BASE 0xFFFFC800u
-#define WCE_KDATA_SIZE 0x800u
-#define WCE_TLS_SLOTS  64u
+using namespace WceA32Internal;
 
-struct WceThreadTlsNode {
-	DWORD slots[WCE_TLS_SLOTS]; // MUST be at offset 0 so pointer to node == DWORD* array
-	WceThreadTlsNode* prev;
-	WceThreadTlsNode* next;
-	DWORD sehDepth;
-};
-static_assert(offsetof(WceThreadTlsNode, slots) == 0, "WceThreadTlsNode::slots must be at offset 0");
-static_assert(sizeof(DWORD) == sizeof(LPVOID), "ARM32 DWORD/LPVOID TLS slot size mismatch");
-
-static BYTE g_kdataPage[WCE_KDATA_SIZE] = { };
-static DWORD g_fallbackTlsArray[WCE_TLS_SLOTS] = { };
-static DWORD g_hostTlsSlot = TLS_OUT_OF_INDEXES;
-static ULONGLONG g_wceTlsBitmap = 0xFull; // slots 0..3 reserved for WinCE system/CRT
-static WceThreadTlsNode* g_wceTlsHead = NULL;
-static CRITICAL_SECTION g_wceTlsCs;
-static INIT_ONCE g_kdataOnce = INIT_ONCE_STATIC_INIT;
-
-static void WceA32Trace(const WCHAR* format, ...)
+namespace WceA32Internal
 {
+__declspec(thread) LONG g_wceVehEmulDepth = 0;
+
+static INIT_ONCE g_traceOnce = INIT_ONCE_STATIC_INIT;
+static bool g_traceEnabled = false;
+
+static BOOL CALLBACK WceInitTraceOnce(PINIT_ONCE, PVOID, PVOID*)
+{
+	const DWORD lastError = GetLastError();
+	WCHAR value[16] = { };
+	const DWORD length = GetEnvironmentVariableW(L"WCECL_VEH_TRACE", value, _countof(value));
+	g_traceEnabled = length > 0 && length < _countof(value) &&
+		(wcscmp(value, L"1") == 0 || _wcsicmp(value, L"true") == 0 ||
+		 _wcsicmp(value, L"yes") == 0 || _wcsicmp(value, L"on") == 0);
+	SetLastError(lastError);
+	return TRUE;
+}
+
+static bool WceA32TraceEnabled()
+{
+	InitOnceExecuteOnce(&g_traceOnce, WceInitTraceOnce, NULL, NULL);
+	return g_traceEnabled;
+}
+
+void WceA32Trace(const WCHAR* format, ...)
+{
+	if (!WceA32TraceEnabled())
+		return;
 	WCHAR buffer[320] = { };
 	va_list args;
 
 	va_start(args, format);
-	vswprintf_s(buffer, _countof(buffer), format, args);
+	_vsnwprintf_s(buffer, _countof(buffer), _TRUNCATE, format, args);
 	va_end(args);
+	buffer[_countof(buffer) - 1] = L'\0';
 
 	OutputDebugStringW(buffer);
 }
 
-static BOOL CALLBACK WceInitKdataOnce(PINIT_ONCE initOnce, PVOID parameter, PVOID* context)
-{
-	(void)initOnce;
-	(void)parameter;
-	(void)context;
-
-	InitializeCriticalSection(&g_wceTlsCs);
-	g_hostTlsSlot = TlsAlloc();
-
-	// offset 0x00: fallback lpvTls (live reads of offset 0x00 return per-thread TLS pointer)
-	const DWORD tlsPointer = (DWORD)(ULONG_PTR)g_fallbackTlsArray;
-	memcpy(g_kdataPage + 0x00, &tlsPointer, sizeof(tlsPointer));
-
-	// offset 0x04: recognizable marker ("WCE\0" little endian)
-	const DWORD marker = 0x57434500u;
-	memcpy(g_kdataPage + 0x04, &marker, sizeof(marker));
-
-	return TRUE;
-}
-
-static void WceEnsureKdataInitialized()
-{
-	InitOnceExecuteOnce(&g_kdataOnce, WceInitKdataOnce, NULL, NULL);
-}
-
-static WceThreadTlsNode* WceGetThreadTlsNode()
-{
-	WceEnsureKdataInitialized();
-	if (g_hostTlsSlot == TLS_OUT_OF_INDEXES)
-		return NULL;
-
-	DWORD lastErr = GetLastError();
-	WceThreadTlsNode* node = static_cast<WceThreadTlsNode*>(TlsGetValue(g_hostTlsSlot));
-	if (!node)
-	{
-		node = static_cast<WceThreadTlsNode*>(
-			::HeapAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(WceThreadTlsNode)));
-		if (node)
-		{
-			if (TlsSetValue(g_hostTlsSlot, node))
-			{
-				EnterCriticalSection(&g_wceTlsCs);
-				node->prev = NULL;
-				node->next = g_wceTlsHead;
-				if (g_wceTlsHead)
-					g_wceTlsHead->prev = node;
-				g_wceTlsHead = node;
-				LeaveCriticalSection(&g_wceTlsCs);
-			}
-			else
-			{
-				::HeapFree(::GetProcessHeap(), 0, node);
-				node = NULL;
-			}
-		}
-	}
-	SetLastError(lastErr);
-	return node;
-}
-
-DWORD* WceGetThreadTlsArray()
-{
-	WceThreadTlsNode* node = WceGetThreadTlsNode();
-	return node ? node->slots : g_fallbackTlsArray;
-}
-
-DWORD WceTlsAlloc()
-{
-	WceEnsureKdataInitialized();
-	EnterCriticalSection(&g_wceTlsCs);
-	DWORD found = TLS_OUT_OF_INDEXES;
-	ULONGLONG freeBits = (~g_wceTlsBitmap) & ~0xFull;
-	if (freeBits != 0)
-	{
-		found = static_cast<DWORD>(__builtin_ctzll(freeBits));
-		g_wceTlsBitmap |= (1ULL << found);
-		for (WceThreadTlsNode* node = g_wceTlsHead; node != NULL; node = node->next)
-		{
-			node->slots[found] = 0;
-		}
-		g_fallbackTlsArray[found] = 0;
-	}
-	LeaveCriticalSection(&g_wceTlsCs);
-	return found;
-}
-
-BOOL WceTlsFree(DWORD dwTlsIndex)
-{
-	WceEnsureKdataInitialized();
-	if (dwTlsIndex < 4 || dwTlsIndex >= WCE_TLS_SLOTS)
-	{
-		SetLastError(ERROR_INVALID_PARAMETER);
-		return FALSE;
-	}
-	EnterCriticalSection(&g_wceTlsCs);
-	BOOL wasSet = (g_wceTlsBitmap & (1ULL << dwTlsIndex)) != 0;
-	if (wasSet)
-	{
-		for (WceThreadTlsNode* node = g_wceTlsHead; node != NULL; node = node->next)
-		{
-			node->slots[dwTlsIndex] = 0;
-		}
-		g_fallbackTlsArray[dwTlsIndex] = 0;
-		g_wceTlsBitmap &= ~(1ULL << dwTlsIndex);
-	}
-	LeaveCriticalSection(&g_wceTlsCs);
-	if (!wasSet)
-	{
-		SetLastError(ERROR_INVALID_PARAMETER);
-		return FALSE;
-	}
-	return TRUE;
-}
-
-LPVOID WceTlsGetValue(DWORD dwTlsIndex)
-{
-	if (dwTlsIndex < WCE_TLS_SLOTS)
-	{
-		DWORD* arr = WceGetThreadTlsArray();
-		SetLastError(ERROR_SUCCESS);
-		return reinterpret_cast<LPVOID>(static_cast<ULONG_PTR>(arr[dwTlsIndex]));
-	}
-	return ::TlsGetValue(dwTlsIndex);
-}
-
-BOOL WceTlsSetValue(DWORD dwTlsIndex, LPVOID lpvTlsValue)
-{
-	if (dwTlsIndex < WCE_TLS_SLOTS)
-	{
-		DWORD* arr = WceGetThreadTlsArray();
-		arr[dwTlsIndex] = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(lpvTlsValue));
-		return TRUE;
-	}
-	return ::TlsSetValue(dwTlsIndex, lpvTlsValue);
-}
-
-void WceA32VehThreadDetach()
-{
-	if (g_hostTlsSlot == TLS_OUT_OF_INDEXES)
-		return;
-	WceThreadTlsNode* node = static_cast<WceThreadTlsNode*>(TlsGetValue(g_hostTlsSlot));
-	if (node && reinterpret_cast<DWORD*>(node) != g_fallbackTlsArray)
-	{
-		EnterCriticalSection(&g_wceTlsCs);
-		if (node->prev)
-			node->prev->next = node->next;
-		else if (g_wceTlsHead == node)
-			g_wceTlsHead = node->next;
-		if (node->next)
-			node->next->prev = node->prev;
-		node->prev = NULL;
-		node->next = NULL;
-		LeaveCriticalSection(&g_wceTlsCs);
-
-		TlsSetValue(g_hostTlsSlot, NULL);
-		::HeapFree(::GetProcessHeap(), 0, node);
-	}
-}
+} // namespace WceA32Internal
 
 static BOOL WceA32ConditionPassed(DWORD cpsr, DWORD condition)
 {
@@ -269,53 +122,9 @@ static DWORD WceA32GetReg(const CONTEXT* context, unsigned reg)
 	}
 }
 
-static void WceA32SetReg(CONTEXT* context, unsigned reg, DWORD value)
+bool WceSehIsReadableRange(ULONG_PTR addr, SIZE_T size)
 {
-	switch (reg)
-	{
-	case 0:  context->R0 = value; break;
-	case 1:  context->R1 = value; break;
-	case 2:  context->R2 = value; break;
-	case 3:  context->R3 = value; break;
-	case 4:  context->R4 = value; break;
-	case 5:  context->R5 = value; break;
-	case 6:  context->R6 = value; break;
-	case 7:  context->R7 = value; break;
-	case 8:  context->R8 = value; break;
-	case 9:  context->R9 = value; break;
-	case 10: context->R10 = value; break;
-	case 11: context->R11 = value; break;
-	case 12: context->R12 = value; break;
-	case 13: context->Sp = value; break;
-	case 14: context->Lr = value; break;
-	case 15: context->Pc = value; break;
-	default: break;
-	}
-}
-
-__attribute__((section(".text"), aligned(4)))
-static const DWORD g_wceCallA32SehFilterCode[8] = {
-	0xE92D4830u, // push {r4, r5, r11, lr}
-	0xE1A04000u, // mov  r4, r0
-	0xE1A00001u, // mov  r0, r1
-	0xE1A0B002u, // mov  r11, r2
-	0xE1A01002u, // mov  r1, r2
-	0xE12FFF34u, // blx  r4
-	0xE8BD4830u, // pop  {r4, r5, r11, lr}
-	0xE12FFF1Eu  // bx   lr
-};
-
-static int WceCallA32SehFilter(DWORD target, PEXCEPTION_POINTERS excPtrs, DWORD frameR11)
-{
-	typedef int (*WceA32SehFilterBridgeFn)(DWORD, PEXCEPTION_POINTERS, DWORD);
-	const ULONG_PTR volatile rawAddr = reinterpret_cast<ULONG_PTR>(g_wceCallA32SehFilterCode);
-	WceA32SehFilterBridgeFn bridge = reinterpret_cast<WceA32SehFilterBridgeFn>(rawAddr & ~ULONG_PTR(1));
-	return bridge(target, excPtrs, frameR11);
-}
-
-static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
-{
-	if (size > ~ULONG_PTR(0) - addr)
+	if (addr == 0 || size == 0 || size > ~ULONG_PTR(0) - addr)
 		return false;
 	const ULONG_PTR end = addr + size;
 	while (addr < end)
@@ -323,6 +132,11 @@ static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 		MEMORY_BASIC_INFORMATION mbi;
 		if (!VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) ||
 			mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+			return false;
+		const DWORD protection = mbi.Protect & 0xFFu;
+		if (protection != PAGE_READONLY && protection != PAGE_READWRITE &&
+			protection != PAGE_WRITECOPY && protection != PAGE_EXECUTE_READ &&
+			protection != PAGE_EXECUTE_READWRITE && protection != PAGE_EXECUTE_WRITECOPY)
 			return false;
 		const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(mbi.BaseAddress);
 		if (mbi.RegionSize > ~ULONG_PTR(0) - base)
@@ -335,298 +149,50 @@ static bool WceIsReadableRange(ULONG_PTR addr, SIZE_T size)
 	return true;
 }
 
-struct WcePdataRuntimeEntry {
-	DWORD beginAddress;
-	DWORD flags;
-};
-
-struct WceScopeRecord {
-	DWORD beginAddr;
-	DWORD endAddr;
-	DWORD handlerAddr;
-	DWORD jumpTarget;
-};
-
-static bool WceFindWinCeModulePdata(DWORD pc, ULONG_PTR& outModBase, ULONG_PTR& outModEnd,
-	const WcePdataRuntimeEntry*& outEntries, DWORD& outCount)
+static bool WceIsWritableRange(ULONG_PTR addr, SIZE_T size)
 {
-	HMODULE module = NULL;
-	if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-		GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(ULONG_PTR)pc, &module))
+	// No page cache: SWP/SWPB access memory directly without a fault-catching
+	// SEH frame. A stale writable mapping could turn emulation into a crash.
+	if (size == 0 || size > ~ULONG_PTR(0) - addr)
+		return false;
+	const ULONG_PTR end = addr + size;
+	while (addr < end)
 	{
 		MEMORY_BASIC_INFORMATION mbi;
-		if (!VirtualQuery((LPCVOID)(ULONG_PTR)pc, &mbi, sizeof(mbi)))
+		if (!VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) ||
+			mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
 			return false;
-		module = (HMODULE)mbi.AllocationBase;
-	}
-	const ULONG_PTR modBase = reinterpret_cast<ULONG_PTR>(module);
-	if (!WceIsReadableRange(modBase, sizeof(IMAGE_DOS_HEADER)))
-		return false;
-	const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)modBase;
-	if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
-		(ULONG_PTR)dos->e_lfanew > ~ULONG_PTR(0) - modBase)
-		return false;
-	const ULONG_PTR ntAddr = modBase + dos->e_lfanew;
-	if (!WceIsReadableRange(ntAddr, sizeof(IMAGE_NT_HEADERS32)))
-		return false;
-	const IMAGE_NT_HEADERS32* nt = (const IMAGE_NT_HEADERS32*)ntAddr;
-	if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC ||
-		nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].VirtualAddress != 0 ||
-		nt->OptionalHeader.SizeOfImage > ~ULONG_PTR(0) - modBase)
-		return false;
-	const ULONG_PTR modEnd = modBase + nt->OptionalHeader.SizeOfImage;
-	const IMAGE_SECTION_HEADER* sections = IMAGE_FIRST_SECTION(nt);
-	if (!WceIsReadableRange((ULONG_PTR)sections, nt->FileHeader.NumberOfSections * sizeof(IMAGE_SECTION_HEADER)))
-		return false;
-	for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i)
-	{
-		const IMAGE_SECTION_HEADER& sec = sections[i];
-		if (memcmp(sec.Name, ".pdata", 6) != 0 || sec.Name[6] != '\0')
-			continue;
-		const DWORD span = sec.Misc.VirtualSize ? sec.Misc.VirtualSize : sec.SizeOfRawData;
-		if (span < sizeof(WcePdataRuntimeEntry) || sec.VirtualAddress > ~ULONG_PTR(0) - modBase ||
-			!WceIsReadableRange(modBase + sec.VirtualAddress, span))
+		const DWORD baseProt = mbi.Protect & 0xFFu;
+		const bool writable =
+			baseProt == PAGE_READWRITE ||
+			baseProt == PAGE_WRITECOPY ||
+			baseProt == PAGE_EXECUTE_READWRITE ||
+			baseProt == PAGE_EXECUTE_WRITECOPY;
+		if (!writable)
 			return false;
-		const WcePdataRuntimeEntry* entries = (const WcePdataRuntimeEntry*)(modBase + sec.VirtualAddress);
-		const DWORD begin = entries[0].beginAddress & ~1u;
-		if (begin < modBase || begin >= modEnd)
+		const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(mbi.BaseAddress);
+		if (mbi.RegionSize > ~ULONG_PTR(0) - base)
 			return false;
-		outModBase = modBase;
-		outModEnd = modEnd;
-		outEntries = entries;
-		outCount = span / 8u;
-		return true;
-	}
-	return false;
-}
-
-static const WcePdataRuntimeEntry* WceLookupPdataEntry(const WcePdataRuntimeEntry* entries,
-	DWORD count, DWORD pc)
-{
-	DWORD low = 0;
-	DWORD high = count;
-	while (low < high)
-	{
-		const DWORD mid = low + (high - low) / 2u;
-		const WcePdataRuntimeEntry& e = entries[mid];
-		const DWORD begin = e.beginAddress & ~1u;
-		const DWORD funcLen = (e.flags >> 8) & 0x3FFFFFu;
-		const bool isArm32 = (e.flags & 0x40000000u) != 0;
-		const DWORD end = begin + funcLen * (isArm32 ? 4u : 2u);
-		if (pc < begin)
-			high = mid;
-		else if (pc >= end)
-			low = mid + 1u;
-		else
-			return &e;
-	}
-	return NULL;
-}
-
-static bool WceUnwindOneArmFrame(CONTEXT& cur, DWORD pc,
-	const WcePdataRuntimeEntry& entry, bool& lrRestored)
-{
-	lrRestored = false;
-	const DWORD prolog = entry.flags & 0xFFu;
-	if ((entry.flags & 0x40000000u) == 0 || prolog == 0)
-		return false;
-	const DWORD begin = entry.beginAddress & ~1u;
-	const DWORD execProlog = (pc >= begin && pc < begin + prolog * 4u) ? ((pc - begin) / 4u) : prolog;
-	for (DWORD k = execProlog; k > 0; --k)
-	{
-		const DWORD idx = k - 1u;
-		const DWORD addr = begin + idx * 4u;
-		if (!WceIsReadableRange(addr, 4))
+		const ULONG_PTR next = base + mbi.RegionSize;
+		if (next <= addr)
 			return false;
-		const DWORD w = *(const DWORD*)(ULONG_PTR)addr;
-		if ((w & 0xFFFFF000u) == 0xE24DD000u)
-		{
-			const DWORD imm8 = w & 0xFFu;
-			const DWORD rot = ((w >> 8) & 0xFu) * 2u;
-			const DWORD val = rot ? ((imm8 >> rot) | (imm8 << (32 - rot))) : imm8;
-			cur.Sp += val;
-		}
-		else if (w == 0xE04DD00Cu)
-		{
-			bool found = false;
-			for (int j = (int)idx - 1; j >= 0; --j)
-			{
-				const DWORD prevAddr = begin + (DWORD)j * 4u;
-				if (!WceIsReadableRange(prevAddr, 4))
-					return false;
-				const DWORD prev = *(const DWORD*)(ULONG_PTR)prevAddr;
-				if ((prev & 0xFFFFF000u) == 0xE59FC000u)
-				{
-					const DWORD litAddr = prevAddr + 8u + (prev & 0xFFFu);
-					if (!WceIsReadableRange(litAddr, 4))
-						return false;
-					cur.Sp += *(const DWORD*)(ULONG_PTR)litAddr;
-					found = true;
-					break;
-				}
-			}
-			if (!found)
-				return false;
-		}
-		else if ((w & 0xFFFF0000u) == 0xE92D0000u)
-		{
-			if ((cur.Sp & 3u) != 0)
-				return false;
-			for (unsigned r = 0; r < 16; ++r)
-			{
-				if ((w & (1u << r)) == 0)
-					continue;
-				if (!WceIsReadableRange(cur.Sp, 4))
-					return false;
-				const DWORD val = *(const DWORD*)(ULONG_PTR)cur.Sp;
-				if (r != 13 && r != 15)
-					WceA32SetReg(&cur, r, val);
-				if (r == 14)
-					lrRestored = true;
-				cur.Sp += 4;
-			}
-		}
-		else if ((w & 0xFFFF0000u) == 0xE52D0000u)
-		{
-			if ((cur.Sp & 3u) != 0 || !WceIsReadableRange(cur.Sp, 4))
-				return false;
-			const DWORD val = *(const DWORD*)(ULONG_PTR)cur.Sp;
-			const DWORD rn = (w >> 12) & 0xFu;
-			if (rn != 13 && rn != 15)
-				WceA32SetReg(&cur, rn, val);
-			if (rn == 14)
-				lrRestored = true;
-			cur.Sp += w & 0xFFFu;
-		}
-		// Frame-pointer setup, literal loads and other prologue instructions need no action.
+		addr = next;
 	}
 	return true;
 }
 
-static bool WceDispatchWinCeSeh(PEXCEPTION_POINTERS exceptionInfo)
+static bool WceSafeReadA32Insn(DWORD pc, DWORD& outInsn)
 {
-	WceThreadTlsNode* node = WceGetThreadTlsNode();
-	if (node && node->sehDepth >= 4)
+	// Even the exact faulting PC is not pinned by the CPU's earlier fetch:
+	// another thread may VirtualFree/VirtualProtect it before this data read,
+	// and execute permission alone does not imply readable protection.
+	// WceVehEmulGuard only prevents recursion; it does NOT catch access faults.
+	// Retain fresh validation (still inherently TOCTOU), never cache mappings
+	// or bypass it on the strength of the exception PC alone.
+	if ((pc & 3u) != 0 || pc < 0x00010000u || !WceIsReadableRange(pc, sizeof(DWORD)))
 		return false;
-	if (node)
-		++node->sehDepth;
-	struct WceSehDepthGuard {
-		WceThreadTlsNode* node;
-		~WceSehDepthGuard() { if (node) --node->sehDepth; }
-	} guard = { node };
-	struct WceSehFrameRecord {
-		CONTEXT ctx;
-		DWORD pc;
-		DWORD scopeTable;
-		DWORD scopeCount;
-		ULONG_PTR modBase;
-		ULONG_PTR modEnd;
-	} frames[16];
-	CONTEXT cur = *exceptionInfo->ContextRecord;
-	DWORD pc = cur.Pc & ~1u;
-	for (unsigned depth = 0; depth < 16; ++depth)
-	{
-		ULONG_PTR modBase, modEnd;
-		const WcePdataRuntimeEntry* entries;
-		DWORD count;
-		if (!WceFindWinCeModulePdata(pc, modBase, modEnd, entries, count))
-			break;
-		frames[depth].ctx = cur;
-		frames[depth].pc = pc;
-		frames[depth].scopeTable = 0;
-		frames[depth].scopeCount = 0;
-		frames[depth].modBase = modBase;
-		frames[depth].modEnd = modEnd;
-		const WcePdataRuntimeEntry* entry = WceLookupPdataEntry(entries, count, pc);
-		if (entry && (entry->flags & 0x80000000u) != 0)
-		{
-			const DWORD begin = entry->beginAddress & ~1u;
-			if (begin >= modBase + 8 && WceIsReadableRange(begin - 8u, 8))
-			{
-				const DWORD scopeTable = *(const DWORD*)(ULONG_PTR)(begin - 4u);
-				if (scopeTable >= modBase && scopeTable < modEnd && WceIsReadableRange(scopeTable, 4))
-				{
-					const DWORD scopeCount = *(const DWORD*)(ULONG_PTR)scopeTable;
-					if (scopeCount > 0 && scopeCount <= 64 &&
-						WceIsReadableRange(scopeTable + 4u, scopeCount * sizeof(WceScopeRecord)))
-					{
-						frames[depth].scopeTable = scopeTable;
-						frames[depth].scopeCount = scopeCount;
-						const WceScopeRecord* scopes = (const WceScopeRecord*)(ULONG_PTR)(scopeTable + 4u);
-						for (DWORD i = 0; i < scopeCount; ++i)
-						{
-							const WceScopeRecord& s = scopes[i];
-							if (s.jumpTarget == 0 || !(pc >= s.beginAddr && pc < s.endAddr))
-								continue;
-							int filterRes;
-							if (s.handlerAddr == 1u)
-								filterRes = 1;
-							else if (s.handlerAddr >= modBase && s.handlerAddr < modEnd)
-								filterRes = WceCallA32SehFilter(s.handlerAddr, exceptionInfo, cur.R11);
-							else
-								continue;
-							if (filterRes < 0)
-								return true;
-							if (filterRes > 0)
-							{
-								if (s.jumpTarget < modBase || s.jumpTarget >= modEnd)
-									continue;
-								for (unsigned f = 0; f <= depth; ++f)
-								{
-									if (frames[f].scopeCount == 0)
-										continue;
-									const WceScopeRecord* unwindScopes = (const WceScopeRecord*)(ULONG_PTR)(frames[f].scopeTable + 4u);
-									const DWORD limit = f == depth ? i : frames[f].scopeCount;
-									for (DWORD j = 0; j < limit; ++j)
-									{
-										const WceScopeRecord& fj = unwindScopes[j];
-										if (fj.jumpTarget == 0 && frames[f].pc >= fj.beginAddr &&
-											frames[f].pc < fj.endAddr && fj.handlerAddr >= frames[f].modBase &&
-											fj.handlerAddr < frames[f].modEnd)
-											WceCallA32SehFilter(fj.handlerAddr, (PEXCEPTION_POINTERS)(ULONG_PTR)1, frames[f].ctx.R11);
-									}
-								}
-								*exceptionInfo->ContextRecord = cur;
-								exceptionInfo->ContextRecord->Pc = s.jumpTarget & ~1u;
-								if (s.jumpTarget & 1u)
-									exceptionInfo->ContextRecord->Cpsr |= 0x20u;
-								else
-									exceptionInfo->ContextRecord->Cpsr &= ~0x20u;
-								WceA32Trace(L"[WCE-VEH] WinCE SEH caught code=0x%08X faultPC=0x%08X -> jump=0x%08X (depth=%u)\n",
-									(unsigned)exceptionInfo->ExceptionRecord->ExceptionCode, (unsigned)frames[0].pc,
-									(unsigned)s.jumpTarget, depth);
-								return true;
-							}
-						}
-					}
-				}
-			}
-		}
-		if (!entry || (entry->flags & 0xFFu) == 0)
-		{
-			if (depth != 0)
-				break;
-		}
-		else if ((entry->flags & 0x40000000u) != 0)
-		{
-			bool lrRestored = false;
-			if (!WceUnwindOneArmFrame(cur, pc, *entry, lrRestored))
-				break;
-			if (!lrRestored && depth > 0)
-				break;
-		}
-		else
-			break;
-		const DWORD prevPc = pc;
-		const DWORD rawLr = cur.Lr;
-		if ((rawLr & ~1u) < 0x10000u)
-			break;
-		pc = (rawLr & ~1u) - ((rawLr & 1u) ? 2u : 4u);
-		if (pc == prevPc)
-			break;
-		cur.Pc = pc;
-	}
-	return false;
+	memcpy(&outInsn, reinterpret_cast<const void*>(static_cast<ULONG_PTR>(pc)), sizeof(DWORD));
+	return true;
 }
 
 static DWORD WceA32ApplyShift(DWORD value, unsigned type, unsigned amount)
@@ -660,17 +226,234 @@ static DWORD WceA32SkipInstruction(CONTEXT* context)
 	return instructionAddress;
 }
 
+// Probes and diagnostics must not change the interrupted caller's LastError,
+// including when a recovery helper declines the exception.
+struct WceVehLastErrorGuard {
+	DWORD value;
+	WceVehLastErrorGuard() : value(::GetLastError()) { }
+	~WceVehLastErrorGuard() { ::SetLastError(value); }
+};
+
+static bool WceReturnToLr(CONTEXT* ctx)
+{
+	if ((ctx->Lr & ~1u) == 0 || (ctx->Lr & ~1u) == (ctx->Pc & ~1u))
+		return false;
+	if ((ctx->Lr & 1u) == 0 && (ctx->Lr & 2u) != 0)
+		return false;
+	// On Windows ARMNT, NtContinue derives CPSR.T from Pc bit 0: preserve
+	// Lr bit 0 (0=A32, 1=Thumb) alongside CPSR.T.
+	ctx->Pc = ctx->Lr;
+	ctx->Cpsr = (ctx->Cpsr & ~0x20u) | ((ctx->Lr & 1u) ? 0x20u : 0u);
+	return true;
+}
+
+static bool WceEmulateWin32Psl(CONTEXT* context, DWORD trap)
+{
+	WceVehLastErrorGuard lastError;
+	// Constant-initialized Windows TLS: these are compatibility state, not
+	// actual host privilege or address-space permission changes.
+	static __declspec(thread) BOOL kMode = FALSE;
+	static __declspec(thread) DWORD procPermissions = 0xFFFFFFFFu;
+	const DWORD argument = context->R0;
+	switch (trap)
+	{
+	case 0xF000FE50u: // SH_WIN32 #108: SetKMode
+		if (!WceReturnToLr(context))
+			return false;
+		context->R0 = static_cast<DWORD>(kMode);
+		kMode = argument != 0 ? TRUE : FALSE;
+		return true;
+	case 0xF000FEE0u: // SH_WIN32 #72: SetProcPermissions
+		if (!WceReturnToLr(context))
+			return false;
+		context->R0 = procPermissions;
+		procPermissions = argument;
+		return true;
+	case 0xF000FE98u: // SH_WIN32 #90: compatibility no-op
+		if (!WceReturnToLr(context))
+			return false;
+		context->R0 = 0;
+		{
+			static LONG logged = 0;
+			if (WceA32TraceEnabled() && ::InterlockedCompareExchange(&logged, 1, 0) == 0)
+				WceA32Trace(L"[WCE-VEH] PSL SH_WIN32 #90 @0xF000FE98 -> 0\n");
+		}
+		return true;
+	default:
+		return false;
+	}
+}
+
+static bool WceQueryStackAllocation(NT_TIB* tib, MEMORY_BASIC_INFORMATION& mbi)
+{
+	const ULONG_PTR stackBase = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	const ULONG_PTR stackLimit = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+	if (stackBase < 0x1000u || stackLimit == 0 || stackLimit >= stackBase)
+		return false;
+	if (!::VirtualQuery(reinterpret_cast<LPCVOID>(stackLimit), &mbi, sizeof(mbi)) &&
+		!::VirtualQuery(reinterpret_cast<LPCVOID>(stackBase - 0x1000u), &mbi, sizeof(mbi)))
+		return false;
+	const ULONG_PTR allocBase = reinterpret_cast<ULONG_PTR>(mbi.AllocationBase);
+	return allocBase != 0 && allocBase <= stackLimit && allocBase < stackBase;
+}
+
+static bool WceRecoverStackJump(ULONG_PTR faultAddr)
+{
+	WceVehLastErrorGuard lastError;
+	NT_TIB* const tib = reinterpret_cast<NT_TIB*>(NtCurrentTeb());
+	const ULONG_PTR stackBase = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	const ULONG_PTR stackLimit = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+	if (faultAddr == 0 || faultAddr >= stackLimit || stackLimit > stackBase)
+		return false;
+	MEMORY_BASIC_INFORMATION mbiStack = { };
+	if (!WceQueryStackAllocation(tib, mbiStack))
+		return false;
+	const ULONG_PTR allocBase = reinterpret_cast<ULONG_PTR>(mbiStack.AllocationBase);
+	const ULONG_PTR faultPage = faultAddr & ~static_cast<ULONG_PTR>(0xFFFu);
+	// Subtraction avoids overflowing allocBase + one page. Never consume the
+	// bottom reserved page, even when no room for a new guard remains.
+	if (faultPage < allocBase || faultPage - allocBase < 0x1000u || faultPage >= stackLimit)
+		return false;
+	MEMORY_BASIC_INFORMATION mbiFault = { };
+	if (!::VirtualQuery(reinterpret_cast<LPCVOID>(faultPage), &mbiFault, sizeof(mbiFault)) ||
+		mbiFault.AllocationBase != mbiStack.AllocationBase || mbiFault.State != MEM_RESERVE)
+		return false;
+	const SIZE_T size = stackLimit - faultPage;
+	if (!::VirtualAlloc(reinterpret_cast<LPVOID>(faultPage), size, MEM_COMMIT, PAGE_READWRITE))
+		return false;
+	// VirtualAlloc does not reset protection on already committed pages.
+	// Explicitly clear any old guard inside the newly accessible interval.
+	DWORD oldProtection = 0;
+	if (!::VirtualProtect(reinterpret_cast<LPVOID>(faultPage), size, PAGE_READWRITE, &oldProtection))
+		return false;
+	BOOL guardInstalled = FALSE;
+	if (faultPage - allocBase >= 0x2000u)
+	{
+		MEMORY_BASIC_INFORMATION mbiGuard = { };
+		if (::VirtualQuery(reinterpret_cast<LPCVOID>(faultPage - 0x1000u), &mbiGuard, sizeof(mbiGuard)) &&
+			mbiGuard.AllocationBase == mbiStack.AllocationBase &&
+			mbiGuard.State == MEM_RESERVE)
+		{
+			guardInstalled = ::VirtualAlloc(reinterpret_cast<LPVOID>(faultPage - 0x1000u),
+				0x1000u, MEM_COMMIT, PAGE_READWRITE | PAGE_GUARD) != NULL;
+		}
+	}
+	tib->StackLimit = reinterpret_cast<PVOID>(faultPage);
+	WceA32Trace(L"[WCE-VEH] stack jump commit 0x%08X..0x%08X guard=%u\n",
+		(unsigned)faultPage, (unsigned)stackLimit, (unsigned)guardInstalled);
+	return true;
+}
+
+static bool WceIsPlausibleA32Thunk(ULONG_PTR address)
+{
+	if (!WceIsReadableRange(address, sizeof(DWORD)))
+		return false;
+	DWORD insn = 0;
+	memcpy(&insn, reinterpret_cast<const void*>(address), sizeof(insn));
+	// Require an unconditional A32 (cond == AL == 0xE) entry instruction:
+	// covers ATL/WTL thunks (ldr/mov/b/bl/bx/push/sub sp) and JIT stubs while
+	// rejecting NULL, small ints, pointers, UTF-16/ASCII strings, and 0xF* poison.
+	return ((insn >> 28) & 0xFu) == 0xEu;
+}
+
+static bool WceRecoverA32HeapExecute(CONTEXT* context, ULONG_PTR faultAddr)
+{
+	WceVehLastErrorGuard lastError;
+	if ((context->Cpsr & 0x20u) != 0 || faultAddr != (context->Pc & ~1u) ||
+		(faultAddr & 3u) != 0)
+		return false;
+	MEMORY_BASIC_INFORMATION mbiPage = { };
+	if (!::VirtualQuery(reinterpret_cast<LPCVOID>(faultAddr), &mbiPage, sizeof(mbiPage)) ||
+		mbiPage.State != MEM_COMMIT || mbiPage.Type != MEM_PRIVATE ||
+		(mbiPage.Protect & PAGE_GUARD) != 0)
+		return false;
+	const DWORD pageProt = mbiPage.Protect & 0xFFu;
+	// Accept PAGE_EXECUTE_READWRITE too so a second thread racing on the same
+	// private heap page after Thread 1's VirtualProtect retries cleanly.
+	if (pageProt != PAGE_READWRITE && pageProt != PAGE_EXECUTE_READWRITE)
+		return false;
+	NT_TIB* const tib = reinterpret_cast<NT_TIB*>(NtCurrentTeb());
+	MEMORY_BASIC_INFORMATION mbiStack = { };
+	// Fail closed if we cannot identify the current stack allocation.
+	if (!WceQueryStackAllocation(tib, mbiStack))
+		return false;
+	const ULONG_PTR allocBase = reinterpret_cast<ULONG_PTR>(mbiStack.AllocationBase);
+	const ULONG_PTR stackBase = reinterpret_cast<ULONG_PTR>(tib->StackBase);
+	if ((faultAddr >= allocBase && faultAddr < stackBase) || !WceIsPlausibleA32Thunk(faultAddr))
+		return false;
+	const ULONG_PTR page = faultAddr & ~static_cast<ULONG_PTR>(0xFFFu);
+	// Guard against infinite VEH retry if a non-NX execute fault occurs on an
+	// already-RWX page: grant at most one consecutive already-RWX retry per PC
+	// on this thread (sufficient for a concurrent thread winning VirtualProtect).
+	static __declspec(thread) ULONG_PTR lastRwxRetryPc = 0;
+	DWORD oldProtection = 0;
+	if (pageProt == PAGE_READWRITE)
+	{
+		if (!::VirtualProtect(reinterpret_cast<LPVOID>(page), 0x1000u, PAGE_EXECUTE_READWRITE, &oldProtection))
+			return false;
+		lastRwxRetryPc = 0;
+	}
+	else
+	{
+		if (lastRwxRetryPc == faultAddr)
+			return false;
+		lastRwxRetryPc = faultAddr;
+	}
+	::FlushInstructionCache(::GetCurrentProcess(), reinterpret_cast<LPCVOID>(page), 0x1000u);
+	// A thunk's trailing code/literals may straddle the next page within the
+	// same allocation. Promotion there is optional and independently validated.
+	if ((faultAddr & 0xFFFu) > 0x1000u - 24u && page <= ~ULONG_PTR(0) - 0x1000u)
+	{
+		const ULONG_PTR nextPage = page + 0x1000u;
+		MEMORY_BASIC_INFORMATION mbiNext = { };
+		if (!(nextPage >= allocBase && nextPage < stackBase) &&
+			::VirtualQuery(reinterpret_cast<LPCVOID>(nextPage), &mbiNext, sizeof(mbiNext)) &&
+			mbiNext.AllocationBase == mbiPage.AllocationBase &&
+			mbiNext.State == MEM_COMMIT && mbiNext.Type == MEM_PRIVATE &&
+			(mbiNext.Protect & PAGE_GUARD) == 0)
+		{
+			const DWORD nextProt = mbiNext.Protect & 0xFFu;
+			if (nextProt == PAGE_EXECUTE_READWRITE ||
+				(nextProt == PAGE_READWRITE &&
+				 ::VirtualProtect(reinterpret_cast<LPVOID>(nextPage), 0x1000u, PAGE_EXECUTE_READWRITE, &oldProtection)))
+				::FlushInstructionCache(::GetCurrentProcess(), reinterpret_cast<LPCVOID>(nextPage), 0x1000u);
+		}
+	}
+	// On Windows ARMNT, exception CONTEXT.Pc arrives with bit 0 set even
+	// when CPSR.T==0, and NtContinue derives CPSR.T from Pc bit 0. Clear
+	// bit 0 explicitly so retry executes the heap thunk in A32 mode.
+	context->Pc = static_cast<DWORD>(faultAddr);
+	context->Cpsr &= ~0x20u;
+	WceA32Trace(L"[WCE-VEH] A32 DEP heap promotion PC=0x%08X page=0x%08X alreadyRwx=%u\n",
+		(unsigned)faultAddr, (unsigned)page, (unsigned)(pageProt == PAGE_EXECUTE_READWRITE));
+	return true;
+}
+
 static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instructionAddress)
 {
 	const unsigned rn = (instruction >> 16) & 0xFu;
 	const unsigned rd = (instruction >> 12) & 0xFu;
 	const unsigned rm = instruction & 0xFu;
+	// Architecturally UNPREDICTABLE when Rn, Rd, or Rm is PC (R15).
+	if (rn == 15u || rd == 15u || rm == 15u)
+	{
+		WceA32Trace(L"[WCE-VEH] SWP rejected PC operand PC=0x%08X insn=0x%08X\n",
+			(unsigned)instructionAddress, (unsigned)instruction);
+		return false;
+	}
 	const bool isByte = (instruction & (1u << 22)) != 0;
 	const DWORD address = WceA32GetReg(context, rn);
 	const DWORD newValue = WceA32GetReg(context, rm);
 
 	if (!isByte)
 	{
+		if ((address & 3u) != 0 || address < 0x00010000u ||
+			!WceIsWritableRange(static_cast<ULONG_PTR>(address), sizeof(LONG)))
+		{
+			WceA32Trace(L"[WCE-VEH] SWP rejected invalid/unaligned/non-writable addr PC=0x%08X addr=0x%08X\n",
+				(unsigned)instructionAddress, (unsigned)address);
+			return false;
+		}
 		const LONG oldValue = InterlockedExchange((volatile LONG*)(ULONG_PTR)address, (LONG)newValue);
 		WceA32SetReg(context, rd, (DWORD)oldValue);
 		WceA32Trace(L"[WCE-VEH] SWP PC=0x%08X addr=0x%08X old=0x%08X new=0x%08X\n",
@@ -681,18 +464,29 @@ static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instruct
 
 	// SWPB: atomically replace one byte inside the containing aligned word.
 	const ULONG_PTR alignedAddress = (ULONG_PTR)address & ~(ULONG_PTR)3u;
+	if (alignedAddress < 0x00010000u || !WceIsWritableRange(alignedAddress, sizeof(LONG)))
+	{
+		WceA32Trace(L"[WCE-VEH] SWPB rejected invalid/non-writable addr PC=0x%08X addr=0x%08X\n",
+			(unsigned)instructionAddress, (unsigned)address);
+		return false;
+	}
 	const unsigned shift = (unsigned)((address & 3u) * 8u);
 	const DWORD mask = 0xFFu << shift;
-	DWORD assumed;
+	// The successful InterlockedCompareExchange still supplies SWPB's full
+	// ordering. Its returned word also supplies the next retry's comparison,
+	// avoiding a second full-barrier RMW just to read the current word.
+	DWORD assumed = __atomic_load_n(reinterpret_cast<const DWORD*>(alignedAddress), __ATOMIC_RELAXED);
 	DWORD oldWord;
 
 	do
 	{
-		assumed = (DWORD)InterlockedCompareExchange((volatile LONG*)alignedAddress, 0, 0);
 		const DWORD desired = (assumed & ~mask) | ((newValue & 0xFFu) << shift);
 		oldWord = (DWORD)InterlockedCompareExchange((volatile LONG*)alignedAddress,
 			(LONG)desired, (LONG)assumed);
-	} while (oldWord != assumed);
+		if (oldWord == assumed)
+			break;
+		assumed = oldWord;
+	} while (true);
 
 	const DWORD oldByte = (assumed >> shift) & 0xFFu;
 	WceA32SetReg(context, rd, oldByte);
@@ -707,51 +501,6 @@ static bool WceA32EmulateSwp(CONTEXT* context, DWORD instruction, DWORD instruct
 // id) hold per-thread values, not shared page content. Reads of any size
 // overlay the caller's own values byte by byte, and writes to those bytes
 // are dropped instead of being propagated into the shared page (issue #41).
-static bool WceKdataIsSpecialByte(DWORD offset)
-{
-	return offset < 0x04u || (offset >= 0x08u && offset < 0x10u);
-}
-
-static DWORD WceKdataSpecialDword(DWORD fieldOffset)
-{
-	switch (fieldOffset)
-	{
-	case 0x00u: return static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(WceGetThreadTlsArray()));
-	case 0x08u: return ::GetCurrentThreadId();
-	case 0x0Cu: return ::GetCurrentProcessId();
-	default: return 0;
-	}
-}
-
-static void WceKdataRead(DWORD offset, DWORD size, BYTE* destination)
-{
-	memcpy(destination, g_kdataPage + offset, size);
-	static const DWORD fields[] = { 0x00u, 0x08u, 0x0Cu };
-	for (unsigned i = 0; i < _countof(fields); i++)
-	{
-		const DWORD field = fields[i];
-		const DWORD begin = (offset > field) ? offset : field;
-		const DWORD end = (offset + size < field + 4u) ? (offset + size) : (field + 4u);
-		if (begin < end)
-		{
-			const DWORD value = WceKdataSpecialDword(field);
-			memcpy(destination + (begin - offset),
-				reinterpret_cast<const BYTE*>(&value) + (begin - field), end - begin);
-		}
-	}
-}
-
-static void WceKdataWrite(DWORD offset, DWORD size, const BYTE* source)
-{
-	for (DWORD i = 0; i < size; i++)
-	{
-		if (!WceKdataIsSpecialByte(offset + i))
-		{
-			g_kdataPage[offset + i] = source[i];
-		}
-	}
-}
-
 static unsigned WceA32PopCount16(DWORD value)
 {
 	unsigned count = 0;
@@ -764,8 +513,15 @@ static unsigned WceA32PopCount16(DWORD value)
 }
 
 static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
-	DWORD instructionAddress, DWORD faultAddress)
+	DWORD instructionAddress, DWORD faultAddress, DWORD accessType)
 {
+	// Only data reads (0) and writes (1) are valid KData accesses; never emulate
+	// instruction fetch faults (accessType == 8) directed at the KData range.
+	if (accessType != 0u && accessType != 1u)
+	{
+		return false;
+	}
+
 	const DWORD kdataOffset = faultAddress - WCE_KDATA_BASE;
 	if (kdataOffset >= WCE_KDATA_SIZE)
 	{
@@ -793,7 +549,9 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		const DWORD accessSize = isByte ? 1u : 4u;
 		const DWORD address = WceA32GetReg(context, rn);
 		const DWORD accessOffset = address - WCE_KDATA_BASE;
-		if (rd == 15u || address < WCE_KDATA_BASE ||
+		if (rn == 15u || rd == 15u || rm == 15u ||
+			(!isByte && (address & 3u) != 0) ||
+			address < WCE_KDATA_BASE ||
 			accessOffset + accessSize > WCE_KDATA_SIZE)
 		{
 			return false;
@@ -821,7 +579,8 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		// The S bit (user-mode registers / SPSR restore) has no safe meaning
 		// here, and a base of PC cannot be written back past the handler's
 		// instruction skip. Leave both to the default exception path.
-		if ((instruction & (1u << 22)) != 0 || rn == 15u)
+		if ((instruction & (1u << 22)) != 0 || rn == 15u ||
+			(isLoad && accessType != 0u) || (!isLoad && accessType != 1u))
 		{
 			return false;
 		}
@@ -990,6 +749,11 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 		return false;
 	}
 
+	if ((isLoad && accessType != 0u) || (!isLoad && accessType != 1u) || (isLoad && rd == 15u))
+	{
+		return false;
+	}
+
 	DWORD offset;
 	if (isSingleTransfer)
 	{
@@ -1068,7 +832,9 @@ static bool WceA32EmulateKdataAccess(CONTEXT* context, DWORD instruction,
 			WceA32SetReg(context, rd, value);
 
 			static LONG g_kdataLogCount = 0;
-			if (!quietHotPath || ::InterlockedIncrement(&g_kdataLogCount) <= 8)
+			if (WceA32TraceEnabled() && (!quietHotPath ||
+				(__atomic_load_n(&g_kdataLogCount, __ATOMIC_RELAXED) < 8 &&
+				 ::InterlockedIncrement(&g_kdataLogCount) <= 8)))
 			{
 				WceA32Trace(L"[WCE-VEH] KData %s PC=0x%08X fault=0x%08X -> Rt=r%u val=0x%08X\n",
 					loadName,
@@ -1127,124 +893,198 @@ LONG CALLBACK WceA32VehHandler(PEXCEPTION_POINTERS exceptionInfo)
 	EXCEPTION_RECORD* const record = exceptionInfo->ExceptionRecord;
 	CONTEXT* const context = exceptionInfo->ContextRecord;
 
-	// Never intervene in Thumb mode.
-	if ((context->Cpsr & 0x20u) != 0)
+	// If a secondary exception occurs inside our own instruction emulation
+	// path, bail out immediately so the fault is never recursively masked.
+	if (g_wceVehEmulDepth > 0)
 	{
 		return EXCEPTION_CONTINUE_SEARCH;
 	}
+	// VEH handler jumps resume with CONTINUE_EXECUTION, which the OS forbids
+	// for non-continuable records. Leave those to native frame-based dispatch.
+	if ((record->ExceptionFlags & EXCEPTION_NONCONTINUABLE) != 0)
+		return EXCEPTION_CONTINUE_SEARCH;
 
-	if (record->ExceptionCode == 0xC000001Du) // STATUS_ILLEGAL_INSTRUCTION
+	// Stack growth and direct PSL calls are independent of the interrupted
+	// instruction's ISA. Keep the historical TerminateProcess path below intact.
+	if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2)
 	{
-		const DWORD instructionAddress = context->Pc & ~1u;
-		const DWORD instruction = *(const DWORD*)(ULONG_PTR)instructionAddress;
-
-		// Evaluate the ARM condition code before doing any emulation. An
-		// instruction whose condition is false must simply be skipped in A32 mode.
-		if (!WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+		WceVehEmulGuard emulGuard;
+		const ULONG_PTR accessType = record->ExceptionInformation[0];
+		const ULONG_PTR faultAddress = record->ExceptionInformation[1];
+		const DWORD pc = context->Pc & ~1u;
+		if ((accessType == 0u || accessType == 1u) && WceRecoverStackJump(faultAddress))
 		{
-			WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
-				(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
-			WceA32SkipInstruction(context);
-			return EXCEPTION_CONTINUE_EXECUTION;
-		}
-
-		if ((instruction & 0x0FB00FF0u) == 0x01000090u)
-		{
-			// A SWP aimed at the KData page must go through the KData
-			// emulation: the page is unmapped, so the direct atomic
-			// exchange would fault again inside the handler.
-			const unsigned swpRn = (instruction >> 16) & 0xFu;
-			const DWORD swpAddress = WceA32GetReg(context, swpRn);
-			if (swpAddress >= WCE_KDATA_BASE &&
-				swpAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE &&
-				WceA32EmulateKdataAccess(context, instruction, instructionAddress, swpAddress))
+			// Normalize Pc bit 0 to match CPSR.T before NtContinue retries the
+			// faulting instruction (ARMNT delivers A32 faults with Pc bit 0=1).
+			if ((context->Cpsr & 0x20u) == 0)
 			{
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-			if (WceA32EmulateSwp(context, instruction, instructionAddress))
-			{
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-		}
-
-		// MRC<cond> p15, 0, Rd, c0, c0, 0 (MIDR / Main ID Register)
-		if ((instruction & 0x0FFF0FFFu) == 0x0E100F10u)
-		{
-			const DWORD rd = (instruction >> 12) & 0xFu;
-			if (rd != 15u)
-			{
-				const DWORD midr = 0x41129200u; // ARM920T MIDR
-				WceA32SetReg(context, rd, midr);
-				WceA32Trace(L"[WCE-VEH] MRC p15 MIDR PC=0x%08X insn=0x%08X -> r%u=0x%08X\n",
-					(unsigned)instructionAddress, (unsigned)instruction,
-					(unsigned)rd, (unsigned)midr);
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
-			}
-		}
-	}
-
-	if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2) // STATUS_ACCESS_VIOLATION
-	{
-		const DWORD accessType = (DWORD)record->ExceptionInformation[0];
-		const DWORD faultAddress = (DWORD)record->ExceptionInformation[1];
-
-		// WinCE ARM CRT exit() invokes TerminateProcess(GetCurrentProcess()=0x42, exitCode)
-		// via the implicit PSL kernel trap address 0xF000F7F8 (apiSet=2 SH_CURPROC, method=2).
-		if (accessType == 8u && faultAddress == 0xF000F7F8u)
-		{
-			WceA32Trace(L"[WCE-VEH] PSL TerminateProcess(hProc=0x%08X, exitCode=%u) @0xF000F7F8 LR=0x%08X\n",
-				(unsigned)context->R0, (unsigned)context->R1, (unsigned)context->Lr);
-			if (context->R0 == 0x42u)
-			{
-				ExitProcess(context->R1);
+				context->Pc &= ~1u;
+				context->Cpsr &= ~0x20u;
 			}
 			else
 			{
-				BOOL ok = TerminateProcess((HANDLE)(ULONG_PTR)context->R0, context->R1);
-				context->R0 = ok ? 1u : 0u;
-				context->Pc = context->Lr;
-				if ((context->Lr & 1u) != 0)
-					context->Cpsr |= 0x20u;
-				else
-					context->Cpsr &= ~0x20u;
-				return EXCEPTION_CONTINUE_EXECUTION;
+				context->Pc |= 1u;
+			}
+			return EXCEPTION_CONTINUE_EXECUTION;
+		}
+		if (accessType == 8u && faultAddress >= 0xF0000000u && faultAddress < 0xF0010000u &&
+			pc == static_cast<DWORD>(faultAddress) &&
+			WceEmulateWin32Psl(context, static_cast<DWORD>(faultAddress)))
+			return EXCEPTION_CONTINUE_EXECUTION;
+	}
+
+	if ((context->Cpsr & 0x20u) != 0)
+	{
+		const DWORD lastError = GetLastError();
+		if (record->ExceptionCode != 0x80000003u && record->ExceptionCode != 0x80000004u &&
+			record->ExceptionCode != 0x40010006u && record->ExceptionCode != 0x4001000Au &&
+			WceDispatchThumbToWinCeSeh(exceptionInfo))
+			return EXCEPTION_CONTINUE_EXECUTION;
+		SetLastError(lastError);
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
+
+	{
+		WceVehEmulGuard emulGuard;
+
+		if (record->ExceptionCode == 0xC000001Du) // STATUS_ILLEGAL_INSTRUCTION
+		{
+			const DWORD instructionAddress = context->Pc & ~1u;
+			DWORD instruction = 0;
+			if (WceSafeReadA32Insn(instructionAddress, instruction))
+			{
+				const DWORD cond = (instruction >> 28) & 0xFu;
+				const bool isSwp = cond != 0xFu && (instruction & 0x0FB00FF0u) == 0x01000090u;
+				const bool isMidr = cond != 0xFu && (instruction & 0x0FFF0FFFu) == 0x0E100F10u &&
+					(((instruction >> 12) & 0xFu) != 15u);
+
+				// ARMv4 conditional undefined opcodes are NOPs when false.
+				// AL and the unconditional extension space must never be skipped.
+				if (cond < 0xEu && !WceA32ConditionPassed(context->Cpsr, cond))
+				{
+					WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
+						(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
+					WceA32SkipInstruction(context);
+					return EXCEPTION_CONTINUE_EXECUTION;
+				}
+
+				if (isSwp)
+				{
+					// A SWP aimed at the KData page must go through the KData
+					// emulation: the page is unmapped, so the direct atomic
+					// exchange would fault again inside the handler.
+					const unsigned swpRn = (instruction >> 16) & 0xFu;
+					if (swpRn != 15u)
+					{
+						const DWORD swpAddress = WceA32GetReg(context, swpRn);
+						if (swpAddress >= WCE_KDATA_BASE &&
+							swpAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)
+						{
+							if (WceA32EmulateKdataAccess(context, instruction, instructionAddress, swpAddress, 1u))
+							{
+								WceA32SkipInstruction(context);
+								return EXCEPTION_CONTINUE_EXECUTION;
+							}
+						}
+						else if (WceA32EmulateSwp(context, instruction, instructionAddress))
+						{
+							WceA32SkipInstruction(context);
+							return EXCEPTION_CONTINUE_EXECUTION;
+						}
+					}
+				}
+
+				// MRC<cond> p15, 0, Rd, c0, c0, 0 (MIDR / Main ID Register)
+				if (isMidr)
+				{
+					const DWORD rd = (instruction >> 12) & 0xFu;
+					const DWORD midr = 0x41129200u; // ARM920T MIDR
+					WceA32SetReg(context, rd, midr);
+					WceA32Trace(L"[WCE-VEH] MRC p15 MIDR PC=0x%08X insn=0x%08X -> r%u=0x%08X\n",
+						(unsigned)instructionAddress, (unsigned)instruction,
+						(unsigned)rd, (unsigned)midr);
+					WceA32SkipInstruction(context);
+					return EXCEPTION_CONTINUE_EXECUTION;
+				}
 			}
 		}
 
-		if (faultAddress >= WCE_KDATA_BASE && faultAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)
+		if (record->ExceptionCode == 0xC0000005u && record->NumberParameters >= 2) // STATUS_ACCESS_VIOLATION
 		{
-			const DWORD instructionAddress = context->Pc & ~1u;
-			const DWORD instruction = *(const DWORD*)(ULONG_PTR)instructionAddress;
+			const DWORD accessType = (DWORD)record->ExceptionInformation[0];
+			const DWORD faultAddress = (DWORD)record->ExceptionInformation[1];
 
-			if (!WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+			// WinCE ARM CRT exit() invokes TerminateProcess(GetCurrentProcess()=0x42, exitCode)
+			// via the implicit PSL kernel trap address 0xF000F7F8 (apiSet=2 SH_CURPROC, method=2).
+			if (accessType == 8u && faultAddress == 0xF000F7F8u)
 			{
-				WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
-					(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
-				WceA32SkipInstruction(context);
-				return EXCEPTION_CONTINUE_EXECUTION;
+				WceA32Trace(L"[WCE-VEH] PSL TerminateProcess(hProc=0x%08X, exitCode=%u) @0xF000F7F8 LR=0x%08X\n",
+					(unsigned)context->R0, (unsigned)context->R1, (unsigned)context->Lr);
+				if (context->R0 == 0x42u)
+				{
+					ExitProcess(context->R1);
+				}
+				else
+				{
+					BOOL ok = TerminateProcess((HANDLE)(ULONG_PTR)context->R0, context->R1);
+					context->R0 = ok ? 1u : 0u;
+					context->Pc = context->Lr;
+					if ((context->Lr & 1u) != 0)
+						context->Cpsr |= 0x20u;
+					else
+						context->Cpsr &= ~0x20u;
+					return EXCEPTION_CONTINUE_EXECUTION;
+				}
 			}
 
-			if (WceA32EmulateKdataAccess(context, instruction, instructionAddress, faultAddress))
-			{
-				WceA32SkipInstruction(context);
+			if (accessType == 8u && WceRecoverA32HeapExecute(context, faultAddress))
 				return EXCEPTION_CONTINUE_EXECUTION;
+
+			if ((accessType == 0u || accessType == 1u) &&
+				faultAddress >= WCE_KDATA_BASE && faultAddress < WCE_KDATA_BASE + WCE_KDATA_SIZE)
+			{
+				const DWORD instructionAddress = context->Pc & ~1u;
+				DWORD instruction = 0;
+				if (WceSafeReadA32Insn(instructionAddress, instruction))
+				{
+					if (!WceA32ConditionPassed(context->Cpsr, instruction >> 28))
+					{
+						WceA32Trace(L"[WCE-VEH] cond-false code=0x%08X PC=0x%08X insn=0x%08X -> skip\n",
+							(unsigned)record->ExceptionCode, (unsigned)instructionAddress, (unsigned)instruction);
+						WceA32SkipInstruction(context);
+						return EXCEPTION_CONTINUE_EXECUTION;
+					}
+
+					if (WceA32EmulateKdataAccess(context, instruction, instructionAddress, faultAddress, accessType))
+					{
+						WceA32SkipInstruction(context);
+						return EXCEPTION_CONTINUE_EXECUTION;
+					}
+				}
 			}
 		}
 	}
+
 	if (record->ExceptionCode != 0x80000003u && record->ExceptionCode != 0x80000004u &&
 		record->ExceptionCode != 0x40010006u && record->ExceptionCode != 0x4001000Au)
 	{
 		if (WceDispatchWinCeSeh(exceptionInfo))
 			return EXCEPTION_CONTINUE_EXECUTION;
 	}
-	if (record->ExceptionCode == 0xC000001Du)
+	if (record->ExceptionCode == 0xC000001Du && WceA32TraceEnabled())
 	{
 		const DWORD instructionAddress = context->Pc & ~1u;
-		WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X\n",
-			(unsigned)instructionAddress, (unsigned)*(const DWORD*)(ULONG_PTR)instructionAddress);
+		DWORD insn = 0;
+		if (WceSafeReadA32Insn(instructionAddress, insn))
+		{
+			WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X insn=0x%08X cpsr=0x%08X\n",
+				(unsigned)instructionAddress, (unsigned)insn, (unsigned)context->Cpsr);
+		}
+		else
+		{
+			WceA32Trace(L"[WCE-VEH] illegal instruction not emulated PC=0x%08X (unreadable/unaligned) cpsr=0x%08X\n",
+				(unsigned)instructionAddress, (unsigned)context->Cpsr);
+		}
 	}
 #else
 	(void)exceptionInfo;

@@ -1,1022 +1,12 @@
-// Native ARMNT WinCE aygshell.dll compatibility shim.
-// Real Pocket PC / Windows Mobile aygshell.dll relies on undocumented GWES/Shell
-// PSL traps and Pocket PC taskbar/SIP services that do not exist on Windows 11.
-// This shim implements core Pocket PC shell UI APIs on top of Desktop Win32
-// menus/dialogs/window classes and exports all functions via A32 veneers.
+// Native ARMNT WinCE aygshell.dll compatibility shim: DLL entry point, SIP
+// state, and the remaining shell/dialog/notify/clipboard/input APIs. The menu
+// bar, image loading and fullscreen/dialog helpers live in their own
+// translation units.
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <objbase.h>
-#include <wincodec.h>
-#include <commctrl.h>
-#include <shlwapi.h>
-#include <stdlib.h>
-#include <string.h>
-#include <wchar.h>
+#include "aygshell_internal.h"
 
-// WinCE aygshell.h definitions
-#define SHCMBF_EMPTYBAR          0x01
-#define SHCMBF_HIDDEN            0x02
-#define SHCMBF_HIDESIPBUTTON     0x04
-#define SHCMBF_COLORBK           0x08
-#define SHCMBF_HMENU             0x10
-
-#define SHCMBM_SETSUBMENU        0x0590
-#define SHCMBM_GETSUBMENU        0x0591
-#define SHCMBM_GETMENU           0x0592
-#define SHCMBM_OVERRIDEKEY       (WM_USER + 403)
-
-#define SHIDIM_FLAGS             0x0001
-#define SHIDIF_DONEBUTTON        0x0001
-#define SHIDIF_SIZEDLG           0x0002
-#define SHIDIF_SIZEDLGFULLSCREEN 0x0004
-#define SHIDIF_SIPDOWN           0x0008
-#define SHIDIF_FULLSCREENNOMENUBAR 0x0010
-#define SHIDIF_EMPTYMENU         0x0020
-
-#define SHDB_SHOW                1
-#define SHDB_HIDE                2
-#define SHDB_SHOWCANCEL          4
-
-#define SHFS_SHOWTASKBAR         1
-#define SHFS_HIDETASKBAR         2
-#define SHFS_SHOWSIPBUTTON       4
-#define SHFS_HIDESIPBUTTON       8
-#define SHFS_SHOWSTARTICON       16
-#define SHFS_HIDESTARTICON       32
-
-#define SPI_SETSIPINFO           224
-#define SPI_GETSIPINFO           225
-#define SHRG_RETURNCMD           0x0001
-#define GN_CONTEXTMENU           1000
-
-struct WCE_SHMENUBARINFO {
-    DWORD     cbSize;
-    HWND      hwndParent;
-    DWORD     dwFlags;
-    UINT      nToolBarId;
-    HINSTANCE hInstRes;
-    int       nBmpId;
-    int       cBmpImages;
-    HWND      hwndMB;
-    COLORREF  clrBk;
-};
-
-struct WCE_SHINITDLGINFO {
-    DWORD dwMask;
-    HWND  hDlg;
-    DWORD dwFlags;
-};
-
-struct WCE_SHACTIVATEINFO {
-    DWORD cbSize;
-    HWND  hwndLastFocus;
-    UINT  fSipUp : 1;
-    UINT  fSipOnDeactivation : 1;
-    UINT  fActive : 1;
-    UINT  fReserved : 29;
-};
-
-struct WCE_SIPINFO {
-    DWORD cbSize;
-    DWORD fdwFlags;
-    RECT  rcVisibleDesktop;
-    RECT  rcSipRect;
-    DWORD dwImDataSize;
-    void* pvImData;
-};
-
-struct WCE_SHRGINFO {
-    DWORD cbSize;
-    HWND  hwndClient;
-    POINT ptDown;
-    DWORD dwFlags;
-};
-
-struct WCE_NMRGINFO {
-    NMHDR hdr;
-    POINT ptAction;
-    DWORD dwItemSpec;
-};
-
-static const int kMaxMenuBarButtons = 32;
-
-struct WceMenuBarButton {
-    UINT  idCommand;
-    HMENU hSubMenu;
-    BYTE  fsState;
-    BYTE  fsStyle;
-    BOOL  isSeparator;
-    WCHAR text[128];
-};
-
-struct WceMenuBarState {
-    HWND             hwndParent;
-    HINSTANCE        hInstRes;
-    HMENU            hMenu;
-    DWORD            flags;
-    int              buttonCount;
-    WceMenuBarButton buttons[kMaxMenuBarButtons];
-};
-
-static const WCHAR kPropMenuBarHwnd[]  = L"WCE_AYG_MB_HWND";
-static const WCHAR kPropMenuBarState[] = L"WCE_AYG_MB_STATE";
-static const WCHAR kClassSipPref[]     = L"SIPPREF";
-static const WCHAR kClassCapEdit[]     = L"CAPEDIT";
-static const WCHAR kClassMenuBar[]     = L"WCE_SHMENUBAR";
-
-static HMODULE g_hModule = NULL;
+HMODULE g_hModule = NULL;
 static HWND g_appKeyHwnds[256] = {};
-
-static const GUID kClsidWicImagingFactory =
-    { 0xcacaf262, 0x9370, 0x4615, { 0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a } };
-static const GUID kIidWicImagingFactory =
-    { 0xec5ec8a9, 0xc395, 0x4314, { 0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70 } };
-static const GUID kWicPixelFormat32bppBGRA =
-    { 0x6fddc324, 0x4e03, 0x4bfe, { 0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f } };
-
-static LPCWSTR ResolveWcePathViaCoredll(LPCWSTR wcePath, WCHAR* outBuf, DWORD outChars)
-{
-    if (!wcePath || !wcePath[0] || !outBuf || outChars == 0)
-        return wcePath;
-
-    typedef DWORD (WINAPI *PFN_WceclResolveReadPathW)(LPCWSTR, LPWSTR, DWORD);
-    static PFN_WceclResolveReadPathW s_pfnResolve = NULL;
-    static BOOL s_resolved = FALSE;
-    if (!s_resolved)
-    {
-        HMODULE hCore = GetModuleHandleW(L"COREDLL.dll");
-        if (hCore)
-        {
-            s_pfnResolve = reinterpret_cast<PFN_WceclResolveReadPathW>(
-                GetProcAddress(hCore, "WceclResolveReadPathW"));
-            s_resolved = TRUE;
-        }
-    }
-
-    if (s_pfnResolve)
-    {
-        DWORD n = s_pfnResolve(wcePath, outBuf, outChars);
-        if (n > 0 && n < outChars)
-            return outBuf;
-    }
-    return wcePath;
-}
-
-typedef HRESULT (WINAPI *PFN_CoInitializeEx)(LPVOID, DWORD);
-typedef void    (WINAPI *PFN_CoUninitialize)(void);
-typedef HRESULT (WINAPI *PFN_CoCreateInstance)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
-typedef HRESULT (WINAPI *PFN_CreateStreamOnHGlobal)(HGLOBAL, BOOL, LPSTREAM*);
-
-struct Ole32Procs {
-    PFN_CoInitializeEx        pCoInitializeEx;
-    PFN_CoUninitialize        pCoUninitialize;
-    PFN_CoCreateInstance      pCoCreateInstance;
-    PFN_CreateStreamOnHGlobal pCreateStreamOnHGlobal;
-};
-
-static BOOL EnsureOle32Procs(Ole32Procs* procs)
-{
-    static HMODULE s_hOle32 = NULL;
-    static PFN_CoInitializeEx s_pCoInitializeEx = NULL;
-    static PFN_CoUninitialize s_pCoUninitialize = NULL;
-    static PFN_CoCreateInstance s_pCoCreateInstance = NULL;
-    static PFN_CreateStreamOnHGlobal s_pCreateStreamOnHGlobal = NULL;
-    static BOOL s_oleLoaded = FALSE;
-
-    if (!s_oleLoaded)
-    {
-        s_hOle32 = LoadLibraryExW(L"ole32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!s_hOle32)
-            s_hOle32 = LoadLibraryW(L"ole32.dll");
-        if (s_hOle32)
-        {
-            s_pCoInitializeEx = reinterpret_cast<PFN_CoInitializeEx>(
-                GetProcAddress(s_hOle32, "CoInitializeEx"));
-            s_pCoUninitialize = reinterpret_cast<PFN_CoUninitialize>(
-                GetProcAddress(s_hOle32, "CoUninitialize"));
-            s_pCoCreateInstance = reinterpret_cast<PFN_CoCreateInstance>(
-                GetProcAddress(s_hOle32, "CoCreateInstance"));
-            s_pCreateStreamOnHGlobal = reinterpret_cast<PFN_CreateStreamOnHGlobal>(
-                GetProcAddress(s_hOle32, "CreateStreamOnHGlobal"));
-        }
-        s_oleLoaded = TRUE;
-    }
-
-    if (!s_pCoInitializeEx || !s_pCoUninitialize ||
-        !s_pCoCreateInstance || !s_pCreateStreamOnHGlobal)
-        return FALSE;
-
-    if (procs)
-    {
-        procs->pCoInitializeEx = s_pCoInitializeEx;
-        procs->pCoUninitialize = s_pCoUninitialize;
-        procs->pCoCreateInstance = s_pCoCreateInstance;
-        procs->pCreateStreamOnHGlobal = s_pCreateStreamOnHGlobal;
-    }
-    return TRUE;
-}
-
-static HBITMAP DecodeWicDecoderToBitmap(IWICImagingFactory* pFactory, IWICBitmapDecoder* pDecoder)
-{
-    if (!pFactory || !pDecoder)
-        return NULL;
-
-    IWICBitmapFrameDecode* pFrame = NULL;
-    IWICFormatConverter* pConverter = NULL;
-    HBITMAP hbm = NULL;
-
-    HRESULT hr = pDecoder->GetFrame(0, &pFrame);
-    if (SUCCEEDED(hr) && pFrame)
-    {
-        hr = pFactory->CreateFormatConverter(&pConverter);
-    }
-    if (SUCCEEDED(hr) && pConverter)
-    {
-        hr = pConverter->Initialize(
-            pFrame,
-            kWicPixelFormat32bppBGRA,
-            WICBitmapDitherTypeNone,
-            NULL,
-            0.0,
-            WICBitmapPaletteTypeCustom);
-    }
-    if (SUCCEEDED(hr) && pConverter)
-    {
-        UINT width = 0;
-        UINT height = 0;
-        hr = pConverter->GetSize(&width, &height);
-        if (SUCCEEDED(hr) && width > 0 && height > 0 && width <= 16384 && height <= 16384)
-        {
-            BITMAPINFO bmi = {};
-            bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-            bmi.bmiHeader.biWidth = static_cast<LONG>(width);
-            bmi.bmiHeader.biHeight = -static_cast<LONG>(height);
-            bmi.bmiHeader.biPlanes = 1;
-            bmi.bmiHeader.biBitCount = 32;
-            bmi.bmiHeader.biCompression = BI_RGB;
-
-            void* pvBits = NULL;
-            HDC hdc = GetDC(NULL);
-            hbm = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pvBits, NULL, 0);
-            if (hdc)
-                ReleaseDC(NULL, hdc);
-
-            if (hbm && pvBits)
-            {
-                const UINT stride = width * 4;
-                const UINT bufSize = stride * height;
-                hr = pConverter->CopyPixels(NULL, stride, bufSize, static_cast<BYTE*>(pvBits));
-                if (FAILED(hr))
-                {
-                    DeleteObject(hbm);
-                    hbm = NULL;
-                }
-            }
-            else if (hbm)
-            {
-                DeleteObject(hbm);
-                hbm = NULL;
-            }
-        }
-    }
-
-    if (pConverter)
-        pConverter->Release();
-    if (pFrame)
-        pFrame->Release();
-
-    return hbm;
-}
-
-static HBITMAP LoadBitmapViaWic(LPCWSTR hostPath)
-{
-    if (!hostPath || !hostPath[0])
-        return NULL;
-
-    Ole32Procs ole = {};
-    if (!EnsureOle32Procs(&ole))
-        return NULL;
-
-    HRESULT hrCo = ole.pCoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    BOOL needUninit = (hrCo == S_OK || hrCo == S_FALSE);
-    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE)
-        return NULL;
-
-    IWICImagingFactory* pFactory = NULL;
-    IWICBitmapDecoder* pDecoder = NULL;
-    HBITMAP hbm = NULL;
-
-    HRESULT hr = ole.pCoCreateInstance(
-        kClsidWicImagingFactory,
-        NULL,
-        CLSCTX_INPROC_SERVER,
-        kIidWicImagingFactory,
-        reinterpret_cast<void**>(&pFactory));
-    if (SUCCEEDED(hr) && pFactory)
-    {
-        hr = pFactory->CreateDecoderFromFilename(
-            hostPath,
-            NULL,
-            GENERIC_READ,
-            WICDecodeMetadataCacheOnLoad,
-            &pDecoder);
-    }
-    if (SUCCEEDED(hr) && pDecoder)
-        hbm = DecodeWicDecoderToBitmap(pFactory, pDecoder);
-
-    if (pDecoder)
-        pDecoder->Release();
-    if (pFactory)
-        pFactory->Release();
-
-    if (needUninit)
-        ole.pCoUninitialize();
-
-    return hbm;
-}
-
-static HBITMAP LoadBitmapFromMemoryViaWic(const void* data, DWORD size)
-{
-    if (!data || size == 0)
-        return NULL;
-
-    Ole32Procs ole = {};
-    if (!EnsureOle32Procs(&ole))
-        return NULL;
-
-    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, size);
-    if (!hMem)
-        return NULL;
-
-    void* dst = GlobalLock(hMem);
-    if (!dst)
-    {
-        GlobalFree(hMem);
-        return NULL;
-    }
-    memcpy(dst, data, size);
-    GlobalUnlock(hMem);
-
-    IStream* pStream = NULL;
-    HRESULT hr = ole.pCreateStreamOnHGlobal(hMem, TRUE, &pStream);
-    if (FAILED(hr) || !pStream)
-    {
-        GlobalFree(hMem);
-        return NULL;
-    }
-
-    HRESULT hrCo = ole.pCoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    BOOL needUninit = (hrCo == S_OK || hrCo == S_FALSE);
-    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE)
-    {
-        pStream->Release();
-        return NULL;
-    }
-
-    IWICImagingFactory* pFactory = NULL;
-    IWICBitmapDecoder* pDecoder = NULL;
-    HBITMAP hbm = NULL;
-
-    hr = ole.pCoCreateInstance(
-        kClsidWicImagingFactory,
-        NULL,
-        CLSCTX_INPROC_SERVER,
-        kIidWicImagingFactory,
-        reinterpret_cast<void**>(&pFactory));
-    if (SUCCEEDED(hr) && pFactory)
-    {
-        hr = pFactory->CreateDecoderFromStream(
-            pStream,
-            NULL,
-            WICDecodeMetadataCacheOnLoad,
-            &pDecoder);
-    }
-    if (SUCCEEDED(hr) && pDecoder)
-        hbm = DecodeWicDecoderToBitmap(pFactory, pDecoder);
-
-    if (pDecoder)
-        pDecoder->Release();
-    if (pFactory)
-        pFactory->Release();
-    pStream->Release();
-
-    if (needUninit)
-        ole.pCoUninitialize();
-
-    return hbm;
-}
-
-static HBITMAP TryLoadImageRes(HINSTANCE mod, UINT id)
-{
-    if (!mod)
-        return NULL;
-
-    HBITMAP hbm = LoadBitmapW(mod, MAKEINTRESOURCEW(id));
-    if (hbm)
-        return hbm;
-
-    const LPCWSTR kResTypes[] = {
-        L"GIF", L"PNG", L"JPG", L"JPEG", MAKEINTRESOURCEW(10) /* RT_RCDATA */, L"IMAGE"
-    };
-    for (size_t i = 0; i < sizeof(kResTypes) / sizeof(kResTypes[0]); ++i)
-    {
-        HRSRC hRes = FindResourceW(mod, MAKEINTRESOURCEW(id), kResTypes[i]);
-        if (!hRes)
-            continue;
-        DWORD size = SizeofResource(mod, hRes);
-        if (size == 0)
-            continue;
-        HGLOBAL hData = LoadResource(mod, hRes);
-        if (!hData)
-            continue;
-        const void* bytes = LockResource(hData);
-        if (!bytes)
-            continue;
-        hbm = LoadBitmapFromMemoryViaWic(bytes, size);
-        if (hbm)
-            return hbm;
-    }
-    return NULL;
-}
-
-static WceMenuBarState* GetMbState(HWND hwndMB)
-{
-    return hwndMB ? reinterpret_cast<WceMenuBarState*>(GetPropW(hwndMB, kPropMenuBarState)) : NULL;
-}
-
-static HMENU FindSubMenuByIdOrIndex(HMENU hMenu, UINT idOrIndex)
-{
-    if (!hMenu)
-        return NULL;
-    int count = GetMenuItemCount(hMenu);
-    for (int i = 0; i < count; ++i)
-    {
-        MENUITEMINFOW mii = {};
-        mii.cbSize = sizeof(mii);
-        mii.fMask = MIIM_ID | MIIM_SUBMENU;
-        if (GetMenuItemInfoW(hMenu, static_cast<UINT>(i), TRUE, &mii))
-        {
-            if (mii.wID == idOrIndex && mii.hSubMenu)
-                return mii.hSubMenu;
-        }
-    }
-    if (static_cast<int>(idOrIndex) < count)
-        return GetSubMenu(hMenu, static_cast<int>(idOrIndex));
-    return NULL;
-}
-
-static int FindMbButtonIndex(WceMenuBarState* st, WPARAM wParam, BOOL byIndex)
-{
-    if (!st)
-        return -1;
-    if (byIndex)
-    {
-        int idx = static_cast<int>(wParam);
-        return (idx >= 0 && idx < st->buttonCount) ? idx : -1;
-    }
-    for (int i = 0; i < st->buttonCount; ++i)
-    {
-        if (!st->buttons[i].isSeparator && st->buttons[i].idCommand == static_cast<UINT>(wParam))
-            return i;
-    }
-    return -1;
-}
-
-static int GetMbMenuPos(const WceMenuBarState* st, int btnIdx)
-{
-    if (!st || btnIdx < 0 || btnIdx >= st->buttonCount || st->buttons[btnIdx].isSeparator)
-        return -1;
-    int menuPos = 0;
-    for (int i = 0; i < btnIdx; ++i)
-    {
-        if (!st->buttons[i].isSeparator)
-            ++menuPos;
-    }
-    return menuPos;
-}
-
-static void SyncMbButtonToMenu(WceMenuBarState* st, int btnIdx)
-{
-    if (!st || !st->hMenu)
-        return;
-    int menuPos = GetMbMenuPos(st, btnIdx);
-    if (menuPos < 0)
-        return;
-    WceMenuBarButton& btn = st->buttons[btnIdx];
-    MENUITEMINFOW mii = {};
-    mii.cbSize = sizeof(mii);
-    mii.fMask = MIIM_ID | MIIM_STRING | MIIM_STATE;
-    mii.wID = btn.idCommand;
-    mii.dwTypeData = btn.text[0] ? btn.text : const_cast<LPWSTR>(L" ");
-    mii.fState = (btn.fsState & TBSTATE_ENABLED) ? MFS_ENABLED : MFS_DISABLED;
-    SetMenuItemInfoW(st->hMenu, static_cast<UINT>(menuPos), TRUE, &mii);
-    if (st->hwndParent && GetMenu(st->hwndParent) == st->hMenu)
-        DrawMenuBar(st->hwndParent);
-}
-
-static void CopyButtonTextFromPtrOrRes(WceMenuBarState* st, DWORD_PTR ptrOrId, WCHAR* dst, size_t dstChars)
-{
-    dst[0] = L'\0';
-    if (!ptrOrId)
-        return;
-    if (IS_INTRESOURCE(ptrOrId))
-    {
-        UINT id = static_cast<UINT>(ptrOrId);
-        if (st && st->hInstRes)
-            LoadStringW(st->hInstRes, id, dst, static_cast<int>(dstChars));
-        if (!dst[0])
-            LoadStringW(GetModuleHandleW(NULL), id, dst, static_cast<int>(dstChars));
-    }
-    else
-    {
-        wcsncpy(dst, reinterpret_cast<LPCWSTR>(ptrOrId), dstChars - 1);
-        dst[dstChars - 1] = L'\0';
-    }
-}
-
-static void PopulateButtonsFromMenu(WceMenuBarState* st)
-{
-    if (!st || !st->hMenu)
-        return;
-    int count = GetMenuItemCount(st->hMenu);
-    if (count < 0)
-        count = 0;
-    if (count > kMaxMenuBarButtons)
-        count = kMaxMenuBarButtons;
-    st->buttonCount = count;
-    for (int i = 0; i < count; ++i)
-    {
-        WceMenuBarButton& btn = st->buttons[i];
-        memset(&btn, 0, sizeof(btn));
-        MENUITEMINFOW mii = {};
-        mii.cbSize = sizeof(mii);
-        mii.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_STATE | MIIM_STRING | MIIM_FTYPE;
-        mii.dwTypeData = btn.text;
-        mii.cch = _countof(btn.text);
-        if (GetMenuItemInfoW(st->hMenu, static_cast<UINT>(i), TRUE, &mii))
-        {
-            btn.idCommand = mii.wID;
-            btn.hSubMenu = mii.hSubMenu;
-            btn.isSeparator = (mii.fType & MFT_SEPARATOR) != 0;
-            btn.fsState = (mii.fState & MFS_DISABLED) ? 0 : TBSTATE_ENABLED;
-        }
-        else
-        {
-            btn.fsState = TBSTATE_ENABLED;
-        }
-    }
-}
-
-static BOOL LoadMenuBarFromRcData(HINSTANCE hRes, UINT rcId, WceMenuBarState* st)
-{
-    HINSTANCE resMod = hRes ? hRes : GetModuleHandleW(NULL);
-    HRSRC hrsrc = FindResourceW(resMod, MAKEINTRESOURCEW(rcId), RT_RCDATA);
-    if (!hrsrc && resMod != GetModuleHandleW(NULL))
-    {
-        resMod = GetModuleHandleW(NULL);
-        hrsrc = FindResourceW(resMod, MAKEINTRESOURCEW(rcId), RT_RCDATA);
-    }
-    if (!hrsrc)
-        return FALSE;
-    DWORD cb = SizeofResource(resMod, hrsrc);
-    HGLOBAL hg = LoadResource(resMod, hrsrc);
-    const WORD* words = hg ? reinterpret_cast<const WORD*>(LockResource(hg)) : NULL;
-    if (!words || cb < 4)
-        return FALSE;
-    DWORD wordCount = cb / sizeof(WORD);
-    WORD wMenuId = words[0];
-    WORD cButtons = words[1];
-    HMENU hMenu = NULL;
-    if (wMenuId != 0)
-    {
-        hMenu = LoadMenuW(resMod, MAKEINTRESOURCEW(wMenuId));
-        if (!hMenu && resMod != GetModuleHandleW(NULL))
-            hMenu = LoadMenuW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(wMenuId));
-    }
-    if (!hMenu)
-        hMenu = CreateMenu();
-    int count = static_cast<int>(cButtons);
-    if (count > kMaxMenuBarButtons)
-        count = kMaxMenuBarButtons;
-    while (count > 0 && static_cast<DWORD>(2 + count * 7) > wordCount)
-        --count;
-    st->hInstRes = resMod;
-    st->hMenu = hMenu;
-    st->buttonCount = count;
-    int origMenuCount = hMenu ? GetMenuItemCount(hMenu) : 0;
-    if (origMenuCount < 0)
-        origMenuCount = 0;
-    bool inPlaceMatch = (hMenu != NULL && origMenuCount == count);
-    for (int b = 0; b < count; ++b)
-    {
-        const WORD* bw = words + 2 + b * 7;
-        UINT idCommand = bw[1];
-        BYTE fsState = static_cast<BYTE>(bw[2]);
-        BYTE fsStyle = static_cast<BYTE>(bw[3]);
-        WORD idsText = bw[4];
-        WORD iSubMenu = bw[6];
-        WceMenuBarButton& btn = st->buttons[b];
-        memset(&btn, 0, sizeof(btn));
-        btn.idCommand = idCommand;
-        btn.fsState = fsState ? fsState : TBSTATE_ENABLED;
-        btn.fsStyle = fsStyle;
-        btn.isSeparator = (fsStyle & TBSTYLE_SEP) != 0;
-        btn.hSubMenu = (hMenu && iSubMenu != 0xFFFF) ? GetSubMenu(hMenu, static_cast<int>(iSubMenu)) : NULL;
-        if (idsText != 0)
-        {
-            if (!LoadStringW(resMod, idsText, btn.text, _countof(btn.text)) && resMod != GetModuleHandleW(NULL))
-                LoadStringW(GetModuleHandleW(NULL), idsText, btn.text, _countof(btn.text));
-        }
-        if (!btn.text[0] && hMenu && iSubMenu != 0xFFFF)
-            GetMenuStringW(hMenu, static_cast<UINT>(iSubMenu), btn.text, _countof(btn.text), MF_BYPOSITION);
-        if (!btn.text[0] && hMenu && b < origMenuCount)
-            GetMenuStringW(hMenu, static_cast<UINT>(b), btn.text, _countof(btn.text), MF_BYPOSITION);
-        if (!btn.text[0])
-            wcscpy(btn.text, L" ");
-        if (inPlaceMatch && !btn.isSeparator)
-        {
-            if ((iSubMenu != 0xFFFF) != (GetSubMenu(hMenu, b) != NULL))
-                inPlaceMatch = false;
-        }
-    }
-    if (inPlaceMatch)
-    {
-        for (int b = 0; b < count; ++b)
-        {
-            if (!st->buttons[b].isSeparator)
-                SyncMbButtonToMenu(st, b);
-        }
-    }
-    else if (hMenu)
-    {
-        for (int b = 0; b < count; ++b)
-        {
-            WceMenuBarButton& btn = st->buttons[b];
-            if (btn.isSeparator)
-                continue;
-            WORD iSubMenu = words[2 + b * 7 + 6];
-            int menuPos = -1;
-            if (b < origMenuCount && ((iSubMenu != 0xFFFF) == (GetSubMenu(hMenu, b) != NULL)))
-                menuPos = b;
-            else if (iSubMenu != 0xFFFF && GetSubMenu(hMenu, static_cast<int>(iSubMenu)) != NULL)
-                menuPos = static_cast<int>(iSubMenu);
-            if (menuPos >= 0)
-            {
-                MENUITEMINFOW mii = {};
-                mii.cbSize = sizeof(mii);
-                mii.fMask = MIIM_ID | MIIM_STRING | MIIM_STATE;
-                mii.wID = btn.idCommand;
-                mii.dwTypeData = btn.text;
-                mii.fState = (btn.fsState & TBSTATE_ENABLED) ? MFS_ENABLED : MFS_DISABLED;
-                SetMenuItemInfoW(hMenu, static_cast<UINT>(menuPos), TRUE, &mii);
-            }
-            else
-            {
-                AppendMenuW(hMenu, MF_STRING, btn.idCommand, btn.text);
-            }
-        }
-    }
-    return TRUE;
-}
-
-static LRESULT CALLBACK WceMenuBarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    WceMenuBarState* st = GetMbState(hwnd);
-
-    switch (msg)
-    {
-    case SHCMBM_GETMENU:
-        if (st && st->hMenu)
-            return reinterpret_cast<LRESULT>(st->hMenu);
-        if (st && st->hwndParent)
-            return reinterpret_cast<LRESULT>(GetMenu(st->hwndParent));
-        return 0;
-
-    case SHCMBM_GETSUBMENU:
-    {
-        UINT targetId = (lParam != 0) ? static_cast<UINT>(lParam) : static_cast<UINT>(wParam);
-        int idx = FindMbButtonIndex(st, targetId, FALSE);
-        if (idx >= 0 && st->buttons[idx].hSubMenu)
-            return reinterpret_cast<LRESULT>(st->buttons[idx].hSubMenu);
-        HMENU hm = (st && st->hMenu) ? st->hMenu : (st && st->hwndParent ? GetMenu(st->hwndParent) : NULL);
-        return reinterpret_cast<LRESULT>(FindSubMenuByIdOrIndex(hm, static_cast<UINT>(lParam)));
-    }
-
-    case SHCMBM_SETSUBMENU:
-        if (st && st->hMenu)
-        {
-            int idx = FindMbButtonIndex(st, wParam, FALSE);
-            if (idx >= 0)
-            {
-                HMENU oldSub = st->buttons[idx].hSubMenu;
-                st->buttons[idx].hSubMenu = reinterpret_cast<HMENU>(lParam);
-                MENUITEMINFOW mii = {};
-                mii.cbSize = sizeof(mii);
-                mii.fMask = MIIM_SUBMENU;
-                mii.hSubMenu = st->buttons[idx].hSubMenu;
-                SetMenuItemInfoW(st->hMenu, static_cast<UINT>(GetMbMenuPos(st, idx)), TRUE, &mii);
-                if (st->hwndParent && GetMenu(st->hwndParent) == st->hMenu)
-                    DrawMenuBar(st->hwndParent);
-                return reinterpret_cast<LRESULT>(oldSub);
-            }
-            HMENU oldSub = FindSubMenuByIdOrIndex(st->hMenu, static_cast<UINT>(wParam));
-            MENUITEMINFOW mii = {};
-            mii.cbSize = sizeof(mii);
-            mii.fMask = MIIM_SUBMENU;
-            mii.hSubMenu = reinterpret_cast<HMENU>(lParam);
-            SetMenuItemInfoW(st->hMenu, static_cast<UINT>(wParam), FALSE, &mii);
-            if (st->hwndParent)
-                DrawMenuBar(st->hwndParent);
-            return reinterpret_cast<LRESULT>(oldSub);
-        }
-        return 0;
-
-    case SHCMBM_OVERRIDEKEY:
-        return TRUE;
-
-    case TB_SETBUTTONINFOW:
-    case TB_SETBUTTONINFOA:
-    {
-        if (!st || !lParam)
-            return FALSE;
-        const TBBUTTONINFOW* tbbi = reinterpret_cast<const TBBUTTONINFOW*>(lParam);
-        if (tbbi->cbSize < offsetof(TBBUTTONINFOW, cchText))
-            return FALSE;
-        int idx = FindMbButtonIndex(st, wParam, (tbbi->dwMask & TBIF_BYINDEX) != 0);
-        if (idx < 0)
-            return FALSE;
-        WceMenuBarButton& btn = st->buttons[idx];
-        if (tbbi->dwMask & TBIF_COMMAND)
-            btn.idCommand = static_cast<UINT>(tbbi->idCommand);
-        if (tbbi->dwMask & TBIF_STATE)
-            btn.fsState = tbbi->fsState;
-        if (tbbi->dwMask & TBIF_STYLE)
-        {
-            btn.fsStyle = tbbi->fsStyle;
-            btn.isSeparator = (btn.fsStyle & TBSTYLE_SEP) != 0;
-        }
-        if (tbbi->dwMask & TBIF_TEXT)
-        {
-            DWORD_PTR ptrOrId = reinterpret_cast<DWORD_PTR>(tbbi->pszText);
-            if (msg == TB_SETBUTTONINFOW || IS_INTRESOURCE(ptrOrId))
-                CopyButtonTextFromPtrOrRes(st, ptrOrId, btn.text, _countof(btn.text));
-            else
-            {
-                btn.text[0] = L'\0';
-                MultiByteToWideChar(CP_ACP, 0, reinterpret_cast<LPCSTR>(ptrOrId), -1,
-                    btn.text, static_cast<int>(_countof(btn.text)));
-                btn.text[_countof(btn.text) - 1] = L'\0';
-            }
-        }
-        SyncMbButtonToMenu(st, idx);
-        return TRUE;
-    }
-
-    case TB_GETBUTTONINFOW:
-    case TB_GETBUTTONINFOA:
-    {
-        if (!st || !lParam)
-            return -1;
-        TBBUTTONINFOW* tbbi = reinterpret_cast<TBBUTTONINFOW*>(lParam);
-        if (tbbi->cbSize < offsetof(TBBUTTONINFOW, cchText))
-            return -1;
-        int idx = FindMbButtonIndex(st, wParam, (tbbi->dwMask & TBIF_BYINDEX) != 0);
-        if (idx < 0)
-            return -1;
-        const WceMenuBarButton& btn = st->buttons[idx];
-        if (tbbi->dwMask & TBIF_COMMAND)
-            tbbi->idCommand = static_cast<int>(btn.idCommand);
-        if (tbbi->dwMask & TBIF_STATE)
-            tbbi->fsState = btn.fsState;
-        if (tbbi->dwMask & TBIF_STYLE)
-            tbbi->fsStyle = btn.fsStyle;
-        if ((tbbi->dwMask & TBIF_TEXT) && tbbi->pszText && tbbi->cchText > 0)
-        {
-            if (msg == TB_GETBUTTONINFOW)
-            {
-                wcsncpy(tbbi->pszText, btn.text, static_cast<size_t>(tbbi->cchText - 1));
-                tbbi->pszText[tbbi->cchText - 1] = L'\0';
-            }
-            else
-            {
-                LPSTR text = reinterpret_cast<LPSTR>(tbbi->pszText);
-                text[0] = '\0';
-                WideCharToMultiByte(CP_ACP, 0, btn.text, -1, text, tbbi->cchText, NULL, NULL);
-                text[tbbi->cchText - 1] = '\0';
-            }
-        }
-        return idx;
-    }
-
-    case TB_BUTTONCOUNT:
-        return st ? st->buttonCount : 0;
-
-    case TB_COMMANDTOINDEX:
-        return FindMbButtonIndex(st, wParam, FALSE);
-
-    case TB_GETBUTTON:
-    {
-        if (!st || !lParam)
-            return FALSE;
-        int idx = static_cast<int>(wParam);
-        if (idx < 0 || idx >= st->buttonCount)
-            return FALSE;
-        TBBUTTON* ptb = reinterpret_cast<TBBUTTON*>(lParam);
-        memset(ptb, 0, sizeof(*ptb));
-        ptb->iBitmap = I_IMAGENONE;
-        ptb->idCommand = static_cast<int>(st->buttons[idx].idCommand);
-        ptb->fsState = st->buttons[idx].fsState;
-        ptb->fsStyle = st->buttons[idx].fsStyle;
-        return TRUE;
-    }
-
-    case TB_INSERTBUTTONW:
-    case TB_INSERTBUTTONA:
-    case TB_ADDBUTTONSW:
-    case TB_ADDBUTTONSA:
-    {
-        if (!st || !lParam)
-            return FALSE;
-        bool append = (msg == TB_ADDBUTTONSW || msg == TB_ADDBUTTONSA);
-        bool wide = (msg == TB_INSERTBUTTONW || msg == TB_ADDBUTTONSW);
-        int count = append ? static_cast<int>(wParam) : 1;
-        const TBBUTTON* buttons = reinterpret_cast<const TBBUTTON*>(lParam);
-        for (int k = 0; k < count; ++k)
-        {
-            if (st->buttonCount >= kMaxMenuBarButtons)
-                return FALSE;
-            int insertIdx = append ? st->buttonCount :
-                ((wParam <= static_cast<WPARAM>(st->buttonCount)) ? static_cast<int>(wParam) : st->buttonCount);
-            for (int i = st->buttonCount; i > insertIdx; --i)
-                st->buttons[i] = st->buttons[i - 1];
-            ++st->buttonCount;
-            const TBBUTTON& tb = buttons[k];
-            WceMenuBarButton& btn = st->buttons[insertIdx];
-            memset(&btn, 0, sizeof(btn));
-            btn.idCommand = static_cast<UINT>(tb.idCommand);
-            btn.fsState = tb.fsState;
-            btn.fsStyle = tb.fsStyle;
-            btn.isSeparator = (tb.fsStyle & TBSTYLE_SEP) != 0;
-            if (tb.iString != 0)
-            {
-                DWORD_PTR ptrOrId = static_cast<DWORD_PTR>(tb.iString);
-                if (wide || IS_INTRESOURCE(ptrOrId))
-                    CopyButtonTextFromPtrOrRes(st, ptrOrId, btn.text, _countof(btn.text));
-                else
-                {
-                    MultiByteToWideChar(CP_ACP, 0, reinterpret_cast<LPCSTR>(ptrOrId), -1,
-                        btn.text, static_cast<int>(_countof(btn.text)));
-                    btn.text[_countof(btn.text) - 1] = L'\0';
-                }
-            }
-            if (!btn.isSeparator && st->hMenu)
-            {
-                int menuPos = GetMbMenuPos(st, insertIdx);
-                InsertMenuW(st->hMenu, static_cast<UINT>(menuPos), MF_BYPOSITION | MF_STRING |
-                    ((btn.fsState & TBSTATE_ENABLED) ? MF_ENABLED : MF_DISABLED),
-                    btn.idCommand, btn.text[0] ? btn.text : L" ");
-                if (st->hwndParent && GetMenu(st->hwndParent) == st->hMenu)
-                    DrawMenuBar(st->hwndParent);
-            }
-        }
-        return TRUE;
-    }
-
-    case TB_DELETEBUTTON:
-    {
-        int idx = static_cast<int>(wParam);
-        if (!st || idx < 0 || idx >= st->buttonCount)
-            return FALSE;
-        if (!st->buttons[idx].isSeparator && st->hMenu)
-        {
-            int menuPos = GetMbMenuPos(st, idx);
-            if (menuPos >= 0)
-                DeleteMenu(st->hMenu, static_cast<UINT>(menuPos), MF_BYPOSITION);
-            if (st->hwndParent && GetMenu(st->hwndParent) == st->hMenu)
-                DrawMenuBar(st->hwndParent);
-        }
-        for (int i = idx; i < st->buttonCount - 1; ++i)
-            st->buttons[i] = st->buttons[i + 1];
-        --st->buttonCount;
-        return TRUE;
-    }
-
-    case TB_ENABLEBUTTON:
-    {
-        int idx = FindMbButtonIndex(st, wParam, FALSE);
-        if (idx >= 0)
-        {
-            if (LOWORD(lParam))
-                st->buttons[idx].fsState |= TBSTATE_ENABLED;
-            else
-                st->buttons[idx].fsState &= ~TBSTATE_ENABLED;
-            SyncMbButtonToMenu(st, idx);
-            return TRUE;
-        }
-        if (st && st->hMenu)
-        {
-            EnableMenuItem(st->hMenu, static_cast<UINT>(wParam),
-                MF_BYCOMMAND | (LOWORD(lParam) ? MF_ENABLED : MF_GRAYED));
-            if (st->hwndParent)
-                DrawMenuBar(st->hwndParent);
-            return TRUE;
-        }
-        return FALSE;
-    }
-
-    case TB_SETSTATE:
-    {
-        int idx = FindMbButtonIndex(st, wParam, FALSE);
-        if (idx < 0)
-            return FALSE;
-        st->buttons[idx].fsState = static_cast<BYTE>(LOWORD(lParam));
-        SyncMbButtonToMenu(st, idx);
-        return TRUE;
-    }
-
-    case TB_GETSTATE:
-    {
-        int idx = FindMbButtonIndex(st, wParam, FALSE);
-        return (idx >= 0) ? st->buttons[idx].fsState : -1;
-    }
-
-    case TB_CHECKBUTTON:
-    {
-        int idx = FindMbButtonIndex(st, wParam, FALSE);
-        if (idx < 0)
-            return FALSE;
-        if (LOWORD(lParam))
-            st->buttons[idx].fsState |= TBSTATE_CHECKED;
-        else
-            st->buttons[idx].fsState &= ~TBSTATE_CHECKED;
-        return TRUE;
-    }
-
-    case WM_SHOWWINDOW:
-        if (wParam && st && st->hMenu && st->hwndParent && GetMenu(st->hwndParent) == NULL)
-        {
-            SetMenu(st->hwndParent, st->hMenu);
-            DrawMenuBar(st->hwndParent);
-        }
-        break;
-
-    case WM_NCDESTROY:
-        if (st)
-        {
-            if (st->hwndParent && st->hMenu && GetMenu(st->hwndParent) == st->hMenu)
-                SetMenu(st->hwndParent, NULL);
-            if (st->hwndParent && GetPropW(st->hwndParent, kPropMenuBarHwnd) == hwnd)
-                RemovePropW(st->hwndParent, kPropMenuBarHwnd);
-            RemovePropW(hwnd, kPropMenuBarState);
-            free(st);
-        }
-        break;
-    }
-
-    return DefWindowProcW(hwnd, msg, wParam, lParam);
-}
-
-static LRESULT CALLBACK SipPrefWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    return DefWindowProcW(hwnd, msg, wParam, lParam);
-}
-
-static void RegisterPocketPcClasses(HINSTANCE hInst)
-{
-    WNDCLASSW wc = {};
-    if (!GetClassInfoW(hInst, kClassSipPref, &wc))
-    {
-        wc.style = CS_GLOBALCLASS;
-        wc.lpfnWndProc = SipPrefWndProc;
-        wc.hInstance = hInst;
-        wc.lpszClassName = kClassSipPref;
-        RegisterClassW(&wc);
-    }
-
-    WNDCLASSW mb = {};
-    if (!GetClassInfoW(hInst, kClassMenuBar, &mb))
-    {
-        mb.style = CS_GLOBALCLASS;
-        mb.lpfnWndProc = WceMenuBarWndProc;
-        mb.hInstance = hInst;
-        mb.lpszClassName = kClassMenuBar;
-        RegisterClassW(&mb);
-    }
-
-    WNDCLASSW ce = {};
-    if (!GetClassInfoW(hInst, kClassCapEdit, &ce))
-    {
-        WNDCLASSW editCls = {};
-        if (GetClassInfoW(NULL, L"EDIT", &editCls))
-        {
-            editCls.style |= CS_GLOBALCLASS;
-            editCls.hInstance = hInst;
-            editCls.lpszClassName = kClassCapEdit;
-            RegisterClassW(&editCls);
-        }
-    }
-}
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 {
@@ -1029,132 +19,25 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
     return TRUE;
 }
 
+// --- Shared aygshell compatibility helpers ----------------------------------
+
+// The WinCE SIP state is owned by COREDLL.dll on this shim. CoredllSipProcs
+// and its PFN typedefs are declared in aygshell_internal.h for the dialog and
+// fullscreen helpers.
+void EnsureCoredllSipProcs(CoredllSipProcs* procs)
+{
+    if (!procs)
+        return;
+
+    procs->pSipShowIM = reinterpret_cast<PFN_SipShowIM>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SipShowIM"));
+    procs->pSipGetInfo = reinterpret_cast<PFN_SipGetInfo>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SipGetInfo"));
+    procs->pSipSetInfo = reinterpret_cast<PFN_SipSetInfo>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SipSetInfo"));
+}
+
 extern "C" {
-
-BOOL WINAPI SHInitExtraControls_WCE(void)
-{
-    RegisterPocketPcClasses(g_hModule ? g_hModule : GetModuleHandleW(NULL));
-    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_WIN95_CLASSES | ICC_BAR_CLASSES | ICC_DATE_CLASSES | ICC_UPDOWN_CLASS };
-    InitCommonControlsEx(&icc);
-    return TRUE;
-}
-
-BOOL WINAPI SHCreateMenuBar_WCE(WCE_SHMENUBARINFO* pmbi)
-{
-    if (!pmbi || pmbi->cbSize < offsetof(WCE_SHMENUBARINFO, clrBk))
-    {
-        SetLastError(ERROR_INVALID_PARAMETER);
-        return FALSE;
-    }
-
-    RegisterPocketPcClasses(g_hModule ? g_hModule : GetModuleHandleW(NULL));
-
-    WceMenuBarState* st = static_cast<WceMenuBarState*>(calloc(1, sizeof(WceMenuBarState)));
-    if (!st)
-        return FALSE;
-    st->hwndParent = pmbi->hwndParent;
-    st->flags = pmbi->dwFlags;
-
-    if ((pmbi->dwFlags & SHCMBF_HMENU) != 0)
-    {
-        st->hMenu = reinterpret_cast<HMENU>(static_cast<UINT_PTR>(pmbi->nToolBarId));
-        PopulateButtonsFromMenu(st);
-    }
-    else if ((pmbi->dwFlags & SHCMBF_EMPTYBAR) == 0 && pmbi->nToolBarId != 0)
-    {
-        HINSTANCE hRes = pmbi->hInstRes ? pmbi->hInstRes : GetModuleHandleW(NULL);
-        st->hInstRes = hRes;
-        if (!LoadMenuBarFromRcData(hRes, pmbi->nToolBarId, st))
-        {
-            HMENU hMenu = LoadMenuW(hRes, MAKEINTRESOURCEW(pmbi->nToolBarId));
-            if (!hMenu && hRes != GetModuleHandleW(NULL))
-                hMenu = LoadMenuW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(pmbi->nToolBarId));
-            st->hMenu = hMenu;
-            PopulateButtonsFromMenu(st);
-        }
-    }
-
-    RECT rcParent = {};
-    int mbY = 0;
-    int mbW = 0;
-    if (pmbi->hwndParent && GetClientRect(pmbi->hwndParent, &rcParent))
-    {
-        mbY = rcParent.bottom;
-        mbW = rcParent.right - rcParent.left;
-    }
-    HWND hwndMB = CreateWindowExW(
-        0,
-        kClassMenuBar,
-        L"",
-        WS_CHILD,
-        0, mbY, mbW, 0,
-        pmbi->hwndParent,
-        NULL,
-        g_hModule ? g_hModule : GetModuleHandleW(NULL),
-        NULL);
-    if (!hwndMB)
-    {
-        free(st);
-        return FALSE;
-    }
-    SetPropW(hwndMB, kPropMenuBarState, reinterpret_cast<HANDLE>(st));
-
-    if (pmbi->hwndParent)
-    {
-        SetPropW(pmbi->hwndParent, kPropMenuBarHwnd, reinterpret_cast<HANDLE>(hwndMB));
-        if (st->hMenu && (pmbi->dwFlags & SHCMBF_HIDDEN) == 0)
-        {
-            SetMenu(pmbi->hwndParent, st->hMenu);
-            DrawMenuBar(pmbi->hwndParent);
-        }
-    }
-
-    pmbi->hwndMB = hwndMB;
-    return TRUE;
-}
-
-HWND WINAPI SHFindMenuBar_WCE(HWND hwnd)
-{
-    if (!hwnd)
-        return NULL;
-    return reinterpret_cast<HWND>(GetPropW(hwnd, kPropMenuBarHwnd));
-}
-
-BOOL WINAPI SHDoneButton_WCE(HWND hwndRequester, DWORD dwState)
-{
-    if (!hwndRequester || !IsWindow(hwndRequester))
-        return FALSE;
-    LONG style = GetWindowLongW(hwndRequester, GWL_STYLE);
-    if (dwState == SHDB_SHOW || dwState == SHDB_SHOWCANCEL)
-        style |= WS_SYSMENU;
-    SetWindowLongW(hwndRequester, GWL_STYLE, style);
-    return TRUE;
-}
-
-BOOL WINAPI SHInitDialog_WCE(WCE_SHINITDLGINFO* pshidi)
-{
-    if (!pshidi || !pshidi->hDlg || !IsWindow(pshidi->hDlg))
-    {
-        SetLastError(ERROR_INVALID_PARAMETER);
-        return FALSE;
-    }
-
-    if (pshidi->dwFlags & SHIDIF_DONEBUTTON)
-        SHDoneButton_WCE(pshidi->hDlg, SHDB_SHOW);
-
-    if (pshidi->dwFlags & SHIDIF_EMPTYMENU)
-        SetMenu(pshidi->hDlg, NULL);
-
-    return TRUE;
-}
-
-BOOL WINAPI SHFullScreen_WCE(HWND hwndRequester, DWORD dwState)
-{
-    (void)dwState;
-    if (!hwndRequester || !IsWindow(hwndRequester))
-        return FALSE;
-    return TRUE;
-}
 
 BOOL WINAPI SHSipInfo_WCE(UINT uiAction, UINT uiParam, PVOID pvParam, UINT fWinIni)
 {
@@ -1165,46 +48,67 @@ BOOL WINAPI SHSipInfo_WCE(UINT uiAction, UINT uiParam, PVOID pvParam, UINT fWinI
         WCE_SIPINFO* si = reinterpret_cast<WCE_SIPINFO*>(pvParam);
         if (!si || si->cbSize < offsetof(WCE_SIPINFO, dwImDataSize))
             return FALSE;
-        si->fdwFlags = 0; // SIP hidden (desktop keyboard)
-        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &si->rcVisibleDesktop, 0))
-            SetRect(&si->rcVisibleDesktop, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
+        CoredllSipProcs sip = {};
+        EnsureCoredllSipProcs(&sip);
+        if (sip.pSipGetInfo)
+            return sip.pSipGetInfo(si);
+
+        // COREDLL unavailable: report the configured virtual screen when set,
+        // otherwise the desktop work area, with the SIP down.
+        WceWindowModeConfig wm = {};
+        WceQueryWindowModeConfigFromCoredll(&wm);
+        si->fdwFlags = 0;
+        if (wm.screenWidth > 0 && wm.screenHeight > 0)
+        {
+            SetRect(&si->rcVisibleDesktop, 0, 0, wm.screenWidth, wm.screenHeight);
+        }
+        else
+        {
+            WceGetHostWorkArea(&si->rcVisibleDesktop);
+        }
         SetRect(&si->rcSipRect, 0, si->rcVisibleDesktop.bottom, si->rcVisibleDesktop.right, si->rcVisibleDesktop.bottom);
         return TRUE;
     }
     if (uiAction == SPI_SETSIPINFO)
     {
-        return pvParam != NULL;
+        if (!pvParam)
+            return FALSE;
+
+        CoredllSipProcs sip = {};
+        EnsureCoredllSipProcs(&sip);
+        if (sip.pSipSetInfo)
+            return sip.pSipSetInfo(reinterpret_cast<const WCE_SIPINFO*>(pvParam));
+        return TRUE;
     }
     return SystemParametersInfoW(uiAction, uiParam, pvParam, fWinIni);
 }
 
 BOOL WINAPI SHSipPreference_WCE(HWND hwnd, int st)
 {
-    (void)hwnd;
-    (void)st;
-    return TRUE;
-}
-
-BOOL WINAPI SHHandleWMActivate_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_SHACTIVATEINFO* psai, DWORD dwFlags)
-{
-    (void)lParam;
-    (void)dwFlags;
-    if (!psai || psai->cbSize < sizeof(WCE_SHACTIVATEINFO))
+    // NULL means "the active window"; a non-NULL handle must be a real window.
+    if (hwnd && !IsWindow(hwnd))
+    {
+        SetLastError(ERROR_INVALID_WINDOW_HANDLE);
         return FALSE;
-
-    BOOL active = (LOWORD(wParam) != WA_INACTIVE);
-    if (active)
-    {
-        psai->fActive = 1;
-        if (psai->hwndLastFocus && IsWindow(psai->hwndLastFocus))
-            SetFocus(psai->hwndLastFocus);
     }
-    else
+
+    CoredllSipProcs sip = {};
+    EnsureCoredllSipProcs(&sip);
+    if (sip.pSipShowIM)
     {
-        psai->fActive = 0;
-        HWND focused = GetFocus();
-        if (focused && (focused == hwnd || IsChild(hwnd, focused)))
-            psai->hwndLastFocus = focused;
+        switch (st)
+        {
+        case SIP_UP:
+            sip.pSipShowIM(1);
+            break;
+        case SIP_DOWN:
+        case SIP_FORCEDOWN:
+            sip.pSipShowIM(0);
+            break;
+        default:
+            break;
+        }
     }
     return TRUE;
 }
@@ -1212,10 +116,17 @@ BOOL WINAPI SHHandleWMActivate_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_
 BOOL WINAPI SHHandleWMSettingChange_WCE(HWND hwnd, WPARAM wParam, LPARAM lParam, WCE_SHACTIVATEINFO* psai)
 {
     (void)hwnd;
-    (void)wParam;
     (void)lParam;
     if (!psai || psai->cbSize < sizeof(WCE_SHACTIVATEINFO))
         return FALSE;
+
+    if (wParam == SPI_SETSIPINFO)
+    {
+        WCE_SIPINFO si = {};
+        si.cbSize = sizeof(si);
+        if (SHSipInfo_WCE(SPI_GETSIPINFO, 0, &si, 0))
+            psai->fSipUp = (si.fdwFlags & 1u) ? 1u : 0u;
+    }
     return TRUE;
 }
 
@@ -1240,9 +151,14 @@ BOOL WINAPI SHSetAppKeyWndAssoc_WCE(BYTE bVk, HWND hwnd)
     return TRUE;
 }
 
-HWND WINAPI SHGetAppKeyAssoc_WCE(BYTE bVk)
+// WinCE signature: BYTE SHGetAppKeyAssoc(LPCTSTR ptszApp);
+// Returns the hardware app key virtual-key code (VK_APP1..VK_APP6) associated
+// with ptszApp, or 0 if no hardware key is associated.
+BYTE WINAPI SHGetAppKeyAssoc_WCE(LPCWSTR ptszApp)
 {
-    return g_appKeyHwnds[bVk];
+    if (!ptszApp || !ptszApp[0])
+        return 0;
+    return 0;
 }
 
 BOOL WINAPI SHSetNavBarText_WCE(HWND hwndRequester, LPCTSTR pszText)
@@ -1275,11 +191,6 @@ HFONT WINAPI SHCreateSystemFont_WCE(int iSize, int iWeight)
     return CreateFontIndirectW(&lf);
 }
 
-BOOL WINAPI SHNavigateBack_WCE(void)
-{
-    return TRUE;
-}
-
 BOOL WINAPI SHTrackPopupMenu_WCE(HMENU hmenu, UINT fuFlags, int x, int y, HWND hwnd, LPTPMPARAMS lptpm)
 {
     return TrackPopupMenuEx(hmenu, fuFlags, x, y, hwnd, lptpm);
@@ -1288,38 +199,6 @@ BOOL WINAPI SHTrackPopupMenu_WCE(HMENU hmenu, UINT fuFlags, int x, int y, HWND h
 int WINAPI SHMessageBox_WCE(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, UINT uType)
 {
     return MessageBoxW(hWnd, lpText, lpCaption, uType);
-}
-
-HBITMAP WINAPI SHLoadImageFile_WCE(LPCWSTR pszFileName)
-{
-    if (!pszFileName || !pszFileName[0])
-        return NULL;
-    WCHAR hostBuf[MAX_PATH * 4] = {};
-    LPCWSTR hostPath = ResolveWcePathViaCoredll(pszFileName, hostBuf, MAX_PATH * 4);
-    HBITMAP hbm = reinterpret_cast<HBITMAP>(
-        ::LoadImageW(NULL, hostPath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
-    if (!hbm)
-        hbm = LoadBitmapViaWic(hostPath);
-    return hbm;
-}
-
-HBITMAP WINAPI SHLoadImageResource_WCE(HINSTANCE hinst, UINT uIdImageFile)
-{
-    HINSTANCE hExe = GetModuleHandleW(NULL);
-    HINSTANCE h = hinst ? hinst : hExe;
-    HBITMAP hbm = TryLoadImageRes(h, uIdImageFile);
-    if (!hbm && h != hExe)
-        hbm = TryLoadImageRes(hExe, uIdImageFile);
-    return hbm;
-}
-
-BOOL WINAPI SHHdrGrpSepLineDraw_WCE(HWND hwndDlg, HWND hwndCtrl, HDC hdc, DWORD dwFlags)
-{
-    (void)hwndDlg;
-    (void)hwndCtrl;
-    (void)hdc;
-    (void)dwFlags;
-    return TRUE;
 }
 
 LRESULT WINAPI SHNotificationAdd_WCE(void* pndAdd) { (void)pndAdd; return ERROR_SUCCESS; }
@@ -1350,41 +229,6 @@ BOOL WINAPI SHGetAutoRunPath_WCE(LPWSTR pAutoRunPath)
 {
     if (pAutoRunPath) pAutoRunPath[0] = L'\0';
     return FALSE;
-}
-
-HWND WINAPI SHCreateWorkerWindow_WCE(WNDPROC pfnWndProc, HWND hwndParent, DWORD dwExStyle, DWORD dwStyle, HMENU hmenu, LONG_PTR lParam)
-{
-    (void)lParam;
-    static const WCHAR kWorkerCls[] = L"WCE_AYG_WORKER";
-    WNDCLASSW wc = {};
-    HINSTANCE hInst = g_hModule ? g_hModule : GetModuleHandleW(NULL);
-    if (!GetClassInfoW(hInst, kWorkerCls, &wc))
-    {
-        wc.lpfnWndProc = DefWindowProcW;
-        wc.hInstance = hInst;
-        wc.lpszClassName = kWorkerCls;
-        RegisterClassW(&wc);
-    }
-    HWND h = CreateWindowExW(dwExStyle, kWorkerCls, L"", dwStyle, 0, 0, 0, 0, hwndParent, hmenu, hInst, NULL);
-    if (h && pfnWndProc)
-        SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(pfnWndProc));
-    return h;
-}
-
-BOOL WINAPI SHCommandBar_EnableCommand_WCE(HWND hwndCB, UINT uCmd, BOOL fEnable)
-{
-    return static_cast<BOOL>(SendMessageW(hwndCB, TB_ENABLEBUTTON, uCmd, MAKELPARAM(fEnable, 0)));
-}
-
-BOOL WINAPI SHCommandBar_GetClientRect_WCE(HWND hwndCB, LPRECT prc)
-{
-    return hwndCB && prc ? GetClientRect(hwndCB, prc) : FALSE;
-}
-
-HWND WINAPI SHCommandBar_GetCommandBarByID_WCE(HWND hwnd, UINT id)
-{
-    (void)id;
-    return SHFindMenuBar_WCE(hwnd);
 }
 
 BOOL WINAPI ExitWindowsEx_WCE(UINT uFlags, DWORD dwReason)
@@ -1426,15 +270,45 @@ LPWSTR WINAPI Shell_CatStrAlloc_WCE(LPCWSTR psz1, LPCWSTR psz2)
 }
 LPWSTR WINAPI Shell_LoadStringAlloc_WCE(HINSTANCE hInst, UINT uID)
 {
-    WCHAR tmp[512] = {};
-    int n = LoadStringW(hInst ? hInst : GetModuleHandleW(NULL), uID, tmp, 512);
-    if (n <= 0) return NULL;
-    return Shell_AllocString_WCE(tmp);
+    HINSTANCE h = hInst ? hInst : GetModuleHandleW(NULL);
+
+    // With cchBufferMax == 0, LoadStringW returns the exact length and hands
+    // back a read-only pointer to the resource string instead of copying it.
+    LPCWSTR pReadOnly = NULL;
+    int len = LoadStringW(h, uID, reinterpret_cast<LPWSTR>(&pReadOnly), 0);
+    if (len > 0 && pReadOnly)
+    {
+        const size_t chars = static_cast<size_t>(len);
+        LPWSTR p = static_cast<LPWSTR>(LocalAlloc(LMEM_FIXED, (chars + 1) * sizeof(WCHAR)));
+        if (!p)
+            return NULL;
+        memcpy(p, pReadOnly, chars * sizeof(WCHAR));
+        p[chars] = L'\0';
+        return p;
+    }
+
+    // Fallback for hosts that do not support the zero-length pointer trick:
+    // grow a temporary buffer until the whole string fits.
+    for (int cap = 256; cap <= 1024 * 1024; cap *= 2)
+    {
+        LPWSTR buf = static_cast<LPWSTR>(LocalAlloc(LMEM_FIXED, static_cast<size_t>(cap) * sizeof(WCHAR)));
+        if (!buf)
+            return NULL;
+        int n = LoadStringW(h, uID, buf, cap);
+        if (n <= 0)
+        {
+            LocalFree(buf);
+            return NULL;
+        }
+        // Grow unless the result clearly fit with room for the terminator;
+        // this avoids accepting a silently truncated string.
+        if (n < cap - 1)
+            return buf;
+        LocalFree(buf);
+    }
+    return NULL;
 }
 
-// Compatibility no-op stubs for less common aygshell APIs
-BOOL WINAPI SHHandleActivate_WCE(HWND h, WPARAM w, LPARAM l, WCE_SHACTIVATEINFO* p, DWORD f) { return SHHandleWMActivate_WCE(h, w, l, p, f); }
-BOOL WINAPI SHHandleSipChange_WCE(HWND h, WPARAM w, LPARAM l, WCE_SHACTIVATEINFO* p) { return SHHandleWMSettingChange_WCE(h, w, l, p); }
 void WINAPI CancelSIPUp_WCE(void) {}
 BOOL WINAPI SHAppNotifyDone_WCE(void) { return TRUE; }
 BOOL WINAPI SHChangeNotifyRegister_WCE(HWND h, void* p) { (void)h; (void)p; return TRUE; }
@@ -1483,19 +357,6 @@ BOOL WINAPI SHFontMgrDestroy_WCE(HANDLE hMgr)
     (void)hMgr;
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
     return FALSE;
-}
-
-// WinCE loads a formatted (skinned) image; the desktop shim ignores the
-// formatting flags and falls back to the plain image loader.
-HBITMAP WINAPI SHLoadFormattedImageFile_WCE(LPCWSTR szFileName, UINT uiFlags)
-{
-    (void)uiFlags;
-    if (!szFileName || !szFileName[0])
-    {
-        SetLastError(ERROR_INVALID_PARAMETER);
-        return NULL;
-    }
-    return SHLoadImageFile_WCE(szFileName);
 }
 
 // Shell context-menu extension hosting is not available off-device.
@@ -1686,7 +547,6 @@ int WINAPI SHBoxEx_WCE(HWND hwnd, LPCWSTR pszText, LPCWSTR pszCaption, UINT uTyp
     (void)dwReserved;
     return ::MessageBoxW(hwnd, pszText, pszCaption, uType);
 }
-
 
 #include "phase4_deferred_aygshell.inc"
 

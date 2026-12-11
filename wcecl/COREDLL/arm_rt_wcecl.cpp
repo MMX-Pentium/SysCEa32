@@ -11,6 +11,7 @@
 #include "stdafx.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
+#include "wce_host_platform.h"
 #include <errno.h>
 #include <float.h>
 #include <math.h>
@@ -710,11 +711,12 @@ extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcNa
         if (hModule) ::GetModuleFileNameW(hModule, modName, MAX_PATH);
         WCHAR msg[384] = {};
         if (IS_INTRESOURCE(lpProcName))
-            swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' @%u\n",
+            _snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-GPA-A] NULL mod='%s' @%u\n",
                 modName, static_cast<unsigned>(reinterpret_cast<ULONG_PTR>(lpProcName) & 0xFFFFu));
         else
-            swprintf_s(msg, _countof(msg), L"[WCE-GPA-A] NULL mod='%s' proc='%hs'\n",
+            _snwprintf_s(msg, _countof(msg), _TRUNCATE, L"[WCE-GPA-A] NULL mod='%s' proc='%hs'\n",
                 modName, lpProcName);
+        msg[_countof(msg) - 1] = L'\0';
         ::OutputDebugStringW(msg);
         ::SetLastError(ERROR_INVALID_PARAMETER);
         return NULL;
@@ -723,18 +725,24 @@ extern "C" FARPROC WINAPI GetProcAddressA_WCECL(HMODULE hModule, LPCSTR lpProcNa
 }
 
 // WinCE CacheSync flushes the caches after self-modifying/generated code.
-// Flags (WinCE cache.h): CACHE_SYNC_DISCARD=0x01, CACHE_SYNC_INSTRUCTIONS=0x02,
+// Flags (WinCE pkfuncs.h): CACHE_SYNC_DISCARD=0x01, CACHE_SYNC_INSTRUCTIONS=0x02,
 // CACHE_SYNC_WRITEBACK=0x04, CACHE_SYNC_L2_WRITEBACK=0x10, CACHE_SYNC_L2_DISCARD=0x20,
 // CACHE_SYNC_ALL=0x07F. flags == 0 means "sync everything".
+// Host quirk WCE_HOST_QUIRK_FORCE_ICACHE_FLUSH_ON_DCACHE ensures UPX's
+// CacheSync(CACHE_SYNC_WRITEBACK=0x04) cleans dirty L1 D-cache lines to PoU and
+// invalidates I-cache on non-coherent ARM32/ARMv7 hosts (Windows RT 8.1, Win10 Mobile, etc.).
 extern "C" void WINAPI CacheSync_WCECL(int flags)
 {
     const unsigned int kDataCacheMask = 0x01u | 0x04u | 0x10u | 0x20u;
     const unsigned int kSyncInstructions = 0x02u;
-    unsigned int uFlags = static_cast<unsigned int>(flags);
+    const unsigned int uFlags = static_cast<unsigned int>(flags);
+    const bool forceIcacheOnDcache =
+        WceGetCurrentHostProfile().HasQuirk(WCE_HOST_QUIRK_FORCE_ICACHE_FLUSH_ON_DCACHE);
 
     if (flags == 0 || (uFlags & kDataCacheMask) != 0)
         MemoryBarrier();
-    if (flags == 0 || (uFlags & kSyncInstructions) != 0)
+    if (flags == 0 || (uFlags & kSyncInstructions) != 0 ||
+        (forceIcacheOnDcache && (uFlags & kDataCacheMask) != 0))
         ::FlushInstructionCache(::GetCurrentProcess(), NULL, 0);
 }
 

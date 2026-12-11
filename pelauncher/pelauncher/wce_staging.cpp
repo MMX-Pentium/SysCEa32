@@ -12,6 +12,7 @@
 #include "wce_staging.h"
 #include "wce_dll_cache.h"
 #include "wce_pe_patcher.h"
+#include "wce_window_mode.h"
 
 static std::wstring WceGetEnvW(const WCHAR* name)
 {
@@ -33,6 +34,47 @@ static std::wstring WceJoinDirFile(const std::wstring& dir, const std::wstring& 
     if (dir.back() == L'\\' || dir.back() == L'/')
         return dir + file;
     return dir + L"\\" + file;
+}
+
+static bool WceVerifyGenerationComplete(
+    const std::wstring& genDir,
+    const std::map<std::wstring, WceStoreEntry>& entries,
+    ULONGLONG expectedStubSize,
+    ULONGLONG expectedMapSize,
+    std::wstring* mismatchReason)
+{
+    ULONGLONG actualSize = 0;
+    if (!WceCacheGetFileSize64(genDir + L"\\_ready", actualSize) || actualSize < 1)
+    {
+        if (mismatchReason) *mismatchReason = L"missing _ready marker";
+        return false;
+    }
+    if (expectedStubSize == 0 ||
+        !WceCacheGetFileSize64(genDir + L"\\pelauncher_stub.exe", actualSize) ||
+        actualSize != expectedStubSize)
+    {
+        if (mismatchReason) *mismatchReason = L"missing or size-mismatched pelauncher_stub.exe";
+        return false;
+    }
+    if (!WceCacheGetFileSize64(genDir + L"\\_wce_dllmap.txt", actualSize) ||
+        actualSize != expectedMapSize)
+    {
+        if (mismatchReason) *mismatchReason = L"missing or size-mismatched _wce_dllmap.txt";
+        return false;
+    }
+    for (const auto& kv : entries)
+    {
+        const std::wstring dllPath = genDir + L"\\" + kv.second.origBase;
+        if (kv.second.outSize == 0 ||
+            !WceCacheGetFileSize64(dllPath, actualSize) ||
+            actualSize != kv.second.outSize)
+        {
+            if (mismatchReason)
+                *mismatchReason = L"missing or size-mismatched DLL '" + kv.second.origBase + L"'";
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool WceWriteUtf8New(const std::wstring& path, const std::wstring& text)
@@ -128,8 +170,13 @@ static std::wstring FindBundledWinCeDll(
 
     std::wstring hit = tryDir(srcDir);
     if (!hit.empty()) return hit;
-    hit = tryDir(targetDir);
-    if (!hit.empty()) return hit;
+    // Callers commonly pass srcDir == targetDir; probing the same directory
+    // twice only repeats the stat calls.
+    if (_wcsicmp(srcDir.c_str(), targetDir.c_str()) != 0)
+    {
+        hit = tryDir(targetDir);
+        if (!hit.empty()) return hit;
+    }
     for (const auto& d : extraDirs)
     {
         hit = tryDir(d);
@@ -323,7 +370,19 @@ PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_
         for (const auto& item : sorted) genData += L"\n" + item;
         genKey = WceHashToHex16(WceFnv1a64StringW(genData));
         genDir = cacheRoot + L"\\apps\\" + appKey + L"\\gen\\" + genKey;
-        if (WceCacheFileExistsW(genDir + L"\\_ready") && WceCacheFileExistsW(genDir + L"\\pelauncher_stub.exe"))
+        std::wstring map;
+        for (const auto& kv : entries) map += kv.second.origBase + L"\t" + kv.second.origFullPath + L"\n";
+        const std::string mapUtf8 = WceCacheUtf8(map);
+        ULONGLONG expectedStubSize = 0;
+        const bool haveExpectedSizes =
+            WceCacheGetFileSize64(stubStoreFile, expectedStubSize) &&
+            expectedStubSize > 0 &&
+            (map.empty() || !mapUtf8.empty());
+        const ULONGLONG expectedMapSize = static_cast<ULONGLONG>(mapUtf8.size());
+
+        std::wstring mismatchReason;
+        if (haveExpectedSizes &&
+            WceVerifyGenerationComplete(genDir, entries, expectedStubSize, expectedMapSize, &mismatchReason))
         {
             result.cacheDir = genDir;
             result.shadowStubPath = genDir + L"\\pelauncher_stub.exe";
@@ -332,20 +391,34 @@ PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_
             result.elapsedMs = GetTickCount() - start;
             return result;
         }
+
+        // If genDir already exists on disk but failed integrity verification
+        // (e.g. a quarantined DLL or missing _wce_dllmap.txt, issue #98), move
+        // it aside best-effort so we can atomically publish a clean rebuild;
+        // if locked by another process, MoveFileExW below falls back to temp.
+        if (GetFileAttributesW(genDir.c_str()) != INVALID_FILE_ATTRIBUTES)
+        {
+            Logf(hDlg, L"WinCE DLL cache: generation '%s' failed integrity check (%s); rebuilding or falling back to temp",
+                genKey.c_str(),
+                haveExpectedSizes ? mismatchReason.c_str() : L"expected metadata size unavailable");
+            std::wstring brokenDir = genDir + L".broken_" + WceCacheTempSuffix();
+            if (MoveFileExW(genDir.c_str(), brokenDir.c_str(), 0))
+                WceCacheRemoveTree(brokenDir);
+        }
+
         std::wstring tmpGen = cacheRoot + L"\\apps\\" + appKey + L"\\gen\\.tmp_" + WceCacheTempSuffix();
         const std::wstring genParent = WceCacheDirNameOf(tmpGen);
-        bool tmpCreated = WceCacheEnsureDirRecursive(genParent) && CreateDirectoryW(tmpGen.c_str(), NULL);
+        bool tmpCreated = haveExpectedSizes &&
+            WceCacheEnsureDirRecursive(genParent) && CreateDirectoryW(tmpGen.c_str(), NULL);
         persistentOk = tmpCreated;
         if (persistentOk)
             for (const auto& kv : entries)
                 if (!WceLinkOrCopyImmutableFile(kv.second.storeFile, tmpGen + L"\\" + kv.second.origBase)) persistentOk = false;
         if (persistentOk && !WceLinkOrCopyImmutableFile(stubStoreFile, tmpGen + L"\\pelauncher_stub.exe")) persistentOk = false;
-        std::wstring map;
-        for (const auto& kv : entries) map += kv.second.origBase + L"\t" + kv.second.origFullPath + L"\n";
-        if (persistentOk && !WceWriteUtf8New(tmpGen + L"\\_wce_dllmap.txt", map)) persistentOk = false;
+        if (persistentOk && !WceCacheWriteNewFile(tmpGen + L"\\_wce_dllmap.txt", mapUtf8.data(), mapUtf8.size())) persistentOk = false;
         if (persistentOk && !WceCacheWriteNewFile(tmpGen + L"\\_ready", reinterpret_cast<const BYTE*>("1"), 1)) persistentOk = false;
         if (persistentOk && !MoveFileExW(tmpGen.c_str(), genDir.c_str(), 0))
-            persistentOk = WceCacheFileExistsW(genDir + L"\\_ready") && WceCacheFileExistsW(genDir + L"\\pelauncher_stub.exe");
+            persistentOk = WceVerifyGenerationComplete(genDir, entries, expectedStubSize, expectedMapSize, NULL);
         if (tmpCreated) WceCacheRemoveTree(tmpGen);
         if (persistentOk)
         {
@@ -355,6 +428,7 @@ PrePatchResult PrePatchTargetWceImports(HWND hDlg, const BYTE* localImage, SIZE_
             result.elapsedMs = GetTickCount() - start;
             return result;
         }
+        Logf(hDlg, L"WinCE DLL cache: persistent generation staging failed; falling back to temporary directory");
     }
 
     result.isTempFallback = true;
@@ -424,6 +498,9 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     const std::wstring& dllCacheRoot,
     const std::wstring& dllStoreDir,
     bool noDllCache,
+    int highDpiMode,
+    int forceWindowedMode,
+    const std::wstring& screenSizeSpec,
     const std::wstring& wceclRootDir,
     const std::vector<std::wstring>& extraDirs)
 {
@@ -471,6 +548,31 @@ std::vector<WCHAR> BuildWceChildEnvironmentBlock(
     {
         for (auto it = vars.begin(); it != vars.end(); ++it)
             if (_wcsicmp(it->first.c_str(), L"WCECL_NO_DLL_CACHE") == 0) { vars.erase(it); break; }
+    }
+    if (highDpiMode == 1)
+        setVar(L"WCECL_HIGH_DPI", L"1");
+    else if (highDpiMode == 0)
+        setVar(L"WCECL_HIGH_DPI", L"0");
+    // Only write the window-mode variables when the launcher was asked to
+    // override them; otherwise the inherited block is kept so wcecl.ini (or
+    // an externally set WCECL_* value) still applies.
+    if (forceWindowedMode == 1)
+        setVar(WCECL_ENV_FORCE_WINDOWED, L"1");
+    else if (forceWindowedMode == 0)
+        setVar(WCECL_ENV_FORCE_WINDOWED, L"0");
+    if (!screenSizeSpec.empty())
+    {
+        setVar(WCECL_ENV_SCREEN_SIZE, screenSizeSpec);
+        // The explicit screen size must win over the split form, so remove any
+        // inherited WCECL_SCREEN_WIDTH/WCECL_SCREEN_HEIGHT from the child block.
+        for (auto it = vars.begin(); it != vars.end();)
+        {
+            if (_wcsicmp(it->first.c_str(), WCECL_ENV_SCREEN_WIDTH) == 0 ||
+                _wcsicmp(it->first.c_str(), WCECL_ENV_SCREEN_HEIGHT) == 0)
+                it = vars.erase(it);
+            else
+                ++it;
+        }
     }
     if (!wceclRootDir.empty())
         setVar(L"WCECL_ROOT", wceclRootDir);
@@ -530,19 +632,7 @@ void CleanupTempDirBestEffort(const std::wstring& dir)
 {
     if (dir.empty())
         return;
-    std::wstring pattern = dir + L"\\*";
-    WIN32_FIND_DATAW fd = {};
-    HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
-    if (hFind != INVALID_HANDLE_VALUE)
-    {
-        do
-        {
-            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0)
-                continue;
-            std::wstring full = dir + L"\\" + fd.cFileName;
-            DeleteFileW(full.c_str());
-        } while (FindNextFileW(hFind, &fd));
-        FindClose(hFind);
-    }
-    RemoveDirectoryW(dir.c_str());
+    // WceCacheRemoveTree handles files, nested directories, and reparse points
+    // the same way for the flat temp cache directories created above.
+    WceCacheRemoveTree(dir);
 }

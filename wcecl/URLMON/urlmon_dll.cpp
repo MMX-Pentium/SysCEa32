@@ -5,6 +5,8 @@
 #include <urlmon.h>
 #include <string.h>
 
+#include "wce_dynload.h"
+
 // Legacy exports omitted from current SDK headers.
 extern "C" HRESULT WINAPI AsyncGetClassBits(REFCLSID rclsid, LPCWSTR type,
     LPCWSTR extension, DWORD versionMS, DWORD versionLS, LPCWSTR codeBase,
@@ -14,71 +16,12 @@ extern "C" HRESULT WINAPI BindAsyncMoniker(IMoniker* moniker, DWORD options,
 extern "C" HRESULT WINAPI GetMarkOfTheWeb(LPCSTR url, LPCSTR file, DWORD flags, LPSTR* mark);
 extern "C" DWORD WINAPI UrlMkBuildVersion();
 
-static BOOL CALLBACK InitSystemUrlmon(PINIT_ONCE, PVOID, PVOID* context)
-{
-    HMODULE module = LoadLibraryExW(L"urlmon.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-    {
-        WCHAR path[MAX_PATH];
-        UINT length = GetSystemDirectoryW(path, MAX_PATH);
-        static const WCHAR suffix[] = L"\\urlmon.dll";
-        if (length && length + ARRAYSIZE(suffix) <= MAX_PATH)
-        {
-            memcpy(path + length, suffix, sizeof(suffix));
-            module = LoadLibraryExW(path, NULL, 0);
-        }
-    }
-    *context = module;
-    return TRUE;
-}
-
-static HMODULE SystemUrlmon()
-{
-    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
-    PVOID context = NULL;
-    InitOnceExecuteOnce(&once, InitSystemUrlmon, NULL, &context);
-    return static_cast<HMODULE>(context);
-}
-
-static void* ResolveProc(void* volatile* cache, LPCSTR name, bool core = false)
-{
-    void* proc = InterlockedCompareExchangePointer(cache, NULL, NULL);
-    if (proc)
-        return proc;
-    HMODULE module = core ? GetModuleHandleW(L"COREDLL.dll") : SystemUrlmon();
-    if (!module)
-        return NULL;
-    proc = reinterpret_cast<void*>(GetProcAddress(module, name));
-    if (proc)
-    {
-        void* previous = InterlockedCompareExchangePointer(cache, proc, NULL);
-        if (previous)
-            proc = previous;
-    }
-    return proc;
-}
-
-static LPCWSTR ResolveReadPath(LPCWSTR path, WCHAR (&host)[MAX_PATH * 2])
-{
-    if (!path)
-        return path;
-    using Fn = DWORD (WINAPI*)(LPCWSTR, LPWSTR, DWORD);
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<Fn>(ResolveProc(&cache, "WceclResolveReadPathW", true));
-    if (fn)
-    {
-        DWORD length = fn(path, host, ARRAYSIZE(host));
-        if (length && length < ARRAYSIZE(host))
-            return host;
-    }
-    return path;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemUrlmon, L"urlmon.dll")
 
 #define FORWARD(ret, name, params, args, missing) \
     extern "C" ret WINAPI name##_WCE params \
     { \
-        static PVOID cache = NULL; \
-        auto fn = reinterpret_cast<decltype(&::name)>(ResolveProc(&cache, #name)); \
+        auto fn = reinterpret_cast<decltype(&::name)>(WCE_RESOLVE_PROC_CACHED(SystemUrlmon(), #name)); \
         if (fn) return fn args; \
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED); \
         return missing; \
@@ -89,9 +32,8 @@ extern "C" BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }
 extern "C" HRESULT WINAPI RegisterMediaTypesW_WCE(UINT cTypes,
     const LPCWSTR* rgszTypes, CLIPFORMAT* rgcfTypes)
 {
-    static PVOID cache = NULL;
     auto fn = reinterpret_cast<decltype(&::RegisterMediaTypes)>(
-        ResolveProc(&cache, "RegisterMediaTypes"));
+        WCE_RESOLVE_PROC_CACHED(SystemUrlmon(), "RegisterMediaTypes"));
     if (!fn)
         return E_NOTIMPL;
     if (!cTypes)
@@ -135,33 +77,25 @@ extern "C" HRESULT WINAPI RegisterMediaTypesW_WCE(UINT cTypes,
 extern "C" HRESULT WINAPI URLDownloadToFileW_WCE(LPUNKNOWN caller, LPCWSTR url,
     LPCWSTR filename, DWORD reserved, LPBINDSTATUSCALLBACK callback)
 {
-    static PVOID cache = NULL;
     auto fn = reinterpret_cast<decltype(&::URLDownloadToFileW)>(
-        ResolveProc(&cache, "URLDownloadToFileW"));
+        WCE_RESOLVE_PROC_CACHED(SystemUrlmon(), "URLDownloadToFileW"));
     if (!fn)
         return E_NOTIMPL;
-    WCHAR host[MAX_PATH * 2];
-    return fn(caller, url, ResolveReadPath(filename, host), reserved, callback);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = filename ? WceResolveReadPathBufViaCoredllW(filename, hostBuf, 1024) : NULL;
+    return fn(caller, url, target, reserved, callback);
 }
 
 extern "C" HRESULT WINAPI URLDownloadToFileA_WCE(LPUNKNOWN caller, LPCSTR url,
     LPCSTR filename, DWORD reserved, LPBINDSTATUSCALLBACK callback)
 {
-    static PVOID cache = NULL;
     auto fn = reinterpret_cast<decltype(&::URLDownloadToFileA)>(
-        ResolveProc(&cache, "URLDownloadToFileA"));
+        WCE_RESOLVE_PROC_CACHED(SystemUrlmon(), "URLDownloadToFileA"));
     if (!fn)
         return E_NOTIMPL;
-    WCHAR wide[MAX_PATH * 2], host[MAX_PATH * 2];
-    CHAR ansi[MAX_PATH * 2 * 4];
-    if (filename && MultiByteToWideChar(CP_ACP, 0, filename, -1, wide, ARRAYSIZE(wide)))
-    {
-        LPCWSTR resolved = ResolveReadPath(wide, host);
-        if (resolved != wide &&
-            WideCharToMultiByte(CP_ACP, 0, resolved, -1, ansi, ARRAYSIZE(ansi), NULL, NULL))
-            filename = ansi;
-    }
-    return fn(caller, url, filename, reserved, callback);
+    char hostBuf[1024];
+    LPCSTR target = filename ? WceResolveReadPathBufViaCoredllA(filename, hostBuf, 1024) : NULL;
+    return fn(caller, url, target, reserved, callback);
 }
 
 FORWARD(HRESULT, AsyncGetClassBits,

@@ -1,5 +1,8 @@
 // wce/imm.h
 #include "stdafx.h"
+#include "wce_dynload.h"
+
+WCE_DEFINE_SYSTEM_DLL_LOADER(WceImm32Module, L"imm32.dll")
 
 // Functions
 HIMC WINAPI ImmAssociateContext_WCECL(HWND hWnd, HIMC hImc)
@@ -77,25 +80,8 @@ BOOL WINAPI ImmSetHotKey_WCECL(DWORD dwHotKeyID, UINT uModifiers, UINT uVKey, HK
     // reports failure instead of blocking DLL load.
     typedef BOOL (__stdcall *PFN_IMM_SET_HOT_KEY)(DWORD, UINT, UINT, HKL);
 
-    static PVOID volatile s_pfnImmSetHotKey = NULL;
     PFN_IMM_SET_HOT_KEY pfn = reinterpret_cast<PFN_IMM_SET_HOT_KEY>(
-        ::InterlockedCompareExchangePointer(&s_pfnImmSetHotKey, NULL, NULL));
-
-    if (pfn == NULL)
-    {
-        HMODULE hImm = ::GetModuleHandleW(L"imm32.dll");
-        if (hImm == NULL)
-            hImm = ::LoadLibraryW(L"imm32.dll");
-
-        if (hImm != NULL)
-        {
-            PVOID resolved = reinterpret_cast<PVOID>(::GetProcAddress(hImm, "ImmSetHotKey"));
-            if (resolved != NULL)
-                ::InterlockedExchangePointer(&s_pfnImmSetHotKey, resolved);
-            pfn = reinterpret_cast<PFN_IMM_SET_HOT_KEY>(resolved);
-        }
-    }
-
+        WCE_RESOLVE_PROC_CACHED(WceImm32Module(), "ImmSetHotKey"));
     if (pfn == NULL)
     {
         SetLastError(ERROR_PROC_NOT_FOUND);

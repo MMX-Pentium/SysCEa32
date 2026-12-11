@@ -3,6 +3,7 @@
 // HKCU\Software\WCECL\VirtualStore\HKLM so non-admin WinCE apps can write/read/
 // enumerate/delete HKLM keys and values seamlessly while still reading native HKLM.
 #include "stdafx.h"
+#include "wce_ui_helpers.h"
 
 #include <cwctype>
 #include <new>
@@ -16,12 +17,33 @@ namespace
 
 static const WCHAR kVirtualStoreRoot[] = L"Software\\WCECL\\VirtualStore\\HKLM";
 
+// Merged (virtual-first) name list for one key. Enumeration only needs names, so the
+// per-entry caches below deliberately do not hold payloads or class strings.
+// Each cache owns an SRW lock because the registry table lock may be held *shared*
+// while a reader rebuilds the cache, which would otherwise be a data race.
+struct MergedName
+{
+	std::wstring name;
+	DWORD sourceIndex;
+	bool virtualSource;
+};
+
+struct MergedNameCache
+{
+	SRWLOCK lock;
+	std::vector<MergedName> names;
+	bool valid;
+	ULONGLONG generation;
+};
+
 struct VirtualRegEntry
 {
 	HKEY nativeKey;
 	HKEY virtKey;
 	std::wstring relPath;
 	bool nativeWritable;
+	MergedNameCache subKeyNames;
+	MergedNameCache valueNames;
 };
 
 struct SrwExclusiveGuard
@@ -33,17 +55,88 @@ struct SrwExclusiveGuard
 	SrwExclusiveGuard& operator=(const SrwExclusiveGuard&) = delete;
 };
 
-struct LastErrorPreserver
+struct SrwSharedGuard
 {
-	DWORD saved;
-	LastErrorPreserver() : saved(::GetLastError()) {}
-	~LastErrorPreserver() { ::SetLastError(saved); }
-	LastErrorPreserver(const LastErrorPreserver&) = delete;
-	LastErrorPreserver& operator=(const LastErrorPreserver&) = delete;
+	SRWLOCK* lock;
+	explicit SrwSharedGuard(SRWLOCK* l) : lock(l) { ::AcquireSRWLockShared(lock); }
+	~SrwSharedGuard() { ::ReleaseSRWLockShared(lock); }
+	SrwSharedGuard(const SrwSharedGuard&) = delete;
+	SrwSharedGuard& operator=(const SrwSharedGuard&) = delete;
 };
+
+using LastErrorPreserver = WcePreserveLastError;
 
 static SRWLOCK g_regLock = SRWLOCK_INIT;
 static std::unordered_map<HKEY, VirtualRegEntry*>* g_regTable = nullptr;
+// One epoch invalidates aliases and ancestors. Atomic access also allows native
+// predefined-root mutations to invalidate caches without taking g_regLock.
+static ULONGLONG g_regGeneration = 0;
+static LONG InvalidateRegCaches(LONG result)
+{
+	__atomic_add_fetch(&g_regGeneration, 1ULL, __ATOMIC_RELEASE);
+	return result;
+}
+static MergedNameCache g_rootSubKeyNames = {};
+static MergedNameCache g_rootValueNames = {};
+static VirtualRegEntry* LookupEntryLocked(HKEY hKey);
+static void TryAttachVirtKeyLocked(VirtualRegEntry* entry);
+
+// Predefined roots other than HKLM are never virtual handles, so the shim can pass
+// them straight through to the native API without touching g_regLock at all.
+static bool IsPredefinedNonHklmKey(HKEY hKey)
+{
+	if (hKey == HKEY_CLASSES_ROOT || hKey == HKEY_CURRENT_USER ||
+		hKey == HKEY_USERS || hKey == HKEY_CURRENT_CONFIG ||
+		hKey == HKEY_PERFORMANCE_DATA)
+		return true;
+#ifdef HKEY_PERFORMANCE_TEXT
+	if (hKey == HKEY_PERFORMANCE_TEXT || hKey == HKEY_PERFORMANCE_NLSTEXT)
+		return true;
+#endif
+#ifdef HKEY_DYN_DATA
+	if (hKey == HKEY_DYN_DATA)
+		return true;
+#endif
+	return false;
+}
+
+// Reader-side guard for g_regLock. Starts shared so concurrent queries proceed in
+// parallel; escalates to exclusive only for the rare case where an existing entry
+// still needs its virtual subkey handle lazily opened (a mutation of the entry).
+class RegTableReadGuard
+{
+public:
+	RegTableReadGuard() : exclusive_(false) { ::AcquireSRWLockShared(&g_regLock); }
+	~RegTableReadGuard()
+	{
+		if (exclusive_)
+			::ReleaseSRWLockExclusive(&g_regLock);
+		else
+			::ReleaseSRWLockShared(&g_regLock);
+	}
+	RegTableReadGuard(const RegTableReadGuard&) = delete;
+	RegTableReadGuard& operator=(const RegTableReadGuard&) = delete;
+
+	// Must be called at most once per guard. On success the guard keeps the entry
+	// alive (and, if it escalated, keeps exclusive ownership until destruction).
+	VirtualRegEntry* Lookup(HKEY hKey)
+	{
+		VirtualRegEntry* entry = LookupEntryLocked(hKey);
+		if (!entry || entry->virtKey)
+			return entry;
+
+		::ReleaseSRWLockShared(&g_regLock);
+		::AcquireSRWLockExclusive(&g_regLock);
+		exclusive_ = true;
+		entry = LookupEntryLocked(hKey); // may have been closed during the upgrade
+		if (entry)
+			TryAttachVirtKeyLocked(entry);
+		return entry;
+	}
+
+private:
+	bool exclusive_;
+};
 
 static std::unordered_map<HKEY, VirtualRegEntry*>& GetRegTableLocked()
 {
@@ -70,7 +163,8 @@ static HKEY RegisterEntryLocked(
 		nativeKey,
 		virtKey,
 		relPath,
-		nativeWritable
+		nativeWritable,
+		{}, {}
 	};
 	if (!entry)
 		return nullptr;
@@ -176,6 +270,11 @@ static void TryAttachVirtKeyLocked(VirtualRegEntry* entry)
 	if (!entry || entry->virtKey)
 		return;
 	entry->virtKey = OpenVirtualKeyIfExists(entry->relPath, true);
+	if (entry->virtKey)
+	{
+		entry->subKeyNames.valid = false;
+		entry->valueNames.valid = false;
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -389,6 +488,55 @@ static LSTATUS QueryValueMerged(
 	return ERROR_INVALID_HANDLE;
 }
 
+// Caller holds g_regLock (shared is sufficient) to pin the entry/handles,
+// then the cache's exclusive lock. Never acquire g_regLock in reverse.
+// Only names and source locators are cached; no classes or value payloads.
+static void RefreshMergedNames(MergedNameCache& cache, HKEY virtKey,
+	HKEY nativeKey, bool values, DWORD dwIndex)
+{
+	const ULONGLONG generation = __atomic_load_n(&g_regGeneration, __ATOMIC_ACQUIRE);
+	if (dwIndex != 0 && cache.valid && cache.generation == generation)
+		return;
+	std::vector<MergedName> names;
+	std::unordered_set<std::wstring> seen;
+	for (int layer = 0; layer != 2; ++layer)
+	{
+		HKEY key = layer == 0 ? virtKey : nativeKey;
+		if (!key)
+			continue;
+		DWORD maxName = 0;
+		::RegQueryInfoKeyW(key, NULL, NULL, NULL, NULL,
+			values ? NULL : &maxName, NULL, NULL,
+			values ? &maxName : NULL, NULL, NULL, NULL);
+		std::vector<WCHAR> buf(maxName + 1 > 260u ? maxName + 1 : 260u);
+		for (DWORD index = 0; ; ++index)
+		{
+			LONG result = ERROR_MORE_DATA;
+			DWORD length = 0;
+			for (int attempt = 0; attempt < 8; ++attempt)
+			{
+				length = static_cast<DWORD>(buf.size());
+				result = values
+					? ::RegEnumValueW(key, index, buf.data(), &length, NULL, NULL, NULL, NULL)
+					: ::RegEnumKeyExW(key, index, buf.data(), &length, NULL, NULL, NULL, NULL);
+				if (result != ERROR_MORE_DATA || buf.size() >= 65536u)
+					break;
+				buf.resize(buf.size() * 2u);
+			}
+			if (result != ERROR_SUCCESS)
+				break;
+			std::wstring name(buf.data(), length);
+			if (seen.insert(ToLowerW(name)).second)
+				names.push_back(MergedName{std::move(name), index, layer == 0});
+		}
+	}
+	cache.names.swap(names);
+	// Keep the starting epoch: a native-root mutation during collection must
+	// force a rebuild next time, not mark a potentially mixed snapshot current.
+	cache.generation = generation;
+	cache.valid = true;
+}
+
 static LSTATUS EnumKeyMerged(
 	HKEY virtKey,
 	HKEY nativeKey,
@@ -398,7 +546,8 @@ static LSTATUS EnumKeyMerged(
 	LPDWORD lpReserved,
 	LPWSTR lpClass,
 	LPDWORD lpcchClass,
-	PFILETIME lpftLastWriteTime)
+	PFILETIME lpftLastWriteTime,
+	MergedNameCache& cache)
 {
 	if (virtKey && !nativeKey)
 		return ::RegEnumKeyExW(virtKey, dwIndex, lpName, lpcchName, lpReserved, lpClass, lpcchClass, lpftLastWriteTime);
@@ -410,15 +559,38 @@ static LSTATUS EnumKeyMerged(
 	if (!lpName || !lpcchName || lpReserved != NULL || (lpClass != NULL && lpcchClass == NULL))
 		return ERROR_INVALID_PARAMETER;
 
-	std::vector<EnumSubKeyItem> items;
-	std::unordered_set<std::wstring> seenLower;
-	CollectSubKeys(virtKey, items, seenLower);
-	CollectSubKeys(nativeKey, items, seenLower);
-
-	if (dwIndex >= items.size())
+	SrwExclusiveGuard cacheGuard(&cache.lock);
+	RefreshMergedNames(cache, virtKey, nativeKey, false, dwIndex);
+	if (dwIndex >= cache.names.size())
 		return ERROR_NO_MORE_ITEMS;
 
-	const EnumSubKeyItem& item = items[dwIndex];
+	const MergedName& selected = cache.names[dwIndex];
+	EnumSubKeyItem item;
+	item.name = selected.name;
+	HKEY source = selected.virtualSource ? virtKey : nativeKey;
+	// Fetch metadata by the saved source index, not by opening the child:
+	// enumeration rights need not imply KEY_QUERY_VALUE on that child.
+	std::vector<WCHAR> nameBuf(selected.name.size() + 1u);
+	std::vector<WCHAR> classBuf(64u);
+	LONG metadataResult = ERROR_MORE_DATA;
+	for (int attempt = 0; attempt < 8; ++attempt)
+	{
+		DWORD nameLen = static_cast<DWORD>(nameBuf.size());
+		DWORD classLen = static_cast<DWORD>(classBuf.size());
+		metadataResult = ::RegEnumKeyExW(source, selected.sourceIndex,
+			nameBuf.data(), &nameLen, NULL, classBuf.data(), &classLen, &item.lastWriteTime);
+		if (metadataResult == ERROR_SUCCESS)
+		{
+			item.cls.assign(classBuf.data(), classLen);
+			break;
+		}
+		if (metadataResult != ERROR_MORE_DATA)
+			return metadataResult;
+		nameBuf.resize(nameBuf.size() * 2u);
+		classBuf.resize(classBuf.size() * 2u);
+	}
+	if (metadataResult != ERROR_SUCCESS)
+		return metadataResult;
 	DWORD reqNameChars = static_cast<DWORD>(item.name.size());
 	DWORD reqClassChars = static_cast<DWORD>(item.cls.size());
 
@@ -455,7 +627,8 @@ static LSTATUS EnumValueMerged(
 	LPDWORD lpReserved,
 	LPDWORD lpType,
 	LPBYTE lpData,
-	LPDWORD lpcbData)
+	LPDWORD lpcbData,
+	MergedNameCache& cache)
 {
 	if (virtKey && !nativeKey)
 		return ::RegEnumValueW(virtKey, dwIndex, lpValueName, lpcchValueName, lpReserved, lpType, lpData, lpcbData);
@@ -467,20 +640,18 @@ static LSTATUS EnumValueMerged(
 	if (!lpValueName || !lpcchValueName || lpReserved != NULL || (lpData != NULL && lpcbData == NULL))
 		return ERROR_INVALID_PARAMETER;
 
-	std::vector<EnumValueItem> items;
-	std::unordered_set<std::wstring> seenLower;
-	CollectValues(virtKey, items, seenLower);
-	CollectValues(nativeKey, items, seenLower);
-
-	if (dwIndex >= items.size())
+	SrwExclusiveGuard cacheGuard(&cache.lock);
+	RefreshMergedNames(cache, virtKey, nativeKey, true, dwIndex);
+	if (dwIndex >= cache.names.size())
 		return ERROR_NO_MORE_ITEMS;
 
-	const EnumValueItem& item = items[dwIndex];
-	DWORD reqNameChars = static_cast<DWORD>(item.name.size());
-	DWORD reqDataBytes = static_cast<DWORD>(item.data.size());
-
-	if (lpType != NULL)
-		*lpType = item.type;
+	const std::wstring& name = cache.names[dwIndex].name;
+	DWORD reqNameChars = static_cast<DWORD>(name.size());
+	DWORD reqDataBytes = 0;
+	LONG result = QueryValueMerged(virtKey, nativeKey, name.c_str(), NULL,
+		lpType, NULL, &reqDataBytes);
+	if (result != ERROR_SUCCESS)
+		return result;
 
 	if (*lpcchValueName <= reqNameChars)
 	{
@@ -489,7 +660,7 @@ static LSTATUS EnumValueMerged(
 		return ERROR_MORE_DATA;
 	}
 
-	memcpy(lpValueName, item.name.c_str(), (reqNameChars + 1u) * sizeof(WCHAR));
+	memcpy(lpValueName, name.c_str(), (reqNameChars + 1u) * sizeof(WCHAR));
 	*lpcchValueName = reqNameChars;
 
 	if (lpData != NULL)
@@ -499,9 +670,17 @@ static LSTATUS EnumValueMerged(
 			*lpcbData = reqDataBytes;
 			return ERROR_MORE_DATA;
 		}
-		if (reqDataBytes > 0)
-			memcpy(lpData, item.data.data(), reqDataBytes);
-		*lpcbData = reqDataBytes;
+		// Use a temporary only for this selected value, preserving the merged
+		// API's no-partial-copy behavior when the caller's buffer is too small.
+		std::vector<BYTE> payload(reqDataBytes ? reqDataBytes : 1u);
+		DWORD actual = reqDataBytes;
+		result = QueryValueMerged(virtKey, nativeKey, name.c_str(), NULL,
+			lpType, payload.data(), &actual);
+		*lpcbData = actual;
+		if (result != ERROR_SUCCESS)
+			return result;
+		if (actual)
+			memcpy(lpData, payload.data(), actual);
 	}
 	else if (lpcbData != NULL)
 	{
@@ -658,8 +837,11 @@ static LSTATUS QueryInfoMerged(
 extern "C" LONG WceRegFlushKey(HKEY hKey)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return InvalidateRegCaches(::RegFlushKey(hKey));
 	{
 		SrwExclusiveGuard guard(&g_regLock);
+		InvalidateRegCaches(ERROR_SUCCESS);
 		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
 		{
 			LONG res = ERROR_SUCCESS;
@@ -693,7 +875,7 @@ extern "C" LONG WceRegFlushKey(HKEY hKey)
 			return ::RegFlushKey(HKEY_LOCAL_MACHINE);
 		}
 	}
-	return ::RegFlushKey(hKey);
+	return InvalidateRegCaches(::RegFlushKey(hKey));
 }
 
 // ---------------------------------------------------------------------------
@@ -715,11 +897,14 @@ LSTATUS RegQueryInfoKeyW_WCECL(
 	PFILETIME lpftLastWriteTime)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return ::RegQueryInfoKeyW(hKey, lpClass, lpcchClass, lpReserved,
+			lpcSubKeys, lpcbMaxSubKeyLen, lpcbMaxClassLen, lpcValues,
+			lpcbMaxValueNameLen, lpcbMaxValueLen, lpcbSecurityDescriptor, lpftLastWriteTime);
 	{
-		SrwExclusiveGuard guard(&g_regLock);
-		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
+		RegTableReadGuard guard;
+		if (VirtualRegEntry* entry = guard.Lookup(hKey))
 		{
-			TryAttachVirtKeyLocked(entry);
 			return QueryInfoMerged(
 				entry->virtKey, entry->nativeKey,
 				lpClass, lpcchClass, lpReserved,
@@ -759,15 +944,16 @@ LSTATUS RegEnumValueW_WCECL(
 	LPDWORD lpcbData)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return ::RegEnumValueW(hKey, dwIndex, lpValueName, lpcchValueName, lpReserved, lpType, lpData, lpcbData);
 	{
-		SrwExclusiveGuard guard(&g_regLock);
-		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
+		RegTableReadGuard guard;
+		if (VirtualRegEntry* entry = guard.Lookup(hKey))
 		{
-			TryAttachVirtKeyLocked(entry);
 			return EnumValueMerged(
 				entry->virtKey, entry->nativeKey,
 				dwIndex, lpValueName, lpcchValueName,
-				lpReserved, lpType, lpData, lpcbData);
+				lpReserved, lpType, lpData, lpcbData, entry->valueNames);
 		}
 		if (hKey == HKEY_LOCAL_MACHINE)
 		{
@@ -775,7 +961,7 @@ LSTATUS RegEnumValueW_WCECL(
 			LSTATUS res = EnumValueMerged(
 				tmpVirt, HKEY_LOCAL_MACHINE,
 				dwIndex, lpValueName, lpcchValueName,
-				lpReserved, lpType, lpData, lpcbData);
+				lpReserved, lpType, lpData, lpcbData, g_rootValueNames);
 			if (tmpVirt)
 				::RegCloseKey(tmpVirt);
 			return res;
@@ -795,15 +981,16 @@ LONG APIENTRY RegEnumKeyExW_WCECL(
 	PFILETIME lpftLastWriteTime)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return ::RegEnumKeyExW(hKey, dwIndex, lpName, lpcchName, lpReserved, lpClass, lpcchClass, lpftLastWriteTime);
 	{
-		SrwExclusiveGuard guard(&g_regLock);
-		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
+		RegTableReadGuard guard;
+		if (VirtualRegEntry* entry = guard.Lookup(hKey))
 		{
-			TryAttachVirtKeyLocked(entry);
 			return EnumKeyMerged(
 				entry->virtKey, entry->nativeKey,
 				dwIndex, lpName, lpcchName,
-				lpReserved, lpClass, lpcchClass, lpftLastWriteTime);
+				lpReserved, lpClass, lpcchClass, lpftLastWriteTime, entry->subKeyNames);
 		}
 		if (hKey == HKEY_LOCAL_MACHINE)
 		{
@@ -811,7 +998,7 @@ LONG APIENTRY RegEnumKeyExW_WCECL(
 			LSTATUS res = EnumKeyMerged(
 				tmpVirt, HKEY_LOCAL_MACHINE,
 				dwIndex, lpName, lpcchName,
-				lpReserved, lpClass, lpcchClass, lpftLastWriteTime);
+				lpReserved, lpClass, lpcchClass, lpftLastWriteTime, g_rootSubKeyNames);
 			if (tmpVirt)
 				::RegCloseKey(tmpVirt);
 			return res;
@@ -831,6 +1018,15 @@ LONG APIENTRY RegOpenKeyExW_WCECL(
 	(void)ulOptions;
 	if (!phkResult)
 		return ERROR_INVALID_PARAMETER;
+
+	if (IsPredefinedNonHklmKey(hKey))
+	{
+		LONG result = ::RegOpenKeyExW(hKey, lpSubKey, 0,
+			samDesired ? samDesired : (KEY_READ | KEY_WRITE), phkResult);
+		if (samDesired == 0 && result == ERROR_ACCESS_DENIED)
+			result = ::RegOpenKeyExW(hKey, lpSubKey, 0, KEY_READ, phkResult);
+		return result;
+	}
 
 	std::wstring fullRelPath;
 	{
@@ -906,8 +1102,11 @@ LONG APIENTRY RegSetValueExW_WCECL(
 	DWORD cbData)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return InvalidateRegCaches(::RegSetValueExW(hKey, lpValueName, Reserved, dwType, lpData, cbData));
 	{
 		SrwExclusiveGuard guard(&g_regLock);
+		InvalidateRegCaches(ERROR_SUCCESS);
 		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
 		{
 			TryAttachVirtKeyLocked(entry);
@@ -967,7 +1166,7 @@ LONG APIENTRY RegSetValueExW_WCECL(
 			return vr;
 		}
 	}
-	return ::RegSetValueExW(hKey, lpValueName, Reserved, dwType, lpData, cbData);
+	return InvalidateRegCaches(::RegSetValueExW(hKey, lpValueName, Reserved, dwType, lpData, cbData));
 }
 
 LONG APIENTRY RegCreateKeyExW_WCECL(
@@ -987,9 +1186,20 @@ LONG APIENTRY RegCreateKeyExW_WCECL(
 
 	REGSAM access = samDesired ? samDesired : (KEY_READ | KEY_WRITE);
 
+	if (IsPredefinedNonHklmKey(hKey))
+	{
+		LONG result = ::RegCreateKeyExW(hKey, lpSubKey, Reserved, lpClass,
+			dwOptions, access, lpSecurityAttributes, phkResult, lpdwDisposition);
+		if (samDesired == 0 && result == ERROR_ACCESS_DENIED)
+			result = ::RegCreateKeyExW(hKey, lpSubKey, Reserved, lpClass,
+				dwOptions, KEY_READ, lpSecurityAttributes, phkResult, lpdwDisposition);
+		return InvalidateRegCaches(result);
+	}
+
 	std::wstring fullRelPath;
 	{
 		SrwExclusiveGuard guard(&g_regLock);
+		InvalidateRegCaches(ERROR_SUCCESS);
 		if (ResolveHklmPathLocked(hKey, lpSubKey, fullRelPath))
 		{
 			HKEY nativeKey = NULL;
@@ -1095,7 +1305,7 @@ LONG APIENTRY RegCreateKeyExW_WCECL(
 			phkResult,
 			lpdwDisposition);
 	}
-	return result;
+	return InvalidateRegCaches(result);
 }
 
 LONG
@@ -1109,11 +1319,12 @@ RegQueryValueExW_WCECL(
 	LPDWORD lpcbData)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return ::RegQueryValueExW(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
 	{
-		SrwExclusiveGuard guard(&g_regLock);
-		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
+		RegTableReadGuard guard;
+		if (VirtualRegEntry* entry = guard.Lookup(hKey))
 		{
-			TryAttachVirtKeyLocked(entry);
 			return QueryValueMerged(
 				entry->virtKey, entry->nativeKey,
 				lpValueName, lpReserved, lpType, lpData, lpcbData);
@@ -1143,8 +1354,11 @@ LONG APIENTRY RegDeleteValueW_WCECL(
 	LPCWSTR lpValueName)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return InvalidateRegCaches(::RegDeleteValueW(hKey, lpValueName));
 	{
 		SrwExclusiveGuard guard(&g_regLock);
+		InvalidateRegCaches(ERROR_SUCCESS);
 		if (VirtualRegEntry* entry = LookupEntryLocked(hKey))
 		{
 			TryAttachVirtKeyLocked(entry);
@@ -1201,7 +1415,7 @@ LONG APIENTRY RegDeleteValueW_WCECL(
 			return (virtRes != ERROR_FILE_NOT_FOUND) ? virtRes : nativeRes;
 		}
 	}
-	return ::RegDeleteValueW(hKey, lpValueName);
+	return InvalidateRegCaches(::RegDeleteValueW(hKey, lpValueName));
 }
 
 LONG APIENTRY RegDeleteKeyW_WCECL(
@@ -1209,9 +1423,12 @@ LONG APIENTRY RegDeleteKeyW_WCECL(
 	LPCWSTR lpSubKey)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey))
+		return InvalidateRegCaches(::RegDeleteKeyW(hKey, lpSubKey));
 	std::wstring fullRelPath;
 	{
 		SrwExclusiveGuard guard(&g_regLock);
+		InvalidateRegCaches(ERROR_SUCCESS);
 		if (ResolveHklmPathLocked(hKey, lpSubKey, fullRelPath))
 		{
 			if (!lpSubKey || !*lpSubKey || NormalizeRelPath(lpSubKey).empty())
@@ -1237,12 +1454,14 @@ LONG APIENTRY RegDeleteKeyW_WCECL(
 			return (virtRes != ERROR_FILE_NOT_FOUND) ? virtRes : nativeRes;
 		}
 	}
-	return ::RegDeleteKeyW(hKey, lpSubKey);
+	return InvalidateRegCaches(::RegDeleteKeyW(hKey, lpSubKey));
 }
 
 LONG APIENTRY RegCloseKey_WCECL(HKEY hKey)
 {
 	LastErrorPreserver preserveLastError;
+	if (IsPredefinedNonHklmKey(hKey) || hKey == HKEY_LOCAL_MACHINE)
+		return ::RegCloseKey(hKey);
 	VirtualRegEntry* entry = nullptr;
 	{
 		SrwExclusiveGuard guard(&g_regLock);

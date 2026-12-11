@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "wince_dll": "commdlg.dll",
+  "sources": [
+    {
+      "id": "wince-arm-rom",
+      "kind": "pe",
+      "filename": "commdlg.dll",
+      "sha256": "df942f9f652a64ae1bcb7d0b3119cdc132e9f1e6f16ed7882da15315067cfb84",
+      "entry_count": 5,
+      "origin": "Windows CE ARM ROM EAT metadata (commdlg.dll)"
+    }
+  ],
+  "exports": [
+    {
+      "name": "ChooseColor",
+      "ordinal": 1,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince-arm-rom"
+      ]
+    },
+    {
+      "name": "ChooseFontW",
+      "ordinal": 2,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince-arm-rom"
+      ]
+    },
+    {
+      "name": "CommDlgExtendedError",
+      "ordinal": 3,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince-arm-rom"
+      ]
+    },
+    {
+      "name": "PageSetupDlgW",
+      "ordinal": 4,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince-arm-rom"
+      ]
+    },
+    {
+      "name": "PrintDlg",
+      "ordinal": 5,
+      "ordinal_kind": "ROM",
+      "noname": false,
+      "sources": [
+        "wince-arm-rom"
+      ]
+    }
+  ]
+}

@@ -1,17 +1,27 @@
 # WCECL-and-PELauncher-for-ARMNT Documentation
 
-Windows 11 on ARM (**SysArm32 / ARMNT**) 上で、未改変の **Windows CE ARM (`ARMv4` / `ARMv4I`)** アプリケーションを CPU エミュレータなしでネイティブ実行するための基本原理と設計アーキテクチャの公開ドキュメントです。
+Windows 10/11 on ARM (**SysArm32 / ARMNT**) および**ネイティブ ARM32 Windows**（A32 カーネル）上で、未改変の **Windows CE ARM (`ARMv4` / `ARMv4I`)** アプリケーションを CPU エミュレータなしでネイティブ実行するための基本原理と設計アーキテクチャの公開ドキュメントです。
 
 ## ドキュメント一覧
 
 | ドキュメント | 内容 |
 |---|---|
-| [Windows CE PE 読み込み・ネイティブ実行の基本原理](pe_loading_principles.md) | ARMv4 (`0x01C0`) / ARMv4I (`0x01C2`) / ARMNT (`0x01C4`) の違い、RunPE プロセスホロウイング、インメモリ・再帰 DLL PE パッチ、`.wce_tr` `DllMain` トランポリン、12 バイト A32 インターワーキング veneer、VEH 命令エミュレーションの原理を詳解します。 |
-| [全体設計アーキテクチャ](architecture.md) | 全体構成、`dist/` 配下の 8 つのネイティブ ARMNT シム DLL + 3 つのローダー実行ファイル、ABI／セマンティクス変換ブリッジ、仮想ファイルシステム（VFS）、`HKLM` VirtualStore レジストリオーバーレイ、DLL 探索・`shcore.dll` 衝突回避・2 層永続 DLL キャッシュ、デバイス情報設定（`wcecl.ini` / 環境変数）、ビルド・静的検証パイプラインを解説します。 |
+| [Windows CE PE 読み込み・ネイティブ実行の基本原理](pe_loading_principles.md) | ARMv4 (`0x01C0`) / ARMv4I (`0x01C2`) / ARMNT (`0x01C4`) の違い、RunPE プロセスホロウイング、インメモリ・再帰 DLL PE パッチ、`.wce_tr` `DllMain` トランポリン、20 バイト整列 / 12 バイト直接 A32 インターワーキング veneer、VEH 命令エミュレーションの原理を詳解します。 |
+| [全体設計アーキテクチャ](architecture.md) | 全体構成、`dist/` 配下の 18 個のネイティブ ARMNT DLL（`COREDLL.dll` + 17 シム、`commdlg.dll` / `doclist.dll` を含む）+ 3 つのローダー実行ファイル、ABI／セマンティクス変換ブリッジ、仮想ファイルシステム（VFS）、`HKLM` VirtualStore レジストリオーバーレイ、DLL 探索・7 つのシステム DLL 衝突回避・2 層永続 DLL キャッシュ、デバイス情報・OS バージョン・High-DPI 設定（`wcecl.ini` / 環境変数）、ホストプロファイル（`WCECL_HOST_PROFILE` / `WCECL_HOST_QUIRKS_ADD` / `WCECL_HOST_QUIRKS_CLEAR`）、ビルド・静的検証パイプラインを解説します。 |
 | [API 互換性レポート (自動生成)](API_COMPATIBILITY.md) | `wcecl/*/*.def` と [`compatibility/api_status.json`](../compatibility/api_status.json) から自動生成された対応状態・実装方式・差分検証状況・スタブ・延期一覧です。 |
 | [Windows CE 差分テストガイド](DIFFERENTIAL_TESTING.md) | 実 Windows CE（実機 / Device Emulator）と ARMNT + WCECL で同一バイナリを実行し、挙動差分を JSONL 比較する手順を解説します。 |
-| [実 Windows CE DLL 持ち込み（BYOD）ガイド](BYOD_WINCE_DLLS.md) | シムなしでそのまま動作する実 WinCE DLL（`commdlg.dll`, `mmtimer.dll`, `msasn1.dll`, `imgdecmp.dll` 等）の配置方法と、WCECL シムが必要な DLL との切り分け方針を解説します。 |
+| [実 Windows CE DLL 持ち込み（BYOD）ガイド](BYOD_WINCE_DLLS.md) | シムなしでそのまま動作する実 WinCE DLL（`mmtimer.dll`, `msasn1.dll`, `imgdecmp.dll` 等）の配置方法と、WCECL シムが必要な DLL との切り分け方針を解説します。 |
 | [オープン Issue 優先順位・予想難易度一覧](ISSUE_PRIORITIES.md) | 全オープン Issue の優先度（`P1`〜`P3`・長期課題）、5 段階の予想難易度、および推奨着手順をまとめています。 |
+
+## 関連ファイル
+
+| ファイル | 内容 |
+|---|---|
+| [wcecl.ini.example](../wcecl.ini.example) | `[Device]` / `[Version]` / `[App:<ExeName>]` の全キーを既定値付きで解説した設定テンプレート（High-DPI・デバイス情報・OS バージョン・アイドルタイムアウト）。 |
+| [scripts/check_wce_imports.py](../scripts/check_wce_imports.py) | WinCE PE 単体のヘッダ、`.pdata`、空 IAT、依存 DLL、未解決 `COREDLL.dll` エクスポートを検査する静的インポートチェッカー。 |
+| [scripts/wce_static_audit.py](../scripts/wce_static_audit.py) | WinCE PE コーパスを実行せずに走査し、シムのエクスポート表に対する未解決インポート・序数欠落・A32/Thumb 候補・動的ルックアップ文字列をランキングする静的互換性監査ツール（`--md` / `--json` レポート対応）。 |
+| [scripts/api_audit.py](../scripts/api_audit.py) | [`scripts/wce_compat.py`](../scripts/wce_compat.py) の WinCE API カタログと各シム `.def` を突き合わせ、未実装・スタブ・延期 API を監査するリポジトリ全体の静的互換性監査ツール。 |
+| [README: High-DPI Awareness](../README.md#high-dpi-awareness-default-off) | GUI の `High DPI` チェックボックス、`--high-dpi` / `--no-high-dpi`、`WCECL_HIGH_DPI`、`wcecl.ini` の `HighDpi` の関係（既定 OFF）。 |
 
 ## 対象範囲と開発方針
 

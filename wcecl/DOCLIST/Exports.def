@@ -1,0 +1,4 @@
+LIBRARY doclist
+
+EXPORTS
+    DocList_Create = DocList_Create_WCE @1

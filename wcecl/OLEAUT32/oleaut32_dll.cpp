@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "wce_dynload.h"
+
 // OACreateTypeLib2 aliases CreateTypeLib2 in the CE ROM export table.
 extern "C" HRESULT WINAPI OACreateTypeLib2(SYSKIND, LPCOLESTR, ICreateTypeLib2**);
 extern "C" HRESULT WINAPI DllCanUnloadNow();
@@ -13,81 +15,8 @@ extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID, REFIID, void**);
 extern "C" HRESULT WINAPI DllRegisterServer();
 extern "C" HRESULT WINAPI DllUnregisterServer();
 
-static HMODULE LoadSystemLibrary(LPCWSTR name)
-{
-    HMODULE module = LoadLibraryExW(name, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-    {
-        WCHAR path[MAX_PATH];
-        UINT length = GetSystemDirectoryW(path, MAX_PATH);
-        size_t suffix = wcslen(name) + 1;
-        if (length && length + 1 + suffix <= MAX_PATH)
-        {
-            path[length++] = L'\\';
-            memcpy(path + length, name, suffix * sizeof(WCHAR));
-            module = LoadLibraryExW(path, NULL, 0);
-        }
-    }
-    return module;
-}
-
-struct HostModules { HMODULE automation; HMODULE ole; };
-
-static BOOL CALLBACK InitHostModules(PINIT_ONCE, PVOID, PVOID* context)
-{
-    static HostModules modules;
-    modules.automation = LoadSystemLibrary(L"oleaut32.dll");
-    modules.ole = LoadSystemLibrary(L"ole32.dll");
-    *context = &modules;
-    return TRUE;
-}
-
-enum class Module { Automation, Ole, Core };
-
-static void* ResolveProc(void* volatile* cache, LPCSTR name,
-                         Module source = Module::Automation)
-{
-    void* proc = InterlockedCompareExchangePointer(cache, NULL, NULL);
-    if (proc)
-        return proc;
-    HMODULE module;
-    if (source == Module::Core)
-        module = GetModuleHandleW(L"COREDLL.dll");
-    else
-    {
-        static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
-        PVOID context = NULL;
-        InitOnceExecuteOnce(&once, InitHostModules, NULL, &context);
-        auto modules = static_cast<HostModules*>(context);
-        module = modules ? (source == Module::Ole ? modules->ole : modules->automation) : NULL;
-    }
-    if (!module)
-        return NULL;
-    proc = reinterpret_cast<void*>(GetProcAddress(module, name));
-    if (proc)
-    {
-        void* previous = InterlockedCompareExchangePointer(cache, proc, NULL);
-        if (previous)
-            proc = previous;
-    }
-    return proc;
-}
-
-static LPCWSTR ResolveReadPath(LPCWSTR path, WCHAR (&host)[MAX_PATH * 2])
-{
-    if (!path)
-        return path;
-    using Fn = DWORD (WINAPI*)(LPCWSTR, LPWSTR, DWORD);
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<Fn>(ResolveProc(&cache, "WceclResolveReadPathW", Module::Core));
-    if (fn)
-    {
-        DWORD length = fn(path, host, ARRAYSIZE(host));
-        if (length && length < ARRAYSIZE(host))
-            return host;
-    }
-    return path;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemOleAut32, L"oleaut32.dll")
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemOle32, L"ole32.dll")
 
 // CE ARMv4 passes floating-point bits in core registers. The SDK function
 // pointer types below make the host call use ARMNT VFP registers instead.
@@ -102,18 +31,17 @@ static Real FromBits(Bits bits)
     return value;
 }
 
-#define FORWARD_FROM(ret, name, params, args, missing, source) \
+#define FORWARD_FROM(ret, name, params, args, missing, moduleExpr) \
     extern "C" ret WINAPI name##_WCE params \
     { \
-        static PVOID cache = NULL; \
-        auto fn = reinterpret_cast<decltype(&::name)>(ResolveProc(&cache, #name, source)); \
+        auto fn = reinterpret_cast<decltype(&::name)>(WCE_RESOLVE_PROC_CACHED(moduleExpr, #name)); \
         if (fn) return fn args; \
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED); \
         return missing; \
     }
 
 #define FORWARD(ret, name, params, args, missing) \
-    FORWARD_FROM(ret, name, params, args, missing, Module::Automation)
+    FORWARD_FROM(ret, name, params, args, missing, SystemOleAut32())
 
 extern "C" BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }
 
@@ -163,7 +91,7 @@ FORWARD(HRESULT, DllUnregisterServer,
 
 FORWARD_FROM(HRESULT, FreePropVariantArray,
     (ULONG count, PROPVARIANT *variants),
-    (count, variants), E_NOTIMPL, Module::Ole)
+    (count, variants), E_NOTIMPL, SystemOle32())
 
 FORWARD(HRESULT, GetErrorInfo,
     (ULONG dwReserved, IErrorInfo **pperrinfo),
@@ -175,12 +103,13 @@ FORWARD(HRESULT, LoadRegTypeLib,
 
 extern "C" HRESULT WINAPI LoadTypeLib_WCE(LPCOLESTR szFile, ITypeLib **pptlib)
 {
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<decltype(&::LoadTypeLib)>(ResolveProc(&cache, "LoadTypeLib"));
+    auto fn = reinterpret_cast<decltype(&::LoadTypeLib)>(
+        WCE_RESOLVE_PROC_CACHED(SystemOleAut32(), "LoadTypeLib"));
     if (!fn)
         return E_NOTIMPL;
-    WCHAR host[MAX_PATH * 2];
-    return fn(ResolveReadPath(szFile, host), pptlib);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = szFile ? WceResolveReadPathBufViaCoredllW(szFile, hostBuf, 1024) : NULL;
+    return fn(target, pptlib);
 }
 
 FORWARD(HRESULT, OACreateTypeLib2,
@@ -189,20 +118,21 @@ FORWARD(HRESULT, OACreateTypeLib2,
 
 FORWARD_FROM(HRESULT, PropVariantClear,
     (PROPVARIANT *variant),
-    (variant), E_NOTIMPL, Module::Ole)
+    (variant), E_NOTIMPL, SystemOle32())
 
 FORWARD_FROM(HRESULT, PropVariantCopy,
     (PROPVARIANT *dest, const PROPVARIANT *src),
-    (dest, src), E_NOTIMPL, Module::Ole)
+    (dest, src), E_NOTIMPL, SystemOle32())
 
 extern "C" HRESULT WINAPI RegisterTypeLib_WCE(ITypeLib *ptlib, LPCOLESTR szFullPath, LPCOLESTR szHelpDir)
 {
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<decltype(&::RegisterTypeLib)>(ResolveProc(&cache, "RegisterTypeLib"));
+    auto fn = reinterpret_cast<decltype(&::RegisterTypeLib)>(
+        WCE_RESOLVE_PROC_CACHED(SystemOleAut32(), "RegisterTypeLib"));
     if (!fn)
         return E_NOTIMPL;
-    WCHAR host[MAX_PATH * 2];
-    return fn(ptlib, ResolveReadPath(szFullPath, host), szHelpDir);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = szFullPath ? WceResolveReadPathBufViaCoredllW(szFullPath, hostBuf, 1024) : NULL;
+    return fn(ptlib, target, szHelpDir);
 }
 
 FORWARD(HRESULT, SafeArrayAccessData,
@@ -1056,12 +986,13 @@ FORWARD(HRESULT, VectorFromBstr,
 // Kept local: LoadTypeLibEx is not in the 231-entry CE export manifest.
 extern "C" HRESULT WINAPI LoadTypeLibEx_WCE(LPCOLESTR file, REGKIND kind, ITypeLib** library)
 {
-    static PVOID cache = NULL;
-    auto fn = reinterpret_cast<decltype(&::LoadTypeLibEx)>(ResolveProc(&cache, "LoadTypeLibEx"));
+    auto fn = reinterpret_cast<decltype(&::LoadTypeLibEx)>(
+        WCE_RESOLVE_PROC_CACHED(SystemOleAut32(), "LoadTypeLibEx"));
     if (!fn)
         return E_NOTIMPL;
-    WCHAR host[MAX_PATH * 2];
-    return fn(ResolveReadPath(file, host), kind, library);
+    WCHAR hostBuf[1024];
+    LPCWSTR target = file ? WceResolveReadPathBufViaCoredllW(file, hostBuf, 1024) : NULL;
+    return fn(target, kind, library);
 }
 
 #undef FORWARD

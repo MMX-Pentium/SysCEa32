@@ -9,6 +9,8 @@
 #include <string.h>
 #include <wchar.h>
 
+#include "wce_dynload.h"
+
 static HMODULE g_module;
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
@@ -46,17 +48,7 @@ static HMODULE ShcoreModule()
     return static_cast<HMODULE>(context);
 }
 
-template<typename Fn> static Fn PathProc(LPCSTR name)
-{
-    HMODULE module = ShcoreModule();
-    return module ? reinterpret_cast<Fn>(GetProcAddress(module, name)) : NULL;
-}
-
-template<typename Fn> static Fn CoreProc(LPCSTR name)
-{
-    HMODULE core = GetModuleHandleW(L"COREDLL.dll");
-    return core ? reinterpret_cast<Fn>(GetProcAddress(core, name)) : NULL;
-}
+WCE_DEFINE_SYSTEM_DLL_LOADER(SystemShell32, L"shell32.dll")
 
 static BOOL Missing()
 {
@@ -222,26 +214,48 @@ void STDMETHODCALLTYPE ShellMalloc_HeapMinimize(void*)
     HeapCompact(GetProcessHeap(), 0);
 }
 
-#define WCE_A32_VTABLE_VENEER(name) \
-    extern const char __a32_imalloc_##name[]; \
-    __asm__( \
-        ".text\n" \
-        ".p2align 2\n" \
-        "__a32_imalloc_" #name ":\n" \
-        "    .long 0xE59FC000\n" \
-        "    .long 0xE12FFF1C\n" \
-        "    .long ShellMalloc_" #name "\n")
+// All 9 IMalloc COM vtable methods take <= 3 32-bit scalar/pointer args.
+// Emit a contiguous A32 block with a shared 4-instruction 8-byte SP-aligning
+// helper (__a32_imalloc_align_call0) and 20-byte aligning veneers so WinCE
+// ARMv4 callers entering with SP % 8 == 4 reach heap APIs with SP % 8 == 0.
+extern const char __a32_imalloc_QueryInterface[];
+extern const char __a32_imalloc_AddRef[];
+extern const char __a32_imalloc_Release[];
+extern const char __a32_imalloc_Alloc[];
+extern const char __a32_imalloc_Realloc[];
+extern const char __a32_imalloc_Free[];
+extern const char __a32_imalloc_GetSize[];
+extern const char __a32_imalloc_DidAlloc[];
+extern const char __a32_imalloc_HeapMinimize[];
 
-WCE_A32_VTABLE_VENEER(QueryInterface);
-WCE_A32_VTABLE_VENEER(AddRef);
-WCE_A32_VTABLE_VENEER(Release);
-WCE_A32_VTABLE_VENEER(Alloc);
-WCE_A32_VTABLE_VENEER(Realloc);
-WCE_A32_VTABLE_VENEER(Free);
-WCE_A32_VTABLE_VENEER(GetSize);
-WCE_A32_VTABLE_VENEER(DidAlloc);
-WCE_A32_VTABLE_VENEER(HeapMinimize);
-#undef WCE_A32_VTABLE_VENEER
+#define WCE_A32_VTABLE_ENTRY(name, branch_word) \
+    "__a32_imalloc_" #name ":\n" \
+    "    .long 0xE59FC008\n" /* ldr  r12, [pc, #8] */ \
+    "    .long 0xE31D0004\n" /* tst  sp, #4 */ \
+    "    .long 0x012FFF1C\n" /* bxeq r12 */ \
+    "    .long " #branch_word "\n" /* b __a32_imalloc_align_call0 */ \
+    "    .long ShellMalloc_" #name "\n"
+
+__asm__(
+    ".section .text.wce_imalloc_a32,\"ax\"\n"
+    ".p2align 2\n"
+    "__a32_imalloc_align_call0:\n"
+    "    .long 0xE52DE004\n" /* push {lr} */
+    "    .long 0xE12FFF3C\n" /* blx  r12 */
+    "    .long 0xE49DE004\n" /* pop  {lr} */
+    "    .long 0xE12FFF1E\n" /* bx   lr */
+    WCE_A32_VTABLE_ENTRY(QueryInterface, 0xEAFFFFF7)
+    WCE_A32_VTABLE_ENTRY(AddRef,         0xEAFFFFF2)
+    WCE_A32_VTABLE_ENTRY(Release,        0xEAFFFFED)
+    WCE_A32_VTABLE_ENTRY(Alloc,          0xEAFFFFE8)
+    WCE_A32_VTABLE_ENTRY(Realloc,        0xEAFFFFE3)
+    WCE_A32_VTABLE_ENTRY(Free,           0xEAFFFFDE)
+    WCE_A32_VTABLE_ENTRY(GetSize,        0xEAFFFFD9)
+    WCE_A32_VTABLE_ENTRY(DidAlloc,       0xEAFFFFD4)
+    WCE_A32_VTABLE_ENTRY(HeapMinimize,   0xEAFFFFCF)
+    ".text\n"
+);
+#undef WCE_A32_VTABLE_ENTRY
 } // extern "C"
 
 static WceIMallocVtbl g_mallocVtbl;
@@ -305,7 +319,8 @@ extern "C" {
 #define PATH_FORWARD(ret, name, target, params, args, fallback) \
     ret WINAPI name##_WCE params \
     { \
-        auto fn = PathProc<ret (WINAPI*) params>(target); \
+        auto fn = reinterpret_cast<ret (WINAPI*) params>( \
+            WCE_RESOLVE_PROC_CACHED(ShcoreModule(), target)); \
         if (fn) return fn args; \
         Missing(); \
         return fallback; \
@@ -345,7 +360,8 @@ PATH_FORWARD(LPWSTR, PathFindRootDevice, "PathFindRootDevice", (LPWSTR p), (p), 
 #define CORE_FORWARD(ret, name, target, params, args, fallback) \
     ret WINAPI name##_WCE params \
     { \
-        auto fn = CoreProc<ret (WINAPI*) params>(target); \
+        auto fn = reinterpret_cast<ret (WINAPI*) params>( \
+            WCE_RESOLVE_CORE_PROC_CACHED(target)); \
         if (fn) return fn args; \
         Missing(); \
         return fallback; \
@@ -367,20 +383,9 @@ int WINAPI SHFileOperationW_WCE(SHFILEOPSTRUCTW* op)
 {
     if (!op)
         return ERROR_INVALID_PARAMETER;
-    static PVOID s_pfn = NULL;
     typedef int (WINAPI* PfnSHFileOperationW)(LPSHFILEOPSTRUCTW);
-    PfnSHFileOperationW fn = reinterpret_cast<PfnSHFileOperationW>(
-        InterlockedCompareExchangePointer(&s_pfn, NULL, NULL));
-    if (!fn)
-    {
-        HMODULE shell32 = LoadLibraryExW(L"shell32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (shell32)
-        {
-            fn = reinterpret_cast<PfnSHFileOperationW>(GetProcAddress(shell32, "SHFileOperationW"));
-            if (fn)
-                InterlockedCompareExchangePointer(&s_pfn, reinterpret_cast<PVOID>(fn), NULL);
-        }
-    }
+    auto fn = reinterpret_cast<PfnSHFileOperationW>(
+        WCE_RESOLVE_PROC_CACHED(SystemShell32(), "SHFileOperationW"));
     if (!fn)
     {
         Missing();
@@ -389,7 +394,8 @@ int WINAPI SHFileOperationW_WCE(SHFILEOPSTRUCTW* op)
     auto translateList = [](LPCWSTR zz, WCHAR* out, size_t cap) -> LPCWSTR {
         if (!zz)
             return NULL;
-        auto resolve = CoreProc<DWORD (WINAPI*)(LPCWSTR, LPWSTR, DWORD)>("WceclResolveReadPathW");
+        auto resolve = reinterpret_cast<DWORD (WINAPI*)(LPCWSTR, LPWSTR, DWORD)>(
+            WCE_RESOLVE_CORE_PROC_CACHED("WceclResolveReadPathW"));
         if (!resolve)
             return zz;
         size_t pos = 0;
@@ -439,7 +445,8 @@ BOOL WINAPI DLL_SHGetSpecialFolderPath_WCE(HWND owner, LPWSTR path, int folder, 
         return FALSE;
     }
     path[0] = 0;
-    auto fn = CoreProc<BOOL (WINAPI*)(HWND, LPWSTR, int, BOOL)>("SHGetSpecialFolderPath");
+    auto fn = reinterpret_cast<BOOL (WINAPI*)(HWND, LPWSTR, int, BOOL)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("SHGetSpecialFolderPath"));
     if (fn)
         return fn(owner, path, folder, create);
     LPCWSTR fallback;
@@ -563,9 +570,12 @@ LONG WINAPI SHRegQuerySZEx_WCE(HKEY root, LPCWSTR subkey, LPCWSTR value, LPWSTR 
     if (out)
         out[0] = 0;
     HKEY key;
-    auto regOpen = CoreProc<LONG (WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY)>("RegOpenKeyExW");
-    auto regQuery = CoreProc<LONG (WINAPI*)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD)>("RegQueryValueExW");
-    auto regClose = CoreProc<LONG (WINAPI*)(HKEY)>("RegCloseKey");
+    auto regOpen = reinterpret_cast<LONG (WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RegOpenKeyExW"));
+    auto regQuery = reinterpret_cast<LONG (WINAPI*)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RegQueryValueExW"));
+    auto regClose = reinterpret_cast<LONG (WINAPI*)(HKEY)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RegCloseKey"));
     LONG rc = regOpen ? regOpen(root, subkey, 0, KEY_QUERY_VALUE, &key)
                       : RegOpenKeyExW(root, subkey, 0, KEY_QUERY_VALUE, &key);
     if (rc != ERROR_SUCCESS)
@@ -669,7 +679,8 @@ HRESULT WINAPI StrRetToBufW_WCE(STRRET* value, LPCITEMIDLIST pidl, LPWSTR out, U
 void WINAPI SHFlushCache_WCE() { }
 BOOL WINAPI SHRemoveFontResource_WCE(LPCWSTR path)
 {
-    auto fn = CoreProc<BOOL (WINAPI*)(LPCWSTR)>("RemoveFontResourceW");
+    auto fn = reinterpret_cast<BOOL (WINAPI*)(LPCWSTR)>(
+        WCE_RESOLVE_CORE_PROC_CACHED("RemoveFontResourceW"));
     return fn ? fn(path) : RemoveFontResourceW(path);
 }
 BOOL WINAPI DLL_SHRemoveFontResource_WCE(LPCWSTR path, UINT flags)

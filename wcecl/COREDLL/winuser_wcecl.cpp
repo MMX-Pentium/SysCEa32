@@ -4,10 +4,9 @@
 #include "winuser_wcecl.h"
 #include "wce_device_config.h"
 #include "wce_vfs.h"
+#include "wce_ui_helpers.h"
 #include <map>
 #include <assert.h>
-
-#define OK_BUTTON_UNIMPLEMENTED
 
 // Functions
 UINT EnumClipboardFormats_WCECL(
@@ -226,13 +225,59 @@ DWORD CeWsToWin(DWORD dwStyle)
 
 VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 {
-#ifndef OK_BUTTON_UNIMPLEMENTED
-	HWND okHwnd = CreateWindowExW(0, L"BUTTON", L"OK", WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON, 0, 0, 25, 25, hwnd, NULL, hInstance, NULL);
-	(void)okHwnd;
-#else
+	WcePreserveLastError preserveError;
 	(void)hInstance;
-	(void)hwnd;
-#endif
+	if (!hwnd || !::IsWindow(hwnd) ||
+		(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD) != 0 ||
+		::GetDlgItem(hwnd, IDOK) != NULL ||
+		::GetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU) != NULL)
+		return;
+
+	// A menu command delivers WM_COMMAND/IDOK without covering client controls.
+	HMENU hMenu = ::GetMenu(hwnd);
+	if (hMenu == NULL)
+	{
+		RECT clientRect = {}, windowRect = {};
+		if (!::GetClientRect(hwnd, &clientRect) || !::GetWindowRect(hwnd, &windowRect))
+			return;
+		hMenu = ::CreateMenu();
+		if (!hMenu)
+			return;
+		if (!::AppendMenuW(hMenu, MF_STRING, IDOK, L"OK") || !::SetMenu(hwnd, hMenu))
+		{
+			::DestroyMenu(hMenu);
+			return;
+		}
+		::SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
+			reinterpret_cast<HANDLE>(static_cast<uintptr_t>(WCECL_CAPTION_OK_OWNED_MENU)));
+		const int menuH = ::GetSystemMetrics(SM_CYMENU);
+		const int winW = windowRect.right - windowRect.left;
+		const int winH = windowRect.bottom - windowRect.top;
+		::SetWindowPos(hwnd, NULL, 0, 0, winW, winH + menuH,
+			SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		::DrawMenuBar(hwnd);
+		// Reconcile the actual menu height after non-client layout (e.g. DPI).
+		RECT newClientRect = {}, newWindowRect = {};
+		if (::GetClientRect(hwnd, &newClientRect) && ::GetWindowRect(hwnd, &newWindowRect))
+		{
+			const int heightLoss = (clientRect.bottom - clientRect.top) -
+				(newClientRect.bottom - newClientRect.top);
+			if (heightLoss != 0)
+				::SetWindowPos(hwnd, NULL, 0, 0,
+					newWindowRect.right - newWindowRect.left,
+					newWindowRect.bottom - newWindowRect.top + heightLoss,
+					SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		}
+	}
+	else if (::GetMenuState(hMenu, IDOK, MF_BYCOMMAND) == (UINT)-1)
+	{
+		if (::AppendMenuW(hMenu, MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK"))
+		{
+			::SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
+				reinterpret_cast<HANDLE>(static_cast<uintptr_t>(WCECL_CAPTION_OK_APPENDED_ITEM)));
+			::DrawMenuBar(hwnd);
+		}
+	}
 }
 
 // WinCE-only extended-style bits that CeWsExToWin strips before the value
@@ -259,12 +304,6 @@ static void WceStoreCeExStyleBits(HWND hwnd, DWORD dwExStyle)
 	SetPropW(hwnd, kCeExStyleProp, reinterpret_cast<HANDLE>(static_cast<uintptr_t>(bits | 1u)));
 }
 
-static DWORD WceGetCeExStyleBits(HWND hwnd)
-{
-	DWORD raw = static_cast<DWORD>(reinterpret_cast<uintptr_t>(GetPropW(hwnd, kCeExStyleProp)));
-	return raw & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
-}
-
 // While a window is being created on this thread, its CE bits cannot be
 // recorded on the window yet (CheckWsEx runs after creation returns), so
 // for the duration of the host creation call the bits are kept here and
@@ -279,15 +318,20 @@ static thread_local bool g_hasPendingCeExStyleBits = false;
 // while a creation is in progress on this thread, otherwise zero.
 static DWORD WceGetVisibleCeExStyleBits(HWND hwnd)
 {
-	if (GetPropW(hwnd, kCeExStyleProp) != NULL)
+	HANDLE raw = GetPropW(hwnd, kCeExStyleProp);
+	if (raw != NULL)
 	{
-		return WceGetCeExStyleBits(hwnd);
+		return static_cast<DWORD>(reinterpret_cast<uintptr_t>(raw)) &
+			static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
 	}
 	return g_hasPendingCeExStyleBits ? g_pendingCeExStyleBits : 0;
 }
 
 VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 {
+	WcePreserveLastError preserveError;
+	if (!hwnd || !::IsWindow(hwnd))
+		return;
 	// Record the creation-time CE bits, unless the app already stored newer
 	// ones via SetWindowLongW during WM_CREATE/WM_NCCREATE: the app's latest
 	// intent wins over the creation-time value. Thanks to the sentinel in
@@ -297,9 +341,168 @@ VOID CheckWsEx(HINSTANCE hInstance, HWND hwnd, DWORD dwExStyle)
 	{
 		WceStoreCeExStyleBits(hwnd, dwExStyle);
 	}
-	if (dwExStyle & WINCE_WS_EX_CAPTIONOKBTN)
+	if (WceGetVisibleCeExStyleBits(hwnd) & WINCE_WS_EX_CAPTIONOKBTN)
 	{
 		CreateWindowCaptionOKButton(hInstance, hwnd);
+	}
+}
+
+// Register lightweight CS_GLOBALCLASS fallbacks for Pocket PC / WinCE control
+// classes that frequently appear in RT_DIALOG templates (SIPPREF, CAPEDIT,
+// LABELEDIT, BOXSELECT) when aygshell.dll / commctrl.dll has not registered
+// them yet. Preserves LastError and never overrides an existing registration.
+static void WceEnsureSinglePocketPcClass(LPCWSTR className, LPCWSTR baseClass)
+{
+	WNDCLASSW wc = {};
+	if (::GetClassInfoW(NULL, className, &wc))
+		return;
+	HINSTANCE hMod = ::GetModuleHandleW(L"COREDLL.dll");
+	if (!hMod)
+		hMod = ::GetModuleHandleW(NULL);
+	if (baseClass != NULL)
+	{
+		if (!::GetClassInfoW(NULL, baseClass, &wc))
+			return;
+		wc.style |= CS_GLOBALCLASS;
+		wc.hInstance = hMod;
+		wc.lpszClassName = className;
+		::RegisterClassW(&wc);
+	}
+	else
+	{
+		WNDCLASSW empty = {};
+		empty.style = CS_GLOBALCLASS;
+		empty.lpfnWndProc = ::DefWindowProcW;
+		empty.hInstance = hMod;
+		empty.lpszClassName = className;
+		::RegisterClassW(&empty);
+	}
+}
+
+static void WceEnsurePocketPcDialogClasses()
+{
+	const DWORD savedErr = ::GetLastError();
+	WceEnsureSinglePocketPcClass(L"SIPPREF", NULL);
+	WceEnsureSinglePocketPcClass(L"CAPEDIT", L"EDIT");
+	WceEnsureSinglePocketPcClass(L"LABELEDIT", L"EDIT");
+	WceEnsureSinglePocketPcClass(L"BOXSELECT", L"LISTBOX");
+	::SetLastError(savedErr);
+}
+
+static void WceEnsureSinglePocketPcClassPreserveErr(LPCWSTR className, LPCWSTR baseClass)
+{
+	const DWORD savedErr = ::GetLastError();
+	WceEnsureSinglePocketPcClass(className, baseClass);
+	::SetLastError(savedErr);
+}
+
+static DWORD WceGetDialogTemplateExStyle(LPCDLGTEMPLATEW lpTemplate)
+{
+	if (!lpTemplate)
+		return 0;
+	const WORD* words = reinterpret_cast<const WORD*>(lpTemplate);
+	// DLGTEMPLATEEX: WORD dlgVer (1), WORD signature (0xFFFF), DWORD helpID, DWORD exStyle
+	if (words[0] == 1u && words[1] == 0xFFFFu)
+	{
+		DWORD exStyle = 0;
+		memcpy(&exStyle, reinterpret_cast<const BYTE*>(lpTemplate) + 8, sizeof(exStyle));
+		return exStyle;
+	}
+	return lpTemplate->dwExtendedStyle;
+}
+
+// Record modal-dialog CE bits at creation, but defer the OK menu until
+// activation, after child controls and WM_INITDIALOG can provide their own IDOK.
+// Do not leak g_hasPendingCeExStyleBits across the modal message loop.
+struct WceModalDialogCbtState
+{
+	HHOOK hook;
+	HINSTANCE hInstance;
+	DWORD tplExStyle;
+	HWND hwndDlg;
+	bool applied;
+};
+
+static thread_local WceModalDialogCbtState* g_modalDialogCbt = NULL;
+
+static LRESULT CALLBACK WceModalDialogCbtProc(int nCode, WPARAM wParam, LPARAM lParam)
+{
+	WcePreserveLastError preserveError;
+	WceModalDialogCbtState* st = g_modalDialogCbt;
+	HHOOK hHook = st ? st->hook : NULL;
+	if (nCode == HCBT_CREATEWND && st && !st->hwndDlg && !st->applied)
+	{
+		st->hwndDlg = reinterpret_cast<HWND>(wParam);
+		WceStoreCeExStyleBits(st->hwndDlg, st->tplExStyle);
+	}
+	else if (nCode == HCBT_ACTIVATE && st && !st->applied &&
+		reinterpret_cast<HWND>(wParam) == st->hwndDlg)
+	{
+		st->applied = true;
+		if (st->hook)
+		{
+			UnhookWindowsHookEx(st->hook);
+			st->hook = NULL;
+		}
+		// Keep the applied state until DialogBox returns: nested CBT hooks may
+		// still call this procedure, and must not consume the parent's state.
+		CheckWsEx(st->hInstance, st->hwndDlg, st->tplExStyle);
+	}
+	return CallNextHookEx(hHook, nCode, wParam, lParam);
+}
+
+// Always query the host directly here: virtual metrics must not let a forced
+// window cover the real taskbar or extend beyond the real desktop.
+
+static void WceGetEffectiveScreenRect(HWND hwnd, RECT* outScreen, RECT* outWork)
+{
+	int vw = 0, vh = 0;
+	if (WceGetVirtualScreenSize(&vw, &vh))
+	{
+		*outScreen = { 0, 0, vw, vh };
+		*outWork = *outScreen;
+		return;
+	}
+	WceGetHostMonitorRect(hwnd, outScreen, outWork);
+}
+
+static bool WceIsFullscreenLikeSize(HWND hwnd, int w, int h, int x, int y)
+{
+	if (w <= 0 || h <= 0)
+		return false;
+	RECT screen = {}, work = {}, effective = {}, effectiveWork = {};
+	WceGetHostMonitorRect(hwnd, &screen, &work);
+	WceGetEffectiveScreenRect(hwnd, &effective, &effectiveWork);
+	const bool coversMonitor = w >= screen.right - screen.left && h >= screen.bottom - screen.top;
+	const bool coversWork = w >= work.right - work.left && h >= work.bottom - work.top;
+	const bool coversEffective = w >= effective.right - effective.left && h >= effective.bottom - effective.top;
+	return coversMonitor || ((coversWork || coversEffective) &&
+		x <= screen.left + 4 && y <= screen.top + 4);
+}
+
+static void WceClampWindowSize(HWND hwnd, int* width, int* height)
+{
+	RECT screen = {}, work = {};
+	WceGetHostMonitorRect(hwnd, &screen, &work);
+	const int workW = work.right - work.left, workH = work.bottom - work.top;
+	if (workW <= 0 || workH <= 0)
+		return;
+	if ((*width >= screen.right - screen.left && *height >= screen.bottom - screen.top) ||
+		*width > workW || *height > workH)
+	{
+		int vw = 0, vh = 0;
+		if (WceGetVirtualScreenSize(&vw, &vh))
+		{
+			RECT frame = { 0, 0, vw, vh };
+			if (::AdjustWindowRectEx(&frame, static_cast<DWORD>(::GetWindowLongW(hwnd, GWL_STYLE)),
+				::GetMenu(hwnd) != NULL, static_cast<DWORD>(::GetWindowLongW(hwnd, GWL_EXSTYLE))))
+			{
+				*width = frame.right - frame.left;
+				*height = frame.bottom - frame.top;
+			}
+		}
+		if (*width > workW) *width = workW;
+		if (*height > workH) *height = workH;
 	}
 }
 
@@ -317,8 +520,49 @@ HWND WINAPI CreateWindowExW_WCECL(
 	HINSTANCE hInstance,
 	LPVOID lpParam)
 {
+	if (lpClassName != NULL && !IS_INTRESOURCE(lpClassName))
+	{
+		if (_wcsicmp(lpClassName, L"SIPPREF") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"SIPPREF", NULL);
+		else if (_wcsicmp(lpClassName, L"CAPEDIT") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"CAPEDIT", L"EDIT");
+		else if (_wcsicmp(lpClassName, L"LABELEDIT") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"LABELEDIT", L"EDIT");
+		else if (_wcsicmp(lpClassName, L"BOXSELECT") == 0)
+			WceEnsureSinglePocketPcClassPreserveErr(L"BOXSELECT", L"LISTBOX");
+	}
+
 	DWORD ex = CeWsExToWin(dwExStyle);
 	DWORD style = CeWsToWin(dwStyle);
+	const bool forceWindowed = WceIsForceWindowedEnabled() && !(style & WS_CHILD);
+	if (forceWindowed)
+	{
+		WcePreserveLastError preserveError;
+		style &= ~WS_MAXIMIZE;
+		const bool fullscreenLike = WceIsFullscreenLikeSize(NULL, nWidth, nHeight, X, Y);
+		// Keep WS_EX_TOPMOST for tiny hot-corner / overlay toolwindows (e.g.
+		// QuickLaunch.exe's 20x20 screen-corner popup), which must stay above
+		// other windows instead of being pushed behind them.
+		const bool smallToolOverlay =
+			((ex & WS_EX_TOOLWINDOW) != 0) &&
+			((style & WS_POPUP) != 0) &&
+			!fullscreenLike &&
+			nWidth > 0 && nWidth <= 128 &&
+			nHeight > 0 && nHeight <= 128;
+		if ((hWndParent == NULL || fullscreenLike) && !smallToolOverlay)
+			ex &= ~WS_EX_TOPMOST;
+		if ((style & WS_POPUP) && hWndParent == NULL && !(style & WS_CAPTION) && fullscreenLike)
+		{
+			style = (style & ~WS_POPUP) | (WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX);
+			ex &= ~WS_EX_CONTEXTHELP;
+			RECT frame = { 0, 0, nWidth, nHeight };
+			if (::AdjustWindowRectEx(&frame, style, hMenu != NULL, ex))
+			{
+				nWidth = frame.right - frame.left;
+				nHeight = frame.bottom - frame.top;
+			}
+		}
+	}
 
 	// WinCE GWES always clips child and sibling windows out of a window's
 	// drawing, so CE apps do not set WS_CLIPCHILDREN/WS_CLIPSIBLINGS. On the
@@ -337,6 +581,21 @@ HWND WINAPI CreateWindowExW_WCECL(
 	{
 		style |= WS_OVERLAPPEDWINDOW;
 		ex &= ~WS_EX_CONTEXTHELP;
+		// CE's borderless dimensions describe the client area. Compensate for
+		// the injected desktop frame, leaving default/unspecified axes alone.
+		const bool explicitWidth = nWidth != CW_USEDEFAULT && nWidth > 0;
+		const bool explicitHeight = nHeight != CW_USEDEFAULT && nHeight > 0;
+		if (explicitWidth || explicitHeight)
+		{
+			RECT adj = { 0, 0, explicitWidth ? nWidth : 0, explicitHeight ? nHeight : 0 };
+			if (::AdjustWindowRectEx(&adj, style, hMenu != NULL, ex))
+			{
+				if (explicitWidth)
+					nWidth = adj.right - adj.left;
+				if (explicitHeight)
+					nHeight = adj.bottom - adj.top;
+			}
+		}
 	}
 
 	// WinCE GWES has no cascading window manager: a top-level window created with a
@@ -357,11 +616,7 @@ HWND WINAPI CreateWindowExW_WCECL(
 		(X == CW_USEDEFAULT || Y == CW_USEDEFAULT))
 	{
 		RECT workArea = { 0, 0, 0, 0 };
-		if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0))
-		{
-			workArea.left = 0;
-			workArea.top = 0;
-		}
+		WceGetHostWorkArea(&workArea);
 		if (X == CW_USEDEFAULT)
 		{
 			X = workArea.left;
@@ -369,6 +624,31 @@ HWND WINAPI CreateWindowExW_WCECL(
 		if (Y == CW_USEDEFAULT)
 		{
 			Y = workArea.top;
+		}
+	}
+
+	if (forceWindowed)
+	{
+		WcePreserveLastError preserveError;
+		RECT screen = {}, work = {};
+		WceGetHostMonitorRect(NULL, &screen, &work);
+		const int workW = work.right - work.left, workH = work.bottom - work.top;
+		if (workW > 0 && workH > 0)
+		{
+			if (nWidth > workW) nWidth = workW;
+			if (nHeight > workH) nHeight = workH;
+			// Leave valid explicit positions alone, but keep an off-screen title
+			// bar reachable. CW_USEDEFAULT retains the existing handling above.
+			if (X != CW_USEDEFAULT)
+			{
+				if (X < work.left) X = work.left;
+				if (X > work.right - 32) X = work.right - 32;
+			}
+			if (Y != CW_USEDEFAULT)
+			{
+				if (Y < work.top) Y = work.top;
+				if (Y > work.bottom - 32) Y = work.bottom - 32;
+			}
 		}
 	}
 
@@ -400,6 +680,44 @@ HWND WINAPI CreateWindowExW_WCECL(
 	if (result != NULL)
 	{
 		CheckWsEx(hInstance, result, dwExStyle);
+	}
+	else
+	{
+		// Failure-only trace (FoxitReader.exe diagnosis): report the first
+		// 32 failed creations without disturbing the guest's LastError.
+		static volatile LONG s_createWindowFailureLogCount = 0;
+		const DWORD createError = ::GetLastError();
+		if (::InterlockedIncrement(&s_createWindowFailureLogCount) <= 32)
+		{
+			WCHAR className[128];
+			if (lpClassName == NULL)
+			{
+				_snwprintf_s(className, _countof(className), _TRUNCATE, L"(null)");
+			}
+			else if (IS_INTRESOURCE(lpClassName))
+			{
+				_snwprintf_s(className, _countof(className), _TRUNCATE, L"#%u",
+					static_cast<unsigned>(reinterpret_cast<UINT_PTR>(lpClassName)));
+			}
+			else
+			{
+				_snwprintf_s(className, _countof(className), _TRUNCATE, L"%s", lpClassName);
+			}
+			className[_countof(className) - 1] = L'\0';
+
+			WCHAR msg[512];
+			_snwprintf_s(msg, _countof(msg), _TRUNCATE,
+				L"[WCE-WIN] CreateWindowExW FAILED class='%s' style=0x%08X ex=0x%08X parent=0x%08X hInst=0x%08X err=%lu\n",
+				className,
+				static_cast<unsigned>(dwStyle),
+				static_cast<unsigned>(dwExStyle),
+				static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hWndParent)),
+				static_cast<unsigned>(reinterpret_cast<UINT_PTR>(hInstance)),
+				static_cast<unsigned long>(createError));
+			msg[_countof(msg) - 1] = L'\0';
+			::OutputDebugStringW(msg);
+			::SetLastError(createError);
+		}
 	}
 
 	return result;
@@ -528,6 +846,101 @@ WNDPROC WceclWrapWndProc(LPCWSTR wszClassName, WNDPROCWCE lpfnWceWndProc)
 	return WndProcWrapper;
 }
 
+// WinCE sets SYS_COLOR_INDEX_FLAG (0x40000000) on COLOR_* constants, so apps pass
+// (HBRUSH)(COLOR_BTNFACE + 1) = 0x40000010 or (HBRUSH)(COLOR_STATIC + 1) = 0x4000001A.
+// Desktop RegisterClassW / SetClassLongW reject values > COLOR_MENUBAR + 1 as invalid HBRUSH handles.
+static HBRUSH NormalizeWceClassBrush(HBRUSH hbr)
+{
+	return reinterpret_cast<HBRUSH>(WceNormalizeClassBrush(reinterpret_cast<ULONG_PTR>(hbr)));
+}
+
+static HMENU LoadMenuFromModule(HINSTANCE hMod, LPCWSTR lpMenuName)
+{
+	HMENU result = ::LoadMenuW(hMod, lpMenuName);
+	if (!result && hMod != NULL)
+	{
+		// Fallback for manually-mapped guest DLL/EXE resources: FindResourceW + LoadMenuIndirectW
+		HRSRC hRes = ::FindResourceW(hMod, lpMenuName, RT_MENU);
+		if (hRes)
+		{
+			HGLOBAL hGlob = ::LoadResource(hMod, hRes);
+			if (hGlob)
+			{
+				LPCVOID pMenu = ::LockResource(hGlob);
+				if (pMenu)
+					result = ::LoadMenuIndirectW(pMenu);
+			}
+		}
+	}
+	return result;
+}
+
+extern "C" HMENU WINAPI LoadMenuW_WCECL(HINSTANCE hInstance, LPCWSTR lpMenuName)
+{
+	HMENU result = ::LoadMenuW(hInstance, lpMenuName);
+	if (result)
+		return result;
+
+	const DWORD origErr = ::GetLastError();
+	if (hInstance != NULL)
+	{
+		HRSRC hRes = ::FindResourceW(hInstance, lpMenuName, RT_MENU);
+		if (hRes)
+		{
+			HGLOBAL hGlob = ::LoadResource(hInstance, hRes);
+			if (hGlob)
+			{
+				LPCVOID pMenu = ::LockResource(hGlob);
+				if (pMenu)
+					result = ::LoadMenuIndirectW(pMenu);
+			}
+		}
+	}
+	if (!result && hInstance != NULL)
+	{
+		// Fallback to guest main module (consistent with LoadIconW_WCECL / LoadCursorW_WCECL)
+		HMODULE hSelf = ::GetModuleHandleW(NULL);
+		if (hInstance != hSelf)
+			result = LoadMenuFromModule(hSelf, lpMenuName);
+	}
+	if (!result)
+		::SetLastError(origErr);
+	return result;
+}
+
+extern "C" DWORD WINAPI GetClassLongW_WCECL(HWND hWnd, int nIndex)
+{
+	return ::GetClassLongW(hWnd, nIndex);
+}
+
+extern "C" DWORD WINAPI SetClassLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
+{
+	if (nIndex == GCL_HBRBACKGROUND)
+	{
+		HBRUSH normalized = NormalizeWceClassBrush(reinterpret_cast<HBRUSH>(static_cast<ULONG_PTR>(static_cast<DWORD>(dwNewLong))));
+		dwNewLong = static_cast<LONG>(reinterpret_cast<ULONG_PTR>(normalized));
+	}
+	return ::SetClassLongW(hWnd, nIndex, dwNewLong);
+}
+
+extern "C" BOOL WINAPI SetSysColors_WCECL(int cElements, CONST INT* lpaElements, CONST COLORREF* lpaRgbValues)
+{
+	if (cElements < 0)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	if (cElements == 0)
+		return TRUE;
+	if (!lpaElements || !lpaRgbValues)
+	{
+		::SetLastError(ERROR_INVALID_PARAMETER);
+		return FALSE;
+	}
+	// Do not mutate global host OS desktop colors from a WinCE guest app.
+	return TRUE;
+}
+
 ATOM WINAPI RegisterClassW_WCECL(CONST WNDCLASSW_WCECL *lpWndClass)
 {
 	WNDCLASSW wndClass = { };
@@ -545,25 +958,7 @@ ATOM WINAPI RegisterClassW_WCECL(CONST WNDCLASSW_WCECL *lpWndClass)
 	wndClass.hInstance = lpWndClass->hInstance;
 	wndClass.hIcon = lpWndClass->hIcon;
 	wndClass.hCursor = lpWndClass->hCursor;
-	{
-		// WinCE sets SYS_COLOR_INDEX_FLAG (0x40000000) on COLOR_* constants, so apps pass
-		// (HBRUSH)(COLOR_BTNFACE + 1) = 0x40000010 or (HBRUSH)(COLOR_STATIC + 1) = 0x4000001A.
-		// Desktop RegisterClassW rejects values > COLOR_MENUBAR + 1 as invalid HBRUSH handles.
-		HBRUSH hbr = lpWndClass->hbrBackground;
-		ULONG_PTR hbrVal = reinterpret_cast<ULONG_PTR>(hbr);
-		if ((hbrVal & 0x40000000u) != 0 && (hbrVal & ~0x40000000u) <= 0x40u)
-		{
-			ULONG_PTR idxPlusOne = hbrVal & ~0x40000000u;
-			if (idxPlusOne == 26u) // WinCE COLOR_STATIC (25) + 1
-				idxPlusOne = COLOR_BTNFACE + 1;
-			else if (idxPlusOne == 27u) // WinCE COLOR_STATICTEXT (26) + 1
-				idxPlusOne = COLOR_WINDOWTEXT + 1;
-			else if (idxPlusOne == 0u || idxPlusOne > 31u)
-				idxPlusOne = COLOR_WINDOW + 1;
-			hbr = reinterpret_cast<HBRUSH>(idxPlusOne);
-		}
-		wndClass.hbrBackground = hbr;
-	}
+	wndClass.hbrBackground = NormalizeWceClassBrush(lpWndClass->hbrBackground);
 	wndClass.lpszMenuName = lpWndClass->lpszMenuName;
 	wndClass.lpszClassName = lpWndClass->lpszClassName;
 
@@ -656,9 +1051,14 @@ LONG WINAPI DispatchMessageW_WCECL(CONST MSG *lpMsg)
 //   were a loaded module. Load the bitmap here and pass it by handle.
 static bool IsToolbarWindow(HWND hWnd)
 {
-	WCHAR cls[32] = { };
-	return GetClassNameW(hWnd, cls, 32) != 0 &&
-		lstrcmpW(cls, L"ToolbarWindow32") == 0;
+	WCHAR cls[64] = { };
+	int len = GetClassNameW(hWnd, cls, 64);
+	if (len <= 0)
+		return false;
+	static const WCHAR kToolbar[] = L"ToolbarWindow32";
+	const int tbLen = static_cast<int>(_countof(kToolbar) - 1);
+	// Match both raw ToolbarWindow32 and MFC WinCE's superclassed WCE_ToolbarWindow32.
+	return len >= tbLen && _wcsicmp(cls + (len - tbLen), kToolbar) == 0;
 }
 
 // Bitmaps added to a toolbar by handle (see TB_ADDBITMAP conversion in
@@ -723,16 +1123,28 @@ static void KeepToolbarBitmap(HWND hWnd, HBITMAP hbm)
 	st->bitmaps[st->count++] = hbm;
 }
 
+// Out-of-line slow path for rare CE toolbar messages so PostMessageW_WCECL
+// and SendMessageW_WCECL compile to zero-frame tail-calls on the common path.
+static __attribute__((noinline)) BOOL PostMessageW_ToolbarSlow(
+	HWND hWnd,
+	UINT Msg,
+	WPARAM wParam,
+	LPARAM lParam)
+{
+	if (IsToolbarWindow(hWnd))
+		return TRUE;
+	return PostMessageW(hWnd, Msg, wParam, lParam);
+}
+
 BOOL WINAPI PostMessageW_WCECL(
 	HWND hWnd,
 	UINT Msg,
 	WPARAM wParam,
 	LPARAM lParam)
 {
-	if (Msg == WM_USER + 81 && IsToolbarWindow(hWnd))
-		return TRUE;
-	auto result = PostMessageW(hWnd, Msg, wParam, lParam);
-	return result;
+	if (__builtin_expect(Msg == WM_USER + 81, 0))
+		return PostMessageW_ToolbarSlow(hWnd, Msg, wParam, lParam);
+	return PostMessageW(hWnd, Msg, wParam, lParam);
 }
 
 BOOL WINAPI ValidateRect_WCECL(
@@ -886,6 +1298,9 @@ BOOL WINAPI ShowWindow_WCECL(
 
 	if (nCmdShowActual >= 12)
 		nCmdShowActual = SW_SHOWMAXIMIZED;
+	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD) &&
+		nCmdShowActual == SW_SHOWMAXIMIZED)
+		nCmdShowActual = SW_SHOWNORMAL;
 
 	auto result = ShowWindow(hwnd, nCmdShowActual);
 	return result;
@@ -906,6 +1321,14 @@ BOOL WINAPI SetWindowPos_WCECL(
 	int dy,
 	UINT fuFlags)
 {
+	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD))
+	{
+		WcePreserveLastError preserveError;
+		if (!(fuFlags & SWP_NOZORDER) && hwndInsertAfter == HWND_TOPMOST)
+			hwndInsertAfter = HWND_NOTOPMOST;
+		if (!(fuFlags & SWP_NOSIZE))
+			WceClampWindowSize(hwnd, &dx, &dy);
+	}
 	auto result = SetWindowPos(hwnd, hwndInsertAfter, x, y, dx, dy, fuFlags);
 	return result;
 }
@@ -917,14 +1340,15 @@ HWND WINAPI CreateDialogIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
+	WceEnsurePocketPcDialogClasses();
+
 	// Same pending-bits publication as in CreateWindowExW_WCECL, so
 	// GWL_EXSTYLE reads during WM_INITDIALOG already see the template's
 	// WinCE-only bits; CheckWsEx records them once creation returns.
+	const DWORD tplExStyle = WceGetDialogTemplateExStyle(lpTemplate);
 	DWORD prevPendingBits = g_pendingCeExStyleBits;
 	bool prevHasPending = g_hasPendingCeExStyleBits;
-	g_pendingCeExStyleBits = (lpTemplate != NULL)
-		? (lpTemplate->dwExtendedStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS))
-		: 0;
+	g_pendingCeExStyleBits = tplExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
 	g_hasPendingCeExStyleBits = true;
 
 	HWND result = ::CreateDialogIndirectParamW(hInstance, lpTemplate, hWndParent, lpDialogFunc, dwInitParam);
@@ -936,7 +1360,7 @@ HWND WINAPI CreateDialogIndirectParamW_WCECL(
 
 	if (result != NULL && lpTemplate != NULL)
 	{
-		CheckWsEx(hInstance, result, lpTemplate->dwExtendedStyle);
+		CheckWsEx(hInstance, result, tplExStyle);
 	}
 
 	return result;
@@ -949,21 +1373,34 @@ int WINAPI DialogBoxIndirectParamW_WCECL(
 	DLGPROC lpDialogFunc,
 	LPARAM dwInitParam)
 {
-	INT_PTR result = ::DialogBoxIndirectParamW(
-		hInstance,
-		hDialogTemplate,
-		hWndParent,
-		lpDialogFunc,
-		dwInitParam);
-	if (result == -1 && hInstance != NULL)
-	{
-		result = ::DialogBoxIndirectParamW(
-			NULL,
+	WceEnsurePocketPcDialogClasses();
+
+	const DWORD tplExStyle = WceGetDialogTemplateExStyle(hDialogTemplate);
+	auto callWithCbt = [&](HINSTANCE inst) -> INT_PTR {
+		WceModalDialogCbtState st = { NULL, inst, tplExStyle, NULL, false };
+		WceModalDialogCbtState* prevCbt = g_modalDialogCbt;
+		if ((tplExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS)) != 0)
+		{
+			g_modalDialogCbt = &st;
+			st.hook = ::SetWindowsHookExW(WH_CBT, WceModalDialogCbtProc, NULL, ::GetCurrentThreadId());
+			if (!st.hook)
+				g_modalDialogCbt = prevCbt;
+		}
+		INT_PTR res = ::DialogBoxIndirectParamW(
+			inst,
 			hDialogTemplate,
 			hWndParent,
 			lpDialogFunc,
 			dwInitParam);
-	}
+		if (st.hook)
+			::UnhookWindowsHookEx(st.hook);
+		g_modalDialogCbt = prevCbt;
+		return res;
+	};
+
+	INT_PTR result = callWithCbt(hInstance);
+	if (result == -1 && hInstance != NULL)
+		result = callWithCbt(NULL);
 	return (int)result;
 }
 
@@ -973,7 +1410,7 @@ HWND WINAPI SetFocus_WCECL(HWND hWnd)
 	return result;
 }
 
-LRESULT WINAPI SendMessageW_WCECL(
+static __attribute__((noinline)) LRESULT SendMessageW_ToolbarSlow(
 	HWND hWnd,
 	UINT Msg,
 	WPARAM wParam,
@@ -1008,8 +1445,18 @@ LRESULT WINAPI SendMessageW_WCECL(
 			}
 		}
 	}
-	auto result = SendMessageW(hWnd, Msg, wParam, lParam);
-	return result;
+	return SendMessageW(hWnd, Msg, wParam, lParam);
+}
+
+LRESULT WINAPI SendMessageW_WCECL(
+	HWND hWnd,
+	UINT Msg,
+	WPARAM wParam,
+	LPARAM lParam)
+{
+	if (__builtin_expect(Msg == WM_USER + 81 || Msg == WM_USER + 19, 0))
+		return SendMessageW_ToolbarSlow(hWnd, Msg, wParam, lParam);
+	return SendMessageW(hWnd, Msg, wParam, lParam);
 }
 
 HWND WINAPI GetDlgItem_WCECL(
@@ -1182,6 +1629,17 @@ BOOL WINAPI SystemParametersInfoW_WCECL(
 	PVOID pvParam,
 	UINT fWinIni)
 {
+	int vw = 0, vh = 0;
+	if (uiAction == SPI_GETWORKAREA && WceGetVirtualScreenSize(&vw, &vh))
+	{
+		if (!pvParam)
+		{
+			SetLastError(ERROR_INVALID_PARAMETER);
+			return FALSE;
+		}
+		*reinterpret_cast<RECT*>(pvParam) = { 0, 0, vw, vh };
+		return TRUE;
+	}
 	// WinCE-specific SPI_GET/SET* platform & idle-timeout queries.
 	switch (uiAction)
 	{
@@ -1247,6 +1705,25 @@ BOOL WINAPI SystemParametersInfoW_WCECL(
 
 LONG WINAPI SetWindowLongW_WCECL(HWND hWnd, int nIndex, LONG dwNewLong)
 {
+	if (WceIsForceWindowedEnabled() && (nIndex == GWL_STYLE || nIndex == GWL_EXSTYLE))
+	{
+		WcePreserveLastError preserveError;
+		const LONG current = ::GetWindowLongW(hWnd, GWL_STYLE);
+		if (!(current & WS_CHILD))
+		{
+			if (nIndex == GWL_EXSTYLE)
+				dwNewLong &= ~WS_EX_TOPMOST;
+			else
+			{
+				dwNewLong &= ~WS_MAXIMIZE;
+				if ((current & WS_CAPTION) == WS_CAPTION)
+				{
+					dwNewLong |= WS_CAPTION | WS_SYSMENU | (current & WS_THICKFRAME);
+					if (!(current & WS_POPUP)) dwNewLong &= ~WS_POPUP;
+				}
+			}
+		}
+	}
 	if (nIndex == GWL_STYLE)
 	{
 		LONG oldStyle = GetWindowLongW(hWnd, GWL_STYLE);
@@ -1459,7 +1936,20 @@ int WINAPI MoveWindow_WCECL(
 	int nHeight,
 	BOOL bRepaint)
 {
+	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hWnd, GWL_STYLE) & WS_CHILD))
+	{
+		WcePreserveLastError preserveError;
+		WceClampWindowSize(hWnd, &nWidth, &nHeight);
+	}
 	return MoveWindow(hWnd, x, y, nWidth, nHeight, bRepaint);
+}
+
+extern "C" LONG WINAPI ChangeDisplaySettingsExW_WCECL(LPCWSTR lpszDeviceName, DEVMODEW* lpDevMode,
+	HWND hwnd, DWORD dwFlags, LPVOID lParam)
+{
+	if (WceIsForceWindowedEnabled() && lpDevMode != NULL && dwFlags != CDS_TEST)
+		return DISP_CHANGE_SUCCESSFUL;
+	return ::ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam);
 }
 
 DWORD WINAPI MsgWaitForMultipleObjectsEx_WCECL(

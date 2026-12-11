@@ -1,0 +1,6 @@
+#include <winuser.h>
+
+// Embed Common Controls v6 manifest (without static DPI awareness) so shadow
+// copies of pelauncher_stub.exe keep modern controls while allowing runtime
+// High-DPI opt-in/opt-out per launch.
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "stub.manifest"

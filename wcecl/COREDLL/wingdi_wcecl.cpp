@@ -1,5 +1,7 @@
 // wingdi_wcecl.cpp : wce/wingdi.h functions
 #include "stdafx.h"
+#include "wce_device_config.h"
+#include "wce_vfs.h"
 
 // Functions
 int EndDoc_WCECL(HDC hdc)
@@ -85,6 +87,19 @@ COLORREF WINAPI SetPixel_WCECL(HDC hdc, int x, int y, COLORREF color)
 int WINAPI GetDeviceCaps_WCECL(HDC hdc, int nIndex)
 {
 	auto result = ::GetDeviceCaps(hdc, nIndex);
+	if (nIndex == HORZRES || nIndex == DESKTOPHORZRES ||
+		nIndex == VERTRES || nIndex == DESKTOPVERTRES)
+	{
+		int virtualWidth = 0, virtualHeight = 0;
+		// Memory DCs must retain the selected bitmap's actual dimensions.
+		if (WceGetVirtualScreenSize(&virtualWidth, &virtualHeight) && ::GetObjectType(hdc) == OBJ_DC)
+		{
+			if (nIndex == HORZRES || nIndex == DESKTOPHORZRES)
+				result = virtualWidth;
+			else
+				result = virtualHeight;
+		}
+	}
 	// WinCE displays never reported more than 24 bits per pixel, and CE
 	// software rejects deeper values outright: imgdcmp2's
 	// DecompressImageIndirect accepts only iBitDepth 2/4/8/16/24 and
@@ -365,5 +380,34 @@ DWORD WINAPI SetLayout_WCECL(HDC hDc, DWORD l)
 {
 	return SetLayout(hDc, l);
 }
-// Stubs
 
+extern "C" HDC WINAPI CreateDCW_WCECL(
+	LPCWSTR pwszDriver,
+	LPCWSTR pwszDevice,
+	LPCWSTR pszPort,
+	const DEVMODEW* pdm)
+{
+	// WinCE apps may pass NULL/NULL or case-variant "DISPLAY" for a display DC.
+	if (!pwszDriver && !pwszDevice)
+		return ::CreateDCW(L"DISPLAY", NULL, NULL, pdm);
+	if (pwszDriver && _wcsicmp(pwszDriver, L"DISPLAY") == 0)
+		return ::CreateDCW(L"DISPLAY", pwszDevice, NULL, pdm);
+
+	std::wstring portPath;
+	if (pszPort && pszPort[0] && (wcschr(pszPort, L'\\') || wcschr(pszPort, L'/')))
+	{
+		VfsResult r = WceVfsResolve(pszPort, VfsIntent::Create);
+		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
+		{
+			if (r.needMaterializeParents)
+				WceVfsMaterializeParents(r.hostPath);
+			portPath = r.hostPath;
+		}
+	}
+	return ::CreateDCW(
+		pwszDriver,
+		pwszDevice,
+		portPath.empty() ? pszPort : portPath.c_str(),
+		pdm);
+}
+// Stubs
