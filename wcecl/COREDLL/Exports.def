@@ -373,7 +373,8 @@ EXPORTS
     OpenClipboard = OpenClipboard_WCECL @668
     CloseClipboard = CloseClipboard_WCECL @669
     GetClipboardData = GetClipboardData_WCECL @672
-    RegisterClipboardFormat = RegisterClipboardFormat_WCECL @673
+    RegisterClipboardFormatW = RegisterClipboardFormat_WCECL @673
+    RegisterClipboardFormat = RegisterClipboardFormat_WCECL
     EnumClipboardFormats = EnumClipboardFormats_WCECL @675
     EmptyClipboard = EmptyClipboard_WCECL @677
     IsClipboardFormatAvailable = IsClipboardFormatAvailable_WCECL @678
@@ -429,7 +430,8 @@ EXPORTS
     BeginDeferWindowPos = BeginDeferWindowPos_WCECL @1157
     DeferWindowPos = DeferWindowPos_WCECL @1158
     EndDeferWindowPos = EndDeferWindowPos_WCECL @1159
-    GetPropW = GetPropW_WCECL @1498
+    GetProp = GetPropW_WCECL @1498
+    GetPropW = GetPropW_WCECL
     MonitorFromPoint = MonitorFromPoint_WCECL @1522
     RedrawWindow = RedrawWindow_WCECL @1672
 
@@ -773,8 +775,10 @@ EXPORTS
     GetQueueStatus @1420
     CeLogSetZones @1452
     CeLogReSync @1467
-    SetPropW @1497
-    RemovePropW @1499
+    SetProp = SetProp_WCECL @1497
+    SetPropW = SetProp_WCECL
+    RemoveProp = RemoveProp_WCECL @1499
+    RemovePropW = RemoveProp_WCECL
     GlobalDeleteAtom @1520
     GlobalFindAtomW @1521
     MonitorFromRect @1523

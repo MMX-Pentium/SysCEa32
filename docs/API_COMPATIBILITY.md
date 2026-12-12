@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1890 | 5 | 1277 | 13 | 22 | 578 | 0 | 0 | 588 | 67.6% |
+| `COREDLL.dll` | `COREDLL.dll` | 1894 | 5 | 1281 | 13 | 22 | 578 | 0 | 0 | 588 | 67.6% |
 | `aygshell.dll` | `aygshell.dll` | 429 | 0 | 61 | 0 | 12 | 356 | 0 | 0 | 352 | 14.2% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
 | `commdlg.dll` | `commdlg.dll` | 9 | 0 | 1 | 8 | 0 | 0 | 0 | 0 | 0 | 11.1% |
@@ -31,7 +31,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **18 shims** | **3547** | **5** | **2437** | **21** | **35** | **1054** | **0** | **0** | **1060** | **68.7%** |
+| **Total** | **18 shims** | **3551** | **5** | **2441** | **21** | **35** | **1054** | **0** | **0** | **1060** | **68.7%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -63,7 +63,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1890 | 1587 | 303 | 226 | 12 | 0 | 1652 |
+| `COREDLL.dll` | 1894 | 1593 | 301 | 229 | 12 | 0 | 1653 |
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 0 | 429 |
 | `commctrl.dll` | 103 | 99 | 4 | 0 | 0 | 0 | 103 |
 | `commdlg.dll` | 9 | 9 | 0 | 0 | 0 | 0 | 9 |
@@ -81,7 +81,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
-| **Total** | **3547** | **3138** | **409** | **226** | **12** | **0** | **3309** |
+| **Total** | **3551** | **3144** | **407** | **229** | **12** | **0** | **3310** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (20)
 

@@ -1908,6 +1908,16 @@ HANDLE WINAPI GetPropW_WCECL(HWND hWnd, LPCWSTR lpString)
 	return GetPropW(hWnd, lpString);
 }
 
+BOOL WINAPI SetProp_WCECL(HWND hWnd, LPCWSTR lpString, HANDLE hData)
+{
+	return SetPropW(hWnd, lpString, hData);
+}
+
+HANDLE WINAPI RemoveProp_WCECL(HWND hWnd, LPCWSTR lpString)
+{
+	return RemovePropW(hWnd, lpString);
+}
+
 BOOL WINAPI GetScrollInfo_WCECL(HWND hWnd, int nBar, LPSCROLLINFO lpsi)
 {
 	return GetScrollInfo(hWnd, nBar, lpsi);
