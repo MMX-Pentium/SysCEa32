@@ -16851,6 +16851,28 @@
       "status": "IMPLEMENTED",
       "disposition": "INTERNAL",
       "note": "Internal helper shared with aygshell.dll and gx.dll to query resolved ForceWindowed and virtual screen size settings"
+    },
+    "COREDLL.dll!GetProp": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows (CE reference name; same implementation as GetPropW)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!SetProp": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows (CE reference name; same implementation as SetPropW)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!RemoveProp": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_gui_gdi_test/G04_Windows (CE reference name; same implementation as RemovePropW)",
+      "diff_status": "CE_MATCH",
+      "ce_version": "6.0.0"
+    },
+    "COREDLL.dll!RegisterClipboardFormatW": {
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by api_compat_gui_gdi_test/G10_Queries (CE reference name; same implementation as RegisterClipboardFormat)"
     }
   }
 }
