@@ -17,6 +17,7 @@
 #include "wce_pe_patcher.h"
 #include "wce_host_platform.h"
 #include "child_peb.h"
+#include "fixed_base_reserve.h"
 #include "wce_trampoline.h"
 
 // Console --quiet runs have no log sink, so skip expensive diagnostics that
@@ -384,6 +385,21 @@ int RunPortableExecutable(HWND hDlg)
     const ULONGLONG preferredBase64 = peImg.preferredBase;
     const int maxLaunchAttempts = (!canRelocate) ? host.fixedBaseMaxLaunchAttempts : 1;
 
+    uint64_t reserveBase64 = 0;
+    uint64_t reserveSize64 = 0;
+    bool tryFixedBaseReserve = false;
+    if (!canRelocate)
+    {
+        const uint64_t maxUserAddress = (sizeof(void*) == 4)
+            ? 0x7FFF0000ULL
+            : 0x00007FFFFFFE0000ULL;
+        tryFixedBaseReserve = ComputeFixedBaseReserveRange(
+            preferredBase64, (uint64_t)sizeOfImage, maxUserAddress,
+            &reserveBase64, &reserveSize64);
+    }
+    const ULONG_PTR reserveBase = (ULONG_PTR)reserveBase64;
+    const SIZE_T reserveSize = (SIZE_T)reserveSize64;
+
     for (int attempt = 1; attempt <= maxLaunchAttempts; ++attempt)
     {
         STARTUPINFOW startup_info;
@@ -397,13 +413,70 @@ int RunPortableExecutable(HWND hDlg)
 
         Logf(hDlg, L"CreateProcess: '%s' args='%s' flags=0x%X (attempt %d/%d)",
             launchStubPath.c_str(), Args, (unsigned)creationFlags, attempt, maxLaunchAttempts);
-        BOOL created = CreateProcessW(launchStubPath.c_str(), Args, NULL, NULL, FALSE, creationFlags, envPtr, NULL, &startup_info, &process_info);
+        BOOL created = FALSE;
+        DWORD createErr = ERROR_SUCCESS;
+        WceFixedBaseReserveResult reserveResult = {};
+        bool reserveArmed = false;
+        {
+            ScopedFixedBaseReserve reserveGuard;
+            if (tryFixedBaseReserve)
+            {
+                reserveArmed = reserveGuard.Arm(reserveBase, reserveSize);
+                if (attempt == 1)
+                {
+                    if (reserveArmed)
+                    {
+                        Logf(hDlg, L"Fixed-base pre-reserve: armed 0x%p..0x%p (size=0x%llX, IAT slots=%d)",
+                            (void*)reserveBase, (void*)(reserveBase + reserveSize),
+                            (unsigned long long)reserveSize, reserveGuard.HookedSlotCount());
+                    }
+                    else
+                    {
+                        Logf(hDlg, L"Fixed-base pre-reserve: not armed (IAT slots=%d); continuing without pre-reserve",
+                            reserveGuard.HookedSlotCount());
+                    }
+                }
+                if (!reserveArmed)
+                    tryFixedBaseReserve = false;
+            }
+            created = CreateProcessW(launchStubPath.c_str(), Args, NULL, NULL, FALSE, creationFlags, envPtr, NULL, &startup_info, &process_info);
+            if (!created)
+                createErr = GetLastError();
+            if (reserveArmed)
+                reserveResult = reserveGuard.TakeResult();
+        }
+        if (reserveArmed)
+        {
+            if (reserveResult.applied)
+            {
+                Logf(hDlg, L"Fixed-base pre-reserve: PS_ATTRIBUTE_MEMORY_RESERVE applied (status=0x%08X)",
+                    (unsigned)reserveResult.reserveStatus);
+            }
+            else if (reserveResult.fallbackUsed)
+            {
+                Logf(hDlg, L"Fixed-base pre-reserve: PS_ATTRIBUTE_MEMORY_RESERVE failed (status=0x%08X); fell back to standard CreateProcess",
+                    (unsigned)reserveResult.reserveStatus);
+                if ((uint32_t)reserveResult.reserveStatus != WCE_STATUS_CONFLICTING_ADDRESSES)
+                    tryFixedBaseReserve = false;
+            }
+            else if (!reserveResult.intercepted)
+            {
+                Logf(hDlg, L"Fixed-base pre-reserve: NtCreateUserProcess not intercepted (IAT slots=%d); continuing without pre-reserve",
+                    reserveResult.hookedSlots);
+                tryFixedBaseReserve = false;
+            }
+            else
+            {
+                Logf(hDlg, L"Fixed-base pre-reserve: NtCreateUserProcess intercepted but injection skipped (status=0x%08X); continuing without pre-reserve",
+                    (unsigned)reserveResult.reserveStatus);
+                tryFixedBaseReserve = false;
+            }
+        }
 
         if (!created)
         {
-            DWORD err = GetLastError();
-            Logf(hDlg, L"CreateProcess failed: %u", err);
-            return launch.Abort(err);
+            Logf(hDlg, L"CreateProcess failed: %u", createErr);
+            return launch.Abort(createErr);
         }
 
         launch.AttachProcess(process_info, DebugTraceChild != FALSE);
@@ -495,6 +568,12 @@ int RunPortableExecutable(HWND hDlg)
 
         if (unmapStub && stubImageBase)
             UnmapChildStubImage(hDlg, launch.pi.hProcess, stubImageBase);
+
+        if (reserveResult.applied)
+        {
+            if (!ReleasePreReservedRange(hDlg, launch.pi.hProcess, reserveBase, reserveSize))
+                tryFixedBaseReserve = false;
+        }
 
         if (!canRelocate)
         {
