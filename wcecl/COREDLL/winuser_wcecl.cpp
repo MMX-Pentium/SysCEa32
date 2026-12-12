@@ -1576,6 +1576,8 @@ BOOL WINAPI TransparentBlt_WCECL(
 	UINT crTransparent)
 {
 	WceSync2bppSource(hdcSrc);
+	if (hdcDest != hdcSrc)
+		WceSync2bppSource(hdcDest);
 	// WinCE TransparentImage (@906) accepts either an HDC or an HBITMAP for hSrc.
 	if (hdcSrc && ::GetObjectType(hdcSrc) == OBJ_BITMAP)
 	{

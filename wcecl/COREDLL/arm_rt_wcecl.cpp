@@ -898,6 +898,8 @@ extern "C" BOOL WINAPI AlphaBlend_WCECL(
     BLENDFUNCTION ftn)
 {
     WceSync2bppSource(hdcSrc);
+    if (hdcDest != hdcSrc)
+        WceSync2bppSource(hdcDest);
     BOOL result = ::AlphaBlend(hdcDest, xoriginDest, yoriginDest, wDest, hDest,
         hdcSrc, xoriginSrc, yoriginSrc, wSrc, hSrc, ftn);
     if (result)
