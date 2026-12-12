@@ -9,6 +9,8 @@
 // parameter and return value here is passed as uint32_t/uint64_t bit patterns.
 
 #include "stdafx.h"
+extern "C" void WceSync2bppSource(HDC);
+extern "C" void WcePack2bppDest(HDC);
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include "wce_host_platform.h"
@@ -895,8 +897,14 @@ extern "C" BOOL WINAPI AlphaBlend_WCECL(
     HDC hdcSrc, int xoriginSrc, int yoriginSrc, int wSrc, int hSrc,
     BLENDFUNCTION ftn)
 {
-    return ::AlphaBlend(hdcDest, xoriginDest, yoriginDest, wDest, hDest,
+    WceSync2bppSource(hdcSrc);
+    if (hdcDest != hdcSrc)
+        WceSync2bppSource(hdcDest);
+    BOOL result = ::AlphaBlend(hdcDest, xoriginDest, yoriginDest, wDest, hDest,
         hdcSrc, xoriginSrc, yoriginSrc, wSrc, hSrc, ftn);
+    if (result)
+        WcePack2bppDest(hdcDest);
+    return result;
 }
 
 extern "C" int WINAPI SetDIBitsToDevice_WCECL(

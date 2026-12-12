@@ -1,6 +1,8 @@
 // winuser_wcecl.cpp : Windows CE/winuser.h
 
 #include "stdafx.h"
+extern "C" void WceSync2bppSource(HDC);
+extern "C" void WcePack2bppDest(HDC);
 #include "winuser_wcecl.h"
 #include "wce_device_config.h"
 #include "wce_vfs.h"
@@ -1573,6 +1575,9 @@ BOOL WINAPI TransparentBlt_WCECL(
 	int hSrc,
 	UINT crTransparent)
 {
+	WceSync2bppSource(hdcSrc);
+	if (hdcDest != hdcSrc)
+		WceSync2bppSource(hdcDest);
 	// WinCE TransparentImage (@906) accepts either an HDC or an HBITMAP for hSrc.
 	if (hdcSrc && ::GetObjectType(hdcSrc) == OBJ_BITMAP)
 	{
@@ -1585,9 +1590,11 @@ BOOL WINAPI TransparentBlt_WCECL(
 			hMem, xoriginSrc, yoriginSrc, wSrc, hSrc, crTransparent);
 		::SelectObject(hMem, hOld);
 		::DeleteDC(hMem);
+		if (ok)
+			WcePack2bppDest(hdcDest);
 		return ok;
 	}
-	return ::TransparentBlt(
+	BOOL result = ::TransparentBlt(
 		hdcDest,
 		xoriginDest,
 		yoriginDest,
@@ -1599,6 +1606,9 @@ BOOL WINAPI TransparentBlt_WCECL(
 		wSrc,
 		hSrc,
 		crTransparent);
+	if (result)
+		WcePack2bppDest(hdcDest);
+	return result;
 }
 
 static BOOL CopyWceSpiString(PVOID pvParam, UINT uiParam, LPCWSTR str, WceSpiBufferUnit unit)
