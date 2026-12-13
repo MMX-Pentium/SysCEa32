@@ -240,7 +240,7 @@ extern "C" HBITMAP WINAPI CreateDIBSection_WCECL(
 		// use the standard Windows system palette (the destination
 		// palette CE renders DIB_PAL_COLORS bitmaps with).
 		static const RGBQUAD kSystemPalette[256] = {
-		{0,0,0,0}, {0,0,128,0}, {0,128,0,0}, {0,128,128,0}, {128,0,0,0}, {128,0,128,0}, {128,128,0,0}, {128,128,128,0},
+		{0,0,0,0}, {0,0,128,0}, {0,128,0,0}, {0,128,128,0}, {128,0,0,0}, {128,0,128,0}, {128,128,0,0}, {192,192,192,0},
 		{192,220,192,0}, {240,202,166,0}, {170,63,42,0}, {255,63,42,0}, {0,95,42,0}, {85,95,42,0}, {170,95,42,0}, {255,95,42,0},
 		{0,127,42,0}, {85,127,42,0}, {170,127,42,0}, {255,127,42,0}, {0,159,42,0}, {85,159,42,0}, {170,159,42,0}, {255,159,42,0},
 		{0,191,42,0}, {85,191,42,0}, {170,191,42,0}, {255,191,42,0}, {0,223,42,0}, {85,223,42,0}, {170,223,42,0}, {255,223,42,0},
@@ -274,6 +274,26 @@ extern "C" HBITMAP WINAPI CreateDIBSection_WCECL(
 		{128,128,128,0}, {0,0,255,0}, {0,255,0,0}, {0,255,255,0}, {255,0,0,0}, {255,0,255,0}, {255,255,0,0}, {255,255,255,0},
 		};
 		::memcpy(host.colors, kSystemPalette, sizeof(host.colors));
+		// A custom logical palette selected into hdc takes precedence:
+		// CE initializes DIB_PAL_COLORS colors from the DC's palette.
+		if (hdc != NULL)
+		{
+			HPALETTE hPal = static_cast<HPALETTE>(
+				::GetCurrentObject(hdc, OBJ_PAL));
+			if (hPal != NULL && hPal != static_cast<HPALETTE>(
+					::GetStockObject(DEFAULT_PALETTE)))
+			{
+				PALETTEENTRY pe[256];
+				const UINT count = ::GetPaletteEntries(hPal, 0, 256, pe);
+				for (UINT i = 0; i < count; ++i)
+				{
+					host.colors[i].rgbRed = pe[i].peRed;
+					host.colors[i].rgbGreen = pe[i].peGreen;
+					host.colors[i].rgbBlue = pe[i].peBlue;
+					host.colors[i].rgbReserved = 0;
+				}
+			}
+		}
 		return ::CreateDIBSection(hdc,
 			reinterpret_cast<const BITMAPINFO*>(&host),
 			DIB_RGB_COLORS, ppvBits, hSection, offset);
