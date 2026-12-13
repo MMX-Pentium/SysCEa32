@@ -509,7 +509,7 @@ EXPORTS
     WindowFromPoint @252
     ChildWindowFromPoint @253
     SetParent @268
-    GetWindowDC @270
+    GetWindowDC = GetWindowDC_WCECL @270
     IsWindow @271
     BringWindowToTop @275
     IsChild @277
@@ -681,13 +681,13 @@ EXPORTS
     CreatePatternBrush @925
     FillRgn @927
     SetROP2 @928
-    CreateDIBPatternBrushPt @929
+    CreateDIBPatternBrushPt = CreateDIBPatternBrushPt_WCECL @929
     DrawEdge @932
     Ellipse @934
     RoundRect @942
     GetNearestPaletteIndex @948
     GetPaletteEntries @949
-    GetSystemPaletteEntries @950
+    GetSystemPaletteEntries = GetSystemPaletteEntries_WCECL @950
     GetTextFaceW @967
     ExcludeClipRect @970
     GetClipRgn @972
@@ -748,7 +748,7 @@ EXPORTS
     _wfopen = _wfopen_wcecl @1145
     GetThreadContext = GetThreadContext_WCECL @1148
     GetKeyboardLayoutNameW @1160
-    GetDCEx @1185
+    GetDCEx = GetDCEx_WCECL @1185
     GetThreadTimes = GetThreadTimes_WCECL @1186
     ImmCreateContext @1198
     ImmDestroyContext @1199

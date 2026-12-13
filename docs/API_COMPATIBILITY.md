@@ -63,7 +63,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1894 | 1593 | 301 | 229 | 12 | 0 | 1653 |
+| `COREDLL.dll` | 1894 | 1597 | 297 | 229 | 12 | 0 | 1653 |
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 0 | 429 |
 | `commctrl.dll` | 103 | 99 | 4 | 0 | 0 | 0 | 103 |
 | `commdlg.dll` | 9 | 9 | 0 | 0 | 0 | 0 | 9 |
@@ -81,7 +81,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
-| **Total** | **3551** | **3144** | **407** | **229** | **12** | **0** | **3310** |
+| **Total** | **3551** | **3148** | **403** | **229** | **12** | **0** | **3310** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (20)
 

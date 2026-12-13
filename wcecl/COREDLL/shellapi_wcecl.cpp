@@ -1,5 +1,6 @@
 // shellapi_wcecl.cpp : wince/shellapi.h
 #include "stdafx.h"
+#include "wce_gdi_internal.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 
@@ -77,8 +78,21 @@ HBITMAP WINAPI SHLoadDIBitmap_WCECL(LPCTSTR szFileName)
 		SetLastError(r.win32Error);
 		return NULL;
 	}
-	auto result = (HBITMAP)LoadImage(NULL, r.hostPath.empty() ? szFileName : r.hostPath.c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE);
-	return result;
+	const WCHAR* hostPath = r.hostPath.empty() ? szFileName : r.hostPath.c_str();
+	// WinCE SHLoadDIBitmap always returns a DIB section.
+	HBITMAP result = static_cast<HBITMAP>(::LoadImageW(
+		NULL, hostPath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+	if (result != NULL)
+		return result;
+	// WinCE 2bpp BMP: translate it through the 2bpp loader, keeping the
+	// LoadImageW error when the file is not 2bpp.
+	const DWORD savedError = GetLastError();
+	BOOL was2bpp = FALSE;
+	HBITMAP fallback = WceTryLoad2bppBitmapFromFile(hostPath, TRUE, &was2bpp);
+	if (was2bpp)
+		return fallback;
+	SetLastError(savedError);
+	return NULL;
 }
 
 DWORD WINAPI SHGetFileInfo_WCECL(LPCTSTR pszPath, DWORD dwFileAttributes, SHFILEINFO FAR* psfi, UINT cbFileInfo, UINT uFlags)

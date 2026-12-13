@@ -9,8 +9,7 @@
 // parameter and return value here is passed as uint32_t/uint64_t bit patterns.
 
 #include "stdafx.h"
-extern "C" void WceSync2bppSource(HDC);
-extern "C" void WcePack2bppDest(HDC);
+#include "wce_gdi_internal.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
 #include "wce_host_platform.h"
@@ -912,7 +911,7 @@ extern "C" int WINAPI SetDIBitsToDevice_WCECL(
     int xSrc, int ySrc, UINT StartScan, UINT cLines,
     const VOID* lpvBits, const BITMAPINFO* lpbmi, UINT ColorUse)
 {
-    return ::SetDIBitsToDevice(hdc, xDest, yDest, w, h, xSrc, ySrc, StartScan, cLines, lpvBits, lpbmi, ColorUse);
+    return WceSetDIBitsToDevice(hdc, xDest, yDest, w, h, xSrc, ySrc, StartScan, cLines, lpvBits, lpbmi, ColorUse);
 }
 
 extern "C" UINT WINAPI SetDIBColorTable_WCECL(HDC hdc, UINT iStart, UINT cEntries, const RGBQUAD* prgbq)

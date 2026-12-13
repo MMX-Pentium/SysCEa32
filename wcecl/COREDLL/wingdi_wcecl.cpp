@@ -1,5 +1,9 @@
 // wingdi_wcecl.cpp : wce/wingdi.h functions
 #include "stdafx.h"
+#include "wce_gdi_internal.h"
+#include <algorithm>
+#include <memory>
+#include <new>
 #include "wce_device_config.h"
 #include "wce_vfs.h"
 
@@ -21,6 +25,103 @@
 // mapping into its palette produced indices outside 0..3, and repeating
 // the guest colors across the palette mapped white to index 0.)
 namespace {
+
+static const RGBQUAD kSystemPalette[256] = {
+	{0,0,0,0}, {0,0,128,0}, {0,128,0,0}, {0,128,128,0}, {128,0,0,0}, {128,0,128,0}, {128,128,0,0}, {192,192,192,0},
+	{192,220,192,0}, {240,202,166,0}, {170,63,42,0}, {255,63,42,0}, {0,95,42,0}, {85,95,42,0}, {170,95,42,0}, {255,95,42,0},
+	{0,127,42,0}, {85,127,42,0}, {170,127,42,0}, {255,127,42,0}, {0,159,42,0}, {85,159,42,0}, {170,159,42,0}, {255,159,42,0},
+	{0,191,42,0}, {85,191,42,0}, {170,191,42,0}, {255,191,42,0}, {0,223,42,0}, {85,223,42,0}, {170,223,42,0}, {255,223,42,0},
+	{0,255,42,0}, {85,255,42,0}, {170,255,42,0}, {255,255,42,0}, {0,0,85,0}, {85,0,85,0}, {170,0,85,0}, {255,0,85,0},
+	{0,31,85,0}, {85,31,85,0}, {170,31,85,0}, {255,31,85,0}, {0,63,85,0}, {85,63,85,0}, {170,63,85,0}, {255,63,85,0},
+	{0,95,85,0}, {85,95,85,0}, {170,95,85,0}, {255,95,85,0}, {0,127,85,0}, {85,127,85,0}, {170,127,85,0}, {255,127,85,0},
+	{0,159,85,0}, {85,159,85,0}, {170,159,85,0}, {255,159,85,0}, {0,191,85,0}, {85,191,85,0}, {170,191,85,0}, {255,191,85,0},
+	{0,223,85,0}, {85,223,85,0}, {170,223,85,0}, {255,223,85,0}, {0,255,85,0}, {85,255,85,0}, {170,255,85,0}, {255,255,85,0},
+	{0,0,127,0}, {85,0,127,0}, {170,0,127,0}, {255,0,127,0}, {0,31,127,0}, {85,31,127,0}, {170,31,127,0}, {255,31,127,0},
+	{0,63,127,0}, {85,63,127,0}, {170,63,127,0}, {255,63,127,0}, {0,95,127,0}, {85,95,127,0}, {170,95,127,0}, {255,95,127,0},
+	{0,127,127,0}, {85,127,127,0}, {170,127,127,0}, {255,127,127,0}, {0,159,127,0}, {85,159,127,0}, {170,159,127,0}, {255,159,127,0},
+	{0,191,127,0}, {85,191,127,0}, {170,191,127,0}, {255,191,127,0}, {0,223,127,0}, {85,223,127,0}, {170,223,127,0}, {255,223,127,0},
+	{0,255,127,0}, {85,255,127,0}, {170,255,127,0}, {255,255,127,0}, {0,0,170,0}, {85,0,170,0}, {170,0,170,0}, {255,0,170,0},
+	{0,31,170,0}, {85,31,170,0}, {170,31,170,0}, {255,31,170,0}, {0,63,170,0}, {85,63,170,0}, {170,63,170,0}, {255,63,170,0},
+	{0,95,170,0}, {85,95,170,0}, {170,95,170,0}, {255,95,170,0}, {0,127,170,0}, {85,127,170,0}, {170,127,170,0}, {255,127,170,0},
+	{0,159,170,0}, {85,159,170,0}, {170,159,170,0}, {255,159,170,0}, {0,191,170,0}, {85,191,170,0}, {170,191,170,0}, {255,191,170,0},
+	{0,223,170,0}, {85,223,170,0}, {170,223,170,0}, {255,223,170,0}, {0,255,170,0}, {85,255,170,0}, {170,255,170,0}, {255,255,170,0},
+	{0,0,212,0}, {85,0,212,0}, {170,0,212,0}, {255,0,212,0}, {0,31,212,0}, {85,31,212,0}, {170,31,212,0}, {255,31,212,0},
+	{0,63,212,0}, {85,63,212,0}, {170,63,212,0}, {255,63,212,0}, {0,95,212,0}, {85,95,212,0}, {170,95,212,0}, {255,95,212,0},
+	{0,127,212,0}, {85,127,212,0}, {170,127,212,0}, {255,127,212,0}, {0,159,212,0}, {85,159,212,0}, {170,159,212,0}, {255,159,212,0},
+	{0,191,212,0}, {85,191,212,0}, {170,191,212,0}, {255,191,212,0}, {0,223,212,0}, {85,223,212,0}, {170,223,212,0}, {255,223,212,0},
+	{0,255,212,0}, {85,255,212,0}, {170,255,212,0}, {255,255,212,0}, {85,0,255,0}, {170,0,255,0}, {0,31,255,0}, {85,31,255,0},
+	{170,31,255,0}, {255,31,255,0}, {0,63,255,0}, {85,63,255,0}, {170,63,255,0}, {255,63,255,0}, {0,95,255,0}, {85,95,255,0},
+	{170,95,255,0}, {255,95,255,0}, {0,127,255,0}, {85,127,255,0}, {170,127,255,0}, {255,127,255,0}, {0,159,255,0}, {85,159,255,0},
+	{170,159,255,0}, {255,159,255,0}, {0,191,255,0}, {85,191,255,0}, {170,191,255,0}, {255,191,255,0}, {0,223,255,0}, {85,223,255,0},
+	{170,223,255,0}, {255,223,255,0}, {85,255,255,0}, {170,255,255,0}, {255,204,204,0}, {255,204,255,0}, {255,255,51,0}, {255,255,102,0},
+	{255,255,153,0}, {255,255,204,0}, {0,127,0,0}, {85,127,0,0}, {170,127,0,0}, {255,127,0,0}, {0,159,0,0}, {85,159,0,0},
+	{170,159,0,0}, {255,159,0,0}, {0,191,0,0}, {85,191,0,0}, {170,191,0,0}, {255,191,0,0}, {0,223,0,0}, {85,223,0,0},
+	{170,223,0,0}, {255,223,0,0}, {85,255,0,0}, {170,255,0,0}, {0,0,42,0}, {85,0,42,0}, {170,0,42,0}, {255,0,42,0},
+	{0,31,42,0}, {85,31,42,0}, {170,31,42,0}, {255,31,42,0}, {0,63,42,0}, {85,63,42,0}, {240,251,255,0}, {164,160,160,0},
+	{128,128,128,0}, {0,0,255,0}, {0,255,0,0}, {0,255,255,0}, {255,0,0,0}, {255,0,255,0}, {255,255,0,0}, {255,255,255,0},
+};
+
+void FillWcePalColorsTable(HDC hdc, RGBQUAD out[256])
+{
+	::memcpy(out, kSystemPalette, sizeof(kSystemPalette));
+	if (hdc == NULL)
+		return;
+	HPALETTE hPal = static_cast<HPALETTE>(::GetCurrentObject(hdc, OBJ_PAL));
+	if (hPal == NULL || hPal == ::GetStockObject(DEFAULT_PALETTE))
+		return;
+	PALETTEENTRY pe[256];
+	const UINT count = ::GetPaletteEntries(hPal, 0, 256, pe);
+	for (UINT i = 0; i < count; ++i)
+		out[i] = { pe[i].peBlue, pe[i].peGreen, pe[i].peRed, 0 };
+}
+
+template<size_t N>
+struct PaletteBitmapInfo
+{
+	BITMAPINFOHEADER hdr;
+	RGBQUAD colors[N];
+};
+
+bool IsRgbDib(const BITMAPINFOHEADER& hdr, WORD bitCount)
+{
+	return hdr.biSize == sizeof(BITMAPINFOHEADER) &&
+		hdr.biBitCount == bitCount && hdr.biCompression == BI_RGB;
+}
+
+// Bound both stride arithmetic on ARM32 and the expanded host allocation.
+int ValidDibHeight(const BITMAPINFOHEADER& hdr)
+{
+	if (hdr.biWidth <= 0 || hdr.biWidth > 32768 ||
+		hdr.biHeight < -32768 || hdr.biHeight > 32768 || hdr.biHeight == 0)
+		return 0;
+	const int height = hdr.biHeight < 0 ? -hdr.biHeight : hdr.biHeight;
+	return static_cast<unsigned long long>(hdr.biWidth) * height * 4 <=
+		256ull * 1024 * 1024 ? height : 0;
+}
+
+DWORD DibColorCount(const BITMAPINFOHEADER& hdr, DWORD limit)
+{
+	return hdr.biClrUsed && hdr.biClrUsed < limit ? hdr.biClrUsed : limit;
+}
+
+void Read2bppPalette(RGBQUAD out[4], const void* colors, size_t count)
+{
+	static const RGBQUAD gray[4] = {
+		{0,0,0,0}, {0x55,0x55,0x55,0}, {0xAA,0xAA,0xAA,0}, {0xFF,0xFF,0xFF,0}
+	};
+	::memcpy(out, gray, sizeof(gray));
+	if (count != 0)
+		::memcpy(out, colors, count * sizeof(RGBQUAD));
+}
+
+BITMAPINFOHEADER Host32bppHeader(BITMAPINFOHEADER hdr)
+{
+	hdr.biBitCount = 32;
+	hdr.biClrUsed = 0;
+	hdr.biClrImportant = 0;
+	hdr.biSizeImage = 0;
+	return hdr;
+}
 
 struct Wce2bppDib
 {
@@ -59,22 +160,28 @@ DWORD HashBits(const BYTE* p, size_t n)
 	return h;
 }
 
-// Caller must hold g_2bppLock exclusively.
-void Expand2bpp(Wce2bppDib* dib)
+void Expand2bppRows(const BYTE* src, BYTE* dst, int width, UINT rows,
+	const RGBQUAD palette[4])
 {
-	for (int y = 0; y < dib->height; ++y)
+	const int srcStride = DibStride(width, 2);
+	const int dstStride = DibStride(width, 32);
+	for (UINT y = 0; y < rows; ++y, src += srcStride, dst += dstStride)
 	{
-		const BYTE* src = dib->shadow + static_cast<size_t>(y) * dib->shadowStride;
-		BYTE* dst = dib->hostBits + static_cast<size_t>(y) * dib->hostStride;
-		for (int x = 0; x < dib->width; ++x)
+		for (int x = 0; x < width; ++x)
 		{
-			const RGBQUAD& c = dib->palette[(src[x / 4] >> (6 - 2 * (x % 4))) & 3];
+			const RGBQUAD& c = palette[(src[x / 4] >> (6 - 2 * (x % 4))) & 3];
 			dst[x * 4 + 0] = c.rgbBlue;
 			dst[x * 4 + 1] = c.rgbGreen;
 			dst[x * 4 + 2] = c.rgbRed;
 			dst[x * 4 + 3] = 0xFF; // opaque: CE 2bpp has no alpha
 		}
 	}
+}
+
+// Caller must hold g_2bppLock exclusively for a registered bitmap.
+void Expand2bpp(Wce2bppDib* dib)
+{
+	Expand2bppRows(dib->shadow, dib->hostBits, dib->width, dib->height, dib->palette);
 	dib->shadowHash = HashBits(dib->shadow,
 		static_cast<size_t>(dib->shadowStride) * dib->height);
 	dib->hostHash = HashBits(dib->hostBits,
@@ -226,124 +333,32 @@ extern "C" HBITMAP WINAPI CreateDIBSection_WCECL(
 	// BITMAPINFO), producing wrong colors. Materialize the system
 	// palette as an RGB color table instead.
 	if (pbmi != NULL && usage == DIB_PAL_COLORS &&
-		pbmi->bmiHeader.biSize == sizeof(BITMAPINFOHEADER) &&
-		pbmi->bmiHeader.biBitCount == 8 &&
-		pbmi->bmiHeader.biCompression == BI_RGB)
+		IsRgbDib(pbmi->bmiHeader, 8))
 	{
-		struct {
-			BITMAPINFOHEADER hdr;
-			RGBQUAD colors[256];
-		} host;
+		PaletteBitmapInfo<256> host;
 		host.hdr = pbmi->bmiHeader;
 		host.hdr.biClrUsed = 256;
-		// GetSystemPaletteEntries returns 0 on true-color displays, so
-		// use the standard Windows system palette (the destination
-		// palette CE renders DIB_PAL_COLORS bitmaps with).
-		static const RGBQUAD kSystemPalette[256] = {
-		{0,0,0,0}, {0,0,128,0}, {0,128,0,0}, {0,128,128,0}, {128,0,0,0}, {128,0,128,0}, {128,128,0,0}, {192,192,192,0},
-		{192,220,192,0}, {240,202,166,0}, {170,63,42,0}, {255,63,42,0}, {0,95,42,0}, {85,95,42,0}, {170,95,42,0}, {255,95,42,0},
-		{0,127,42,0}, {85,127,42,0}, {170,127,42,0}, {255,127,42,0}, {0,159,42,0}, {85,159,42,0}, {170,159,42,0}, {255,159,42,0},
-		{0,191,42,0}, {85,191,42,0}, {170,191,42,0}, {255,191,42,0}, {0,223,42,0}, {85,223,42,0}, {170,223,42,0}, {255,223,42,0},
-		{0,255,42,0}, {85,255,42,0}, {170,255,42,0}, {255,255,42,0}, {0,0,85,0}, {85,0,85,0}, {170,0,85,0}, {255,0,85,0},
-		{0,31,85,0}, {85,31,85,0}, {170,31,85,0}, {255,31,85,0}, {0,63,85,0}, {85,63,85,0}, {170,63,85,0}, {255,63,85,0},
-		{0,95,85,0}, {85,95,85,0}, {170,95,85,0}, {255,95,85,0}, {0,127,85,0}, {85,127,85,0}, {170,127,85,0}, {255,127,85,0},
-		{0,159,85,0}, {85,159,85,0}, {170,159,85,0}, {255,159,85,0}, {0,191,85,0}, {85,191,85,0}, {170,191,85,0}, {255,191,85,0},
-		{0,223,85,0}, {85,223,85,0}, {170,223,85,0}, {255,223,85,0}, {0,255,85,0}, {85,255,85,0}, {170,255,85,0}, {255,255,85,0},
-		{0,0,127,0}, {85,0,127,0}, {170,0,127,0}, {255,0,127,0}, {0,31,127,0}, {85,31,127,0}, {170,31,127,0}, {255,31,127,0},
-		{0,63,127,0}, {85,63,127,0}, {170,63,127,0}, {255,63,127,0}, {0,95,127,0}, {85,95,127,0}, {170,95,127,0}, {255,95,127,0},
-		{0,127,127,0}, {85,127,127,0}, {170,127,127,0}, {255,127,127,0}, {0,159,127,0}, {85,159,127,0}, {170,159,127,0}, {255,159,127,0},
-		{0,191,127,0}, {85,191,127,0}, {170,191,127,0}, {255,191,127,0}, {0,223,127,0}, {85,223,127,0}, {170,223,127,0}, {255,223,127,0},
-		{0,255,127,0}, {85,255,127,0}, {170,255,127,0}, {255,255,127,0}, {0,0,170,0}, {85,0,170,0}, {170,0,170,0}, {255,0,170,0},
-		{0,31,170,0}, {85,31,170,0}, {170,31,170,0}, {255,31,170,0}, {0,63,170,0}, {85,63,170,0}, {170,63,170,0}, {255,63,170,0},
-		{0,95,170,0}, {85,95,170,0}, {170,95,170,0}, {255,95,170,0}, {0,127,170,0}, {85,127,170,0}, {170,127,170,0}, {255,127,170,0},
-		{0,159,170,0}, {85,159,170,0}, {170,159,170,0}, {255,159,170,0}, {0,191,170,0}, {85,191,170,0}, {170,191,170,0}, {255,191,170,0},
-		{0,223,170,0}, {85,223,170,0}, {170,223,170,0}, {255,223,170,0}, {0,255,170,0}, {85,255,170,0}, {170,255,170,0}, {255,255,170,0},
-		{0,0,212,0}, {85,0,212,0}, {170,0,212,0}, {255,0,212,0}, {0,31,212,0}, {85,31,212,0}, {170,31,212,0}, {255,31,212,0},
-		{0,63,212,0}, {85,63,212,0}, {170,63,212,0}, {255,63,212,0}, {0,95,212,0}, {85,95,212,0}, {170,95,212,0}, {255,95,212,0},
-		{0,127,212,0}, {85,127,212,0}, {170,127,212,0}, {255,127,212,0}, {0,159,212,0}, {85,159,212,0}, {170,159,212,0}, {255,159,212,0},
-		{0,191,212,0}, {85,191,212,0}, {170,191,212,0}, {255,191,212,0}, {0,223,212,0}, {85,223,212,0}, {170,223,212,0}, {255,223,212,0},
-		{0,255,212,0}, {85,255,212,0}, {170,255,212,0}, {255,255,212,0}, {85,0,255,0}, {170,0,255,0}, {0,31,255,0}, {85,31,255,0},
-		{170,31,255,0}, {255,31,255,0}, {0,63,255,0}, {85,63,255,0}, {170,63,255,0}, {255,63,255,0}, {0,95,255,0}, {85,95,255,0},
-		{170,95,255,0}, {255,95,255,0}, {0,127,255,0}, {85,127,255,0}, {170,127,255,0}, {255,127,255,0}, {0,159,255,0}, {85,159,255,0},
-		{170,159,255,0}, {255,159,255,0}, {0,191,255,0}, {85,191,255,0}, {170,191,255,0}, {255,191,255,0}, {0,223,255,0}, {85,223,255,0},
-		{170,223,255,0}, {255,223,255,0}, {85,255,255,0}, {170,255,255,0}, {255,204,204,0}, {255,204,255,0}, {255,255,51,0}, {255,255,102,0},
-		{255,255,153,0}, {255,255,204,0}, {0,127,0,0}, {85,127,0,0}, {170,127,0,0}, {255,127,0,0}, {0,159,0,0}, {85,159,0,0},
-		{170,159,0,0}, {255,159,0,0}, {0,191,0,0}, {85,191,0,0}, {170,191,0,0}, {255,191,0,0}, {0,223,0,0}, {85,223,0,0},
-		{170,223,0,0}, {255,223,0,0}, {85,255,0,0}, {170,255,0,0}, {0,0,42,0}, {85,0,42,0}, {170,0,42,0}, {255,0,42,0},
-		{0,31,42,0}, {85,31,42,0}, {170,31,42,0}, {255,31,42,0}, {0,63,42,0}, {85,63,42,0}, {240,251,255,0}, {164,160,160,0},
-		{128,128,128,0}, {0,0,255,0}, {0,255,0,0}, {0,255,255,0}, {255,0,0,0}, {255,0,255,0}, {255,255,0,0}, {255,255,255,0},
-		};
-		::memcpy(host.colors, kSystemPalette, sizeof(host.colors));
-		// A custom logical palette selected into hdc takes precedence:
-		// CE initializes DIB_PAL_COLORS colors from the DC's palette.
-		if (hdc != NULL)
-		{
-			HPALETTE hPal = static_cast<HPALETTE>(
-				::GetCurrentObject(hdc, OBJ_PAL));
-			if (hPal != NULL && hPal != static_cast<HPALETTE>(
-					::GetStockObject(DEFAULT_PALETTE)))
-			{
-				PALETTEENTRY pe[256];
-				const UINT count = ::GetPaletteEntries(hPal, 0, 256, pe);
-				for (UINT i = 0; i < count; ++i)
-				{
-					host.colors[i].rgbRed = pe[i].peRed;
-					host.colors[i].rgbGreen = pe[i].peGreen;
-					host.colors[i].rgbBlue = pe[i].peBlue;
-					host.colors[i].rgbReserved = 0;
-				}
-			}
-		}
+		FillWcePalColorsTable(hdc, host.colors);
 		return ::CreateDIBSection(hdc,
 			reinterpret_cast<const BITMAPINFO*>(&host),
 			DIB_RGB_COLORS, ppvBits, hSection, offset);
 	}
-	if (pbmi == NULL || pbmi->bmiHeader.biSize != sizeof(BITMAPINFOHEADER) ||
-		pbmi->bmiHeader.biBitCount != 2 ||
-		pbmi->bmiHeader.biCompression != BI_RGB || hSection != NULL ||
-		usage != DIB_RGB_COLORS)
+	if (pbmi == NULL || !IsRgbDib(pbmi->bmiHeader, 2) || hSection != NULL ||
+		usage != DIB_RGB_COLORS || pbmi->bmiHeader.biPlanes != 1)
 	{
 		return ::CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset);
 	}
 	const BITMAPINFOHEADER& hdr = pbmi->bmiHeader;
 	const int width = hdr.biWidth;
-	if (width <= 0 || width > 32768 || hdr.biHeight == 0 ||
-		hdr.biHeight == INT_MIN || hdr.biPlanes != 1)
-	{
+	const int height = ValidDibHeight(hdr);
+	if (height == 0)
 		return ::CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset);
-	}
-	const int height = hdr.biHeight < 0 ? -hdr.biHeight : hdr.biHeight;
-	if (height > 32768 ||
-		static_cast<unsigned long long>(width) * height * 4 >
-			256ull * 1024 * 1024)
-	{
-		// Cap host bits at 256 MiB: 32768x32768x32bpp would wrap
-		// 32-bit size_t on ARM32.
-		return ::CreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset);
-	}
 	if (ppvBits != NULL)
 		*ppvBits = NULL;
 
 	// Host 32bpp DIB; guest palette kept in the registry entry.
-	RGBQUAD guest[4];
-	static const BYTE kGray[4] = { 0x00, 0x55, 0xAA, 0xFF };
-	for (int i = 0; i < 4; ++i)
-	{
-		guest[i].rgbRed = guest[i].rgbGreen = guest[i].rgbBlue = kGray[i];
-		guest[i].rgbReserved = 0;
-	}
-	const DWORD guestColors = hdr.biClrUsed != 0 && hdr.biClrUsed < 4
-		? hdr.biClrUsed : 4;
-	for (DWORD i = 0; i < guestColors; ++i)
-		guest[i] = pbmi->bmiColors[i];
-
-	BITMAPINFO host;
-	::memset(&host, 0, sizeof(host));
-	host.bmiHeader = hdr;
-	host.bmiHeader.biBitCount = 32;
-	host.bmiHeader.biClrUsed = 0;
-	host.bmiHeader.biClrImportant = 0;
-	host.bmiHeader.biSizeImage = 0;
+	BITMAPINFO host = {};
+	host.bmiHeader = Host32bppHeader(hdr);
 
 	void* hostBits = NULL;
 	HBITMAP bmp = ::CreateDIBSection(hdc, &host,
@@ -375,11 +390,155 @@ extern "C" HBITMAP WINAPI CreateDIBSection_WCECL(
 	dib->hostStride = DibStride(width, 32);
 	dib->shadow = shadow;
 	dib->hostBits = static_cast<BYTE*>(hostBits);
-	::memcpy(dib->palette, guest, sizeof(guest));
+	Read2bppPalette(dib->palette, pbmi->bmiColors, DibColorCount(hdr, 4));
 	Expand2bpp(dib); // establishes hashes
 	Register2bpp(dib);
 	if (ppvBits != NULL)
 		*ppvBits = shadow;
+	return bmp;
+}
+
+namespace {
+
+// data starts just after the DIB header. pixelOffset is relative to data.
+HBITMAP Load2bppPixels(const BITMAPINFOHEADER& hdr, const BYTE* data, size_t size,
+	size_t pixelOffset, BOOL asDibSection)
+{
+	const int height = ValidDibHeight(hdr);
+	if (height == 0 || pixelOffset > size)
+	{
+		::SetLastError(ERROR_INVALID_DATA);
+		return NULL;
+	}
+	const size_t pixelBytes = static_cast<size_t>(DibStride(hdr.biWidth, 2)) * height;
+	if (pixelBytes > size - pixelOffset)
+	{
+		::SetLastError(ERROR_INVALID_DATA);
+		return NULL;
+	}
+
+	PaletteBitmapInfo<4> info;
+	info.hdr = hdr;
+	info.hdr.biClrUsed = 4;
+	const size_t count = (std::min)(size_t(DibColorCount(hdr, 4)),
+		pixelOffset / sizeof(RGBQUAD));
+	Read2bppPalette(info.colors, data, count);
+
+	void* shadow = NULL;
+	HBITMAP bmp = CreateDIBSection_WCECL(NULL, reinterpret_cast<const BITMAPINFO*>(&info),
+		DIB_RGB_COLORS, &shadow, NULL, 0);
+	if (bmp == NULL)
+		return NULL;
+
+	::AcquireSRWLockExclusive(&g_2bppLock);
+	Wce2bppDib* dib = Find2bppLocked(bmp);
+	if (dib != NULL)
+	{
+		::memcpy(dib->shadow, data + pixelOffset, pixelBytes);
+		dib->isDibSection = (asDibSection != FALSE);
+		Expand2bpp(dib);
+	}
+	::ReleaseSRWLockExclusive(&g_2bppLock);
+	if (dib == NULL)
+	{
+		::DeleteObject(bmp);
+		return NULL;
+	}
+	return bmp;
+}
+
+HBITMAP Read2bppBitmapFile(HANDLE file, BOOL asDibSection, BOOL& was2bpp)
+{
+	BITMAPFILEHEADER fileHdr;
+	BITMAPINFOHEADER hdr;
+	const DWORD headerBytes = sizeof(fileHdr) + sizeof(hdr);
+	LARGE_INTEGER size;
+	DWORD bytesRead;
+	if (!::GetFileSizeEx(file, &size) || size.QuadPart < headerBytes ||
+		size.QuadPart > 32 * 1024 * 1024 ||
+		!::ReadFile(file, &fileHdr, sizeof(fileHdr), &bytesRead, NULL) ||
+		bytesRead != sizeof(fileHdr) || fileHdr.bfType != 0x4D42 ||
+		!::ReadFile(file, &hdr, sizeof(hdr), &bytesRead, NULL) ||
+		bytesRead != sizeof(hdr) || !IsRgbDib(hdr, 2) || hdr.biPlanes != 1)
+		return NULL;
+
+	was2bpp = TRUE;
+	if (fileHdr.bfOffBits < headerBytes || fileHdr.bfOffBits > size.LowPart ||
+		ValidDibHeight(hdr) == 0)
+	{
+		::SetLastError(ERROR_INVALID_DATA);
+		return NULL;
+	}
+	const DWORD dataBytes = size.LowPart - headerBytes;
+	std::unique_ptr<BYTE[]> data(new (std::nothrow) BYTE[dataBytes]);
+	if (!data)
+	{
+		::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+		return NULL;
+	}
+	if (!::ReadFile(file, data.get(), dataBytes, &bytesRead, NULL))
+		return NULL;
+	if (bytesRead != dataBytes)
+	{
+		::SetLastError(ERROR_HANDLE_EOF);
+		return NULL;
+	}
+	return Load2bppPixels(hdr, data.get(), dataBytes, fileHdr.bfOffBits - headerBytes,
+		asDibSection);
+}
+
+} // namespace
+
+extern "C" HBITMAP WceTryLoad2bppBitmapFromResource(HINSTANCE hInstance,
+	LPCWSTR lpBitmapName, BOOL asDibSection, BOOL* outWas2bpp)
+{
+	const DWORD savedError = ::GetLastError();
+	if (outWas2bpp)
+		*outWas2bpp = FALSE;
+	HRSRC res = lpBitmapName ? ::FindResourceW(hInstance, lpBitmapName, RT_BITMAP) : NULL;
+	HGLOBAL loaded = res ? ::LoadResource(hInstance, res) : NULL;
+	const BYTE* data = loaded ? static_cast<const BYTE*>(::LockResource(loaded)) : NULL;
+	const DWORD size = res ? ::SizeofResource(hInstance, res) : 0;
+	BITMAPINFOHEADER hdr;
+	if (data && size >= sizeof(hdr))
+	{
+		::memcpy(&hdr, data, sizeof(hdr));
+		if (IsRgbDib(hdr, 2) && hdr.biPlanes == 1)
+		{
+			if (outWas2bpp)
+				*outWas2bpp = TRUE;
+			const size_t dataBytes = size - sizeof(hdr);
+			const size_t count = (std::min)(size_t(DibColorCount(hdr, 4)),
+				dataBytes / sizeof(RGBQUAD));
+			return Load2bppPixels(hdr, data + sizeof(hdr), dataBytes,
+				count * sizeof(RGBQUAD), asDibSection);
+		}
+	}
+	::SetLastError(savedError);
+	return NULL;
+}
+
+extern "C" HBITMAP WceTryLoad2bppBitmapFromFile(LPCWSTR hostPath,
+	BOOL asDibSection, BOOL* outWas2bpp)
+{
+	const DWORD savedError = ::GetLastError();
+	BOOL was2bpp = FALSE;
+	if (outWas2bpp)
+		*outWas2bpp = FALSE;
+	HANDLE file = ::CreateFileW(hostPath, GENERIC_READ,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (file == INVALID_HANDLE_VALUE)
+	{
+		::SetLastError(savedError);
+		return NULL;
+	}
+	HBITMAP bmp = Read2bppBitmapFile(file, asDibSection, was2bpp);
+	const DWORD error = was2bpp ? ::GetLastError() : savedError;
+	::CloseHandle(file);
+	if (outWas2bpp)
+		*outWas2bpp = was2bpp;
+	::SetLastError(error);
 	return bmp;
 }
 
@@ -581,6 +740,7 @@ int WINAPI GetDeviceCaps_WCECL(HDC hdc, int nIndex)
 HDC WINAPI CreateCompatibleDC_WCECL(HDC hdc)
 {
 	auto result = ::CreateCompatibleDC(hdc);
+	WceInitDefaultStretchBltMode(result);
 	return result;
 }
 
@@ -704,6 +864,74 @@ COLORREF WINAPI SetBkColor_WCECL(HDC hDc, COLORREF color)
 	return SetBkColor(hDc, color);
 }
 
+namespace {
+
+// Owns the translated header and any expanded rows for the duration of a blit.
+struct BltBitmapInfo
+{
+	PaletteBitmapInfo<256> host;
+	std::unique_ptr<BYTE[]> expanded;
+
+	bool Prepare(HDC hdc, const BITMAPINFO*& info, const void*& bits, UINT& usage,
+		UINT startScan, UINT& lines)
+	{
+		if (!info)
+			return true;
+		const BITMAPINFOHEADER& hdr = info->bmiHeader;
+		if (usage == DIB_PAL_COLORS && IsRgbDib(hdr, 8))
+		{
+			RGBQUAD pal[256];
+			FillWcePalColorsTable(hdc, pal);
+			host.hdr = hdr;
+			host.hdr.biClrUsed = 256;
+			::memcpy(host.colors, pal, sizeof(pal));
+			// When biClrUsed > 0, the caller explicitly supplied WORD palette
+			// indices in bmiColors; map each entry through the resolved DC /
+			// system palette. When biClrUsed == 0, never read bmiColors (WinCE
+			// apps may pass a 40-byte header-only BITMAPINFO).
+			if (hdr.biClrUsed > 0 && hdr.biClrUsed <= 256)
+			{
+				const WORD* indices = reinterpret_cast<const WORD*>(info->bmiColors);
+				for (DWORD i = 0; i < hdr.biClrUsed; ++i)
+					host.colors[i] = pal[indices[i] & 0xFFu];
+			}
+			usage = DIB_RGB_COLORS;
+		}
+		else if (bits && usage == DIB_RGB_COLORS && IsRgbDib(hdr, 2))
+		{
+			const UINT height = ValidDibHeight(hdr);
+			if (!height || hdr.biPlanes != 1)
+			{
+				::SetLastError(ERROR_INVALID_PARAMETER);
+				return false;
+			}
+			if (startScan >= height || lines == 0)
+				return false;
+			lines = (std::min)(lines, height - startScan);
+			const size_t bytes = static_cast<size_t>(DibStride(hdr.biWidth, 32)) * lines;
+			expanded.reset(new (std::nothrow) BYTE[bytes]);
+			if (!expanded)
+			{
+				::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+				return false;
+			}
+			RGBQUAD palette[4];
+			Read2bppPalette(palette, info->bmiColors, DibColorCount(hdr, 4));
+			// bits already points at the first supplied scanline, even for a band.
+			Expand2bppRows(static_cast<const BYTE*>(bits), expanded.get(),
+				hdr.biWidth, lines, palette);
+			host.hdr = Host32bppHeader(hdr);
+			bits = expanded.get();
+		}
+		else
+			return true;
+		info = reinterpret_cast<const BITMAPINFO*>(&host);
+		return true;
+	}
+};
+
+} // namespace
+
 int WINAPI StretchDIBits_WCECL(
 	HDC hdc,
 	int xDest,
@@ -719,22 +947,126 @@ int WINAPI StretchDIBits_WCECL(
 	UINT iUsage,
 	DWORD rop)
 {
-	return StretchDIBits(
-		hdc,
-		xDest,
-		yDest,
-		DestWidth,
-		DestHeight,
-		xSrc,
-		ySrc,
-		SrcWidth,
-		SrcHeight,
-		lpBits,
-		lpbmi,
-		iUsage,
-		rop);
+	BltBitmapInfo translated;
+	UINT lines = UINT_MAX;
+	if (!translated.Prepare(hdc, lpbmi, lpBits, iUsage, 0, lines))
+		return 0;
+	WceSync2bppSource(hdc);
+	const int result = ::StretchDIBits(hdc, xDest, yDest, DestWidth, DestHeight,
+		xSrc, ySrc, SrcWidth, SrcHeight, lpBits, lpbmi, iUsage, rop);
+	// A mirrored blit can return a negative scanline count, even -1.
+	const bool compressedError = result == static_cast<int>(GDI_ERROR) && lpbmi &&
+		lpbmi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) &&
+		(lpbmi->bmiHeader.biCompression == BI_JPEG || lpbmi->bmiHeader.biCompression == BI_PNG);
+	if (result != 0 && !compressedError)
+		WcePack2bppDest(hdc);
+	return result;
 }
 
+extern "C" int WceSetDIBitsToDevice(HDC hdc, int xDest, int yDest, DWORD w, DWORD h,
+	int xSrc, int ySrc, UINT StartScan, UINT cLines, const VOID* lpvBits,
+	const BITMAPINFO* lpbmi, UINT ColorUse)
+{
+	BltBitmapInfo translated;
+	if (!translated.Prepare(hdc, lpbmi, lpvBits, ColorUse, StartScan, cLines))
+		return 0;
+	WceSync2bppSource(hdc);
+	const int result = ::SetDIBitsToDevice(hdc, xDest, yDest, w, h, xSrc, ySrc,
+		StartScan, cLines, lpvBits, lpbmi, ColorUse);
+	if (result != 0 && result != static_cast<int>(GDI_ERROR))
+		WcePack2bppDest(hdc);
+	return result;
+}
+
+extern "C" HBRUSH WINAPI CreateDIBPatternBrushPt_WCECL(const void* lpPackedDIB, UINT iUsage)
+{
+	const BYTE* packed = static_cast<const BYTE*>(lpPackedDIB);
+	DWORD headerSize;
+	if (packed)
+		::memcpy(&headerSize, packed, sizeof(headerSize));
+	if (!packed || headerSize != sizeof(BITMAPINFOHEADER))
+		return ::CreateDIBPatternBrushPt(lpPackedDIB, iUsage);
+
+	BITMAPINFOHEADER hdr;
+	::memcpy(&hdr, packed, sizeof(hdr));
+	const bool pal8 = hdr.biBitCount == 8 && iUsage == DIB_PAL_COLORS;
+	const bool rgb2 = hdr.biBitCount == 2 && iUsage == DIB_RGB_COLORS;
+	const int height = ValidDibHeight(hdr);
+	if ((!pal8 && !rgb2) || hdr.biPlanes != 1 || hdr.biCompression != BI_RGB || !height)
+		return ::CreateDIBPatternBrushPt(lpPackedDIB, iUsage);
+
+	const BYTE* colors = packed + sizeof(hdr);
+	const size_t hostHeaderBytes = pal8 ? sizeof(PaletteBitmapInfo<256>) : sizeof(hdr);
+	const size_t pixelBytes = static_cast<size_t>(DibStride(hdr.biWidth, pal8 ? 8 : 32)) * height;
+	std::unique_ptr<BYTE[]> host(new (std::nothrow) BYTE[hostHeaderBytes + pixelBytes]);
+	if (!host)
+	{
+		::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+		return NULL;
+	}
+	BYTE* dst = host.get() + hostHeaderBytes;
+	if (pal8)
+	{
+		// Packed DIB_PAL_COLORS stores WORD indices before the first scanline.
+		const DWORD colorCount = DibColorCount(hdr, 256);
+		const WORD* indices = reinterpret_cast<const WORD*>(colors);
+		const BYTE* bits = colors + colorCount * sizeof(WORD);
+		RGBQUAD pal[256];
+		FillWcePalColorsTable(NULL, pal);
+		RGBQUAD* outColors = reinterpret_cast<RGBQUAD*>(host.get() + sizeof(hdr));
+		::memcpy(outColors, pal, sizeof(pal));
+		bool anyNonZero = false;
+		for (DWORD i = 0; i < colorCount; ++i)
+		{
+			if (indices[i] != 0)
+			{
+				anyNonZero = true;
+				break;
+			}
+		}
+		if (hdr.biClrUsed > 0 || anyNonZero)
+		{
+			for (DWORD i = 0; i < colorCount; ++i)
+				outColors[i] = pal[indices[i] & 0xFFu];
+		}
+		hdr.biClrUsed = 256;
+		hdr.biClrImportant = 0;
+		hdr.biSizeImage = 0;
+		::memcpy(dst, bits, pixelBytes);
+	}
+	else
+	{
+		const DWORD count = DibColorCount(hdr, 4);
+		RGBQUAD palette[4];
+		Read2bppPalette(palette, colors, count);
+		Expand2bppRows(colors + count * sizeof(RGBQUAD), dst, hdr.biWidth, height, palette);
+		hdr = Host32bppHeader(hdr);
+	}
+	::memcpy(host.get(), &hdr, sizeof(hdr));
+	return ::CreateDIBPatternBrushPt(host.get(), DIB_RGB_COLORS);
+}
+
+extern "C" UINT WINAPI GetSystemPaletteEntries_WCECL(HDC hdc, UINT iStart,
+	UINT cEntries, LPPALETTEENTRY pPalEntries)
+{
+	const UINT result = ::GetSystemPaletteEntries(hdc, iStart, cEntries, pPalEntries);
+	if (result)
+		return result;
+	const DWORD objType = hdc ? ::GetObjectType(hdc) : 0;
+	if (objType != OBJ_DC && objType != OBJ_MEMDC)
+		return 0;
+	if (!pPalEntries)
+		return 256;
+	if (iStart >= 256)
+		return 0;
+	const UINT count = (std::min)(cEntries, 256u - iStart);
+	for (UINT i = 0; i < count; ++i)
+	{
+		const RGBQUAD& c = kSystemPalette[iStart + i];
+		pPalEntries[i] = { c.rgbRed, c.rgbGreen, c.rgbBlue, 0 };
+	}
+	return count;
+}
 
 UINT WINAPI SetTextAlign_WCECL(HDC hDc, UINT align)
 {
@@ -940,13 +1272,14 @@ extern "C" HDC WINAPI CreateDCW_WCECL(
 	const DEVMODEW* pdm)
 {
 	// WinCE apps may pass NULL/NULL or case-variant "DISPLAY" for a display DC.
-	if (!pwszDriver && !pwszDevice)
-		return ::CreateDCW(L"DISPLAY", NULL, NULL, pdm);
-	if (pwszDriver && _wcsicmp(pwszDriver, L"DISPLAY") == 0)
-		return ::CreateDCW(L"DISPLAY", pwszDevice, NULL, pdm);
-
 	std::wstring portPath;
-	if (pszPort && pszPort[0] && (wcschr(pszPort, L'\\') || wcschr(pszPort, L'/')))
+	if ((!pwszDriver && !pwszDevice) ||
+		(pwszDriver && _wcsicmp(pwszDriver, L"DISPLAY") == 0))
+	{
+		pwszDriver = L"DISPLAY";
+		pszPort = NULL;
+	}
+	else if (pszPort && pszPort[0] && (wcschr(pszPort, L'\\') || wcschr(pszPort, L'/')))
 	{
 		VfsResult r = WceVfsResolve(pszPort, VfsIntent::Create);
 		if (r.win32Error == ERROR_SUCCESS && !r.hostPath.empty())
@@ -956,10 +1289,12 @@ extern "C" HDC WINAPI CreateDCW_WCECL(
 			portPath = r.hostPath;
 		}
 	}
-	return ::CreateDCW(
+	HDC result = ::CreateDCW(
 		pwszDriver,
 		pwszDevice,
 		portPath.empty() ? pszPort : portPath.c_str(),
 		pdm);
+	WceInitDefaultStretchBltMode(result);
+	return result;
 }
 // Stubs

@@ -1,8 +1,7 @@
 // winuser_wcecl.cpp : Windows CE/winuser.h
 
 #include "stdafx.h"
-extern "C" void WceSync2bppSource(HDC);
-extern "C" void WcePack2bppDest(HDC);
+#include "wce_gdi_internal.h"
 #include "winuser_wcecl.h"
 #include "wce_device_config.h"
 #include "wce_vfs.h"
@@ -39,6 +38,21 @@ BOOL IsClipboardFormatAvailable_WCECL(UINT format)
 HDC WINAPI GetDC_WCECL(HWND hwnd)
 {
 	auto result = ::GetDC(hwnd);
+	WceInitDefaultStretchBltMode(result);
+	return result;
+}
+
+extern "C" HDC WINAPI GetWindowDC_WCECL(HWND hWnd)
+{
+	HDC result = ::GetWindowDC(hWnd);
+	WceInitDefaultStretchBltMode(result);
+	return result;
+}
+
+extern "C" HDC WINAPI GetDCEx_WCECL(HWND hWnd, HRGN hrgnClip, DWORD flags)
+{
+	HDC result = ::GetDCEx(hWnd, hrgnClip, flags);
+	WceInitDefaultStretchBltMode(result);
 	return result;
 }
 
@@ -57,7 +71,16 @@ HBITMAP WINAPI LoadBitmapW_WCECL(
 	HINSTANCE hInstance,
 	LPCWSTR lpBitmapName)
 {
-	auto result = ::LoadBitmapW(hInstance, lpBitmapName);
+	HBITMAP result = ::LoadBitmapW(hInstance, lpBitmapName);
+	if (result == NULL && hInstance != NULL)
+	{
+		// WinCE 2bpp RT_BITMAP resource: translate it through the 2bpp loader.
+		BOOL was2bpp = FALSE;
+		HBITMAP fallback =
+			WceTryLoad2bppBitmapFromResource(hInstance, lpBitmapName, FALSE, &was2bpp);
+		if (was2bpp && fallback != NULL)
+			return fallback;
+	}
 	return result;
 }
 
@@ -88,6 +111,7 @@ HDC WINAPI BeginPaint_WCECL(
 	LPPAINTSTRUCT pps)
 {
 	auto result = BeginPaint(hwnd, pps);
+	WceInitDefaultStretchBltMode(result);
 	return result;
 }
 
@@ -1493,10 +1517,40 @@ HANDLE WINAPI LoadImageW_WCECL(
 			return NULL;
 		}
 		VfsResult resolved = WceVfsResolve(name, VfsIntent::Lookup);
+		const WCHAR* targetPath = name;
 		if (resolved.win32Error == ERROR_SUCCESS && !resolved.isSynthetic && !resolved.hostPath.empty())
+			targetPath = resolved.hostPath.c_str();
+		HANDLE result = LoadImageW(hInstance, targetPath, type, cx, cy, fuLoad);
+		if (result == NULL && type == IMAGE_BITMAP)
 		{
-			return LoadImageW(hInstance, resolved.hostPath.c_str(), type, cx, cy, fuLoad);
+			// WinCE 2bpp BMP: translate it through the 2bpp loader, keeping
+			// the LoadImageW error when the file is not 2bpp.
+			const DWORD savedError = GetLastError();
+			BOOL was2bpp = FALSE;
+			HBITMAP fallback = WceTryLoad2bppBitmapFromFile(
+				targetPath, (fuLoad & LR_CREATEDIBSECTION) != 0, &was2bpp);
+			if (was2bpp)
+				return reinterpret_cast<HANDLE>(fallback);
+			SetLastError(savedError);
 		}
+		return result;
+	}
+	if (type == IMAGE_BITMAP && hInstance != NULL)
+	{
+		HANDLE result = LoadImageW(hInstance, name, type, cx, cy, fuLoad);
+		if (result == NULL)
+		{
+			// WinCE 2bpp RT_BITMAP resource: translate it through the 2bpp
+			// loader, keeping the LoadImageW error when not 2bpp.
+			const DWORD savedError = GetLastError();
+			BOOL was2bpp = FALSE;
+			HBITMAP fallback = WceTryLoad2bppBitmapFromResource(
+				hInstance, name, (fuLoad & LR_CREATEDIBSECTION) != 0, &was2bpp);
+			if (was2bpp)
+				return reinterpret_cast<HANDLE>(fallback);
+			SetLastError(savedError);
+		}
+		return result;
 	}
 	auto result = LoadImageW(hInstance, name, type, cx, cy, fuLoad);
 	return result;
