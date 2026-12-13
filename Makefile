@@ -46,6 +46,7 @@ PELAUNCHER_CORE_SRCS := \
 	$(PELAUNCHER_DIR)/child_peb.cpp \
 	$(PELAUNCHER_DIR)/cli_options.cpp \
 	$(PELAUNCHER_DIR)/debug_trace.cpp \
+	$(PELAUNCHER_DIR)/fixed_base_reserve.cpp \
 	$(PELAUNCHER_DIR)/loader.cpp \
 	$(PELAUNCHER_DIR)/logging.cpp \
 	$(PELAUNCHER_DIR)/pe_diag.cpp \
@@ -236,8 +237,9 @@ $(OUT_DIR)/COREDLL.dll: $(COREDLL_OBJS) $(COREDLL_VENEERS_O) $(COREDLL_DEF)
 	$(CXX) -shared -static $(COREDLL_OBJS) $(COREDLL_VENEERS_O) $(COREDLL_DEF) -o $@ $(COREDLL_LIBS)
 
 # --- host unit tests ---
-TEST_PE_IMAGE_BIN      := $(BUILD_DIR)/test_pe_image
-TEST_HOST_PLATFORM_BIN := $(BUILD_DIR)/test_host_platform
+TEST_PE_IMAGE_BIN          := $(BUILD_DIR)/test_pe_image
+TEST_HOST_PLATFORM_BIN     := $(BUILD_DIR)/test_host_platform
+TEST_FIXED_BASE_RESERVE_BIN := $(BUILD_DIR)/test_fixed_base_reserve
 
 $(TEST_PE_IMAGE_BIN): tests/test_pe_image.cpp $(PELAUNCHER_DIR)/pe_image.cpp \
 		$(PELAUNCHER_DIR)/pe_image.h common/wce_pe_patcher.h common/wce_pe_portable_types.h
@@ -249,9 +251,14 @@ $(TEST_HOST_PLATFORM_BIN): tests/test_host_platform.cpp common/wce_host_platform
 	@mkdir -p $(BUILD_DIR)
 	$(HOST_CXX) -std=c++17 -O2 -Wall -Wextra -Icommon tests/test_host_platform.cpp -o $@
 
-test: $(TEST_PE_IMAGE_BIN) $(TEST_HOST_PLATFORM_BIN)
+$(TEST_FIXED_BASE_RESERVE_BIN): tests/test_fixed_base_reserve.cpp $(PELAUNCHER_DIR)/fixed_base_reserve.h
+	@mkdir -p $(BUILD_DIR)
+	$(HOST_CXX) -std=c++17 -O2 -Wall -Wextra -I$(PELAUNCHER_DIR) tests/test_fixed_base_reserve.cpp -o $@
+
+test: $(TEST_PE_IMAGE_BIN) $(TEST_HOST_PLATFORM_BIN) $(TEST_FIXED_BASE_RESERVE_BIN)
 	./$(TEST_PE_IMAGE_BIN)
 	./$(TEST_HOST_PLATFORM_BIN)
+	./$(TEST_FIXED_BASE_RESERVE_BIN)
 	$(PYTHON3) -m unittest discover -s tests -p 'test_*.py' -v
 
 clean:
