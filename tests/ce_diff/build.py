@@ -126,7 +126,19 @@ def main() -> None:
     DIST.mkdir(parents=True, exist_ok=True)
     cat, errs = load_catalog(str(REPO))
     assert not errs, errs
-    coredll_by_name = {e.name: e for e in cat["COREDLL.dll"] if e.name and e.status != "MISSING"}
+    coredll_entries = [e for e in cat["COREDLL.dll"] if e.name and e.status != "MISSING"]
+    coredll_by_name = {e.name: e for e in coredll_entries}
+    # Name-only compatibility aliases (e.g. GetPropW/SetPropW/RemovePropW for
+    # WinCE's GetProp @1498 / SetProp @1497 / RemoveProp @1499) share the same
+    # implementation symbol as their fixed-ordinal CE export. Resolve them to
+    # the fixed-ordinal entry so ce_diff_probe.exe imports the real CE ordinal.
+    fixed_by_symbol = {}
+    for e in coredll_entries:
+        if e.ordinal is not None and e.symbol:
+            fixed_by_symbol.setdefault(e.symbol, e)
+    for name, entry in list(coredll_by_name.items()):
+        if entry.ordinal is None and entry.symbol in fixed_by_symbol:
+            coredll_by_name[name] = fixed_by_symbol[entry.symbol]
 
     entry_obj = str(BUILD / "a32_entry.o")
     dll_entry_obj = str(BUILD / "dll_entry.o")
