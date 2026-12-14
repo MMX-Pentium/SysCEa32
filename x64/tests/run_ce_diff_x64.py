@@ -57,6 +57,11 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=30)
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
+    args.wcecl = args.wcecl.resolve()
+    args.probe = args.probe.resolve()
+    args.ref = args.ref.resolve()
+    args.allowlist = args.allowlist.resolve()
+    args.out_dir = args.out_dir.resolve()
 
     groups = [g.strip() for g in args.groups.split(",") if g.strip()]
     if not groups:
