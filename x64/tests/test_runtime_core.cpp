@@ -162,6 +162,8 @@ void Traps(GuestMemory& mem) {
         CHECK(Call(cpu, entry, {~0u, 0xF000FEE0}) == 42);
         CHECK(Call(cpu, entry, {42, 0xF000FE98}) == 0);
     }
+    uint32_t exit_code{};
+    CHECK(cpu.CallGuest(0xF000F7F8, {0x42, 77}, &exit_code) == StopReason::ThreadExit && exit_code == 77);
     CHECK(cpu.CallGuest(0xF0001234, {}) == StopReason::MemoryFault);
     CHECK(cpu.Fault().is_exec && cpu.Fault().fault_pc == 0xF0001234);
 }

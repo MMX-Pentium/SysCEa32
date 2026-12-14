@@ -75,22 +75,55 @@ struct ActiveMessageFrame {
             return;
         auto ptr = reinterpret_cast<void*>(lp);
         if (msg == WM_CREATE || msg == WM_NCCREATE) {
-            if (!create || temp)
+            if (temp)
                 return;
             auto& s = *static_cast<CREATESTRUCTW*>(ptr);
-            U data[]{create->param,
-                     create->info.instance,
-                     ToGuestHandle(s.hMenu),
-                     ToGuestHandle(s.hwndParent),
-                     U(s.cy),
-                     U(s.cx),
-                     U(s.y),
-                     U(s.x),
-                     U(s.style),
-                     create->title,
-                     create->name,
-                     create->info.ex};
-            Copy(data, sizeof data, false);
+            if (create) {
+                U data[]{create->param,
+                         create->info.instance,
+                         ToGuestHandle(s.hMenu),
+                         ToGuestHandle(s.hwndParent),
+                         U(s.cy),
+                         U(s.cx),
+                         U(s.y),
+                         U(s.x),
+                         U(s.style),
+                         create->title,
+                         create->name,
+                         create->info.ex};
+                Copy(data, sizeof data, false);
+            } else {
+                // Dialog-template child control created directly by USER32.
+                bool has_title = s.lpszName && reinterpret_cast<uintptr_t>(s.lpszName) >= 65536;
+                bool has_cls = s.lpszClass && reinterpret_cast<uintptr_t>(s.lpszClass) >= 65536;
+                size_t title_bytes = has_title ? (wcslen(s.lpszName) + 1) * 2 : 0;
+                size_t cls_bytes = has_cls ? (wcslen(s.lpszClass) + 1) * 2 : 0;
+                size_t total = 48 + title_bytes + cls_bytes;
+                temp = mem.Allocate(total, kRead | kWrite);
+                if (!temp)
+                    return;
+                l = temp;
+                bytes = total;
+                U title_va = has_title ? temp + 48 : U(reinterpret_cast<uintptr_t>(s.lpszName));
+                U cls_va = has_cls ? U(temp + 48 + title_bytes) : U(reinterpret_cast<uintptr_t>(s.lpszClass));
+                U data[]{0u,
+                         0u,
+                         ToGuestHandle(s.hMenu),
+                         ToGuestHandle(s.hwndParent),
+                         U(s.cy),
+                         U(s.cx),
+                         U(s.y),
+                         U(s.x),
+                         U(s.style),
+                         title_va,
+                         cls_va,
+                         U(s.dwExStyle)};
+                mem.WriteBytes(temp, data, 48);
+                if (has_title)
+                    mem.WriteBytes(title_va, s.lpszName, title_bytes);
+                if (has_cls)
+                    mem.WriteBytes(cls_va, s.lpszClass, cls_bytes);
+            }
         } else if (StringIn(msg)) {
             if (!toHost && !temp)
                 Copy(ptr, (wcslen(static_cast<wchar_t*>(ptr)) + 1) * 2, false);
@@ -258,6 +291,17 @@ LRESULT Dispatch(HWND h, U m, WPARAM w, LPARAM l, bool dialog) {
                 create->bound = h;
                 it = g.windows.emplace(h, create->info).first;
             }
+            if (it == g.windows.end() && !dialog) {
+                if (auto atom = ATOM(GetClassLongPtrW(h, GCW_ATOM))) {
+                    if (auto cls = g.classes.find(atom); cls != g.classes.end() && cls->second.second[1]) {
+                        WindowInfo wi{};
+                        wi.proc = cls->second.second[1];
+                        wi.instance = cls->second.second[4];
+                        wi.previous = DefWindowProcW;
+                        it = g.windows.emplace(h, wi).first;
+                    }
+                }
+            }
             if (it != g.windows.end())
                 info = it->second;
         }
@@ -265,7 +309,8 @@ LRESULT Dispatch(HWND h, U m, WPARAM w, LPARAM l, bool dialog) {
         if (proc) {
             ActiveMessageFrame frame{*ctx, h, m, w, l};
             ctx->frame = &frame;
-            frame.Convert(false, create);
+            CreatingWindowCtx* matched_create = (create && create->bound == h) ? create : nullptr;
+            frame.Convert(false, matched_create);
             auto result = Invoke(ctx->cpu, proc, ToGuestHandle(h), m, frame.w, frame.l);
             if (m == WM_NCDESTROY) {
                 std::lock_guard lock(g.gui_mutex);
@@ -445,13 +490,7 @@ void MinimalHle::RegisterWindow() {
     auto& g = *gui_;
     auto reg = [this, &g](uint16_t ord, const char* name, auto fn) {
         return loader_.RegisterFunction(ord, name, [&g, handler = BindApi(fn)](GuestCpu& cpu) {
-            auto ctx = ThreadGuiContext::current;
-            if (ctx && &ctx->cpu == &cpu)
-                handler(cpu);
-            else {
-                ThreadGuiContext scope(g, cpu);
-                handler(cpu);
-            }
+            WithGuiContext(g, cpu, handler);
         });
     };
     reg(95, "RegisterClassW", [&g](U p) {

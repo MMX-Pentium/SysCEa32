@@ -90,9 +90,12 @@ bool DoFileDialog(GuestMemory& mem, U p, bool save) {
 } // namespace
 
 void MinimalHle::RegisterShellControls() {
-    auto reg_dll = [this](uint32_t base, uint16_t ord, const char* name, auto fn) {
+    auto& g = *gui_;
+    auto reg_dll = [this, &g](uint32_t base, uint16_t ord, const char* name, auto fn) {
         if (!base) return;
-        loader_.RegisterFunction(base, ord, name, BindApi(fn));
+        loader_.RegisterFunction(base, ord, name, [&g, handler = BindApi(fn)](GuestCpu& cpu) {
+            WithGuiContext(g, cpu, handler);
+        });
     };
 
     const uint32_t core = GuestLoader::kCore;

@@ -177,5 +177,95 @@ int main() {
     hdr.biBitCount = 8;
     write(base, hdr);
     bmp = api(90, {dc, base, DIB_PAL_COLORS, buf, 0, 0});
-    CHECK(bmp && api(912, {bmp}) && api(911, {dc}));
+    CHECK(bmp && api(912, {bmp}));
+
+    // Verify DIB_PAL_COLORS with explicit biClrUsed > 0 WORD index table.
+    hdr.biClrUsed = 2;
+    write(base, hdr);
+    WORD pal_idx[]{249, 250}; // kSystemPalette[249]=Red, [250]=Green
+    write(base + 40, pal_idx);
+    bmp = api(90, {dc, base, DIB_PAL_COLORS, buf, 0, 0});
+    bits = read(buf);
+    CHECK(bmp && bits && api(921, {dc, bmp}) == prev);
+    uint8_t pal_pixels[]{0, 1, 0, 0};
+    write(bits, pal_pixels);
+    CHECK(api(936, {dc, 0, 0}) == RGB(255, 0, 0));
+    CHECK(api(936, {dc, 1, 0}) == RGB(0, 255, 0));
+    CHECK(api(921, {dc, prev}) == bmp && api(912, {bmp}) && api(911, {dc}));
+
+    // Verify GetDC sets WinCE default COLORONCOLOR stretch mode.
+    auto screen_dc = api(262, {0});
+    CHECK(screen_dc);
+    CHECK(GetStretchBltMode(reinterpret_cast<HDC>(intptr_t(int32_t(screen_dc)))) == COLORONCOLOR);
+    CHECK(api(263, {0, screen_dc}));
+
+    // Verify custom guest-class child control inside a dialog template is auto-bound.
+    const U ctrl_cls = base + 640;
+    write(ctrl_cls, L"WceDlgChildCtrl");
+    bool child_nccreate = false, child_create = false;
+    auto child_proc = loader.RegisterFunction(0, "", [&](GuestCpu& c) {
+        auto& r = c.Regs();
+        auto ch = r[0], m = r[1], w = r[2], l = r[3];
+        if (m == WM_NCCREATE) {
+            U title_va = read(l + 36);
+            CHECK(title_va != 0 && ReadWide(mem, title_va) == L"ChildOk");
+            child_nccreate = true;
+        } else if (m == WM_CREATE) {
+            child_create = true;
+        } else if (m == WM_USER + 42) {
+            r[0] = 0x55AAu;
+            return;
+        }
+        r[0] = call(c, 264, {ch, m, w, l});
+    });
+    U ctrl_wc[]{0, child_proc, 0, 0, 1, 0, 0, 0, 0, ctrl_cls};
+    write(base, ctrl_wc);
+    CHECK(api(95, {base}));
+
+    std::vector<BYTE> dlg;
+    auto push_bytes = [&](const void* p, size_t n) {
+        auto b = static_cast<const BYTE*>(p);
+        dlg.insert(dlg.end(), b, b + n);
+    };
+    auto push_wstr = [&](const wchar_t* s) { push_bytes(s, (wcslen(s) + 1) * 2); };
+    DLGTEMPLATE dt{};
+    dt.style = WS_POPUP | DS_MODALFRAME;
+    dt.cdit = 1;
+    dt.cx = 100;
+    dt.cy = 60;
+    push_bytes(&dt, sizeof dt);
+    WORD zero = 0;
+    push_bytes(&zero, 2); // menu
+    push_bytes(&zero, 2); // class
+    push_bytes(&zero, 2); // title
+    while (dlg.size() % 4) dlg.push_back(0);
+    DLGITEMTEMPLATE dit{};
+    dit.style = WS_CHILD | WS_VISIBLE;
+    dit.x = 5;
+    dit.y = 5;
+    dit.cx = 50;
+    dit.cy = 20;
+    dit.id = 101;
+    push_bytes(&dit, sizeof dit);
+    push_wstr(L"WceDlgChildCtrl");
+    push_wstr(L"ChildOk");
+    push_bytes(&zero, 2); // creation data
+    const U dlg_va = base + 1024;
+    CHECK(mem.WriteBytes(dlg_va, dlg.data(), dlg.size()));
+
+    auto dlg_proc = loader.RegisterFunction(0, "", [&](GuestCpu& c) {
+        auto& r = c.Regs();
+        if (r[1] == WM_INITDIALOG) {
+            auto item = call(c, 692, {r[0], 101});
+            CHECK(item != 0);
+            CHECK(call(c, 868, {item, WM_USER + 42, 0, 0}) == 0x55AAu);
+            CHECK(call(c, 691, {r[0], 123}));
+            r[0] = 1;
+            return;
+        }
+        r[0] = 0;
+    });
+    CHECK(api(690, {1, dlg_va, 0, dlg_proc, 0}) == 123);
+    CHECK(child_nccreate && child_create);
+    CHECK(api(884, {ctrl_cls, 1}));
 }

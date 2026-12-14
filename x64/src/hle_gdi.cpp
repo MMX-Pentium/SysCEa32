@@ -92,7 +92,12 @@ void MinimalHle::RegisterGdi() {
     auto reg = [this](uint16_t ord, const char* name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
     };
-    reg(262, "GetDC", [](U h) { return ToGuestHandle(GetDC(Win(h))); });
+    reg(262, "GetDC", [](U h) {
+        auto dc = GetDC(Win(h));
+        if (dc)
+            SetStretchBltMode(dc, COLORONCOLOR);
+        return ToGuestHandle(dc);
+    });
     reg(263, "ReleaseDC", [](U h, U dc) { return ReleaseDC(Win(h), Dc(dc)); });
     reg(915, "GetCurrentObject", [](U dc, U type) { return ToGuestHandle(GetCurrentObject(Dc(dc), type)); });
     reg(919, "GetStockObject", [](int index) { return ToGuestHandle(GetStockObject(index)); });
@@ -154,6 +159,8 @@ void MinimalHle::RegisterGdi() {
     reg(260, "BeginPaint", [this](U h, U p) {
         PAINTSTRUCT ps{};
         auto dc = BeginPaint(Win(h), &ps);
+        if (dc)
+            SetStretchBltMode(dc, COLORONCOLOR);
         Paint32 out{ToGuestHandle(dc), ps.fErase, ps.rcPaint, ps.fRestore, ps.fIncUpdate, {}};
         memcpy(out.reserved, ps.rgbReserved, 32);
         if (!mem_.WriteBytes(p, &out, sizeof out)) {
@@ -182,24 +189,37 @@ void MinimalHle::RegisterGdi() {
         size_t n = hdr.biSize + colors * (usage == DIB_PAL_COLORS ? 2u : 4u);
         if (hdr.biCompression == BI_BITFIELDS && hdr.biSize == 40)
             n += 12;
-        bool systemPalette =
-            hdr.biSize == 40 && hdr.biBitCount == 8 && hdr.biCompression == BI_RGB && usage == DIB_PAL_COLORS;
-        std::vector<BYTE> buf(systemPalette ? 40 + sizeof(kSystemPalette) : n);
-        if (!g.mem.ReadBytes(p, buf.data(), systemPalette ? 40 : n))
+        bool palColors =
+            hdr.biSize == 40 && hdr.biBitCount <= 8 && hdr.biCompression == BI_RGB && usage == DIB_PAL_COLORS;
+        bool headerOnlyPal8 = palColors && hdr.biBitCount == 8 && hdr.biClrUsed == 0;
+        U palEntries = headerOnlyPal8 ? 256u : std::min<U>(colors, 256u);
+        std::vector<BYTE> buf(palColors ? 40 + palEntries * sizeof(RGBQUAD) : n);
+        if (!g.mem.ReadBytes(p, buf.data(), palColors ? 40 : n))
             return 0u;
         auto& native = *reinterpret_cast<BITMAPINFOHEADER*>(buf.data());
-        if (systemPalette) {
-            native.biClrUsed = 256;
-            usage = DIB_RGB_COLORS;
-            memcpy(buf.data() + 40, kSystemPalette, sizeof kSystemPalette);
+        if (palColors) {
+            RGBQUAD base_pal[256];
+            memcpy(base_pal, kSystemPalette, sizeof base_pal);
             auto palette = static_cast<HPALETTE>(GetCurrentObject(Dc(h), OBJ_PAL));
             if (palette && palette != GetStockObject(DEFAULT_PALETTE)) {
                 PALETTEENTRY entries[256]{};
                 auto count = GetPaletteEntries(palette, 0, 256, entries);
-                auto table = reinterpret_cast<RGBQUAD*>(buf.data() + 40);
                 for (U i = 0; i < count; ++i)
-                    table[i] = {entries[i].peBlue, entries[i].peGreen, entries[i].peRed, 0};
+                    base_pal[i] = {entries[i].peBlue, entries[i].peGreen, entries[i].peRed, 0};
             }
+            auto table = reinterpret_cast<RGBQUAD*>(buf.data() + 40);
+            if (headerOnlyPal8) {
+                native.biClrUsed = 256;
+                memcpy(table, base_pal, sizeof base_pal);
+            } else {
+                std::vector<WORD> indices(palEntries, 0);
+                if (palEntries && !g.mem.ReadBytes(p + 40, indices.data(), palEntries * sizeof(WORD)))
+                    return 0u;
+                native.biClrUsed = palEntries;
+                for (U i = 0; i < palEntries; ++i)
+                    table[i] = base_pal[indices[i] & 0xFFu];
+            }
+            usage = DIB_RGB_COLORS;
         }
         if (hdr.biBitCount == 2) {
             if (hdr.biCompression != BI_RGB || usage != DIB_RGB_COLORS || colors > 4 || hdr.biWidth > 32768 ||

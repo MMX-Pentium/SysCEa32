@@ -11,9 +11,10 @@ constexpr uint32_t kThumb = 1u << 5;
 constexpr uint32_t kSetKMode = 0xF000FE50u;
 constexpr uint32_t kSetPermissions = 0xF000FEE0u;
 constexpr uint32_t kPsl90 = 0xF000FE98u;
+constexpr uint32_t kTerminateProcess = 0xF000F7F8u; // SH_CURPROC #2: WinCE CRT exit()
 
 bool IsTrap(uint32_t pc) {
-    return pc == kSetKMode || pc == kSetPermissions || pc == kPsl90;
+    return pc == kSetKMode || pc == kSetPermissions || pc == kPsl90 || pc == kTerminateProcess;
 }
 
 bool ConditionPassed(uint32_t cond, uint32_t cpsr) {
@@ -152,6 +153,15 @@ StopReason GuestCpu::RunUntilStop() {
             if (pending_stop_ != StopReason::None) return pending_stop_;
             break;
         case StopReason::PslTrap: {
+            if (pending_psl_addr_ == kTerminateProcess) {
+                if (Regs()[0] == 0x42u || Regs()[0] == UINT32_MAX || Regs()[0] == 0u) {
+                    Regs()[0] = Regs()[1];
+                    return StopReason::ThreadExit;
+                }
+                Regs()[0] = 0;
+                Branch(Regs()[14]);
+                break;
+            }
             auto& result = Regs()[0];
             if (pending_psl_addr_ == kSetKMode) result = std::exchange(kmode_, result);
             else if (pending_psl_addr_ == kSetPermissions) result = std::exchange(proc_permissions_, result);

@@ -76,4 +76,14 @@ struct ThreadGuiContext {
     ThreadGuiContext(GuiState& g, GuestCpu& c) : gui(g), cpu(c) { current = this; }
     ~ThreadGuiContext() { current = previous; }
 };
+template <class Fn>
+inline void WithGuiContext(GuiState& g, GuestCpu& cpu, Fn&& fn) {
+    auto ctx = ThreadGuiContext::current;
+    if (ctx && &ctx->cpu == &cpu) {
+        fn(cpu);
+    } else {
+        ThreadGuiContext scope(g, cpu);
+        fn(cpu);
+    }
+}
 } // namespace wcecl
