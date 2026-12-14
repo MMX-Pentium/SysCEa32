@@ -203,6 +203,21 @@ python3 scripts/wce_static_audit.py --shim-dir dist --md audit.md --json audit.j
 
 `scripts/api_audit.py` complements it by cross-checking the WinCE API catalog in `scripts/wce_compat.py` against the shipped shim `.def` files and reporting missing, stubbed, or deferred exports. Running these tools before reporting an app issue makes the compatibility gap reproducible.
 
+## Windows x64 Backend (`x64/`, Experimental)
+
+An experimental standalone **Windows x64** backend (`wcecl_x64.exe`) runs unmodified Windows CE ARMv4/ARMv4I (`0x01C0` / `0x01C2`) binaries on standard x64 Windows hosts using `azahar-emu/dynarmic` (`ArchVersion::v4T`) for user-mode ARM JIT execution and a 32-bit↔64-bit Win32 HLE bridge (18 virtual WinCE DLLs, lock-free `WndProc` re-entry, `CreateDIBSection` guest shadow sync, `HKLM` VirtualStore, and `--windowed` / `--screen-size`).
+
+- **Prerequisites**: Windows 10/11 x64, Visual Studio 2022/2026 (MSVC x64 C++20), CMake 3.24+, Ninja, Python 3.10+, Git (Boost 1.87.0 headers and Dynarmic are fetched automatically on first configure).
+- **Build & test**:
+  ```powershell
+  .\x64\build.ps1 -Test
+  ```
+- **Run**:
+  ```powershell
+  .\x64\build\wcecl_x64.exe --windowed --screen-size 800x480 "C:\path\to\WinCEApp.exe"
+  ```
+- **Documentation**: See [`x64/docs_x64/README.md`](x64/docs_x64/README.md) (execution principles & x64 architecture).
+
 ## Verified WinCE Applications
 
 Confirmed running natively on Windows 11 on ARM (SysArm32):
@@ -227,6 +242,9 @@ Confirmed running natively on Windows 11 on ARM (SysArm32):
 - [Open Issue Priorities & Difficulty Guide (Japanese)](docs/ISSUE_PRIORITIES.md)
 - [Configuration Template (`wcecl.ini.example`)](wcecl.ini.example)
 - [Static Import Checker (`scripts/check_wce_imports.py`)](scripts/check_wce_imports.py)
+- [x64 Backend Documentation Index (Japanese)](x64/docs_x64/README.md)
+- [x64 Execution Principles (Japanese)](x64/docs_x64/execution_principles.md)
+- [x64 Backend Architecture (Japanese)](x64/docs_x64/architecture_x64.md)
 
 ## Scope & Non-Goals
 

@@ -1,0 +1,76 @@
+#pragma once
+
+#include "guest_loader.h"
+#include "guest_heap.h"
+#include <bitset>
+#include <thread>
+
+namespace wcecl {
+
+struct GuiState;
+class MinimalHle {
+public:
+    explicit MinimalHle(bool verbose = false);
+    ~MinimalHle();
+    GuestMemory& Memory() { return mem_; }
+    GuestLoader& Loader() { return loader_; }
+    std::wstring DebugLog();
+    uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size);
+    void SetWindowMode(std::optional<bool> force_windowed,
+                       std::optional<std::pair<int, int>> screen_size);
+    bool RunExecutable(const std::wstring& path, const std::wstring& cmdline, uint32_t& exit_code);
+
+private:
+    static constexpr uint32_t kCurrentProcessHandle = 0x42;
+    uint32_t ModuleBase(uint32_t h);
+    struct HostCS;
+    struct Handle;
+    uint32_t CreateSync(GuestCpu& cpu, bool event, bool manual, bool initial, uint32_t name, int count = 0, int maximum = 0);
+    uint32_t Wait(GuestCpu& cpu, std::span<const uint32_t> ids, uint32_t timeout);
+    void RegisterSync();
+    using Ref = std::shared_ptr<Handle>;
+    uint32_t Insert(Ref handle);
+    Ref Lookup(uint32_t id);
+    void RegisterApis();
+    void RegisterCrt();
+    void RegisterSystem();
+    void RegisterWindow();
+    void RegisterGdi();
+    void RegisterShellControls();
+    std::unique_ptr<GuiState> gui_;
+    void RegisterFiles();
+    void RegisterRegistry();
+    void RegisterStrings();
+    std::wstring Path(uint32_t addr);
+    struct MappingObj;
+    void Stop();
+    void Join();
+    StopReason RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& code,
+                         const std::function<StopReason()>& run);
+
+    GuestMemory mem_;
+    GuestHeap heap_{mem_};
+    GuestLoader loader_{mem_};
+    bool verbose_;
+    std::filesystem::path directory_;
+    uint32_t command_line_{};
+    std::mutex reg_mutex_;
+    std::mutex map_mutex_;
+    std::map<std::wstring, std::weak_ptr<MappingObj>> mappings_;
+    std::map<uint32_t, std::pair<std::shared_ptr<MappingObj>, unsigned>> views_;
+    std::map<std::pair<uint32_t, uint32_t>, uint32_t> resources_;
+    std::mutex mutex_;
+    std::wstring debug_;
+    std::bitset<64> slots_;
+    std::map<GuestCpu*, uint32_t> threads_;
+    std::vector<std::thread> workers_;
+    std::map<uint32_t, Ref> handles_;
+    std::map<uint32_t, std::shared_ptr<HostCS>> sections_;
+    std::map<std::wstring, std::weak_ptr<Handle>> named_;
+    uint32_t next_handle_ = 0x100; // Keep CE pseudo-handles outside the table.
+    Ref stop_;
+    std::optional<uint32_t> exit_code_;
+    bool faulted_{};
+};
+
+}  // namespace wcecl

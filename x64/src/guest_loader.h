@@ -1,0 +1,74 @@
+#pragma once
+
+#include "guest_cpu.h"
+
+#include <filesystem>
+#include <span>
+
+#ifdef GetModuleFileName
+#undef GetModuleFileName
+#endif
+
+namespace wcecl {
+
+namespace generated { struct VirtualExportDesc; }
+
+enum class UnimplPolicy { Zero, InvalidHandle, ErrorCode, HResult, StrictHalt };
+
+std::wstring ReadWide(GuestMemory& mem, uint32_t va);
+
+class GuestLoader {
+public:
+    using Handler = std::function<void(GuestCpu&)>;
+    static constexpr uint32_t kCore = 0x7E000000;
+
+    explicit GuestLoader(GuestMemory& mem);
+    void Bind(GuestCpu& cpu);
+    uint32_t RegisterFunction(uint16_t ordinal, std::string name, Handler handler,
+                              UnimplPolicy policy = UnimplPolicy::Zero);
+    uint32_t RegisterFunction(uint32_t base, uint16_t ordinal, std::string name, Handler handler,
+                              UnimplPolicy policy = UnimplPolicy::Zero);
+    uint32_t RegisterData(uint32_t base, uint16_t ordinal, std::string name, std::span<const std::byte> bytes);
+    uint32_t RegisterData(uint16_t ordinal, std::string name, std::span<const std::byte> bytes);
+    void RegisterAlias(uint16_t ordinal, std::string name, uint32_t va);
+
+    void AddSearchPath(std::filesystem::path path);
+    bool LoadExecutable(const std::wstring& path, GuestCpu& cpu, std::string& error);
+    bool LoadDll(const std::wstring& name, GuestCpu& cpu, bool call_main, uint32_t& base);
+    bool FreeLibrary(uint32_t base, GuestCpu& cpu);
+    uint32_t FindModule(const std::wstring& name);
+    uint32_t GetProcAddress(uint32_t base, uint32_t name_or_ord_va, GuestCpu* cpu = nullptr);
+    uint32_t GetProcAddressA(uint32_t base, uint32_t arg, GuestCpu* cpu = nullptr);
+    std::wstring GetModuleFileName(uint32_t base);
+    uint32_t Entry();
+
+private:
+    struct Module {
+        uint32_t base{}, size{}, entry_va{};
+        std::filesystem::path path;
+        std::wstring name;
+        unsigned ref_count = 1;
+        bool is_dll{}, is_virtual{}, attached{};
+        GuestCpu* loading_cpu{};
+        std::map<std::string, uint32_t> exports;
+        std::wstring alias;
+        std::map<std::string, std::string> forwarders;
+        std::map<std::string, const generated::VirtualExportDesc*> metadata;
+        std::map<std::string, uint32_t> targets;
+        void Publish(uint16_t ordinal, const std::string& name, uint32_t va);
+        std::vector<uint32_t> dependencies;
+    };
+
+    uint32_t Resolve(uint32_t base, const std::string& symbol, GuestCpu* cpu,
+                     unsigned depth = 0, bool call_main = true);
+    bool Load(std::filesystem::path path, GuestCpu& cpu, bool dll, bool call_main,
+              uint32_t& base, std::string& error);
+    GuestMemory& mem_;
+    std::recursive_mutex mutex_;
+    std::map<uint32_t, Module> modules_;
+    std::vector<std::filesystem::path> paths_;
+    std::vector<Handler> handlers_;
+    uint32_t exe_{};
+};
+
+}  // namespace wcecl

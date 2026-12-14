@@ -1,0 +1,640 @@
+#include "hle_handle.h"
+#include "hle_gui_state.h"
+#include "abi_marshal.h"
+#include "wce_window_mode.h"
+
+#include <windows.h>
+#undef GetModuleFileName
+#include <algorithm>
+#include <cstdio>
+
+namespace wcecl {
+namespace {
+constexpr uint8_t rw = kRead | kWrite;
+constexpr uint32_t stack_default = 256 * 1024;
+
+uint8_t Protection(uint32_t flags) {
+    switch (flags & 255) {
+    case PAGE_READONLY: return kRead;
+    case PAGE_READWRITE: return rw;
+    case PAGE_EXECUTE:
+    case PAGE_EXECUTE_READ: return kRead | kExec;
+    case PAGE_EXECUTE_READWRITE: return rw | kExec;
+    default: return 0;
+    }
+}
+
+void Invalidate(GuestMemory& mem, uint32_t addr, uint32_t size) {
+    if (!addr || !size) mem.InvalidateCodeRange(0, size_t{1} << 32);
+    else mem.InvalidateCodeRange(addr, size);
+}
+}  // namespace
+
+struct MinimalHle::HostCS {
+    CRITICAL_SECTION native;
+    HostCS() { InitializeCriticalSection(&native); }
+    ~HostCS() { DeleteCriticalSection(&native); }
+};
+
+MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
+    stop_(std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr))) {
+    if (!stop_->value) throw std::runtime_error("cannot create shutdown event");
+    slots_ = 0xF;
+    gui_ = std::make_unique<GuiState>(*this, loader_, mem_);
+    if (wchar_t buf[64]{}; GetEnvironmentVariableW(WCECL_ENV_FORCE_WINDOWED, buf, 64)) {
+        gui_->force_windowed = (buf[0] == L'1' || buf[0] == L'y' || buf[0] == L'Y' ||
+                                buf[0] == L't' || buf[0] == L'T');
+    }
+    if (wchar_t buf[64]{}; GetEnvironmentVariableW(WCECL_ENV_SCREEN_SIZE, buf, 64)) {
+        int32_t w = 0, h = 0;
+        if (WceParseScreenSizeStringW(buf, &w, &h)) {
+            gui_->screen_width = w;
+            gui_->screen_height = h;
+        }
+    } else {
+        wchar_t bw[32]{}, bh[32]{};
+        if (GetEnvironmentVariableW(WCECL_ENV_SCREEN_WIDTH, bw, 32) &&
+            GetEnvironmentVariableW(WCECL_ENV_SCREEN_HEIGHT, bh, 32)) {
+            std::wstring combined = std::wstring(bw) + L"x" + bh;
+            int32_t w = 0, h = 0;
+            if (WceParseScreenSizeStringW(combined.c_str(), &w, &h)) {
+                gui_->screen_width = w;
+                gui_->screen_height = h;
+            }
+        }
+    }
+    RegisterApis();
+    RegisterSync();
+    RegisterCrt();
+    RegisterSystem();
+    RegisterWindow();
+    RegisterGdi();
+    RegisterShellControls();
+    RegisterFiles();
+    RegisterRegistry();
+    RegisterStrings();
+}
+
+void MinimalHle::SetWindowMode(std::optional<bool> force_windowed,
+                               std::optional<std::pair<int, int>> screen_size) {
+    if (!gui_) return;
+    if (force_windowed.has_value()) gui_->force_windowed = *force_windowed;
+    if (screen_size.has_value()) {
+        gui_->screen_width = screen_size->first;
+        gui_->screen_height = screen_size->second;
+    }
+}
+
+MinimalHle::~MinimalHle() {
+    Stop();
+    Join();
+}
+
+uint32_t MinimalHle::Insert(Ref handle) {
+    std::lock_guard lock(mutex_);
+    auto id = next_handle_++;
+    handles_.emplace(id, std::move(handle));
+    return id;
+}
+
+MinimalHle::Ref MinimalHle::Lookup(uint32_t id) {
+    std::lock_guard lock(mutex_);
+    auto it = handles_.find(id);
+    return it == handles_.end() ? nullptr : it->second;
+}
+
+std::wstring MinimalHle::DebugLog() {
+    std::lock_guard lock(mutex_);
+    return debug_;
+}
+
+void MinimalHle::Stop() {
+    std::lock_guard lock(mutex_);
+    SetEvent(stop_->value);
+    for (auto& [cpu, tls] : threads_) cpu->RequestExit();
+}
+
+void MinimalHle::Join() {
+    std::vector<std::thread> workers;
+    {
+        std::lock_guard lock(mutex_);
+        workers.swap(workers_);
+    }
+    for (auto& worker : workers) worker.join();
+}
+
+StopReason MinimalHle::RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& code,
+                                 const std::function<StopReason()>& run) {
+    if (!stack_size) stack_size = stack_default;
+    auto stack = mem_.Allocate(size_t(stack_size) + 4096, rw, 0x40000000, 0x6EFFFFFF);
+    if (!stack) {
+        std::lock_guard lock(mutex_);
+        std::fprintf(stderr, "[wcecl_x64] cannot allocate guest stack\n");
+        faulted_ = true;
+        code = 1;
+        return StopReason::MemoryFault;
+    }
+    cpu.SetTlsBase(stack);
+    cpu.Regs()[13] = (stack + 4096 + stack_size) & ~7u;
+    loader_.Bind(cpu);
+    {
+        std::lock_guard lock(mutex_);
+        threads_[&cpu] = stack;
+        if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) cpu.RequestExit();
+    }
+    ThreadGuiContext context(*gui_, cpu);
+    auto reason = run();
+    {
+        std::lock_guard lock(mutex_);
+        threads_.erase(&cpu);
+        if (reason != StopReason::ReturnSentinel && reason != StopReason::ThreadExit) {
+            faulted_ = true;
+            if (reason != StopReason::None) {
+                const auto& f = cpu.Fault();
+                std::fprintf(stderr, "[wcecl_x64] guest stop %d PC=%08X VA=%08X\n",
+                             int(reason), f.fault_pc, f.fault_va);
+            }
+            code = 1;
+        }
+    }
+    mem_.Free(stack);
+    return reason;
+}
+
+uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size) {
+    auto thread = std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr), Handle::Thread);
+    if (!thread->value) return 0;
+    std::lock_guard lock(mutex_);
+    if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) return 0;
+    auto id = next_handle_++;
+    handles_[id] = thread;
+    try {
+        workers_.emplace_back([this, thread, entry, param, stack_size] {
+            GuestCpu cpu(mem_);
+            RunThread(cpu, stack_size, thread->code, [&] {
+                return cpu.CallGuest(entry, {param}, &thread->code);
+            });
+            SetEvent(thread->value);
+        });
+    } catch (const std::system_error&) {
+        handles_.erase(id);
+        return 0;
+    }
+    return id;
+}
+
+bool MinimalHle::RunExecutable(const std::wstring& path, const std::wstring& cmdline,
+                               uint32_t& exit_code) {
+    directory_ = std::filesystem::absolute(path).parent_path();
+    auto bytes = (cmdline.size() + 1) * sizeof(wchar_t);
+    command_line_ = mem_.Allocate(bytes, rw, 0x40000000, 0x6EFFFFFF);
+    if (!command_line_ || !mem_.WriteBytes(command_line_, cmdline.c_str(), bytes)) return false;
+    GuestCpu cpu(mem_);
+    uint32_t result{};
+    RunThread(cpu, stack_default, result, [&] {
+        std::string error;
+        if (!loader_.LoadExecutable(path, cpu, error)) {
+            std::fprintf(stderr, "[wcecl_x64] %s\n", error.c_str());
+            return StopReason::None;
+        }
+        return cpu.CallGuest(loader_.Entry(), {loader_.FindModule(L""), 0, command_line_, 1}, &result);
+    });
+    Stop();
+    Join();
+    exit_code = exit_code_.value_or(result);
+    return !faulted_;
+}
+
+uint32_t MinimalHle::ModuleBase(uint32_t h) {
+    return !h || h == kCurrentProcessHandle ? loader_.FindModule(L"") : h;
+}
+
+void MinimalHle::RegisterApis() {
+    auto reg = [this](uint16_t ordinal, const char* name, GuestLoader::Handler fn) {
+        return loader_.RegisterFunction(ordinal, name, std::move(fn));
+    };
+    reg(524, "VirtualAlloc", BindApi([this](GuestCpu& c, uint32_t addr, uint32_t size,
+                                           uint32_t type, uint32_t flags) {
+        auto va = mem_.AllocateVirtual(addr, size, Protection(flags),
+                                       (type & MEM_RESERVE) != 0, (type & MEM_COMMIT) != 0);
+        if (!va) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return va;
+    }));
+    auto native = [](uint8_t p) -> uint32_t {
+        if (p & kExec) return p & kWrite ? PAGE_EXECUTE_READWRITE : PAGE_EXECUTE_READ;
+        return p & kWrite ? PAGE_READWRITE : p & kRead ? PAGE_READONLY : PAGE_NOACCESS;
+    };
+    reg(526, "VirtualProtect", BindApi([this, native](GuestCpu& c, uint32_t addr, uint32_t size,
+                                                    uint32_t flags, uint32_t out) {
+        auto region = mem_.Query(addr);
+        auto old = native(region.prot);
+        if (region.committed && size && (Protection(flags) || flags == PAGE_NOACCESS) && mem_.WriteBytes(out, &old, 4)
+            && mem_.Protect(addr, size, Protection(flags))) return true;
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return false;
+    }));
+    reg(527, "VirtualQuery", BindApi([this, native](uint32_t addr, uint32_t out, uint32_t size) {
+        auto r = mem_.Query(addr);
+        uint32_t info[]{r.base, r.allocation, r.allocation ? native(r.original) : 0, r.size,
+                        uint32_t(r.committed ? MEM_COMMIT : r.allocation ? MEM_RESERVE : MEM_FREE),
+                        r.committed ? native(r.prot) : 0, r.allocation ? MEM_PRIVATE : 0u};
+        return size >= sizeof(info) && mem_.WriteBytes(out, info, sizeof(info)) ? 28u : 0u;
+    }));
+    reg(525, "VirtualFree", BindApi([this](GuestCpu& c, uint32_t addr, uint32_t size, uint32_t type) {
+        bool ok = type == MEM_DECOMMIT ? mem_.Decommit(addr, size)
+                                      : type == MEM_RELEASE && !size && mem_.Free(addr);
+        if (!ok) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return ok;
+    }));
+    reg(1177, "GetModuleHandleW", [this](GuestCpu& c) {
+        // CE6 returns the process pseudo-handle for NULL and searches only DLLs by name.
+        auto& arg = c.Regs()[0];
+        if (!arg) {
+            arg = kCurrentProcessHandle;
+            return;
+        }
+        auto name = ReadWide(mem_, arg);
+        arg = name.empty() ? 0 : loader_.FindModule(name);
+        if (arg == loader_.FindModule(L"")) arg = 0;
+        if (!arg) c.SetLastError(ERROR_FILE_NOT_FOUND);
+    });
+    reg(528, "LoadLibraryW", [this](GuestCpu& c) {
+        uint32_t base{};
+        loader_.LoadDll(ReadWide(mem_, c.Regs()[0]), c, true, base);
+        c.SetLastError(base ? 0 : ERROR_MOD_NOT_FOUND);
+        c.Regs()[0] = base;
+    });
+    reg(529, "FreeLibrary", [this](GuestCpu& c) {
+        c.Regs()[0] = loader_.FreeLibrary(c.Regs()[0], c);
+    });
+    reg(530, "GetProcAddressW", [this](GuestCpu& c) {
+        c.Regs()[0] = loader_.GetProcAddress(ModuleBase(c.Regs()[0]), c.Regs()[1], &c);
+        if (!c.Regs()[0]) c.SetLastError(ERROR_INVALID_PARAMETER);
+    });
+    reg(1230, "GetProcAddressA", BindApi([this](GuestCpu& c, uint32_t base, uint32_t arg) {
+        auto result = loader_.GetProcAddressA(ModuleBase(base), arg, &c);
+        if (!result) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return result;
+    }));
+    reg(537, "GetModuleFileNameW", BindApi([this](GuestCpu& c, uint32_t base, uint32_t dst, uint32_t cap) {
+        auto path = loader_.GetModuleFileName(ModuleBase(base));
+        // Both CE6 baselines report 0 and error 87 for a short buffer.
+        if (path.empty() || path.size() >= cap) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return 0u;
+        }
+        if (!mem_.WriteBytes(dst, path.c_str(), (path.size() + 1) * sizeof(wchar_t))) {
+            c.SetLastError(ERROR_NOACCESS);
+            return 0u;
+        }
+        return uint32_t(path.size());
+    }));
+    reg(1231, "GetCommandLineW", [this](GuestCpu& c) { c.Regs()[0] = command_line_; });
+    auto terminate = [this](GuestCpu& c, uint32_t code) {
+        {
+            std::lock_guard lock(mutex_);
+            if (!exit_code_) exit_code_ = code;
+        }
+        Stop();
+        c.ExitThread();
+    };
+    reg(544, "TerminateProcess", [terminate](GuestCpu& c) {
+        auto h = c.Regs()[0];
+        if (!h || h == UINT32_MAX || h == kCurrentProcessHandle) terminate(c, c.Regs()[1]);
+        else {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            c.Regs()[0] = 0;
+        }
+    });
+    reg(0, "ExitProcess", [terminate](GuestCpu& c) { terminate(c, c.Regs()[0]); });
+    reg(492, "CreateThread", [this](GuestCpu& c) {
+        auto& r = c.Regs();
+        AbiSlotReader args(c, 4);
+        args.Next(); // creation flags
+        auto tid = args.Next();
+        const uint32_t zero{};
+        if (!args.ok() || (tid && !mem_.WriteBytes(tid, &zero, 4))) {
+            c.SetLastError(ERROR_NOACCESS);
+            r[0] = 0;
+            return;
+        }
+        r[0] = CreateGuestThread(r[2], r[3], r[1]);
+        // Keep the live thread handle if the guest unmapped tid during creation.
+        if (tid && !mem_.WriteBytes(tid, &r[0], 4)) c.SetLastError(ERROR_NOACCESS);
+    });
+    reg(6, "ExitThread", [](GuestCpu& c) { c.ExitThread(); });
+    reg(553, "CloseHandle", [this](GuestCpu& c) {
+        std::lock_guard lock(mutex_);
+        auto it = handles_.find(c.Regs()[0]);
+        if (it == handles_.end() || it->second->kind == Handle::Find || it->second->kind == Handle::Key) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            c.Regs()[0] = 0;
+        } else {
+            handles_.erase(it);
+            c.Regs()[0] = 1;
+        }
+    });
+    reg(496, "Sleep", [this](GuestCpu& c) { WaitForSingleObject(stop_->value, c.Regs()[0]); });
+    reg(535, "GetTickCount", [](GuestCpu& c) { c.Regs()[0] = GetTickCount(); });
+    reg(520, "TlsCall", [this](GuestCpu& c) {
+        std::lock_guard lock(mutex_);
+        auto& func = c.Regs()[0];
+        auto slot = c.Regs()[1];
+        if (!func) {
+            func = TLS_OUT_OF_INDEXES;
+            for (uint32_t i = 0; i < slots_.size(); ++i) {
+                if (slots_[i]) continue;
+                slots_.set(i);
+                func = i;
+                break;
+            }
+        } else {
+            func = func == 1 && slot >= 4 && slot < slots_.size() && slots_[slot];
+            if (func) {
+                slots_.reset(slot);
+                uint32_t zero{};
+                for (auto& [cpu, tls] : threads_) mem_.WriteBytes(tls + slot * 4, &zero, 4);
+            }
+        }
+    });
+    for (bool set : {false, true}) {
+        reg(set ? 16 : 15, set ? "TlsSetValue" : "TlsGetValue", [this, set](GuestCpu& c) {
+            std::lock_guard lock(mutex_);
+            auto& slot = c.Regs()[0];
+            if (slot >= slots_.size() || !slots_[slot]) {
+                c.SetLastError(ERROR_INVALID_PARAMETER);
+                slot = 0;
+                return;
+            }
+            auto addr = c.TlsBase() + slot * 4;
+            uint32_t result = 1;
+            if (!(set ? mem_.WriteBytes(addr, &c.Regs()[1], 4) : mem_.ReadBytes(addr, &result, 4))) {
+                c.SetLastError(ERROR_NOACCESS);
+                result = 0;
+            } else if (!set) c.SetLastError(0);
+            slot = result;
+        });
+    }
+    reg(516, "GetLastError", [](GuestCpu& c) { c.Regs()[0] = c.LastError(); });
+    reg(517, "SetLastError", [](GuestCpu& c) { c.SetLastError(c.Regs()[0]); });
+    reg(508, "FlushInstructionCache", [this](GuestCpu& c) {
+        Invalidate(mem_, c.Regs()[1], c.Regs()[2]);
+        c.Regs()[0] = 1;
+    });
+    reg(577, "CacheSync", [this](GuestCpu&) { Invalidate(mem_, 0, 0); });
+    reg(541, "OutputDebugStringW", [this](GuestCpu& c) {
+        auto s = ReadWide(mem_, c.Regs()[0]);
+        std::lock_guard lock(mutex_);
+        debug_ += s;
+        if (verbose_) std::fprintf(stderr, "%ls", s.c_str());
+    });
+}
+
+uint32_t MinimalHle::CreateSync(GuestCpu& c, bool event, bool manual, bool initial, uint32_t name,
+                                int count, int maximum) {
+    auto key = name ? ReadWide(mem_, name) : std::wstring{};
+    auto kind = maximum ? Handle::Semaphore : event ? Handle::Event : Handle::Mutex;
+    std::lock_guard lock(mutex_);
+    Ref h;
+    if (!key.empty()) h = named_[key].lock();
+    if (h) {
+        if (h->kind != kind) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return 0;
+        }
+        c.SetLastError(ERROR_ALREADY_EXISTS);
+    } else {
+        HANDLE value = maximum ? CreateSemaphoreW(nullptr, count, maximum, nullptr)
+                     : event ? CreateEventW(nullptr, manual, initial, nullptr)
+                             : CreateMutexW(nullptr, initial, nullptr);
+        if (!value) {
+            c.SetLastError(GetLastError());
+            return 0;
+        }
+        h = std::make_shared<Handle>(value, kind);
+        if (!key.empty()) named_[key] = h;
+        c.SetLastError(0);
+    }
+    auto id = next_handle_++;
+    handles_[id] = h;
+    return id;
+}
+
+uint32_t MinimalHle::Wait(GuestCpu& c, std::span<const uint32_t> ids, uint32_t timeout) {
+    std::array<Ref, MAXIMUM_WAIT_OBJECTS> refs;
+    HANDLE objects[MAXIMUM_WAIT_OBJECTS]{};
+    DWORD count = DWORD(ids.size());
+    for (DWORD i = 0; i < count; ++i) {
+        refs[i] = Lookup(ids[i]);
+        if (!refs[i] || refs[i]->kind >= Handle::Find) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return WAIT_FAILED;
+        }
+        objects[i] = refs[i]->value;
+    }
+    // A stop handle cannot participate in a full 64-handle set.
+    const bool append = count < MAXIMUM_WAIT_OBJECTS;
+    if (append) objects[count] = stop_->value;
+    auto start = GetTickCount64();
+    DWORD left = timeout;
+    for (;;) {
+        if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) return WAIT_FAILED;
+        DWORD slice = append ? left : std::min<DWORD>(left, 10);
+        DWORD status = WaitForMultipleObjects(count + DWORD(append), objects, FALSE, slice);
+        if (status == WAIT_FAILED) c.SetLastError(GetLastError());
+        if (append && status == WAIT_OBJECT_0 + count) return WAIT_FAILED;
+        if (status != WAIT_TIMEOUT || append) return status;
+        if (timeout != INFINITE) {
+            auto elapsed = GetTickCount64() - start;
+            if (elapsed >= timeout) return WAIT_TIMEOUT;
+            left = timeout - DWORD(elapsed);
+        }
+    }
+}
+
+void MinimalHle::RegisterSync() {
+    auto reg = [this](uint16_t ordinal, const char* name, auto fn) {
+        loader_.RegisterFunction(ordinal, name, BindApi(fn));
+    };
+    reg(2, "InitializeCriticalSection", [this](GuestCpu& c, uint32_t addr) {
+        const uint32_t marker[5]{0x4353};
+        std::lock_guard lock(mutex_);
+        if (!mem_.WriteBytes(addr, marker, sizeof(marker))) c.SetLastError(ERROR_NOACCESS);
+        else sections_.try_emplace(addr, std::make_shared<HostCS>());
+    });
+    reg(3, "DeleteCriticalSection", [this](GuestCpu& c, uint32_t addr) {
+        const uint32_t empty[5]{};
+        std::lock_guard lock(mutex_);
+        sections_.erase(addr);
+        if (!mem_.WriteBytes(addr, empty, sizeof(empty))) c.SetLastError(ERROR_NOACCESS);
+    });
+    for (bool enter : {true, false}) {
+        reg(enter ? 4 : 5, enter ? "EnterCriticalSection" : "LeaveCriticalSection",
+            [this, enter](GuestCpu& c, uint32_t addr) {
+                std::shared_ptr<HostCS> cs;
+                {
+                    std::lock_guard lock(mutex_);
+                    auto it = sections_.find(addr);
+                    if (it != sections_.end()) cs = it->second;
+                }
+                if (!cs) c.SetLastError(ERROR_INVALID_PARAMETER);
+                else if (enter) ::EnterCriticalSection(&cs->native);
+                else ::LeaveCriticalSection(&cs->native);
+            });
+    }
+    reg(495, "CreateEventW", [this](GuestCpu& c, uint32_t, uint32_t manual, uint32_t initial, uint32_t name) {
+        return CreateSync(c, true, manual != 0, initial != 0, name);
+    });
+    reg(1233, "TryEnterCriticalSection", [this](GuestCpu& c, uint32_t addr) {
+        std::shared_ptr<HostCS> cs;
+        {
+            std::lock_guard lock(mutex_);
+            auto it = sections_.find(addr);
+            if (it != sections_.end()) cs = it->second;
+        }
+        if (!cs) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return cs && ::TryEnterCriticalSection(&cs->native);
+    });
+    reg(1238, "CreateSemaphoreW", [this](GuestCpu& c, uint32_t, int count, int max, uint32_t name) {
+        if (max > 0) return CreateSync(c, false, false, false, name, count, max);
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return 0u;
+    });
+    reg(1239, "ReleaseSemaphore", [this](GuestCpu& c, uint32_t id, int count, uint32_t out) {
+        auto h = Lookup(id);
+        LONG old{};
+        if (!h || h->kind != Handle::Semaphore) c.SetLastError(ERROR_INVALID_HANDLE);
+        else if (!::ReleaseSemaphore(h->value, count, &old)) c.SetLastError(ERROR_INVALID_PARAMETER);
+        else return !out || mem_.WriteBytes(out, &old, 4);
+        return false;
+    });
+    reg(555, "CreateMutexW", [this](GuestCpu& c, uint32_t, uint32_t initial, uint32_t name) {
+        return CreateSync(c, false, false, initial != 0, name);
+    });
+    reg(494, "EventModify", [this](GuestCpu& c, uint32_t id, uint32_t func) {
+        auto h = Lookup(id);
+        if (!h || h->kind != Handle::Event) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return FALSE;
+        }
+        switch (func) {
+        case 1: return PulseEvent(h->value);
+        case 2: return ResetEvent(h->value);
+        case 3: return SetEvent(h->value);
+        default: c.SetLastError(ERROR_INVALID_PARAMETER); return FALSE;
+        }
+    });
+    reg(556, "ReleaseMutex", [this](GuestCpu& c, uint32_t id) {
+        auto h = Lookup(id);
+        if (!h || h->kind != Handle::Mutex) c.SetLastError(ERROR_INVALID_HANDLE);
+        else if (ReleaseMutex(h->value)) return true;
+        else c.SetLastError(GetLastError());
+        return false;
+    });
+    reg(497, "WaitForSingleObject", [this](GuestCpu& c, uint32_t id, uint32_t timeout) {
+        return Wait(c, {&id, 1}, timeout);
+    });
+    reg(498, "WaitForMultipleObjects", [this](GuestCpu& c, uint32_t count, uint32_t addr,
+                                              uint32_t all, uint32_t timeout) -> uint32_t {
+        uint32_t ids[MAXIMUM_WAIT_OBJECTS];
+        if (all || !count || count > MAXIMUM_WAIT_OBJECTS) c.SetLastError(ERROR_INVALID_PARAMETER);
+        else if (!mem_.ReadBytes(addr, ids, count * 4)) c.SetLastError(ERROR_NOACCESS);
+        else return Wait(c, {ids, count}, timeout);
+        return WAIT_FAILED;
+    });
+    reg(518, "GetExitCodeThread", [this](GuestCpu& c, uint32_t id, uint32_t dst) {
+        auto h = Lookup(id);
+        if (!h || h->kind != Handle::Thread) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return false;
+        }
+        // The worker publishes code before signaling its completion event.
+        uint32_t code = WaitForSingleObject(h->value, 0) == WAIT_OBJECT_0 ? h->code : STILL_ACTIVE;
+        if (mem_.WriteBytes(dst, &code, 4)) return true;
+        c.SetLastError(ERROR_NOACCESS);
+        return false;
+    });
+    using Op = GuestMemory::AtomicOp;
+    auto atomic = [this](Op op) {
+        return [this, op](GuestCpu& c, uint32_t addr, uint32_t value, uint32_t compare) {
+            uint32_t result{};
+            if (!mem_.Atomic32(addr, op, value, compare, result)) c.SetLastError(ERROR_NOACCESS);
+            return result;
+        };
+    };
+    reg(10, "InterlockedIncrement", atomic(Op::Increment));
+    reg(11, "InterlockedDecrement", atomic(Op::Decrement));
+    reg(12, "InterlockedExchange", atomic(Op::Exchange));
+    reg(1492, "InterlockedCompareExchange", atomic(Op::CompareExchange));
+}
+
+void MinimalHle::RegisterCrt() {
+    auto reg = [this](uint16_t ordinal, const char* name, GuestLoader::Handler fn) {
+        loader_.RegisterFunction(ordinal, name, std::move(fn));
+    };
+    reg(2005, "__rt_sdiv", [](GuestCpu& c) {
+        auto& r = c.Regs();
+        int64_t a = int32_t(r[1]), b = int32_t(r[0]);
+        r[0] = b ? uint32_t(a / b) : 0;
+        r[1] = b ? uint32_t(a % b) : uint32_t(a);
+    });
+    reg(2008, "__rt_udiv", [](GuestCpu& c) {
+        auto& r = c.Regs();
+        auto b = r[0];
+        r[0] = b ? r[1] / b : 0;
+        if (b) r[1] %= b;
+    });
+    const char* names[]{"__rt_sdiv64by64", "__rt_srem64by64", "__rt_udiv64by64", "__rt_urem64by64"};
+    for (uint16_t i = 0; i < 4; ++i) {
+        reg(uint16_t(2000 + i), names[i], [i](GuestCpu& c) {
+            auto& r = c.Regs();
+            uint64_t a = r[0] | (uint64_t(r[1]) << 32);
+            uint64_t b = r[2] | (uint64_t(r[3]) << 32);
+            uint64_t result = (i & 1) ? a : 0;
+            if (b && i >= 2) result = i == 2 ? a / b : a % b;
+            else if (b && int64_t(b) == -1) result = i ? 0 : 0ULL - a;
+            else if (b) result = i ? int64_t(a) % int64_t(b) : int64_t(a) / int64_t(b);
+            r[0] = uint32_t(result);
+            r[1] = uint32_t(result >> 32);
+        });
+    }
+    auto copy = [this](GuestCpu& c) {
+        auto& r = c.Regs();
+        std::array<BYTE, 65536> buffer;
+        for (uint32_t left = r[2]; left;) {
+            auto n = std::min(left, uint32_t(buffer.size()));
+            auto off = r[0] > r[1] ? left - n : r[2] - left;
+            if (!mem_.ReadBytes(r[1] + off, buffer.data(), n) ||
+                !mem_.WriteBytes(r[0] + off, buffer.data(), n)) {
+                r[0] = 0;
+                break;
+            }
+            left -= n;
+        }
+    };
+    reg(1044, "memcpy", copy);
+    reg(1046, "memmove", copy);
+    reg(1047, "memset", [this](GuestCpu& c) {
+        auto& r = c.Regs();
+        std::array<BYTE, 4096> buffer;
+        buffer.fill(BYTE(r[1]));
+        for (uint32_t left = r[2]; left;) {
+            auto n = std::min(left, uint32_t(buffer.size()));
+            if (!mem_.WriteBytes(r[0] + (r[2] - left), buffer.data(), n)) {
+                r[0] = 0;
+                break;
+            }
+            left -= n;
+        }
+    });
+    reg(63, "wcslen", [this](GuestCpu& c) { c.Regs()[0] = uint32_t(ReadWide(mem_, c.Regs()[0]).size()); });
+    auto data = [this](uint16_t ord, const char* name, auto value) {
+        loader_.RegisterData(ord, name, std::as_bytes(std::span(&value, 1)));
+    };
+    data(1181, "_HUGE", 0x7FF0000000000000ULL);
+    data(1093, "_fltused", 0x9875u);
+    data(1647, "?nothrow@std@@3Unothrow_t@1@B", 0u);
+    data(1579, "??_7exception@std@@6B@", std::array<uint32_t, 4>{});
+}
+
+}  // namespace wcecl

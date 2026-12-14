@@ -1,0 +1,363 @@
+#include "minimal_hle.h"
+#include "abi_marshal.h"
+#include <windows.h>
+#include <algorithm>
+#include <cstdio>
+#include <cwctype>
+#include <string_view>
+
+namespace wcecl {
+namespace {
+using U = uint32_t;
+constexpr int limit = 16 * 1024 * 1024;
+static_assert(sizeof(SYSTEMTIME) == 16 && sizeof(FILETIME) == 8 && sizeof(TIME_ZONE_INFORMATION) == 172);
+
+template <class T> std::basic_string<T> Read(GuestMemory& mem, U va, U max = limit) {
+    std::basic_string<T> s;
+    T ch{};
+    while (s.size() < std::min<U>(max, limit) && mem.ReadBytes(va, &ch, sizeof ch) && ch) {
+        s += ch;
+        va += U(sizeof ch);
+    }
+    return s;
+}
+template <class T> bool Input(GuestMemory& mem, U addr, int n, std::basic_string<T>& out) {
+    if (!addr || n == 0 || n < -1 || n > limit) return false;
+    if (n == -1) {
+        out = Read<T>(mem, addr);
+        return true;
+    }
+    out.resize(n);
+    return mem.ReadBytes(addr, out.data(), n * sizeof(T));
+}
+template <class T> U Copy(GuestMemory& mem, U dst, const std::basic_string<T>& s) {
+    return mem.WriteBytes(dst, s.c_str(), (s.size() + 1) * sizeof(T)) ? dst : 0;
+}
+
+struct Arguments {
+    AbiSlotReader slots;
+    GuestMemory& mem;
+    uint64_t va;
+    bool indirect;
+    bool ok = true;
+    U Word() {
+        if (!indirect) return slots.Next();
+        U v{};
+        ok = ok && va <= UINT32_MAX && mem.ReadBytes(U(va), &v, 4);
+        va += 4;
+        return v;
+    }
+    uint64_t Pair() {
+        uint64_t low = Word();
+        return low | (uint64_t(Word()) << 32);
+    }
+};
+
+std::wstring Widen(const std::string& s) {
+    int n = MultiByteToWideChar(CP_ACP, 0, s.data(), int(s.size()), nullptr, 0);
+    std::wstring out(n, 0);
+    if (n) MultiByteToWideChar(CP_ACP, 0, s.data(), int(s.size()), out.data(), n);
+    return out;
+}
+std::string Narrow(const std::wstring& s) {
+    int n = WideCharToMultiByte(CP_ACP, 0, s.data(), int(s.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(n, 0);
+    if (n) WideCharToMultiByte(CP_ACP, 0, s.data(), int(s.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+// Only validated numeric conversions reach the host CRT. Guest pointers and
+// length modifiers are interpreted here, including the CE wide %s convention.
+template <class T> U Format(GuestCpu& c, bool bounded, bool indirect) {
+    constexpr bool wide = std::is_same_v<T, wchar_t>;
+    auto& mem = c.Memory();
+    auto& r = c.Regs();
+    auto fmt = Read<T>(mem, r[bounded ? 2 : 1]);
+    Arguments args{AbiSlotReader(c, bounded ? 3 : 2), mem, r[2], indirect};
+    std::basic_string<T> out;
+    size_t i = 0;
+    auto number = [&]() {
+        if (fmt[i] == '*') {
+            ++i;
+            return int(args.Word());
+        }
+        int v = 0;
+        while (fmt[i] >= '0' && fmt[i] <= '9') {
+            v = std::min(limit + 1, v * 10 + int(fmt[i++] - '0'));
+        }
+        return v;
+    };
+    while (i < fmt.size() && out.size() < limit) {
+        if (fmt[i] != '%') {
+            out += fmt[i++];
+            continue;
+        }
+        ++i;
+        if (fmt[i] == '%') {
+            out += '%';
+            ++i;
+            continue;
+        }
+        std::string flags;
+        while (fmt[i] && fmt[i] < 128 && strchr("-+ 0#", char(fmt[i]))) {
+            if (flags.size() > 32) return UINT32_MAX;
+            flags += char(fmt[i++]);
+        }
+        int width = number();
+        if (width > limit || width < -limit) return UINT32_MAX;
+        if (width < 0) {
+            width = -width;
+            flags += '-';
+        }
+        int precision = -1;
+        if (fmt[i] == '.') {
+            ++i;
+            precision = number();
+        }
+        if (precision > limit) return UINT32_MAX;
+        bool large = false, l = false, h = false;
+        if (fmt[i] == 'l') {
+            l = true;
+            ++i;
+            if (fmt[i] == 'l') {
+                large = true;
+                ++i;
+            }
+        } else if (fmt[i] == 'h') {
+            h = true;
+            ++i;
+        } else if (fmt[i] == 'I' && i + 2 < fmt.size() && fmt[i + 1] == '6' && fmt[i + 2] == '4') {
+            large = true;
+            i += 3;
+        }
+        if (!fmt[i] || fmt[i] > 127) return UINT32_MAX;
+        char spec = char(fmt[i++]);
+        if (strchr("cCsS", spec)) {
+            U v = args.Word();
+            bool text = spec == 's' || spec == 'S';
+            bool inputWide = l || (!h && (wide == (spec == 's' || spec == 'c')));
+            std::basic_string<T> piece;
+            if (text && !v) {
+                for (char ch : std::string_view("(null)"))
+                    piece += T(ch);
+            } else if (inputWide) {
+                auto s = text ? Read<wchar_t>(mem, v, U(precision)) : std::wstring(1, wchar_t(v));
+                if constexpr (wide)
+                    piece = s;
+                else
+                    piece = Narrow(s);
+            } else {
+                auto s = text ? Read<char>(mem, v, U(precision)) : std::string(1, char(v));
+                if constexpr (wide)
+                    piece = Widen(s);
+                else
+                    piece = s;
+            }
+            if (text && precision >= 0 && piece.size() > size_t(precision)) piece.resize(precision);
+            if (size_t(width) > piece.size()) {
+                auto pad = size_t(width) - piece.size();
+                if (flags.find('-') != flags.npos)
+                    piece.append(pad, ' ');
+                else
+                    piece.insert(0, pad, ' ');
+            }
+            out += piece;
+            continue;
+        }
+        if (spec == 'p') {
+            spec = 'X';
+            precision = 8;
+            large = false;
+        }
+        if (!strchr("diuoxXfFgGeE", spec)) return UINT32_MAX;
+        bool floating = strchr("fFgGeE", spec) != nullptr;
+        std::string pattern = "%" + flags;
+        if (width) pattern += std::to_string(width);
+        if (precision >= 0) pattern += "." + std::to_string(precision);
+        if (!floating) pattern += "ll";
+        pattern += spec;
+        auto emit = [&](auto value) {
+            int n = std::snprintf(nullptr, 0, pattern.c_str(), value);
+            if (n < 0 || n > limit) return false;
+            std::string s(n, 0);
+            std::snprintf(s.data(), s.size() + 1, pattern.c_str(), value);
+            for (char ch : s)
+                out += T(ch);
+            return true;
+        };
+        if (floating) {
+            if (!emit(std::bit_cast<double>(args.Pair()))) return UINT32_MAX;
+        } else if (spec == 'd' || spec == 'i') {
+            if (!emit(large ? int64_t(args.Pair()) : int64_t(int32_t(args.Word())))) return UINT32_MAX;
+        } else if (!emit(large ? args.Pair() : uint64_t(args.Word())))
+            return UINT32_MAX;
+    }
+    if (!args.ok || !args.slots.ok() || out.size() >= limit) return UINT32_MAX;
+    size_t cap = bounded ? r[1] : UINT32_MAX;
+    auto n = std::min(cap, out.size() + 1);
+    if (n && !mem.WriteBytes(r[0], out.c_str(), n * sizeof(T))) return UINT32_MAX;
+    return cap < out.size() ? UINT32_MAX : U(out.size());
+}
+} // namespace
+
+void MinimalHle::RegisterStrings() {
+    auto reg = [this](uint16_t ord, const char* name, auto fn) {
+        loader_.RegisterFunction(ord, name, BindApi(fn));
+    };
+    auto wide = [](GuestCpu& c) { return Format<wchar_t>(c, false, false); };
+    reg(56, "wsprintfW", wide);
+    reg(1097, "swprintf", wide);
+    reg(1096, "_snwprintf", [](GuestCpu& c) { return Format<wchar_t>(c, true, false); });
+    reg(1099, "vswprintf", [](GuestCpu& c) { return Format<wchar_t>(c, false, true); });
+    reg(719, "sprintf", [](GuestCpu& c) { return Format<char>(c, false, false); });
+    reg(23, "GetLocalTime", [this](U dst) {
+        SYSTEMTIME t{};
+        GetLocalTime(&t);
+        mem_.WriteBytes(dst, &t, sizeof t);
+    });
+    reg(25, "GetSystemTime", [this](U dst) {
+        SYSTEMTIME t{};
+        GetSystemTime(&t);
+        mem_.WriteBytes(dst, &t, sizeof t);
+    });
+    reg(27, "GetTimeZoneInformation", [this](U dst) {
+        TIME_ZONE_INFORMATION t{};
+        auto id = GetTimeZoneInformation(&t);
+        return mem_.WriteBytes(dst, &t, sizeof t) ? id : TIME_ZONE_ID_INVALID;
+    });
+    for (bool toFile : {true, false}) {
+        reg(toFile ? 19 : 20, toFile ? "SystemTimeToFileTime" : "FileTimeToSystemTime",
+            [this, toFile](GuestCpu& c, U src, U dst) {
+                SYSTEMTIME s{};
+                FILETIME f{};
+                bool ok = toFile ? mem_.ReadBytes(src, &s, sizeof s) && SystemTimeToFileTime(&s, &f) &&
+                                       mem_.WriteBytes(dst, &f, sizeof f)
+                                 : mem_.ReadBytes(src, &f, sizeof f) && FileTimeToSystemTime(&f, &s) &&
+                                       mem_.WriteBytes(dst, &s, sizeof s);
+                if (!ok) c.SetLastError(ERROR_INVALID_PARAMETER);
+                return ok;
+            });
+    }
+    auto invalid = [](GuestCpu& c) {
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return 0;
+    };
+    reg(196, "MultiByteToWideChar",
+        [this, invalid](GuestCpu& c, U cp, U flags, U src, int n, U dst, int cap) {
+            std::string s;
+            if (cap < 0 || cap > limit || !Input(mem_, src, n, s)) return invalid(c);
+            std::wstring out(cap, 0);
+            auto len = MultiByteToWideChar(cp, flags, s.c_str(), n, cap ? out.data() : nullptr, cap);
+            c.SetLastError(len ? 0 : GetLastError());
+            if (len && cap && !mem_.WriteBytes(dst, out.data(), 2 * len)) return invalid(c);
+            return len;
+        });
+    reg(197, "WideCharToMultiByte",
+        [this, invalid](GuestCpu& c, U cp, U flags, U src, int n, U dst, int cap, U def, U used) {
+            std::wstring s;
+            char fallback[3]{};
+            BOOL replaced{};
+            if (cap < 0 || cap > limit || !Input(mem_, src, n, s) ||
+                (def && !mem_.ReadBytes(def, fallback, 2)))
+                return invalid(c);
+            std::string out(cap, 0);
+            int len = WideCharToMultiByte(cp, flags, s.c_str(), n, cap ? out.data() : nullptr, cap,
+                                          def ? fallback : nullptr, used ? &replaced : nullptr);
+            c.SetLastError(len ? 0 : GetLastError());
+            if (len && ((cap && !mem_.WriteBytes(dst, out.data(), len)) ||
+                        (used && !mem_.WriteBytes(used, &replaced, 4))))
+                return invalid(c);
+            return len;
+        });
+    reg(198, "CompareStringW", [this, invalid](GuestCpu& c, U locale, U flags, U a, int n, U b, int m) {
+        std::wstring x, y;
+        if (!Input(mem_, a, n, x) || !Input(mem_, b, m, y)) return invalid(c);
+        int rc = CompareStringW(locale, flags, x.c_str(), n, y.c_str(), m);
+        if (!rc) c.SetLastError(GetLastError());
+        return rc;
+    });
+    reg(234, "FormatMessageW", [this](GuestCpu& c, U flags, U, U id, U lang, U dst, U cap, U) -> U {
+        if (!(flags & FORMAT_MESSAGE_FROM_SYSTEM)) {
+            c.SetLastError(ERROR_MR_MID_NOT_FOUND);
+            return 0;
+        }
+        wchar_t buf[32768]{};
+        bool alloc = (flags & FORMAT_MESSAGE_ALLOCATE_BUFFER) != 0;
+        auto n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, id, lang,
+                                buf, alloc ? 32768 : std::min<U>(cap, 32768), nullptr);
+        if (!n) {
+            c.SetLastError(GetLastError());
+            return 0;
+        }
+        if (alloc) {
+            if (cap > limit) return 0;
+            auto p = heap_.Alloc(2 * std::max<U>(cap, n + 1));
+            if (!p || !mem_.WriteBytes(dst, &p, 4)) {
+                heap_.Free(p);
+                return 0;
+            }
+            dst = p;
+        }
+        return mem_.WriteBytes(dst, buf, 2 * (n + 1)) ? n : 0;
+    });
+    reg(226, "CharNextW", [this](U p) {
+        wchar_t ch{};
+        return mem_.ReadBytes(p, &ch, 2) && ch ? p + 2 : p;
+    });
+    reg(193, "iswctype", [](U ch, U mask) { return iswctype(wint_t(ch), wctype_t(mask)); });
+    auto cmp = [this](U a, U b) { return wcscmp(ReadWide(mem_, a).c_str(), ReadWide(mem_, b).c_str()); };
+    auto icmp = [this](U a, U b) { return _wcsicmp(ReadWide(mem_, a).c_str(), ReadWide(mem_, b).c_str()); };
+    reg(227, "lstrcmpW", cmp);
+    reg(228, "lstrcmpiW", icmp);
+    reg(230, "_wcsicmp", icmp);
+    reg(60, "wcscmp", cmp);
+    for (bool fold : {true, false}) {
+        reg(fold ? 229 : 65, fold ? "_wcsnicmp" : "wcsncmp", [this, fold](U a, U b, U n) {
+            auto x = Read<wchar_t>(mem_, a, n), y = Read<wchar_t>(mem_, b, n);
+            return fold ? _wcsicmp(x.c_str(), y.c_str()) : wcscmp(x.c_str(), y.c_str());
+        });
+    }
+    reg(61, "wcscpy", [this](U dst, U src) { return Copy(mem_, dst, ReadWide(mem_, src)); });
+    reg(66, "wcsncpy", [this](U dst, U src, U n) {
+        if (n > limit) return 0u;
+        auto s = Read<wchar_t>(mem_, src, n);
+        s.resize(n);
+        return !n || mem_.WriteBytes(dst, s.data(), 2 * n) ? dst : 0;
+    });
+    reg(58, "wcscat",
+        [this](U dst, U src) { return Copy(mem_, dst, ReadWide(mem_, dst) + ReadWide(mem_, src)); });
+    for (bool last : {true, false}) {
+        reg(last ? 69 : 59, last ? "wcsrchr" : "wcschr", [this, last](U p, U ch) {
+            auto s = ReadWide(mem_, p);
+            auto pos = !wchar_t(ch) ? s.size() : last ? s.rfind(wchar_t(ch)) : s.find(wchar_t(ch));
+            return pos == s.npos ? 0 : p + 2 * U(pos);
+        });
+    }
+    reg(73, "wcsstr", [this](U p, U q) {
+        auto pos = ReadWide(mem_, p).find(ReadWide(mem_, q));
+        return pos == std::wstring::npos ? 0 : p + 2 * U(pos);
+    });
+    reg(1026, "_itow", [this](int v, U dst, int radix) {
+        wchar_t buf[35]{};
+        if (radix < 2 || radix > 36 || _itow_s(v, buf, radix)) return 0u;
+        return Copy(mem_, dst, std::wstring(buf));
+    });
+    reg(78, "_wtol", [this](U p) { return _wtol(ReadWide(mem_, p).c_str()); });
+    reg(1065, "strcmp",
+        [this](U a, U b) { return strcmp(Read<char>(mem_, a).c_str(), Read<char>(mem_, b).c_str()); });
+    reg(1066, "strcpy", [this](U dst, U src) { return Copy(mem_, dst, Read<char>(mem_, src)); });
+    reg(1068, "strlen", [this](U p) { return U(Read<char>(mem_, p).size()); });
+    reg(1043, "memcmp", [this](U a, U b, U n) {
+        BYTE x[4096], y[4096];
+        while (n) {
+            U part = std::min<U>(n, sizeof x);
+            if (!mem_.ReadBytes(a, x, part) || !mem_.ReadBytes(b, y, part)) return 0;
+            if (auto result = memcmp(x, y, part)) return result;
+            a += part;
+            b += part;
+            n -= part;
+        }
+        return 0;
+    });
+}
+} // namespace wcecl
