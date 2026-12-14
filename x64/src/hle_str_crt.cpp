@@ -274,6 +274,12 @@ void MinimalHle::RegisterStrings() {
         return dst;
     };
     reg(74, "_wcsdup", [this, duplicate](U p) { return duplicate(p, ReadWide(mem_, p)); });
+    reg(70, "_wcsrev", [this](U p) {
+        if (!p) return 0u;
+        auto s = ReadWide(mem_, p);
+        std::reverse(s.begin(), s.end());
+        return Copy(mem_, p, s);
+    });
     reg(1409, "_strdup", [this, duplicate](U p) { return duplicate(p, Read<char>(mem_, p)); });
     reg(77, "wcstok", [this](GuestCpu& c, U p, U delim) {
         if (!p) p = c.wcstok_next;
@@ -387,6 +393,17 @@ void MinimalHle::RegisterStrings() {
         auto id = GetTimeZoneInformation(&t);
         return mem_.WriteBytes(dst, &t, sizeof t) ? id : TIME_ZONE_ID_INVALID;
     });
+    for (bool toLocal : {true, false}) {
+        reg(toLocal ? 21 : 22, toLocal ? "FileTimeToLocalFileTime" : "LocalFileTimeToFileTime",
+            [this, toLocal](GuestCpu& c, U src, U dst) {
+                FILETIME in{}, out{};
+                bool ok = mem_.ReadBytes(src, &in, sizeof in) &&
+                          (toLocal ? FileTimeToLocalFileTime(&in, &out) : LocalFileTimeToFileTime(&in, &out)) &&
+                          mem_.WriteBytes(dst, &out, sizeof out);
+                if (!ok) c.SetLastError(ERROR_INVALID_PARAMETER);
+                return ok;
+            });
+    }
     for (bool toFile : {true, false}) {
         reg(toFile ? 19 : 20, toFile ? "SystemTimeToFileTime" : "FileTimeToSystemTime",
             [this, toFile](GuestCpu& c, U src, U dst) {

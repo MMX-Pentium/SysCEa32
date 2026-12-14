@@ -41,28 +41,7 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     if (!stop_->value) throw std::runtime_error("cannot create shutdown event");
     slots_ = 0xF;
     gui_ = std::make_unique<GuiState>(*this, loader_, mem_);
-    if (wchar_t buf[64]{}; GetEnvironmentVariableW(WCECL_ENV_FORCE_WINDOWED, buf, 64)) {
-        gui_->force_windowed = (buf[0] == L'1' || buf[0] == L'y' || buf[0] == L'Y' ||
-                                buf[0] == L't' || buf[0] == L'T');
-    }
-    if (wchar_t buf[64]{}; GetEnvironmentVariableW(WCECL_ENV_SCREEN_SIZE, buf, 64)) {
-        int32_t w = 0, h = 0;
-        if (WceParseScreenSizeStringW(buf, &w, &h)) {
-            gui_->screen_width = w;
-            gui_->screen_height = h;
-        }
-    } else {
-        wchar_t bw[32]{}, bh[32]{};
-        if (GetEnvironmentVariableW(WCECL_ENV_SCREEN_WIDTH, bw, 32) &&
-            GetEnvironmentVariableW(WCECL_ENV_SCREEN_HEIGHT, bh, 32)) {
-            std::wstring combined = std::wstring(bw) + L"x" + bh;
-            int32_t w = 0, h = 0;
-            if (WceParseScreenSizeStringW(combined.c_str(), &w, &h)) {
-                gui_->screen_width = w;
-                gui_->screen_height = h;
-            }
-        }
-    }
+    RefreshConfig({});
     RegisterApis();
     RegisterSync();
     RegisterArmRt();
@@ -76,8 +55,34 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     RegisterStrings();
 }
 
+void MinimalHle::RefreshConfig(const std::wstring& target_exe_path) {
+    wce_cfg::ResolveOptions opts;
+    opts.target_exe_path = target_exe_path;
+    wchar_t launcher_buf[MAX_PATH]{};
+    if (DWORD n = ::GetModuleFileNameW(nullptr, launcher_buf, MAX_PATH); n > 0 && n < MAX_PATH) {
+        opts.launcher_exe_path.assign(launcher_buf, n);
+    }
+    opts.default_oem_info = L"WCECL-x64";
+    config_ = wce_cfg::ResolveConfig(opts);
+    battery_idle_timeout_.store(config_.battery_idle_timeout, std::memory_order_relaxed);
+    external_idle_timeout_.store(config_.external_idle_timeout, std::memory_order_relaxed);
+    wakeup_idle_timeout_.store(config_.wakeup_idle_timeout, std::memory_order_relaxed);
+    if (gui_) {
+        gui_->force_windowed = cli_force_windowed_.value_or(config_.window_mode.forceWindowed != 0);
+        if (cli_screen_size_.has_value()) {
+            gui_->screen_width = cli_screen_size_->first;
+            gui_->screen_height = cli_screen_size_->second;
+        } else {
+            gui_->screen_width = config_.window_mode.screenWidth;
+            gui_->screen_height = config_.window_mode.screenHeight;
+        }
+    }
+}
+
 void MinimalHle::SetWindowMode(std::optional<bool> force_windowed,
                                std::optional<std::pair<int, int>> screen_size) {
+    if (force_windowed.has_value()) cli_force_windowed_ = force_windowed;
+    if (screen_size.has_value()) cli_screen_size_ = screen_size;
     if (!gui_) return;
     if (force_windowed.has_value()) gui_->force_windowed = *force_windowed;
     if (screen_size.has_value()) {
@@ -190,7 +195,9 @@ uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t 
 
 bool MinimalHle::RunExecutable(const std::wstring& path, const std::wstring& cmdline,
                                uint32_t& exit_code) {
-    directory_ = std::filesystem::absolute(path).parent_path();
+    auto abs_path = std::filesystem::absolute(path);
+    directory_ = abs_path.parent_path();
+    RefreshConfig(abs_path.wstring());
     auto bytes = (cmdline.size() + 1) * sizeof(wchar_t);
     command_line_ = mem_.Allocate(bytes, rw, 0x40000000, 0x6EFFFFFF);
     if (!command_line_ || !mem_.WriteBytes(command_line_, cmdline.c_str(), bytes)) return false;

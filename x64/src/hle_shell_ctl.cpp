@@ -4,6 +4,7 @@
 
 #include <commctrl.h>
 #include <commdlg.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <algorithm>
 #include <array>
@@ -12,6 +13,80 @@
 
 namespace wcecl {
 namespace {
+
+void EnsureSipPrefClass() {
+    WNDCLASSW wc{};
+    if (GetClassInfoW(Instance(), L"SIPPREF", &wc)) return;
+    wc.hInstance = Instance();
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.lpszClassName = L"SIPPREF";
+    RegisterClassW(&wc);
+}
+
+// HIMAGELIST handles live in GuiState (shared with hle_window.cpp).
+
+HIMAGELIST BitmapList(GuestMemory& mem, U base, U name, int cx, int grow, COLORREF mask) {
+    auto res = FindGuestResource(mem, base, name, 2);
+    if (!res || res->size < sizeof(BITMAPINFOHEADER) || res->size > (128u << 20)) return nullptr;
+    std::vector<BYTE> data(res->size);
+    if (!mem.ReadBytes(res->data_va, data.data(), data.size())) return nullptr;
+    auto info = reinterpret_cast<const BITMAPINFO*>(data.data());
+    const auto& b = info->bmiHeader;
+    if (b.biSize < sizeof b || b.biSize > data.size() || b.biPlanes != 1 ||
+        b.biWidth <= 0 || !b.biHeight || b.biHeight == LONG_MIN ||
+        (b.biCompression != BI_RGB && b.biCompression != BI_BITFIELDS)) return nullptr;
+    switch (b.biBitCount) {
+    case 1: case 4: case 8: case 16: case 24: case 32: break;
+    default: return nullptr;
+    }
+    size_t colors = b.biClrUsed ? b.biClrUsed : (b.biBitCount <= 8 ? 1u << b.biBitCount : 0u);
+    size_t offset = b.biSize + colors * sizeof(RGBQUAD);
+    if (b.biCompression == BI_BITFIELDS && b.biSize == sizeof b) offset += 12;
+    size_t stride = ((size_t(b.biWidth) * b.biBitCount + 31) / 32) * 4;
+    int cy = abs(b.biHeight);
+    if (offset >= data.size() || size_t(cy) > (data.size() - offset) / stride) return nullptr;
+    if (!cx) cx = cy;
+    if (cx <= 0 || cx > b.biWidth) return nullptr;
+    HDC dc = GetDC(nullptr);
+    if (!dc) return nullptr;
+    HBITMAP bmp = CreateDIBitmap(dc, &b, CBM_INIT, data.data() + offset, info, DIB_RGB_COLORS);
+    ReleaseDC(nullptr, dc);
+    if (!bmp) return nullptr;
+    auto list = ImageList_Create(cx, cy, ILC_COLOR24 | (mask != CLR_NONE ? ILC_MASK : 0), b.biWidth / cx, grow);
+    if (list && (mask == CLR_NONE ? ImageList_Add(list, bmp, nullptr) : ImageList_AddMasked(list, bmp, mask)) < 0) {
+        ImageList_Destroy(list);
+        list = nullptr;
+    }
+    DeleteObject(bmp);
+    return list;
+}
+
+void CopyDither(HIMAGELIST dst, int i, int x, int y, HIMAGELIST src, int j, U style) {
+    int w{}, h{};
+    if (!src || !dst || !ImageList_GetIconSize(dst, &w, &h)) return;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    void* bits{};
+    HBITMAP bmp = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (bmp) {
+        auto old = SelectObject(dc, bmp);
+        if (old && old != HGDI_ERROR) {
+            memset(bits, 0, size_t(w) * h * 4);
+            ImageList_Draw(dst, i, dc, 0, 0, ILD_NORMAL);
+            ImageList_Draw(src, j, dc, x, y, style | ILD_BLEND50);
+            GdiFlush();
+            auto pixels = static_cast<DWORD*>(bits);
+            for (size_t n = 0; n < size_t(w) * h; ++n)
+                if (pixels[n] & 0xffffff) pixels[n] |= 0xff000000;
+            SelectObject(dc, old);
+            ImageList_Replace(dst, i, bmp, nullptr);
+        }
+        DeleteObject(bmp);
+    }
+    DeleteDC(dc);
+}
 
 std::vector<wchar_t> ReadDoubleNullWide(GuestMemory& mem, U va) {
     if (!va) return {};
@@ -175,9 +250,159 @@ void MinimalHle::RegisterShellControls() {
     reg_dll(commctrl, 29, "DSA_DeleteItem", dsa_del);
     reg_dll(commctrl, 30, "DSA_DeleteAllItems", dsa_del_all);
 
+    auto il = [&g](U id) { return static_cast<HIMAGELIST>(g.GetImageList(id)); };
+    auto save_il = [&g](HIMAGELIST h) { return g.SaveImageList(h); };
+    auto forget_il = [&g](HIMAGELIST h) { g.ForgetImageList(h); };
+    reg_dll(core, 738, "ImageList_Add", [il](U h, U bmp, U mask) {
+        return ImageList_Add(il(h), ToHostHandle<HBITMAP>(bmp), ToHostHandle<HBITMAP>(mask));
+    });
+    reg_dll(core, 739, "ImageList_AddMasked", [il](U h, U bmp, U mask) {
+        return ImageList_AddMasked(il(h), ToHostHandle<HBITMAP>(bmp), mask);
+    });
+    reg_dll(core, 740, "ImageList_BeginDrag", [il](U h, int i, int x, int y) {
+        return ImageList_BeginDrag(il(h), i, x, y);
+    });
+    reg_dll(core, 741, "ImageList_CopyDitherImage", [il](U h, WORD i, int x, int y, U src, int j, U style) {
+        return CopyDither(il(h), i, x, y, il(src), j, style);
+    });
+    reg_dll(core, 742, "ImageList_Create", [save_il](int x, int y, U flags, int initial, int grow) {
+        return save_il(ImageList_Create(x, y, flags, initial, grow));
+    });
+    reg_dll(core, 743, "ImageList_Destroy", [forget_il, il](U h) {
+        auto list = il(h);
+        if (!list || !ImageList_Destroy(list)) return false;
+        forget_il(list);
+        return true;
+    });
+    reg_dll(core, 744, "ImageList_DragEnter", [](U hwnd, int x, int y) {
+        return ImageList_DragEnter(Win(hwnd), x, y);
+    });
+    reg_dll(core, 745, "ImageList_DragLeave", [](U hwnd) {
+        return ImageList_DragLeave(Win(hwnd));
+    });
+    reg_dll(core, 746, "ImageList_DragMove", [](int x, int y) {
+        return ImageList_DragMove(x, y);
+    });
+    reg_dll(core, 747, "ImageList_DragShowNolock", [](int show) {
+        return ImageList_DragShowNolock(show);
+    });
+    reg_dll(core, 748, "ImageList_Draw", [il, &g](U h, int i, U d, int x, int y, U style) {
+        g.SyncDcToHost(Dc(d));
+        BOOL ok = ImageList_Draw(il(h), i, Dc(d), x, y, style);
+        g.SyncDcToGuest(Dc(d));
+        return ok;
+    });
+    reg_dll(core, 749, "ImageList_DrawEx", [il, &g](U h, int i, U d, int x, int y, int cx, int cy,
+                                                     U bk, U fg, U style) {
+        g.SyncDcToHost(Dc(d));
+        BOOL ok = ImageList_DrawEx(il(h), i, Dc(d), x, y, cx, cy, bk, fg, style);
+        g.SyncDcToGuest(Dc(d));
+        return ok;
+    });
+    reg_dll(core, 750, "ImageList_DrawIndirect", [il, &g](U p) {
+        struct Draw32 {
+            U size, list;
+            int index;
+            U dc;
+            int x, y, cx, cy, bx, by;
+            U bk, fg, style, rop, state, frame, effect;
+        } a{};
+        static_assert(sizeof a == 68);
+        U size = ReadGui<U>(g.mem, p);
+        if (size != 56 && size != 68 && size != 76) return false;
+        if (!g.mem.ReadBytes(p, &a, std::min<size_t>(size, sizeof a))) return false;
+        IMAGELISTDRAWPARAMS dp{sizeof(dp), il(a.list), a.index, Dc(a.dc), a.x, a.y, a.cx, a.cy,
+                               a.bx, a.by, a.bk, a.fg, a.style, a.rop, a.state, a.frame, a.effect};
+        g.SyncDcToHost(dp.hdcDst);
+        BOOL ok = ImageList_DrawIndirect(&dp);
+        g.SyncDcToGuest(dp.hdcDst);
+        return ok != FALSE;
+    });
+    reg_dll(core, 751, "ImageList_EndDrag", [forget_il]() {
+        auto drag = ImageList_GetDragImage(nullptr, nullptr);
+        ImageList_EndDrag();
+        forget_il(drag);
+    });
+    reg_dll(core, 752, "ImageList_GetBkColor", [il](U h) {
+        return ImageList_GetBkColor(il(h));
+    });
+    reg_dll(core, 753, "ImageList_GetDragImage", [this, save_il](U p, U hot) {
+        POINT pt{}, hotspot{};
+        auto list = ImageList_GetDragImage(&pt, &hotspot);
+        if (!list || (p && !mem_.WriteBytes(p, &pt, sizeof pt)) ||
+            (hot && !mem_.WriteBytes(hot, &hotspot, sizeof hotspot))) return 0u;
+        return save_il(list);
+    });
+    reg_dll(core, 754, "ImageList_GetIcon", [il](U h, int i, U flags) {
+        return ToGuestHandle(ImageList_GetIcon(il(h), i, flags));
+    });
+    reg_dll(core, 755, "ImageList_GetIconSize", [this, il](U h, U x, U y) {
+        int cx{}, cy{};
+        return ImageList_GetIconSize(il(h), &cx, &cy) &&
+               (!x || mem_.WriteBytes(x, &cx, 4)) && (!y || mem_.WriteBytes(y, &cy, 4));
+    });
+    reg_dll(core, 756, "ImageList_GetImageCount", [il](U h) {
+        return ImageList_GetImageCount(il(h));
+    });
+    reg_dll(core, 757, "ImageList_GetImageInfo", [this, il](U h, int i, U p) {
+        IMAGEINFO info{};
+        if (!p || !ImageList_GetImageInfo(il(h), i, &info)) return false;
+        struct Info32 { U image, mask; int unused1, unused2; RECT rect; };
+        Info32 out{ToGuestHandle(info.hbmImage), ToGuestHandle(info.hbmMask),
+                   info.Unused1, info.Unused2, info.rcImage};
+        static_assert(sizeof out == 32);
+        return mem_.WriteBytes(p, &out, sizeof out);
+    });
+    reg_dll(core, 758, "ImageList_LoadImage", [this, save_il](U hi, U name, int cx, int grow,
+                                                             U mask, U type, U flags) {
+        if (flags & LR_LOADFROMFILE) {
+            auto path = Path(name);
+            if (path.empty()) return 0u;
+            return save_il(::ImageList_LoadImageW(nullptr, path.c_str(), cx, grow, mask, type, flags));
+        }
+        return save_il(BitmapList(mem_, ModuleBase(hi), name, cx, grow, mask));
+    });
+    reg_dll(core, 759, "ImageList_Merge", [il, save_il](U h, int i, U src, int j, int x, int y) {
+        return save_il(ImageList_Merge(il(h), i, il(src), j, x, y));
+    });
+    reg_dll(core, 760, "ImageList_Remove", [il](U h, int i) {
+        return ImageList_Remove(il(h), i);
+    });
+    reg_dll(core, 761, "ImageList_Replace", [il](U h, int i, U bmp, U mask) {
+        return ImageList_Replace(il(h), i, ToHostHandle<HBITMAP>(bmp), ToHostHandle<HBITMAP>(mask));
+    });
+    reg_dll(core, 762, "ImageList_ReplaceIcon", [il](U h, int i, U icon) {
+        return ImageList_ReplaceIcon(il(h), i, ToHostHandle<HICON>(icon));
+    });
+    reg_dll(core, 763, "ImageList_SetBkColor", [il](U h, U color) {
+        return ImageList_SetBkColor(il(h), color);
+    });
+    reg_dll(core, 764, "ImageList_SetDragCursorImage", [il](U h, int i, int x, int y) {
+        return ImageList_SetDragCursorImage(il(h), i, x, y);
+    });
+    reg_dll(core, 765, "ImageList_SetIconSize", [il](U h, int x, int y) {
+        return ImageList_SetIconSize(il(h), x, y);
+    });
+    reg_dll(core, 766, "ImageList_SetOverlayImage", [il](U h, int i, int overlay) {
+        return ImageList_SetOverlayImage(il(h), i, overlay);
+    });
+    reg_dll(core, 767, "ImageList_Copy", [il](U h, int i, U src, int j, U flags) {
+        return ImageList_Copy(il(h), i, il(src), j, flags);
+    });
+    reg_dll(core, 768, "ImageList_Duplicate", [il, save_il](U h) {
+        return save_il(ImageList_Duplicate(il(h)));
+    });
+    reg_dll(core, 769, "ImageList_SetImageCount", [il](U h, U count) {
+        return ImageList_SetImageCount(il(h), count);
+    });
+
     // commctrl.dll initialization & basic helpers
-    reg_dll(commctrl, 1, "InitCommonControls", []() { ::InitCommonControls(); });
+    reg_dll(commctrl, 1, "InitCommonControls", []() {
+        EnsureSipPrefClass();
+        ::InitCommonControls();
+    });
     reg_dll(commctrl, 2, "InitCommonControlsEx", [this](U p) {
+        EnsureSipPrefClass();
         INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_WIN95_CLASSES};
         if (p) {
             U raw[2]{};
@@ -185,6 +410,8 @@ void MinimalHle::RegisterShellControls() {
                 icc.dwICC = raw[1] ? raw[1] : ICC_WIN95_CLASSES;
             }
         }
+        if (::InitCommonControlsEx(&icc)) return true;
+        icc.dwICC = ICC_WIN95_CLASSES | ICC_BAR_CLASSES | ICC_COOL_CLASSES | ICC_DATE_CLASSES | ICC_UPDOWN_CLASS;
         return ::InitCommonControlsEx(&icc) != FALSE;
     });
     auto ensure_bar_class = []() {
@@ -206,13 +433,165 @@ void MinimalHle::RegisterShellControls() {
         return ShowWindow(Win(bar), show ? SW_SHOW : SW_HIDE) != FALSE;
     });
 
+    reg_dll(commctrl, 17, "CreateStatusWindowW", [this, ensure_bar_class](int style, U text, U parent, U id) {
+        ensure_bar_class();
+        auto title = text ? ReadWide(mem_, text) : std::wstring{};
+        return ToGuestHandle(::CreateStatusWindowW(style, title.c_str(), Win(parent), id));
+    });
+    auto add_control = [](U bar, int width, LPCWSTR cls, U style, WORD id, WORD button, int height) {
+        HWND parent = Win(bar);
+        RECT r{};
+        SendMessageW(parent, TB_GETITEMRECT, button, reinterpret_cast<LPARAM>(&r));
+        HWND child = CreateWindowExW(0, cls, nullptr, WS_CHILD | WS_VISIBLE | style,
+                                     r.left, 0, width, height, parent, reinterpret_cast<HMENU>(UINT_PTR(id)),
+                                     Instance(), nullptr);
+        if (child) SetPropW(parent, (L"WCE.Item." + std::to_wstring(button)).c_str(), child);
+        return ToGuestHandle(child);
+    };
+    reg_dll(commctrl, 6, "CommandBar_InsertComboBox", [add_control](U bar, U, int width, U style,
+                                                                   WORD id, WORD button) {
+        return add_control(bar, width, L"COMBOBOX", style, id, button, 160);
+    });
+    reg_dll(commctrl, 7, "CommandBar_InsertControl", [](U bar, U ctrl, WORD button) {
+        HWND parent = Win(bar);
+        HWND child = Win(ctrl);
+        if (!IsWindow(parent) || !IsWindow(child) || child == parent || IsChild(child, parent)) return false;
+        SetParent(child, parent);
+        RECT r{};
+        SendMessageW(parent, TB_GETITEMRECT, button, reinterpret_cast<LPARAM>(&r));
+        SetWindowPos(child, nullptr, r.left, 0, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SetPropW(parent, (L"WCE.Item." + std::to_wstring(button)).c_str(), child);
+        return true;
+    });
+    reg_dll(commctrl, 11, "CommandBar_GetItemWindow", [](U bar, int button) {
+        HWND parent = Win(bar);
+        auto key = L"WCE.Item." + std::to_wstring(WORD(button));
+        auto child = static_cast<HWND>(GetPropW(parent, key.c_str()));
+        return ToGuestHandle(child && IsChild(parent, child) ? child : GetDlgItem(parent, button));
+    });
+    reg_dll(commctrl, 44, "CommandBar_AlignAdornments", [](U) { return TRUE; });
+
+    reg_dll(commctrl, 36, "CommandBands_Create", [il](U, U parent, U id, U styles, U images) {
+        INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_BAR_CLASSES | ICC_COOL_CLASSES};
+        if (!InitCommonControlsEx(&icc)) return 0u;
+        HWND rb = CreateWindowExW(0, REBARCLASSNAMEW, nullptr, WS_CHILD | WS_VISIBLE | styles,
+                                  0, 0, 0, 0, Win(parent), Menu(id), Instance(), nullptr);
+        if (rb && images) {
+            REBARINFO info{sizeof(info), RBIM_IMAGELIST, il(images)};
+            SendMessageW(rb, RB_SETBARINFO, 0, reinterpret_cast<LPARAM>(&info));
+        }
+        return ToGuestHandle(rb);
+    });
+    reg_dll(commctrl, 37, "CommandBands_AddBands", [this](U bar, U, U count, U p) {
+        struct Band32 {
+            U size, mask, style, fore, back, text, cch;
+            int image;
+            U child, min_width, min_height, width, bitmap, id;
+            U height, max_height, integral, ideal, param, header;
+            RECT chevron;
+            U state;
+        };
+        static_assert(sizeof(Band32) == 100);
+        HWND rb = Win(bar);
+        U stride = ReadGui<U>(mem_, p);
+        if (!IsWindow(rb) || !p || !count || count > 65536 || stride < 56 ||
+            stride > sizeof(Band32) || (stride & 3) || (UINT32_MAX - p) / stride < count) return false;
+        for (U i = 0; i < count; ++i) {
+            Band32 a{};
+            if (!mem_.ReadBytes(p + i * stride, &a, stride)) return false;
+            REBARBANDINFOW b{};
+            b.cbSize = sizeof b;
+            b.fMask = a.mask;
+            if (a.mask & RBBIM_STYLE) b.fStyle = a.style;
+            if (a.mask & RBBIM_COLORS) { b.clrFore = a.fore; b.clrBack = a.back; }
+            std::wstring label;
+            if ((a.mask & RBBIM_TEXT) && a.text) {
+                label = ReadWide(mem_, a.text);
+                b.lpText = label.data();
+                b.cch = U(label.size());
+            }
+            if (a.mask & RBBIM_IMAGE) b.iImage = a.image;
+            if (a.mask & RBBIM_CHILD) b.hwndChild = Win(a.child);
+            if (a.mask & RBBIM_CHILDSIZE) {
+                b.cxMinChild = a.min_width;
+                b.cyMinChild = a.min_height;
+                b.cyChild = a.height;
+                b.cyMaxChild = a.max_height;
+                b.cyIntegral = a.integral;
+            }
+            if (a.mask & RBBIM_SIZE) b.cx = a.width;
+            if (a.mask & RBBIM_BACKGROUND) b.hbmBack = ToHostHandle<HBITMAP>(a.bitmap);
+            if (a.mask & RBBIM_ID) b.wID = a.id;
+            if (a.mask & RBBIM_IDEALSIZE) b.cxIdeal = a.ideal;
+            if (a.mask & RBBIM_LPARAM) b.lParam = int32_t(a.param);
+            if (a.mask & RBBIM_HEADERSIZE) b.cxHeader = a.header;
+            bool create = !b.hwndChild;
+            if (create) {
+                b.hwndChild = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
+                    WS_CHILD | WS_VISIBLE | CCS_NORESIZE | CCS_NOPARENTALIGN | CCS_NODIVIDER,
+                    0, 0, 0, 26, rb, Menu(b.wID), Instance(), nullptr);
+                if (!b.hwndChild) return false;
+                SendMessageW(b.hwndChild, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+                b.fMask |= RBBIM_CHILD | RBBIM_CHILDSIZE;
+                if (!b.cyMinChild) b.cyMinChild = 26;
+            }
+            // The rebar stores the ID/child pair, including across band moves.
+            b.cbSize = UINT(REBARBANDINFOW_V6_SIZE);
+            LRESULT inserted = SendMessageW(rb, RB_INSERTBANDW, WPARAM(-1), reinterpret_cast<LPARAM>(&b));
+            if (!inserted) {
+                b.cbSize = UINT(REBARBANDINFOW_V3_SIZE);
+                inserted = SendMessageW(rb, RB_INSERTBANDW, WPARAM(-1), reinterpret_cast<LPARAM>(&b));
+            }
+            if (!inserted) {
+                if (create) DestroyWindow(b.hwndChild);
+                return false;
+            }
+        }
+        return true;
+    });
+    reg_dll(commctrl, 38, "CommandBands_GetCommandBar", [](U bar, U index) {
+        REBARBANDINFOW b{};
+        b.cbSize = UINT(REBARBANDINFOW_V6_SIZE);
+        b.fMask = RBBIM_CHILD;
+        if (!SendMessageW(Win(bar), RB_GETBANDINFOW, index, reinterpret_cast<LPARAM>(&b))) {
+            b.cbSize = UINT(REBARBANDINFOW_V3_SIZE);
+            SendMessageW(Win(bar), RB_GETBANDINFOW, index, reinterpret_cast<LPARAM>(&b));
+        }
+        return ToGuestHandle(b.hwndChild);
+    });
+    reg_dll(commctrl, 39, "CommandBands_AddAdornments", [](U, U, U, U) { return TRUE; });
+    reg_dll(commctrl, 40, "CommandBands_Show", [](U bar, int show) {
+        ShowWindow(Win(bar), show ? SW_SHOW : SW_HIDE);
+        return TRUE;
+    });
+    reg_dll(commctrl, 41, "CommandBands_GetRestoreInformation", [this](U bar, U index, U p) {
+        HWND rb = Win(bar);
+        REBARBANDINFOW b{};
+        b.cbSize = UINT(REBARBANDINFOW_V6_SIZE);
+        b.fMask = RBBIM_ID | RBBIM_STYLE | RBBIM_SIZE;
+        LRESULT got = p ? SendMessageW(rb, RB_GETBANDINFOW, index, reinterpret_cast<LPARAM>(&b)) : 0;
+        if (p && !got) {
+            b.cbSize = UINT(REBARBANDINFOW_V3_SIZE);
+            got = SendMessageW(rb, RB_GETBANDINFOW, index, reinterpret_cast<LPARAM>(&b));
+        }
+        if (!p || !got) return false;
+        RECT band{}, client{};
+        bool maximized = SendMessageW(rb, RB_GETBANDCOUNT, 0, 0) > 1 && GetClientRect(rb, &client) &&
+            client.right > 0 && SendMessageW(rb, RB_GETRECT, index, reinterpret_cast<LPARAM>(&band)) &&
+            band.right - band.left >= client.right - 8;
+        U out[]{20, b.wID, b.fStyle, b.cx, U(maximized)};
+        return mem_.WriteBytes(p, out, sizeof out);
+    });
+
     struct BarMenus {
         std::mutex mutex;
         std::map<U, HMENU> menus;
     };
     auto bars = std::make_shared<BarMenus>();
     auto insert = [this, bars](U bar, U inst, U name, U) {
-        HWND parent = GetParent(Win(bar));
+        HWND bw = Win(bar);
+        HWND parent = GetAncestor(bw, GA_ROOT);
+        if (!parent || parent == bw) parent = GetParent(bw);
         if (!parent) return false;
         bool borrowed = !inst && IsMenu(Menu(name));
         HMENU menu = borrowed ? Menu(name) : nullptr;
@@ -248,7 +627,7 @@ void MinimalHle::RegisterShellControls() {
     reg_dll(commctrl, 10, "CommandBar_AddAdornments", [](U, U, U) { return 1; });
     reg_dll(commctrl, 12, "CommandBar_Height", [](U bar) {
         RECT r{};
-        if (bar && GetWindowRect(Win(bar), &r)) return int(r.bottom - r.top);
+        if (bar && GetWindowRect(Win(bar), &r) && r.bottom > r.top) return int(r.bottom - r.top);
         return 26;
     });
     reg_dll(commctrl, 77, "SHGetSysColor", [](int idx) { return GetSysColor(idx); });
@@ -289,8 +668,77 @@ void MinimalHle::RegisterShellControls() {
     reg_dll(core, 487, "SHLoadDIBitmap", load_di_bitmap);
     reg_dll(ceshell, 16, "SHLoadDIBitmap", load_di_bitmap);
 
+    auto file_info = [this, save_il](U path, U attrs, U p, U cb, U flags) -> U {
+        struct FileInfo32 {
+            U icon;
+            int index;
+            DWORD attributes;
+            wchar_t display[260], type[80];
+        } out{};
+        static_assert(sizeof out == 692);
+        SHFILEINFOW info{};
+        if ((flags & SHGFI_ATTR_SPECIFIED) && p && cb >= 12)
+            info.dwAttributes = ReadGui<U>(mem_, p + 8);
+        std::wstring resolved;
+        std::vector<BYTE> pidl;
+        LPCWSTR input{};
+        if (flags & SHGFI_PIDL) {
+            // Copy the variable-length item list including its terminating zero.
+            for (;;) {
+                U offset = U(pidl.size());
+                WORD len{};
+                if (!path || path > UINT32_MAX - offset ||
+                    !mem_.ReadBytes(path + offset, &len, sizeof len) || len == 1 ||
+                    offset + len > 65536) return 0;
+                pidl.resize(offset + (len ? len : 2));
+                if (!len) break;
+                if (!mem_.ReadBytes(path + offset, pidl.data() + offset, len)) return 0;
+                memcpy(pidl.data() + offset, &len, sizeof len);
+            }
+            input = reinterpret_cast<LPCWSTR>(pidl.data());
+        } else {
+            resolved = Path(path);
+            if (resolved.empty()) return 0;
+            input = resolved.c_str();
+        }
+        auto result = ::SHGetFileInfoW(input, attrs, &info, sizeof info, flags);
+        if (!result) return 0;
+        out.icon = ToGuestHandle(info.hIcon);
+        out.index = info.iIcon;
+        out.attributes = info.dwAttributes;
+        memcpy(out.display, info.szDisplayName, sizeof out.display);
+        memcpy(out.type, info.szTypeName, sizeof out.type);
+        bool written = p && cb && mem_.WriteBytes(p, &out, std::min<size_t>(cb, sizeof out));
+        if (info.hIcon && (!written || cb < 4)) DestroyIcon(info.hIcon);
+        if (p && cb && !written) return 0;
+        if (flags & SHGFI_SYSICONINDEX) return save_il(reinterpret_cast<HIMAGELIST>(result));
+        return U(result);
+    };
+    reg_dll(core, 481, "Shell_NotifyIcon", [](U, U) { return TRUE; });
+    reg_dll(core, 482, "SHGetFileInfo", file_info);
+    reg_dll(ceshell, 0, "SHGetFileInfo", file_info);
+    reg_dll(ceshell, 13, "DLL_SHGetFileInfo", file_info);
+
+    reg_dll(aygshell, 2, "SHGetAppKeyAssoc", [] { return 0; });
+    reg_dll(aygshell, 40, "SHRecognizeGesture", [] { return 0; });
+    reg_dll(aygshell, 75, "SHLoadImageFile", load_di_bitmap);
+    reg_dll(aygshell, 36, "SHCommandBar_GetCommandBarByID", [](U parent, U id) {
+        if (!parent) return 0u;
+        HWND child = id ? GetDlgItem(Win(parent), int(id)) : nullptr;
+        if (!child) child = FindWindowExW(Win(parent), nullptr, TOOLBARCLASSNAMEW, nullptr);
+        return ToGuestHandle(child);
+    });
+    reg_dll(aygshell, 37, "SHCommandBar_EnableCommand", [](U bar, U cmd, int enable) {
+        return SendMessageW(Win(bar), TB_ENABLEBUTTON, cmd, MAKELPARAM(enable, 0)) != 0;
+    });
+    reg_dll(aygshell, 38, "SHCommandBar_GetClientRect", [this](U bar, U p) {
+        RECT r{};
+        return p && GetClientRect(Win(bar), &r) && mem_.WriteBytes(p, &r, sizeof r);
+    });
+
     // aygshell.dll basic Pocket PC / WM UI APIs
     reg_dll(aygshell, 9, "SHInitExtraControls", []() {
+        EnsureSipPrefClass();
         INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_WIN95_CLASSES};
         return ::InitCommonControlsEx(&icc) != FALSE;
     });

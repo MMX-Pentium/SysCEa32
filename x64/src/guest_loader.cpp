@@ -209,6 +209,22 @@ uint32_t GuestLoader::Resolve(uint32_t base, const std::string& symbol,
     auto& mod = found->second;
     if (auto it = mod.exports.find(symbol); it != mod.exports.end()) return it->second;
     if (!mod.is_virtual) {
+        if (mod.exports.empty() && mod.forwarders.empty() && mod.size >= sizeof(IMAGE_DOS_HEADER)) {
+            // Re-scan live guest image once (e.g., UPX-packed DLL unpacked in DllMain).
+            std::vector<BYTE> live(mod.size);
+            if (mem_.ReadBytes(mod.base, live.data(), live.size())) {
+                try {
+                    Image img{live};
+                    auto& nt = img.At<IMAGE_NT_HEADERS32>(img.At<IMAGE_DOS_HEADER>(0).e_lfanew);
+                    img.Exports(nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT],
+                                mod.base, mod.exports, mod.forwarders);
+                } catch (const std::runtime_error&) {
+                    mod.exports.clear();
+                    mod.forwarders.clear();
+                }
+            }
+            if (auto it = mod.exports.find(symbol); it != mod.exports.end()) return it->second;
+        }
         auto it = mod.forwarders.find(symbol);
         if (it == mod.forwarders.end() || depth >= 8) return 0;
         auto target = it->second;
@@ -396,7 +412,15 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
         mod.entry_va = no_entry ? 0 : mod.base + pe.entryRVA;
         mod.is_dll = dll;
         mod.loading_cpu = &cpu;
-        image.Exports(oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT], mod.base, mod.exports, mod.forwarders);
+        // UPX and similar packers leave IMAGE_DIRECTORY_ENTRY_EXPORT pointing
+        // into compressed sections until runtime unpacking; tolerate malformed
+        // export tables at load time and allow Resolve() to re-scan live memory.
+        try {
+            image.Exports(oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT], mod.base, mod.exports, mod.forwarders);
+        } catch (const std::runtime_error&) {
+            mod.exports.clear();
+            mod.forwarders.clear();
+        }
         // Publish exports before walking imports so circular references can bind.
         {
             std::lock_guard lock(mutex_);

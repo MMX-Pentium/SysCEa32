@@ -67,6 +67,28 @@ struct GuiState {
     std::map<HDC, HGDIOBJ> selected;
     void SyncDcToHost(HDC);
     void SyncDcToGuest(HDC);
+    std::mutex imagelist_mutex;
+    std::map<U, void*> imagelists;
+    U next_imagelist = 0x71000000;
+    U SaveImageList(void* list) {
+        if (!list) return 0;
+        std::lock_guard lock(imagelist_mutex);
+        for (auto [id, h] : imagelists)
+            if (h == list) return id;
+        imagelists[++next_imagelist] = list;
+        return next_imagelist;
+    }
+    void* GetImageList(U id) {
+        if (!id) return nullptr;
+        std::lock_guard lock(imagelist_mutex);
+        auto it = imagelists.find(id);
+        return it == imagelists.end() ? nullptr : it->second;
+    }
+    void ForgetImageList(void* list) {
+        if (!list) return;
+        std::lock_guard lock(imagelist_mutex);
+        std::erase_if(imagelists, [list](const auto& e) { return e.second == list; });
+    }
 };
 struct ActiveMessageFrame;
 struct ThreadGuiContext {

@@ -2,6 +2,8 @@
 
 #include "guest_loader.h"
 #include "guest_heap.h"
+#include "wce_ini_config.h"
+#include <atomic>
 #include <bitset>
 #include <thread>
 
@@ -13,7 +15,9 @@ public:
     explicit MinimalHle(bool verbose = false);
     ~MinimalHle();
     GuestMemory& Memory() { return mem_; }
+    GuestHeap& Heap() { return heap_; }
     GuestLoader& Loader() { return loader_; }
+    const wce_cfg::ResolvedConfig& Config() const { return config_; }
     std::wstring DebugLog();
     uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size);
     void SetWindowMode(std::optional<bool> force_windowed,
@@ -53,6 +57,13 @@ private:
     GuestHeap heap_{mem_};
     GuestLoader loader_{mem_};
     bool verbose_;
+    wce_cfg::ResolvedConfig config_;
+    std::optional<bool> cli_force_windowed_;
+    std::optional<std::pair<int, int>> cli_screen_size_;
+    std::atomic<uint32_t> battery_idle_timeout_{0};
+    std::atomic<uint32_t> external_idle_timeout_{0};
+    std::atomic<uint32_t> wakeup_idle_timeout_{0};
+    void RefreshConfig(const std::wstring& target_exe_path);
     std::filesystem::path directory_;
     uint32_t command_line_{};
     std::mutex reg_mutex_;

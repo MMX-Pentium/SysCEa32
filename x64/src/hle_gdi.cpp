@@ -159,6 +159,30 @@ HDC CeMode(HDC dc) {
         SetStretchBltMode(dc, COLORONCOLOR);
     return dc;
 }
+struct FontEnumContext {
+    GuestCpu& cpu;
+    MinimalHle& hle;
+    U proc, param;
+};
+
+int CALLBACK EnumGuestFont(const LOGFONTW* font, const TEXTMETRICW* metrics, DWORD type, LPARAM data) {
+    static_assert(sizeof(LOGFONTW) == 92 && sizeof(ENUMLOGFONTW) == 284);
+    static_assert(sizeof(TEXTMETRICW) == 60 && sizeof(NEWTEXTMETRICW) == 76);
+    auto& ctx = *reinterpret_cast<FontEnumContext*>(data);
+    auto& mem = ctx.cpu.Memory();
+    auto& heap = ctx.hle.Heap();
+    constexpr U font_size = sizeof(ENUMLOGFONTW);
+    U metric_size = (type & TRUETYPE_FONTTYPE) ? sizeof(NEWTEXTMETRICW) : sizeof(TEXTMETRICW);
+    U va = heap.Alloc(font_size + metric_size, false);
+    if (!va) return 0;
+    U result{};
+    if (mem.WriteBytes(va, font, font_size) && mem.WriteBytes(va + font_size, metrics, metric_size) &&
+        ctx.cpu.CallGuest(ctx.proc, {va, va + font_size, type, ctx.param}, &result) != StopReason::ReturnSentinel)
+        result = 0;
+    heap.Free(va);
+    return int(result);
+}
+
 struct Drawing {
     GuiState& g;
     HDC dc;
@@ -338,6 +362,88 @@ void MinimalHle::RegisterGdi() {
         std::lock_guard lock(g.gdi_mutex);
         g.shadows[bmp] = s;
         return ToGuestHandle(bmp);
+    });
+    reg(925, "CreatePatternBrush", [&g](U h) {
+        auto bitmap = ToHostHandle<HBITMAP>(h);
+        GdiFlush();
+        {
+            std::lock_guard lock(g.gdi_mutex);
+            auto it = g.shadows.find(bitmap);
+            if (it != g.shadows.end() && !Transfer(g.mem, it->second, true)) return 0u;
+        }
+        return ToGuestHandle(::CreatePatternBrush(bitmap));
+    });
+    auto draw_rect = [&g](U d, U p, U a, U b, auto fn) {
+        Drawing draw(g, d);
+        RECT r{};
+        return p && g.mem.ReadBytes(p, &r, sizeof r) && fn(draw.dc, &r, a, b) &&
+               g.mem.WriteBytes(p, &r, sizeof r);
+    };
+    reg(932, "DrawEdge", [draw_rect](U d, U p, U edge, U flags) {
+        return draw_rect(d, p, edge, flags, ::DrawEdge);
+    });
+    reg(933, "DrawFocusRect", [&g](U d, U p) {
+        Drawing draw(g, d);
+        RECT r{};
+        return p && g.mem.ReadBytes(p, &r, sizeof r) && ::DrawFocusRect(draw.dc, &r);
+    });
+    reg(938, "PatBlt", [&g](U d, int x, int y, int w, int h, U rop) {
+        Drawing draw(g, d);
+        return ::PatBlt(draw.dc, x, y, w, h, rop);
+    });
+    reg(1654, "SetTextAlign", [](U d, U mode) { return ::SetTextAlign(Dc(d), mode); });
+    reg(987, "DrawFrameControl", [draw_rect](U d, U p, U type, U state) {
+        return draw_rect(d, p, type, state, ::DrawFrameControl);
+    });
+    reg(947, "CreatePalette", [this](U p) {
+        WORD header[2]{};
+        if (!p || !mem_.ReadBytes(p, header, sizeof header) || !header[1]) return 0u;
+        std::vector<DWORD> storage(1u + header[1]);
+        auto pal = reinterpret_cast<LOGPALETTE*>(storage.data());
+        if (!mem_.ReadBytes(p, pal, storage.size() * sizeof(DWORD))) return 0u;
+        pal->palNumEntries = header[1];
+        return ToGuestHandle(::CreatePalette(pal));
+    });
+    reg(953, "RealizePalette", [](U d) { return ::RealizePalette(Dc(d)); });
+    reg(954, "SelectPalette", [](U d, U pal, int background) {
+        return ToGuestHandle(::SelectPalette(Dc(d), ToHostHandle<HPALETTE>(pal), background));
+    });
+    reg(965, "EnumFontFamiliesW", [this](GuestCpu& cpu, U d, U family, U proc, U param) {
+        if (!proc) return 0;
+        auto name = family ? ReadWide(mem_, family) : std::wstring{};
+        FontEnumContext ctx{cpu, *this, proc, param};
+        return ::EnumFontFamiliesW(Dc(d), family ? name.c_str() : nullptr, EnumGuestFont,
+                                   reinterpret_cast<LPARAM>(&ctx));
+    });
+    reg(967, "GetTextFaceW", [this](U d, int count, U p) {
+        if (!p) return ::GetTextFaceW(Dc(d), 0, nullptr);
+        if (count <= 0) return 0;
+        wchar_t name[LF_FACESIZE]{};
+        int capacity = std::min(count, LF_FACESIZE);
+        int n = ::GetTextFaceW(Dc(d), capacity, name);
+        if (n <= 0) return 0;
+        size_t chars = std::min<size_t>(capacity, wcsnlen(name, capacity) + 1);
+        return mem_.WriteBytes(p, name, chars * sizeof(wchar_t)) ? n : 0;
+    });
+    reg(1763, "GradientFill", [&g](U d, U pv, U nv, U pm, U nm, U mode) {
+        static_assert(sizeof(TRIVERTEX) == 16 && sizeof(GRADIENT_RECT) == 8 && sizeof(GRADIENT_TRIANGLE) == 12);
+        if (!pv || !pm || !nv || !nm || nv > 65536 || nm > 65536 || mode > GRADIENT_FILL_TRIANGLE)
+            return false;
+        std::vector<TRIVERTEX> vertices(nv);
+        std::vector<ULONG> mesh(nm * (mode == GRADIENT_FILL_TRIANGLE ? 3 : 2));
+        if (!g.mem.ReadBytes(pv, vertices.data(), nv * sizeof(TRIVERTEX)) ||
+            !g.mem.ReadBytes(pm, mesh.data(), mesh.size() * sizeof(ULONG)) ||
+            *std::max_element(mesh.begin(), mesh.end()) >= nv) return false;
+        Drawing draw(g, d);
+        return ::GradientFill(draw.dc, vertices.data(), nv, mesh.data(), nm, mode) != FALSE;
+    });
+    reg(1883, "AlphaBlend", [&g](U d, int x, int y, int w, int h, U src,
+                                int sx, int sy, int sw, int sh, U packed) {
+        BLENDFUNCTION blend{};
+        static_assert(sizeof blend == sizeof packed);
+        memcpy(&blend, &packed, sizeof blend);
+        Drawing draw(g, d, src);
+        return ::AlphaBlend(draw.dc, x, y, w, h, Dc(src), sx, sy, sw, sh, blend);
     });
     reg(950, "GetSystemPaletteEntries", [&g](U d, U start, U count, U p) {
         auto dc = Dc(d);
