@@ -89,7 +89,7 @@ void TestLoader(GuestLoader& loader, GuestCpu& cpu) {
     };
     auto ole = loader.FindModule(L"ole32.dll");
     CHECK(ole && ole == loader.FindModule(L"wce32.dll"));
-    CHECK(Call(cpu, loader.GetProcAddressA(ole, 3), {}) == 0x80004001);
+    CHECK(Call(cpu, proc(ole, "CoCreateMissing"), {}) == 0x80004001);
     CHECK(Call(cpu, proc(ole, "RegisterMissing"), {}) == 0);
     CHECK(Call(cpu, proc(ole, "RegMissing"), {}) == ERROR_CALL_NOT_IMPLEMENTED);
     auto gx = loader.FindModule(L"gx");
