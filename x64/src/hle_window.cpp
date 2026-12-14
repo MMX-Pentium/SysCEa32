@@ -1,6 +1,10 @@
 #include "hle_gui_state.h"
 #include "guest_rsrc.h"
 #include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
 #include <utility>
 #include <imm.h>
 #include <commctrl.h>
@@ -15,11 +19,113 @@ Pos Pack(const WINDOWPOS& p) {
 WINDOWPOS Unpack(const Pos& p) {
     return {Win(p[0]), Win(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), p[6]};
 }
+
+struct CeButton {
+    int bitmap, command;
+    BYTE state, style, reserved[2];
+    U data, text;
+};
+struct CeList {
+    U mask;
+    int item, sub;
+    U state, stateMask, text;
+    int count, image;
+    U param;
+    int indent;
+};
+struct CeTree {
+    U mask, handle, state, stateMask, text;
+    int count, image, selected, children;
+    U param;
+};
+struct CeHeader {
+    U mask;
+    int width;
+    U text, bitmap;
+    int count, format;
+    U param;
+    int image, order;
+};
+struct CeCopy {
+    U tag, size, data;
+};
+struct CeHdr {
+    U from, id, code;
+};
+struct CeBand {
+    U size, mask, style, fore, back, text, count;
+    int image;
+    U child, minWidth, minHeight, width, bitmap, id, height, maxHeight, integral, ideal, param, header;
+};
+static_assert(sizeof(CeButton) == 20 && offsetof(CeButton, data) == 12 && sizeof(TBBUTTON) == 32);
+static_assert(sizeof(CeList) == 40 && offsetof(CeList, text) == 20);
+static_assert(sizeof(CeTree) == 40 && offsetof(CeTree, text) == 16);
+static_assert(sizeof(CeHeader) == 36 && sizeof(CeCopy) == 12 && sizeof(CeHdr) == 12);
+static_assert(sizeof(CeBand) == 80 && offsetof(CeBand, height) == 56);
+static_assert(sizeof(RECT) == 16 && sizeof(POINT) == 8 && sizeof(SCROLLINFO) == 28);
+static_assert(sizeof(TCHITTESTINFO) == 12 && sizeof(HDHITTESTINFO) == 16);
+static_assert(offsetof(NMLVKEYDOWN, flags) - sizeof(NMHDR) == 2);
+static_assert(offsetof(LVHITTESTINFO, iSubItem) == 16);
+
+// Tree items and image lists can be heap pointers on x64. Preserve their upper
+// bits for round trips on the GUI thread, including through notifications.
+template <class T> auto& ControlHandles() {
+    static thread_local std::map<U, T> handles;
+    return handles;
+}
+template <class T> U Remember(T value) {
+    U key = ToGuestHandle(value);
+    if (value && value != ToHostHandle<T>(key))
+        ControlHandles<T>()[key] = value;
+    return key;
+}
+template <class T> T Restore(U key) {
+    auto& handles = ControlHandles<T>();
+    auto it = handles.find(key);
+    return it == handles.end() ? ToHostHandle<T>(key) : it->second;
+}
+HTREEITEM TreeHandle(U key) {
+    return key >= 0xffff0000u ? ToHostHandle<HTREEITEM>(key) : Restore<HTREEITEM>(key);
+}
+CeList Pack(const LVITEMW& a, U text) {
+    return {a.mask, a.iItem,      a.iSubItem, a.state,     a.stateMask,
+            text,   a.cchTextMax, a.iImage,   U(a.lParam), a.iIndent};
+}
+CeTree Pack(const TVITEMW& a, U text) {
+    return {a.mask,       Remember(a.hItem), a.state,          a.stateMask, text,
+            a.cchTextMax, a.iImage,          a.iSelectedImage, a.cChildren, U(a.lParam)};
+}
+CeHeader Pack(const HDITEMW& a, U text) {
+    return {a.mask, a.cxy, text, ToGuestHandle(a.hbm), a.cchTextMax, a.fmt, U(a.lParam), a.iImage, a.iOrder};
+}
+CeButton Pack(const TBBUTTON& a) {
+    return {a.iBitmap, a.idCommand, a.fsState, a.fsStyle, {}, U(a.dwData), U(a.iString)};
+}
+TBBUTTON NativeButton(const CeButton& b) {
+    return {b.bitmap,
+            b.command,
+            b.state,
+            b.style,
+            {},
+            b.data,
+            b.text < 65536 || b.text == UINT32_MAX ? INT_PTR(int32_t(b.text)) : 0};
+}
+TVITEMW NativeTree(const CeTree& a, LPWSTR text) {
+    return {a.mask,  TreeHandle(a.handle), a.state,    a.stateMask,     text, a.count,
+            a.image, a.selected,           a.children, int32_t(a.param)};
+}
+bool IsClass(HWND hwnd, LPCWSTR name) {
+    wchar_t cls[64]{};
+    return GetClassNameW(hwnd, cls, 64) && !_wcsicmp(cls, name);
+}
+constexpr U maxChars = 0x100000;
 bool StringIn(U m) {
     return m == WM_SETTEXT || m == LB_ADDSTRING || m == CB_ADDSTRING || m == LB_INSERTSTRING ||
            m == CB_INSERTSTRING;
 }
-bool StringOut(U m) { return m == WM_GETTEXT || m == LB_GETTEXT || m == CB_GETLBTEXT; }
+bool StringOut(U m) {
+    return m == WM_GETTEXT || m == LB_GETTEXT || m == CB_GETLBTEXT;
+}
 U Invoke(GuestCpu& cpu, U proc, U h, U msg, U w, U l) {
     U result{};
     cpu.CallGuest(proc, {h, msg, w, l}, &result);
@@ -38,13 +144,339 @@ struct ActiveMessageFrame {
     U w = U(wp), l = U(lp), temp{};
     size_t bytes{};
     GuestMemory& mem = ctx.gui.mem;
+
+    std::vector<U> aux_allocs{};
+    U Aux(const void* src, size_t n) {
+        if (!src || !n || n > UINT32_MAX)
+            return 0;
+        U va = ctx.gui.hle.Heap().Alloc(U(n), false);
+        if (va) {
+            aux_allocs.push_back(va);
+            mem.WriteBytes(va, src, n);
+        }
+        return va;
+    }
+    U Text(LPCWSTR src, int count) {
+        if (!src || src == LPSTR_TEXTCALLBACKW || IS_INTRESOURCE(src))
+            return U(UINT_PTR(src));
+        if (count <= 0 || U(count) > maxChars)
+            return 0;
+        std::vector<wchar_t> buf(static_cast<size_t>(count));
+        std::copy_n(src, wcsnlen(src, size_t(count) - 1), buf.data());
+        return Aux(buf.data(), buf.size() * 2);
+    }
+    void WriteText(LPWSTR dst, int count, U va) {
+        if (!dst || dst == LPSTR_TEXTCALLBACKW || IS_INTRESOURCE(dst) || count <= 0 || U(count) > maxChars ||
+            va < 65536 || va == UINT32_MAX)
+            return;
+        auto s = ReadWide(mem, va);
+        auto n = std::min(s.size(), size_t(count) - 1);
+        if (!wcsncmp(dst, s.c_str(), n) && !dst[n])
+            return;
+        std::copy_n(s.data(), n, dst);
+        dst[n] = 0;
+    }
+    template <class T> bool Transfer(T& data, bool toHost) {
+        if (toHost)
+            return temp && sizeof data <= bytes && mem.ReadBytes(temp, &data, sizeof data);
+        Copy(&data, sizeof data, false);
+        return false;
+    }
+    void Notify(bool toHost) {
+        auto& hdr = *reinterpret_cast<NMHDR*>(lp);
+        CeHdr head{ToGuestHandle(hdr.hwndFrom), U(hdr.idFrom), hdr.code};
+        auto code = hdr.code;
+        const bool list = IsClass(hdr.hwndFrom, WC_LISTVIEWW);
+        if (list && (code == NM_CLICK || code == NM_DBLCLK || code == NM_RCLICK || code == NM_RDBLCLK))
+            code = LVN_ITEMACTIVATE;
+        switch (code) {
+        case LVN_ITEMCHANGING:
+        case LVN_ITEMCHANGED:
+        case LVN_INSERTITEM:
+        case LVN_DELETEITEM:
+        case LVN_COLUMNCLICK:
+        case LVN_BEGINDRAG:
+        case LVN_BEGINRDRAG:
+        case LVN_ITEMACTIVATE: {
+            if (toHost)
+                return;
+            auto packItem = [&](const auto& a, U keys) {
+                struct {
+                    CeHdr hdr;
+                    int item, sub;
+                    U state, old, changed;
+                    POINT pt;
+                    U param, keys;
+                } data{head,       a.iItem,    a.iSubItem,  a.uNewState, a.uOldState,
+                       a.uChanged, a.ptAction, U(a.lParam), keys};
+                static_assert(sizeof data == 48);
+                Copy(&data, code == LVN_ITEMACTIVATE ? 48 : 44, false);
+            };
+            if (code == LVN_ITEMACTIVATE) {
+                auto& a = *reinterpret_cast<NMITEMACTIVATE*>(lp);
+                packItem(a, a.uKeyFlags);
+            } else
+                packItem(*reinterpret_cast<NMLISTVIEW*>(lp), 0);
+            return;
+        }
+        case LVN_GETDISPINFOW:
+        case LVN_SETDISPINFOW:
+        case LVN_BEGINLABELEDITW:
+        case LVN_ENDLABELEDITW: {
+            auto& a = reinterpret_cast<NMLVDISPINFOW*>(lp)->item;
+            struct {
+                CeHdr hdr;
+                CeList item;
+            } data{head, Pack(a, toHost || !(a.mask & LVIF_TEXT) ? 0 : Text(a.pszText, a.cchTextMax))};
+            static_assert(sizeof data == 52);
+            if (Transfer(data, toHost)) {
+                if (a.mask & LVIF_TEXT)
+                    WriteText(a.pszText, a.cchTextMax, data.item.text);
+                a.mask = data.item.mask;
+                a.iImage = data.item.image;
+                a.state = data.item.state;
+                a.lParam = int32_t(data.item.param);
+            }
+            return;
+        }
+        case LVN_KEYDOWN: {
+            auto& a = *reinterpret_cast<NMLVKEYDOWN*>(lp);
+            std::array<BYTE, 18> data{};
+            memcpy(data.data(), &head, 12);
+            memcpy(data.data() + 12, &a.wVKey, 2);
+            memcpy(data.data() + 14, &a.flags, 4);
+            if (!toHost)
+                Copy(data.data(), 18, false);
+            return;
+        }
+        case TVN_SELCHANGINGW:
+        case TVN_SELCHANGEDW:
+        case TVN_ITEMEXPANDINGW:
+        case TVN_ITEMEXPANDEDW:
+        case TVN_DELETEITEMW:
+        case TVN_BEGINDRAGW:
+        case TVN_BEGINRDRAGW: {
+            if (toHost)
+                return;
+            auto& a = *reinterpret_cast<NMTREEVIEWW*>(lp);
+            auto tree = [&](const TVITEMW& t) {
+                return Pack(t, (t.mask & TVIF_TEXT) ? Text(t.pszText, t.cchTextMax) : 0);
+            };
+            struct {
+                CeHdr hdr;
+                U action;
+                CeTree oldItem, newItem;
+                POINT pt;
+            } data{head, a.action, {}, {}, a.ptDrag};
+            // Only selection changes supply both items. Other notifications
+            // may leave one of the native TVITEM records uninitialized.
+            if (code == TVN_DELETEITEMW || code == TVN_SELCHANGINGW || code == TVN_SELCHANGEDW)
+                data.oldItem = tree(a.itemOld);
+            if (code != TVN_DELETEITEMW)
+                data.newItem = tree(a.itemNew);
+            static_assert(sizeof data == 104);
+            Copy(&data, sizeof data, false);
+            return;
+        }
+        case TVN_GETDISPINFOW:
+        case TVN_SETDISPINFOW:
+        case TVN_BEGINLABELEDITW:
+        case TVN_ENDLABELEDITW: {
+            auto& a = reinterpret_cast<NMTVDISPINFOW*>(lp)->item;
+            struct {
+                CeHdr hdr;
+                CeTree item;
+            } data{head, Pack(a, toHost || !(a.mask & TVIF_TEXT) ? 0 : Text(a.pszText, a.cchTextMax))};
+            if (Transfer(data, toHost)) {
+                if (a.mask & TVIF_TEXT)
+                    WriteText(a.pszText, a.cchTextMax, data.item.text);
+                a.mask = data.item.mask;
+                a.iImage = data.item.image;
+                a.state = data.item.state;
+                a.iSelectedImage = data.item.selected;
+                a.cChildren = data.item.children;
+                a.lParam = int32_t(data.item.param);
+            }
+            return;
+        }
+        case HDN_ITEMCHANGINGW:
+        case HDN_ITEMCHANGEDW:
+        case HDN_ITEMCLICKW:
+        case HDN_ITEMDBLCLICKW:
+        case HDN_DIVIDERDBLCLICKW:
+        case HDN_BEGINTRACKW:
+        case HDN_ENDTRACKW:
+        case HDN_TRACKW: {
+            auto& a = *reinterpret_cast<NMHEADERW*>(lp);
+            struct {
+                CeHdr hdr;
+                int index, button;
+                U item;
+            } data{head, a.iItem, a.iButton, 0};
+            if (auto p = a.pitem) {
+                if (!toHost) {
+                    auto item = Pack(*p, (p->mask & HDI_TEXT) ? Text(p->pszText, p->cchTextMax) : 0);
+                    data.item = Aux(&item, sizeof item);
+                } else if (Transfer(data, true) && data.item) {
+                    CeHeader item{};
+                    if (mem.ReadBytes(data.item, &item, sizeof item)) {
+                        if (p->mask & HDI_TEXT)
+                            WriteText(p->pszText, p->cchTextMax, item.text);
+                        p->mask = item.mask;
+                        p->hbm = ToHostHandle<HBITMAP>(item.bitmap);
+                        p->cxy = item.width;
+                        p->fmt = item.format;
+                        p->iImage = item.image;
+                        p->iOrder = item.order;
+                        p->lParam = int32_t(item.param);
+                    }
+                }
+            }
+            if (!toHost)
+                Copy(&data, sizeof data, false);
+            return;
+        }
+        case TTN_GETDISPINFOW: {
+            auto& a = *reinterpret_cast<NMTTDISPINFOW*>(lp);
+            struct Tip {
+                CeHdr hdr;
+                U text;
+                wchar_t buf[80];
+                U instance, flags, param;
+            };
+            static_assert(sizeof(Tip) == 188 && offsetof(Tip, instance) == 176);
+            Tip data{head, 0, {}, ToGuestHandle(a.hinst), a.uFlags, U(a.lParam)};
+            if (!toHost) {
+                memcpy(data.buf, a.szText, sizeof data.buf);
+                Copy(&data, sizeof data, false);
+                if (temp) {
+                    data.text = a.lpszText == a.szText ? temp + 16 : Text(a.lpszText, 80);
+                    mem.WriteBytes(temp + 12, &data.text, 4);
+                }
+            } else if (Transfer(data, true)) {
+                memcpy(a.szText, data.buf, sizeof data.buf);
+                a.szText[79] = 0;
+                a.uFlags = data.flags;
+                if (data.text && data.text < 65536) {
+                    auto s = LoadGuestString(
+                        mem, data.instance ? data.instance : ctx.gui.loader.FindModule(L""), data.text);
+                    if (s)
+                        wcsncpy_s(a.szText, s->c_str(), _TRUNCATE);
+                } else if (data.text != temp + 16)
+                    WriteText(a.szText, 80, data.text);
+                a.lpszText = a.szText;
+                a.hinst = nullptr;
+            }
+            return;
+        }
+        case TBN_GETBUTTONINFOW:
+        case TBN_QUERYINSERT:
+        case TBN_QUERYDELETE:
+        case TBN_DROPDOWN: {
+            auto& a = *reinterpret_cast<NMTOOLBARW*>(lp);
+            struct {
+                CeHdr hdr;
+                int index;
+                CeButton button;
+                int count;
+                U text;
+                RECT rect;
+            } data{head, a.iItem, Pack(a.tbButton), a.cchText, 0, a.rcButton};
+            static_assert(sizeof data == 60);
+            if (!toHost && code == TBN_GETBUTTONINFOW)
+                data.text = Text(a.pszText, a.cchText);
+            if (data.button.text >= 65536 && data.button.text != UINT32_MAX)
+                data.button.text = data.text;
+            if (Transfer(data, toHost) && code == TBN_GETBUTTONINFOW) {
+                a.tbButton = NativeButton(data.button);
+                if (data.button.text >= 65536 && data.button.text != UINT32_MAX) {
+                    WriteText(a.pszText, a.cchText, data.button.text);
+                    a.tbButton.iString = INT_PTR(a.pszText);
+                }
+                WriteText(a.pszText, a.cchText, data.text);
+            }
+            return;
+        }
+        case NM_CUSTOMDRAW: {
+            auto& a = *reinterpret_cast<NMCUSTOMDRAW*>(lp);
+            struct {
+                CeHdr hdr;
+                U stage, dc;
+                RECT rect;
+                U spec, state, param, fore, back;
+                int sub;
+            } data{head,
+                   a.dwDrawStage,
+                   ToGuestHandle(a.hdc),
+                   a.rc,
+                   U(a.dwItemSpec),
+                   a.uItemState,
+                   U(a.lItemlParam),
+                   0,
+                   0,
+                   0};
+            static_assert(sizeof data == 60);
+            auto colors = [&](auto& draw, int sub) {
+                data.fore = draw.clrText;
+                data.back = draw.clrTextBk;
+                data.sub = sub;
+                if (Transfer(data, toHost)) {
+                    draw.clrText = data.fore;
+                    draw.clrTextBk = data.back;
+                }
+            };
+            if (list) {
+                auto& draw = *reinterpret_cast<NMLVCUSTOMDRAW*>(lp);
+                colors(draw, draw.iSubItem);
+            } else if (IsClass(hdr.hwndFrom, WC_TREEVIEWW)) {
+                auto& draw = *reinterpret_cast<NMTVCUSTOMDRAW*>(lp);
+                colors(draw, draw.iLevel);
+            } else if (!toHost)
+                Copy(&data, 48, false);
+            return;
+        }
+        case NM_CLICK:
+        case NM_DBLCLK:
+        case NM_RCLICK:
+        case NM_RDBLCLK: {
+            auto& a = *reinterpret_cast<NMMOUSE*>(lp);
+            struct {
+                CeHdr hdr;
+                U spec, value;
+                POINT pt;
+                U hit;
+            } data{head, U(a.dwItemSpec), U(a.dwItemData), a.pt, U(a.dwHitInfo)};
+            static_assert(sizeof data == 32);
+            if (!toHost)
+                Copy(&data, sizeof data, false);
+            return;
+        }
+        case NM_KEYDOWN: {
+            auto& a = *reinterpret_cast<NMKEY*>(lp);
+            struct {
+                CeHdr hdr;
+                U key, flags;
+            } data{head, a.nVKey, a.uFlags};
+            if (!toHost)
+                Copy(&data, sizeof data, false);
+            return;
+        }
+        default:
+            if (!toHost)
+                Copy(&head, sizeof head, false);
+        }
+    }
     void Copy(void* ptr, size_t n, bool toHost) {
         if (!temp) {
-            temp = mem.Allocate(n, kRead | kWrite);
+            if (n > UINT32_MAX) {
+                l = 0;
+                return;
+            }
+            temp = ctx.gui.hle.Heap().Alloc(U(n), false);
             l = temp;
             bytes = n;
         }
-        if (!temp)
+        if (!temp || (bytes && n > bytes))
             return;
         if (toHost)
             mem.ReadBytes(temp, ptr, n);
@@ -52,9 +484,9 @@ struct ActiveMessageFrame {
             mem.WriteBytes(temp, ptr, n);
     }
     void Convert(bool toHost, CreatingWindowCtx* create = nullptr) {
-        if (msg == EM_GETSEL && (wp || lp)) {
+        if ((msg == EM_GETSEL || msg == SBM_GETRANGE || msg == CB_GETEDITSEL) && (wp || lp)) {
             if (!temp) {
-                temp = mem.Allocate(8, kRead | kWrite);
+                temp = ctx.gui.hle.Heap().Alloc(8, false);
                 w = wp ? temp : 0;
                 l = lp && temp ? temp + 4 : 0;
             }
@@ -101,10 +533,10 @@ struct ActiveMessageFrame {
                 size_t title_bytes = has_title ? (wcslen(s.lpszName) + 1) * 2 : 0;
                 size_t cls_bytes = has_cls ? (wcslen(s.lpszClass) + 1) * 2 : 0;
                 size_t total = 48 + title_bytes + cls_bytes;
-                temp = mem.Allocate(total, kRead | kWrite);
+                temp = total <= UINT32_MAX ? ctx.gui.hle.Heap().Alloc(U(total), false) : 0;
+                l = temp;
                 if (!temp)
                     return;
-                l = temp;
                 bytes = total;
                 U title_va = has_title ? temp + 48 : U(reinterpret_cast<uintptr_t>(s.lpszName));
                 U cls_va = has_cls ? U(temp + 48 + title_bytes) : U(reinterpret_cast<uintptr_t>(s.lpszClass));
@@ -141,11 +573,53 @@ struct ActiveMessageFrame {
                 Copy(ptr, bytes, toHost);
         } else if (msg == WM_GETMINMAXINFO)
             Copy(ptr, 40, toHost);
-        else if (msg == WM_NOTIFY) {
-            auto& hdr = *static_cast<NMHDR*>(ptr);
-            U data[]{ToGuestHandle(hdr.hwndFrom), U(hdr.idFrom), hdr.code};
+        else if (msg == WM_NOTIFY)
+            Notify(toHost);
+        else if (msg == WM_DRAWITEM) {
+            auto& a = *static_cast<DRAWITEMSTRUCT*>(ptr);
+            struct {
+                U type, id, item, action, state, window, dc;
+                RECT rect;
+                U value;
+            } data{a.CtlType,
+                   a.CtlID,
+                   a.itemID,
+                   a.itemAction,
+                   a.itemState,
+                   ToGuestHandle(a.hwndItem),
+                   ToGuestHandle(a.hDC),
+                   a.rcItem,
+                   U(a.itemData)};
+            static_assert(sizeof data == 48);
             if (!toHost)
-                Copy(data, sizeof data, false);
+                Copy(&data, sizeof data, false);
+        } else if (msg == WM_MEASUREITEM) {
+            auto& a = *static_cast<MEASUREITEMSTRUCT*>(ptr);
+            U data[]{a.CtlType, a.CtlID, a.itemID, a.itemWidth, a.itemHeight, U(a.itemData)};
+            if (Transfer(data, toHost)) {
+                a.itemWidth = data[3];
+                a.itemHeight = data[4];
+            }
+        } else if (msg == WM_COMPAREITEM) {
+            auto& a = *static_cast<COMPAREITEMSTRUCT*>(ptr);
+            U data[]{a.CtlType,      a.CtlID,        ToGuestHandle(a.hwndItem),
+                     a.itemID1,      U(a.itemData1), a.itemID2,
+                     U(a.itemData2), a.dwLocaleId};
+            if (!toHost)
+                Copy(&data, sizeof data, false);
+        } else if (msg == WM_DELETEITEM) {
+            auto& a = *static_cast<DELETEITEMSTRUCT*>(ptr);
+            U data[]{a.CtlType, a.CtlID, a.itemID, ToGuestHandle(a.hwndItem), U(a.itemData)};
+            if (!toHost)
+                Copy(&data, sizeof data, false);
+        } else if (msg == WM_COPYDATA) {
+            if (!toHost) {
+                auto& a = *static_cast<COPYDATASTRUCT*>(ptr);
+                CeCopy data{U(a.dwData), a.cbData, Aux(a.lpData, a.cbData)};
+                if (!data.data)
+                    data.size = 0;
+                Copy(&data, sizeof data, false);
+            }
         } else if (msg == WM_WINDOWPOSCHANGING || msg == WM_WINDOWPOSCHANGED) {
             auto& pos = *static_cast<WINDOWPOS*>(ptr);
             auto p = Pack(pos);
@@ -163,7 +637,7 @@ struct ActiveMessageFrame {
                     Pos pos;
                 } data{};
                 if (!temp) {
-                    temp = mem.Allocate(sizeof data, kRead | kWrite);
+                    temp = ctx.gui.hle.Heap().Alloc(U(sizeof data), false);
                     l = temp;
                 }
                 if (!temp)
@@ -183,21 +657,113 @@ struct ActiveMessageFrame {
         ctx.frame = previous;
         if (temp) {
             Convert(true);
-            mem.Free(temp);
+            ctx.gui.hle.Heap().Free(temp);
         }
+        for (U va : aux_allocs)
+            ctx.gui.hle.Heap().Free(va);
     }
 };
 namespace {
+
+struct CompareScope {
+    static inline thread_local CompareScope* current{};
+    GuestCpu& cpu;
+    U fn;
+    CompareScope* previous = current;
+    CompareScope(GuestCpu& c, U address) : cpu(c), fn(address) { current = this; }
+    ~CompareScope() { current = previous; }
+    static int CALLBACK Compare(LPARAM a, LPARAM b, LPARAM param) {
+        auto scope = current;
+        U result{};
+        if (scope)
+            scope->cpu.CallGuest(scope->fn, {U(a), U(b), U(param)}, &result);
+        return int32_t(result);
+    }
+};
+
+// A native control may replace its text pointer. Keep the CE address in
+// the original record and copy only the returned characters to that address.
+struct ControlText {
+    GuestMemory& mem;
+    U va;
+    int capacity;
+    std::wstring buf;
+    LPWSTR ptr{};
+    ControlText(GuestMemory& memory, U address, int count, bool output)
+        : mem(memory), va(address), capacity(count) {
+        if (!va)
+            return;
+        if (va == UINT32_MAX && output)
+            return;
+        if (va == UINT32_MAX) {
+            ptr = LPSTR_TEXTCALLBACKW;
+            return;
+        }
+        if (output) {
+            if (count <= 0 || U(count) > maxChars)
+                return;
+            buf.resize(size_t(count));
+        } else
+            buf = ReadWide(mem, va);
+        ptr = buf.data();
+    }
+    void Store(LPCWSTR src) {
+        if (!ptr || ptr == LPSTR_TEXTCALLBACKW || !src || src == LPSTR_TEXTCALLBACKW || capacity <= 0 ||
+            U(capacity) > maxChars)
+            return;
+        auto n = wcsnlen(src, size_t(capacity) - 1);
+        std::wstring value(src, n);
+        mem.WriteBytes(va, value.c_str(), (n + 1) * 2);
+    }
+};
+HBITMAP ToolbarBitmap(GuestMemory& mem, U module, U id) {
+    auto resource = FindGuestResource(mem, module, id, 2);
+    if (!resource || resource->size < sizeof(BITMAPINFOHEADER) || resource->size > 64u * 1024 * 1024)
+        return nullptr;
+    std::vector<BYTE> bytes(resource->size);
+    if (!mem.ReadBytes(resource->data_va, bytes.data(), bytes.size()))
+        return nullptr;
+    auto info = reinterpret_cast<BITMAPINFO*>(bytes.data());
+    const auto& b = info->bmiHeader;
+    if (b.biSize < sizeof b || b.biSize > bytes.size() || b.biWidth <= 0 || !b.biHeight || b.biPlanes != 1 ||
+        (b.biCompression != BI_RGB && b.biCompression != BI_BITFIELDS))
+        return nullptr;
+    switch (b.biBitCount) {
+    case 1:
+    case 4:
+    case 8:
+    case 16:
+    case 24:
+    case 32:
+        break;
+    default:
+        return nullptr;
+    }
+    size_t colors = b.biClrUsed;
+    if (!colors && b.biBitCount <= 8)
+        colors = size_t(1) << b.biBitCount;
+    size_t offset = b.biSize + 4 * colors;
+    if (b.biCompression == BI_BITFIELDS && b.biSize == 40)
+        offset += 12;
+    size_t stride = ((size_t(b.biWidth) * b.biBitCount + 31) / 32) * 4;
+    if (offset >= bytes.size() || size_t(std::abs(int64_t(b.biHeight))) > (bytes.size() - offset) / stride)
+        return nullptr;
+    auto dc = GetDC(nullptr);
+    auto bitmap = CreateDIBitmap(dc, &b, CBM_INIT, bytes.data() + offset, info, DIB_RGB_COLORS);
+    ReleaseDC(nullptr, dc);
+    return bitmap;
+}
 U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
     auto hwnd = Win(h);
     auto& mem = cpu.Memory();
-    auto send = [&](WPARAM a, LPARAM b) -> U {
+    auto sendNative = [&](WPARAM a, LPARAM b) -> LRESULT {
         if (post)
             return PostMessageW(hwnd, m, a, b);
         if (proc)
-            return U(CallWindowProcW(proc, hwnd, m, a, b));
-        return U(SendMessageW(hwnd, m, a, b));
+            return CallWindowProcW(proc, hwnd, m, a, b);
+        return SendMessageW(hwnd, m, a, b);
     };
+    auto send = [&](WPARAM a, LPARAM b) { return U(sendNative(a, b)); };
     auto ctx = ThreadGuiContext::current;
     if (proc && ctx)
         for (auto f = ctx->frame; f; f = f->previous) {
@@ -208,50 +774,833 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 return result;
             }
         }
-    if (m == TB_INSERTMARKHITTEST || m == TB_ADDBUTTONSW || m == TB_BUTTONSTRUCTSIZE) {
+
+    auto reject = [&]() -> U {
+        cpu.SetLastError(ERROR_MESSAGE_SYNC_ONLY);
+        return 0;
+    };
+    auto fixed = [&]<class T>(T value, size_t n = sizeof(T)) -> U {
+        if (post)
+            return reject();
+        if (!l)
+            return send(w, 0);
+        if (n > sizeof value || !mem.ReadBytes(l, &value, n))
+            return 0;
+        auto result = send(w, LPARAM(&value));
+        mem.WriteBytes(l, &value, n);
+        return result;
+    };
+    auto ints = [&](U count) -> U {
+        if (post)
+            return reject();
+        if (!l || !count)
+            return send(w, 0);
+        if (count > maxChars)
+            return 0;
+        std::vector<int> values(count);
+        if (!mem.ReadBytes(l, values.data(), count * 4))
+            return 0;
+        auto result = send(w, LPARAM(values.data()));
+        mem.WriteBytes(l, values.data(), count * 4);
+        return result;
+    };
+    auto saveImg = [ctx](HIMAGELIST h) -> U {
+        return ctx ? ctx->gui.SaveImageList(h) : Remember(h);
+    };
+    auto getImg = [ctx](U id) -> HIMAGELIST {
+        return ctx ? static_cast<HIMAGELIST>(ctx->gui.GetImageList(id)) : Restore<HIMAGELIST>(id);
+    };
+    auto imageList = [&](bool set) -> U {
+        return saveImg(
+            reinterpret_cast<HIMAGELIST>(LRESULT(sendNative(w, set ? LPARAM(getImg(l)) : 0))));
+    };
+    auto input = [&]() -> U {
+        if (post)
+            return reject();
+        auto text = ReadWide(mem, l);
+        return send(w, l ? LPARAM(text.c_str()) : 0);
+    };
+    auto unsupported = [&]() -> U { return post ? reject() : 0; };
+    if (m == WM_SETFONT)
+        return send(WPARAM(ToHostHandle<HFONT>(w)), l);
+    if (m == WM_SETICON)
+        return send(w, LPARAM(ToHostHandle<HICON>(l)));
+    if (m == WM_COPYDATA) {
+        if (post)
+            return reject();
+        CeCopy data{};
+        if (!mem.ReadBytes(l, &data, sizeof data) || data.size > 64u * 1024 * 1024)
+            return 0;
+        std::vector<BYTE> payload(data.size);
+        if (data.size && !mem.ReadBytes(data.data, payload.data(), data.size))
+            return 0;
+        COPYDATASTRUCT native{data.tag, data.size, data.size ? payload.data() : nullptr};
+        return send(WPARAM(Win(w)), LPARAM(&native));
+    }
+    if (m == WM_DRAWITEM || m == WM_MEASUREITEM || m == WM_DELETEITEM || m == WM_COMPAREITEM)
+        return unsupported();
+    if (m == EM_GETRECT || m == EM_SETRECT || m == EM_SETRECTNP || m == LB_GETITEMRECT ||
+        m == CB_GETDROPPEDCONTROLRECT)
+        return fixed(RECT{});
+    if (m == EM_REPLACESEL)
+        return input();
+    if (m == EM_SETTABSTOPS || m == LB_SETTABSTOPS)
+        return ints(w);
+    if (m == EM_GETLINE) {
+        if (post)
+            return reject();
+        WORD count = ReadGui<WORD>(mem, l);
+        if (!count)
+            return 0;
+        std::vector<wchar_t> line(count);
+        line[0] = count;
+        U n = send(w, LPARAM(line.data()));
+        if (n <= count)
+            mem.WriteBytes(l, line.data(), n * 2);
+        return n;
+    }
+    if (m == SBM_GETSCROLLINFO || m == SBM_SETSCROLLINFO)
+        return fixed(SCROLLINFO{});
+    if (m == LB_FINDSTRING || m == LB_FINDSTRINGEXACT || m == LB_SELECTSTRING || m == CB_FINDSTRING ||
+        m == CB_FINDSTRINGEXACT || m == CB_SELECTSTRING || m == LB_DIR || m == CB_DIR || m == LB_ADDFILE)
+        return input();
+    if (m == LB_GETSELITEMS)
+        return ints(w);
+    // Unsupported messages with pointer or callback arguments must never reach
+    // a native window procedure with the original CE addresses.
+    switch (m) {
+    case WM_GETDLGCODE:
+        if (l)
+            return unsupported();
+        break;
+    case WM_GETDPISCALEDSIZE:
+    case WM_DPICHANGED:
+    case WM_HELP:
+    case WM_STYLECHANGING:
+    case WM_STYLECHANGED:
+    case WM_SIZING:
+    case WM_MOVING:
+    case WM_GETTITLEBARINFOEX:
+    case WM_DEVICECHANGE:
+    case WM_POWERBROADCAST:
+    case WM_MDICREATE:
+    case WM_MDIGETACTIVE:
+    case WM_NEXTMENU:
+    case WM_ASKCBFORMATNAME:
+    case WM_PAINTCLIPBOARD:
+    case WM_SIZECLIPBOARD:
+    case EM_SETWORDBREAKPROC:
+    case EM_SETHANDLE:
+    case SBM_GETSCROLLBARINFO:
+    case CB_GETCOMBOBOXINFO:
+    case BCM_GETIDEALSIZE:
+    case BCM_SETIMAGELIST:
+    case BCM_GETIMAGELIST:
+    case BCM_SETTEXTMARGIN:
+    case BCM_GETTEXTMARGIN:
+    case BCM_SETNOTE:
+    case BCM_GETNOTE:
+    case BCM_SETSPLITINFO:
+    case BCM_GETSPLITINFO:
+    case EM_SETCUEBANNER:
+    case EM_GETCUEBANNER:
+    case EM_SHOWBALLOONTIP:
+    case CB_SETCUEBANNER:
+    case CB_GETCUEBANNER:
+    case CCM_SETCOLORSCHEME:
+    case CCM_GETCOLORSCHEME:
+    case CCM_SETWINDOWTHEME:
+        return unsupported();
+    }
+    if (m >= WM_USER) {
         wchar_t cls[64]{};
         GetClassNameW(hwnd, cls, 64);
-        if (!_wcsicmp(cls, TOOLBARCLASSNAMEW)) {
-            // CE TB_ADDTOOLTIPS collides with desktop TB_INSERTMARKHITTEST.
-            if (m == TB_INSERTMARKHITTEST) return TRUE;
-            if (m == TB_BUTTONSTRUCTSIZE) return send(sizeof(TBBUTTON), 0);
-            if (post || !l || w > 65535) return 0;
-            struct CeButton {
-                int bitmap, command;
-                BYTE state, style, reserved[2];
-                U data, text;
-            };
-            static_assert(sizeof(CeButton) == 20);
-            std::vector<CeButton> input(w);
-            if (!mem.ReadBytes(l, input.data(), w * sizeof(CeButton))) return 0;
-            std::vector<TBBUTTON> buttons(w);
-            std::vector<std::wstring> strings(w);
-            for (U i = 0; i < w; ++i) {
-                const auto& src = input[i];
-                auto& dst = buttons[i];
-                dst.iBitmap = src.bitmap;
-                dst.idCommand = src.command;
-                dst.fsState = src.state;
-                dst.fsStyle = src.style;
-                dst.dwData = src.data;
-                if (src.text < 65536 || src.text == UINT32_MAX) {
-                    dst.iString = int32_t(src.text);
-                } else {
-                    strings[i] = ReadWide(mem, src.text);
-                    dst.iString = reinterpret_cast<INT_PTR>(strings[i].c_str());
-                }
+        if (!_wcsicmp(cls, WC_LISTVIEWW)) {
+            switch (m) {
+            case LVM_SETIMAGELIST:
+            case LVM_GETIMAGELIST:
+                return imageList(m == LVM_SETIMAGELIST);
+            case LVM_GETHEADER:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(w, 0)));
+            case LVM_GETITEMRECT:
+            case LVM_GETSUBITEMRECT:
+            case LVM_GETVIEWRECT:
+                return fixed(RECT{});
+            case LVM_HITTEST:
+            case LVM_SUBITEMHITTEST:
+                return fixed(LVHITTESTINFO{}, 20);
+            case LVM_GETORIGIN:
+            case LVM_GETITEMPOSITION:
+            case LVM_SETITEMPOSITION32:
+                return fixed(POINT{});
+            case LVM_SETCOLUMNORDERARRAY:
+            case LVM_GETCOLUMNORDERARRAY:
+                return ints(w);
+            case LVM_GETSTRINGWIDTHW:
+                return input();
+            case LVM_SORTITEMS:
+            case LVM_SORTITEMSEX: {
+                if (post)
+                    return reject();
+                if (!l)
+                    return 0;
+                CompareScope scope(cpu, l);
+                return send(w, LPARAM(&CompareScope::Compare));
             }
-            return send(w, LPARAM(buttons.data()));
+            case LVM_INSERTCOLUMNW:
+            case LVM_SETCOLUMNW:
+            case LVM_GETCOLUMNW: {
+                if (post)
+                    return reject();
+                struct Column {
+                    U mask;
+                    int format, width;
+                    U text;
+                    int count, sub, image, order;
+                } a{};
+                static_assert(sizeof a == 32);
+                if (!mem.ReadBytes(l, &a, 24))
+                    return 0;
+                size_t n = (a.mask & (LVCF_IMAGE | LVCF_ORDER)) ? 32 : 24;
+                if (n > 24 && !mem.ReadBytes(l, &a, n))
+                    return 0;
+                bool get = m == LVM_GETCOLUMNW;
+                ControlText text(mem, (a.mask & LVCF_TEXT) ? a.text : 0, a.count, get);
+                LVCOLUMNW col{a.mask, a.format, a.width, text.ptr, a.count, a.sub, a.image, a.order};
+                U result = send(w, LPARAM(&col));
+                if (get && result) {
+                    text.Store(col.pszText);
+                    a = {col.mask,       col.fmt,      col.cx,     a.text,
+                         col.cchTextMax, col.iSubItem, col.iImage, col.iOrder};
+                    mem.WriteBytes(l, &a, n);
+                }
+                return result;
+            }
+            case LVM_INSERTITEMW:
+            case LVM_SETITEMW:
+            case LVM_GETITEMW:
+            case LVM_GETITEMTEXTW:
+            case LVM_SETITEMTEXTW:
+            case LVM_SETITEMSTATE: {
+                if (post)
+                    return reject();
+                CeList a{};
+                if (!mem.ReadBytes(l, &a, sizeof a))
+                    return 0;
+                bool get = m == LVM_GETITEMW || m == LVM_GETITEMTEXTW;
+                bool useText = m == LVM_GETITEMTEXTW || m == LVM_SETITEMTEXTW ||
+                               (m != LVM_SETITEMSTATE && (a.mask & LVIF_TEXT));
+                ControlText text(mem, useText ? a.text : 0, a.count, get);
+                LVITEMW item{a.mask,   a.item,  a.sub,   a.state,          a.stateMask,
+                             text.ptr, a.count, a.image, int32_t(a.param), a.indent};
+                U result = send(w, LPARAM(&item));
+                if (get && (result || m == LVM_GETITEMTEXTW)) {
+                    text.Store(item.pszText);
+                    a = Pack(item, item.pszText == LPSTR_TEXTCALLBACKW ? UINT32_MAX : a.text);
+                    mem.WriteBytes(l, &a, sizeof a);
+                }
+                return result;
+            }
+            case LVM_FINDITEMW: {
+                if (post)
+                    return reject();
+                struct {
+                    U flags, text, param;
+                    POINT pt;
+                    U direction;
+                } a{};
+                static_assert(sizeof a == 24);
+                if (!mem.ReadBytes(l, &a, sizeof a))
+                    return 0;
+                auto text = ReadWide(mem, a.text);
+                LVFINDINFOW info{a.flags, a.text ? text.c_str() : nullptr, int32_t(a.param), a.pt,
+                                 a.direction};
+                return send(w, LPARAM(&info));
+            }
+            case LVM_GETITEMCOUNT:
+            case LVM_DELETEITEM:
+            case LVM_DELETEALLITEMS:
+            case LVM_GETNEXTITEM:
+            case LVM_GETITEMSTATE:
+            case LVM_SETITEMCOUNT:
+            case LVM_ENSUREVISIBLE:
+            case LVM_SCROLL:
+            case LVM_REDRAWITEMS:
+            case LVM_GETCOLUMNWIDTH:
+            case LVM_SETCOLUMNWIDTH:
+            case LVM_DELETECOLUMN:
+            case LVM_GETSELECTEDCOUNT:
+            case LVM_SETEXTENDEDLISTVIEWSTYLE:
+            case LVM_GETEXTENDEDLISTVIEWSTYLE:
+            case LVM_GETTOPINDEX:
+            case LVM_GETCOUNTPERPAGE:
+            case LVM_SETBKCOLOR:
+            case LVM_SETTEXTCOLOR:
+            case LVM_SETTEXTBKCOLOR:
+            case LVM_GETBKCOLOR:
+            case LVM_GETTEXTCOLOR:
+            case LVM_GETTEXTBKCOLOR:
+            case LVM_SETSELECTIONMARK:
+            case LVM_GETSELECTIONMARK:
+            case LVM_SETITEMPOSITION:
+            case LVM_EDITLABELW:
+            case LVM_GETEDITCONTROL:
+            case LVM_UPDATE:
+            case LVM_ARRANGE:
+            case LVM_GETITEMSPACING:
+                return send(w, int32_t(l));
+            default:
+                if (m >= LVM_FIRST && m < LVM_FIRST + 0x200)
+                    return unsupported();
+            }
+        } else if (!_wcsicmp(cls, WC_TREEVIEWW)) {
+            switch (m) {
+            case TVM_SETIMAGELIST:
+            case TVM_GETIMAGELIST:
+                return imageList(m == TVM_SETIMAGELIST);
+            case TVM_GETNEXTITEM:
+                return Remember(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(TreeHandle(l)))));
+            case TVM_SELECTITEM:
+            case TVM_EXPAND:
+            case TVM_DELETEITEM:
+            case TVM_ENSUREVISIBLE:
+            case TVM_SORTCHILDREN:
+            case TVM_EDITLABELW:
+            case TVM_CREATEDRAGIMAGE:
+                return send(w, LPARAM(TreeHandle(l)));
+            case TVM_INSERTITEMW:
+            case TVM_SETITEMW:
+            case TVM_GETITEMW: {
+                if (post)
+                    return reject();
+                struct Insert {
+                    U parent, after;
+                    CeTree item;
+                } data{};
+                static_assert(sizeof data == 48);
+                bool insert = m == TVM_INSERTITEMW, get = m == TVM_GETITEMW;
+                auto& a = data.item;
+                if (insert ? !mem.ReadBytes(l, &data, sizeof data) : !mem.ReadBytes(l, &a, sizeof a))
+                    return 0;
+                ControlText text(mem, (a.mask & TVIF_TEXT) ? a.text : 0, a.count, get);
+                auto item = NativeTree(a, text.ptr);
+                if (insert) {
+                    TVINSERTSTRUCTW native{};
+                    native.hParent = TreeHandle(data.parent);
+                    native.hInsertAfter = TreeHandle(data.after);
+                    native.item = item;
+                    return Remember(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&native))));
+                }
+                U result = send(w, LPARAM(&item));
+                if (get && result) {
+                    text.Store(item.pszText);
+                    a = Pack(item, item.pszText == LPSTR_TEXTCALLBACKW ? UINT32_MAX : a.text);
+                    mem.WriteBytes(l, &a, sizeof a);
+                }
+                return result;
+            }
+            case TVM_GETITEMRECT: {
+                if (post)
+                    return reject();
+                RECT r{};
+                auto item = TreeHandle(ReadGui<U>(mem, l));
+                memcpy(&r, &item, sizeof item);
+                auto result = send(w, LPARAM(&r));
+                if (result)
+                    mem.WriteBytes(l, &r, sizeof r);
+                return result;
+            }
+            case TVM_HITTEST: {
+                if (post)
+                    return reject();
+                struct {
+                    POINT pt;
+                    U flags, item;
+                } a{};
+                if (!mem.ReadBytes(l, &a, sizeof a))
+                    return 0;
+                TVHITTESTINFO hit{a.pt, a.flags, TreeHandle(a.item)};
+                U result = Remember(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&hit))));
+                a.flags = hit.flags;
+                a.item = Remember(hit.hItem);
+                mem.WriteBytes(l, &a, sizeof a);
+                return result;
+            }
+            case TVM_SORTCHILDRENCB: {
+                if (post)
+                    return reject();
+                auto a = ReadGui<std::array<U, 3>>(mem, l);
+                if (!a[1])
+                    return 0;
+                CompareScope scope(cpu, a[1]);
+                TVSORTCB cb{TreeHandle(a[0]), &CompareScope::Compare, int32_t(a[2])};
+                return send(w, LPARAM(&cb));
+            }
+            case TVM_GETITEMSTATE:
+                return send(WPARAM(TreeHandle(w)), l);
+            case TVM_GETCOUNT:
+            case TVM_GETINDENT:
+            case TVM_SETINDENT:
+            case TVM_GETVISIBLECOUNT:
+            case TVM_ENDEDITLABELNOW:
+            case TVM_SETBKCOLOR:
+            case TVM_SETTEXTCOLOR:
+            case TVM_GETBKCOLOR:
+            case TVM_GETTEXTCOLOR:
+            case TVM_GETEDITCONTROL:
+            case TVM_SETITEMHEIGHT:
+            case TVM_GETITEMHEIGHT:
+            case TVM_SETSCROLLTIME:
+            case TVM_GETSCROLLTIME:
+                return send(w, int32_t(l));
+            default:
+                if (m >= TV_FIRST && m < TV_FIRST + 256)
+                    return unsupported();
+            }
+        } else if (!_wcsicmp(cls, TOOLBARCLASSNAMEW)) {
+            switch (m) {
+            // CE TB_ADDTOOLTIPS shares this number with a desktop pointer message.
+            case TB_INSERTMARKHITTEST:
+                return TRUE;
+            case TB_BUTTONSTRUCTSIZE:
+                return send(sizeof(TBBUTTON), 0);
+            case TB_SETIMAGELIST:
+            case TB_GETIMAGELIST:
+                return imageList(m == TB_SETIMAGELIST);
+            case TB_GETRECT:
+            case TB_GETITEMRECT:
+                return fixed(RECT{});
+            case TB_ADDBUTTONSW:
+            case TB_ADDBUTTONSA:
+            case TB_INSERTBUTTONW:
+            case TB_INSERTBUTTONA: {
+                if (post)
+                    return reject();
+                U count = (m == TB_INSERTBUTTONW || m == TB_INSERTBUTTONA) ? 1 : w;
+                if (!count || count > 65535)
+                    return 0;
+                std::vector<CeButton> src(count);
+                if (!mem.ReadBytes(l, src.data(), count * sizeof(CeButton)))
+                    return 0;
+                std::vector<TBBUTTON> buttons(count);
+                std::vector<std::wstring> strings(count);
+                std::vector<std::string> ansi(count);
+                for (U i = 0; i < count; ++i) {
+                    buttons[i] = NativeButton(src[i]);
+                    U va = src[i].text;
+                    if (va < 65536 || va == UINT32_MAX)
+                        continue;
+                    if (m == TB_ADDBUTTONSA || m == TB_INSERTBUTTONA) {
+                        for (U j = 0; j < 32768; ++j) {
+                            char c{};
+                            if (!mem.ReadBytes(va + j, &c, 1))
+                                return 0;
+                            if (!c)
+                                break;
+                            ansi[i] += c;
+                        }
+                        buttons[i].iString = INT_PTR(ansi[i].c_str());
+                    } else {
+                        strings[i] = ReadWide(mem, va);
+                        buttons[i].iString = INT_PTR(strings[i].c_str());
+                    }
+                }
+                return send(w, LPARAM(buttons.data()));
+            }
+            case TB_GETBUTTON: {
+                if (post)
+                    return reject();
+                TBBUTTON button{};
+                auto result = send(w, LPARAM(&button));
+                auto data = Pack(button);
+                if (result)
+                    mem.WriteBytes(l, &data, sizeof data);
+                return result;
+            }
+            case TB_GETBUTTONINFOW:
+            case TB_SETBUTTONINFOW: {
+                if (post)
+                    return reject();
+                struct {
+                    U size, mask;
+                    int command, image;
+                    BYTE state, style;
+                    WORD width;
+                    U param, text;
+                    int count;
+                } a{};
+                static_assert(sizeof a == 32);
+                if (!mem.ReadBytes(l, &a, sizeof a) || a.size != sizeof a)
+                    return UINT32_MAX;
+                bool get = m == TB_GETBUTTONINFOW;
+                ControlText text(mem, (a.mask & TBIF_TEXT) ? a.text : 0, a.count, get);
+                TBBUTTONINFOW info{sizeof info, a.mask,  a.command, a.image,  a.state,
+                                   a.style,     a.width, a.param,   text.ptr, a.count};
+                auto result = send(w, LPARAM(&info));
+                if (get && result != UINT32_MAX) {
+                    text.Store(info.pszText);
+                    a = {32,           info.dwMask, info.idCommand, info.iImage, info.fsState,
+                         info.fsStyle, info.cx,     U(info.lParam), a.text,      info.cchText};
+                    mem.WriteBytes(l, &a, sizeof a);
+                }
+                return result;
+            }
+            case TB_ADDBITMAP: {
+                if (post)
+                    return reject();
+                auto a = ReadGui<std::array<U, 2>>(mem, l);
+                TBADDBITMAP add{nullptr, a[1]};
+                if (a[0] == UINT32_MAX)
+                    add.hInst = HINST_COMMCTRL;
+                else if (a[0]) {
+                    auto bmp = ToolbarBitmap(mem, a[0], a[1]);
+                    if (!bmp)
+                        return UINT32_MAX;
+                    add.nID = UINT_PTR(bmp);
+                    auto result = send(w, LPARAM(&add));
+                    if (result == UINT32_MAX)
+                        DeleteObject(bmp);
+                    return result;
+                } else
+                    add.nID = UINT_PTR(ToHostHandle<HBITMAP>(a[1]));
+                return send(w, LPARAM(&add));
+            }
+            case TB_ADDSTRINGW: {
+                if (post)
+                    return reject();
+                if (w) {
+                    auto value = LoadGuestString(mem, w, l);
+                    if (!value)
+                        return UINT32_MAX;
+                    value->push_back(0);
+                    return send(0, LPARAM(value->c_str()));
+                }
+                if (l < 65536)
+                    return UINT32_MAX;
+                std::wstring strings;
+                for (U i = 0; i < maxChars && i <= (UINT32_MAX - l) / 2; ++i) {
+                    wchar_t ch{};
+                    if (!mem.ReadBytes(l + 2 * i, &ch, 2))
+                        break;
+                    if (!ch && i && !strings.back())
+                        return send(0, LPARAM(strings.c_str()));
+                    strings += ch;
+                }
+                return UINT32_MAX;
+            }
+            case TB_GETBUTTONTEXTW: {
+                if (post)
+                    return reject();
+                auto len = send(w, 0);
+                if (!l || len > maxChars)
+                    return len;
+                std::vector<wchar_t> buf(size_t(len) + 1);
+                auto result = send(w, LPARAM(buf.data()));
+                if (result <= len)
+                    mem.WriteBytes(l, buf.data(), (result + 1) * 2);
+                return result;
+            }
+            case TB_BUTTONCOUNT:
+            case TB_ENABLEBUTTON:
+            case TB_CHECKBUTTON:
+            case TB_PRESSBUTTON:
+            case TB_HIDEBUTTON:
+            case TB_INDETERMINATE:
+            case TB_MARKBUTTON:
+            case TB_ISBUTTONENABLED:
+            case TB_ISBUTTONCHECKED:
+            case TB_ISBUTTONPRESSED:
+            case TB_ISBUTTONHIDDEN:
+            case TB_ISBUTTONINDETERMINATE:
+            case TB_SETSTATE:
+            case TB_GETSTATE:
+            case TB_DELETEBUTTON:
+            case TB_COMMANDTOINDEX:
+            case TB_AUTOSIZE:
+            case TB_SETBUTTONSIZE:
+            case TB_SETBITMAPSIZE:
+            case TB_GETBUTTONSIZE:
+            case TB_SETBUTTONWIDTH:
+            case TB_SETSTYLE:
+            case TB_GETSTYLE:
+            case TB_SETEXTENDEDSTYLE:
+            case TB_GETEXTENDEDSTYLE:
+            case TB_SETMAXTEXTROWS:
+            case TB_GETTEXTROWS:
+            case TB_GETROWS:
+            case TB_GETTOOLTIPS:
+            case TB_SETTOOLTIPS:
+            case TB_SETPARENT:
+            case TB_CHANGEBITMAP:
+            case TB_GETBITMAP:
+            case TB_SETINDENT:
+                return send(w, int32_t(l));
+            default:
+                if (m < WM_USER + 256)
+                    return unsupported();
+            }
+        } else if (!_wcsicmp(cls, STATUSCLASSNAMEW)) {
+            switch (m) {
+            case SB_SETPARTS:
+            case SB_GETPARTS:
+                return ints(w);
+            case SB_GETBORDERS:
+                return ints(3);
+            case SB_GETRECT:
+                return fixed(RECT{});
+            case SB_SETICON:
+                return send(w, LPARAM(ToHostHandle<HICON>(l)));
+            case SB_SETTEXTW:
+                return (w & SBT_OWNERDRAW) ? send(w, l) : input();
+            case SB_GETTEXTW: {
+                if (post)
+                    return reject();
+                auto length = SendMessageW(hwnd, SB_GETTEXTLENGTHW, w, 0);
+                if (HIWORD(length) & SBT_OWNERDRAW)
+                    return send(w, 0);
+                std::vector<wchar_t> text(65536);
+                auto result = send(w, LPARAM(text.data()));
+                if (l)
+                    mem.WriteBytes(l, text.data(), (U(LOWORD(result)) + 1) * 2);
+                return result;
+            }
+            case SB_SIMPLE:
+            case SB_ISSIMPLE:
+            case SB_GETTEXTLENGTHW:
+            case SB_SETMINHEIGHT:
+            case SB_GETICON:
+                return send(w, int32_t(l));
+            default:
+                if (m < WM_USER + 256)
+                    return unsupported();
+            }
+        } else if (!_wcsicmp(cls, WC_TABCONTROLW)) {
+            switch (m) {
+            case TCM_SETIMAGELIST:
+            case TCM_GETIMAGELIST:
+                return imageList(m == TCM_SETIMAGELIST);
+            case TCM_GETITEMRECT:
+            case TCM_ADJUSTRECT:
+                return fixed(RECT{});
+            case TCM_HITTEST:
+                return fixed(TCHITTESTINFO{});
+            case TCM_INSERTITEMW:
+            case TCM_GETITEMW:
+            case TCM_SETITEMW: {
+                if (post)
+                    return reject();
+                struct {
+                    U mask, state, stateMask, text;
+                    int count, image;
+                    U param;
+                } a{};
+                static_assert(sizeof a == 28);
+                if (!mem.ReadBytes(l, &a, sizeof a))
+                    return 0;
+                bool get = m == TCM_GETITEMW;
+                ControlText text(mem, (a.mask & TCIF_TEXT) ? a.text : 0, a.count, get);
+                TCITEMW item{a.mask, a.state, a.stateMask, text.ptr, a.count, a.image, int32_t(a.param)};
+                auto result = send(w, LPARAM(&item));
+                if (get && result) {
+                    text.Store(item.pszText);
+                    a = {item.mask,       item.dwState, item.dwStateMask, a.text,
+                         item.cchTextMax, item.iImage,  U(item.lParam)};
+                    mem.WriteBytes(l, &a, sizeof a);
+                }
+                return result;
+            }
+            case TCM_GETITEMCOUNT:
+            case TCM_DELETEITEM:
+            case TCM_DELETEALLITEMS:
+            case TCM_GETCURSEL:
+            case TCM_SETCURSEL:
+            case TCM_SETITEMSIZE:
+            case TCM_SETPADDING:
+            case TCM_GETROWCOUNT:
+            case TCM_GETCURFOCUS:
+            case TCM_SETCURFOCUS:
+            case TCM_GETTOOLTIPS:
+            case TCM_SETTOOLTIPS:
+            case TCM_REMOVEIMAGE:
+            case TCM_SETMINTABWIDTH:
+            case TCM_HIGHLIGHTITEM:
+            case TCM_SETEXTENDEDSTYLE:
+            case TCM_GETEXTENDEDSTYLE:
+                return send(w, int32_t(l));
+            default:
+                if (m >= TCM_FIRST && m < TCM_FIRST + 256)
+                    return unsupported();
+            }
+        } else if (!_wcsicmp(cls, WC_HEADERW)) {
+            switch (m) {
+            case HDM_GETITEMRECT:
+                return fixed(RECT{});
+            case HDM_HITTEST:
+                return fixed(HDHITTESTINFO{});
+            case HDM_LAYOUT: {
+                if (post)
+                    return reject();
+                auto a = ReadGui<std::array<U, 2>>(mem, l);
+                RECT rect{};
+                if (!mem.ReadBytes(a[0], &rect, sizeof rect) || !a[1])
+                    return 0;
+                WINDOWPOS pos{};
+                HDLAYOUT layout{&rect, &pos};
+                auto result = send(w, LPARAM(&layout));
+                auto out = Pack(pos);
+                mem.WriteBytes(a[0], &rect, sizeof rect);
+                mem.WriteBytes(a[1], &out, sizeof out);
+                return result;
+            }
+            case HDM_INSERTITEMW:
+            case HDM_GETITEMW:
+            case HDM_SETITEMW: {
+                if (post)
+                    return reject();
+                CeHeader a{};
+                if (!mem.ReadBytes(l, &a, sizeof a))
+                    return 0;
+                bool get = m == HDM_GETITEMW;
+                ControlText text(mem, (a.mask & HDI_TEXT) ? a.text : 0, a.count, get);
+                HDITEMW item{a.mask,  a.width,  text.ptr,         ToHostHandle<HBITMAP>(a.bitmap),
+                             a.count, a.format, int32_t(a.param), a.image,
+                             a.order};
+                auto result = send(w, LPARAM(&item));
+                if (get && result) {
+                    text.Store(item.pszText);
+                    a = Pack(item, a.text);
+                    mem.WriteBytes(l, &a, sizeof a);
+                }
+                return result;
+            }
+            case HDM_GETORDERARRAY:
+            case HDM_SETORDERARRAY:
+                return ints(w);
+            case HDM_SETIMAGELIST:
+            case HDM_GETIMAGELIST:
+                return imageList(m == HDM_SETIMAGELIST);
+            case HDM_GETITEMCOUNT:
+            case HDM_DELETEITEM:
+            case HDM_ORDERTOINDEX:
+            case HDM_SETHOTDIVIDER:
+                return send(w, int32_t(l));
+            default:
+                if (m >= HDM_FIRST && m < HDM_FIRST + 256)
+                    return unsupported();
+            }
+        } else if (!_wcsicmp(cls, REBARCLASSNAMEW)) {
+            switch (m) {
+            case RB_GETRECT:
+                return fixed(RECT{});
+            case RB_GETBARINFO:
+            case RB_SETBARINFO: {
+                if (post)
+                    return reject();
+                auto a = ReadGui<std::array<U, 3>>(mem, l);
+                if (a[0] != 12)
+                    return 0;
+                REBARINFO info{sizeof info, a[1], getImg(a[2])};
+                auto result = send(w, LPARAM(&info));
+                if (result && m == RB_GETBARINFO) {
+                    a[1] = info.fMask;
+                    a[2] = saveImg(info.himl);
+                    mem.WriteBytes(l, a.data(), 12);
+                }
+                return result;
+            }
+            case RB_INSERTBANDW:
+            case RB_SETBANDINFOW:
+            case RB_GETBANDINFOW: {
+                if (post)
+                    return reject();
+                CeBand a{};
+                auto size = ReadGui<U>(mem, l);
+                size_t n = std::min<size_t>(size, sizeof a);
+                if (n < 56 || n % 4 || !mem.ReadBytes(l, &a, n))
+                    return 0;
+                bool get = m == RB_GETBANDINFOW;
+                ControlText text(mem, (a.mask & RBBIM_TEXT) ? a.text : 0, int(a.count), get);
+                REBARBANDINFOW band{};
+                band.cbSize = UINT(REBARBANDINFOW_V6_SIZE);
+                band.fMask = a.mask;
+                band.fStyle = a.style;
+                band.clrFore = a.fore;
+                band.clrBack = a.back;
+                band.lpText = text.ptr;
+                band.cch = a.count;
+                band.iImage = a.image;
+                band.hwndChild = Win(a.child);
+                band.cxMinChild = a.minWidth;
+                band.cyMinChild = a.minHeight;
+                band.cx = a.width;
+                band.hbmBack = ToHostHandle<HBITMAP>(a.bitmap);
+                band.wID = a.id;
+                band.cyChild = a.height;
+                band.cyMaxChild = a.maxHeight;
+                band.cyIntegral = a.integral;
+                band.cxIdeal = a.ideal;
+                band.lParam = int32_t(a.param);
+                band.cxHeader = a.header;
+                auto result = send(w, LPARAM(&band));
+                if (!result) {
+                    band.cbSize = UINT(REBARBANDINFOW_V3_SIZE);
+                    result = send(w, LPARAM(&band));
+                }
+                if (get && result) {
+                    text.Store(band.lpText);
+                    a = {size,
+                         band.fMask,
+                         band.fStyle,
+                         band.clrFore,
+                         band.clrBack,
+                         a.text,
+                         band.cch,
+                         band.iImage,
+                         ToGuestHandle(band.hwndChild),
+                         band.cxMinChild,
+                         band.cyMinChild,
+                         band.cx,
+                         ToGuestHandle(band.hbmBack),
+                         band.wID,
+                         band.cyChild,
+                         band.cyMaxChild,
+                         band.cyIntegral,
+                         band.cxIdeal,
+                         U(band.lParam),
+                         band.cxHeader};
+                    mem.WriteBytes(l, &a, n);
+                }
+                return result;
+            }
+            case RB_DELETEBAND:
+            case RB_GETBANDCOUNT:
+            case RB_GETROWCOUNT:
+            case RB_GETROWHEIGHT:
+            case RB_GETBARHEIGHT:
+            case RB_IDTOINDEX:
+            case RB_SHOWBAND:
+            case RB_MOVEBAND:
+            case RB_MINIMIZEBAND:
+            case RB_MAXIMIZEBAND:
+            case RB_GETBKCOLOR:
+            case RB_SETBKCOLOR:
+            case RB_GETTEXTCOLOR:
+            case RB_SETTEXTCOLOR:
+                return send(w, int32_t(l));
+            default:
+                if (m < WM_USER + 256)
+                    return unsupported();
+            }
         }
     }
     // USER32 requires synchronous delivery for messages carrying pointers.
-    if (post && (StringIn(m) || StringOut(m) || m == EM_GETSEL || m == WM_NOTIFY || m == WM_GETMINMAXINFO ||
-                 m == WM_WINDOWPOSCHANGING || m == WM_WINDOWPOSCHANGED || m == WM_NCCALCSIZE ||
-                 m == WM_CREATE || m == WM_NCCREATE)) {
+    if (post && (StringIn(m) || StringOut(m) || m == EM_GETSEL || m == SBM_GETRANGE || m == CB_GETEDITSEL ||
+                 m == WM_NOTIFY || m == WM_GETMINMAXINFO || m == WM_WINDOWPOSCHANGING ||
+                 m == WM_WINDOWPOSCHANGED || m == WM_NCCALCSIZE || m == WM_CREATE || m == WM_NCCREATE)) {
         cpu.SetLastError(ERROR_MESSAGE_SYNC_ONLY);
         return 0;
     }
-    if (m == EM_GETSEL) {
+    if (m == EM_GETSEL || m == SBM_GETRANGE || m == CB_GETEDITSEL) {
         DWORD start{}, end{};
         auto result = send(w ? WPARAM(&start) : 0, l ? LPARAM(&end) : 0);
         if (w)
@@ -294,8 +1643,13 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
     }
     if (l && m == WM_NOTIFY) {
         auto hdr = ReadGui<std::array<U, 3>>(mem, l);
-        NMHDR native{Win(hdr[0]), hdr[1], hdr[2]};
-        return send(w, LPARAM(&native));
+        // A guest window may synchronously receive the notification again.
+        // Leave room for the derived native fields inspected by Notify().
+        struct {
+            NMHDR header;
+            BYTE tail[sizeof(NMTTDISPINFOW)];
+        } native{{Win(hdr[0]), hdr[1], hdr[2]}, {}};
+        return send(w, LPARAM(&native.header));
     }
     if (l && m == WM_NCCALCSIZE && w) {
         NCCALCSIZE_PARAMS calc{};
@@ -532,6 +1886,40 @@ void MinimalHle::RegisterWindow() {
         });
     };
 
+    static_assert(sizeof(ACCEL) == 6 && offsetof(ACCEL, key) == 2 && offsetof(ACCEL, cmd) == 4);
+    reg(92, "CreateAcceleratorTableW", [this](U p, int count) -> U {
+        if (!p || count <= 0 || count > 65535)
+            return 0;
+        std::vector<ACCEL> entries(static_cast<size_t>(count));
+        if (!mem_.ReadBytes(p, entries.data(), entries.size() * sizeof(ACCEL)))
+            return 0;
+        return ToGuestHandle(::CreateAcceleratorTableW(entries.data(), count));
+    });
+    reg(93, "DestroyAcceleratorTable",
+        [](U h) { return ::DestroyAcceleratorTable(ToHostHandle<HACCEL>(h)); });
+    reg(94, "LoadAcceleratorsW", [this](U instance, U name) -> U {
+        auto resource = FindGuestResource(mem_, ModuleBase(instance), name, 9);
+        if (!resource)
+            return 0;
+        struct Entry {
+            WORD flags, key, cmd, padding;
+        };
+        static_assert(sizeof(Entry) == 8);
+        std::vector<ACCEL> entries;
+        for (U i = 0; i < resource->size / 8 && i < 65535; ++i) {
+            Entry entry{};
+            if (!mem_.ReadBytes(resource->data_va + i * 8, &entry, sizeof entry))
+                return 0;
+            entries.push_back({BYTE(entry.flags & 0x7f), entry.key, entry.cmd});
+            if (entry.flags & 0x80)
+                return ToGuestHandle(::CreateAcceleratorTableW(entries.data(), int(entries.size())));
+        }
+        return 0;
+    });
+    reg(838, "TranslateAcceleratorW", [this](U hwnd, U table, U p) {
+        auto msg = NativeMsg(mem_, p);
+        return ::TranslateAcceleratorW(Win(hwnd), ToHostHandle<HACCEL>(table), &msg);
+    });
     reg(860, "GetKeyState", [](int k) { return int(GetKeyState(k)); });
     reg(826, "GetAsyncKeyState", [](int k) { return int(GetAsyncKeyState(k)); });
     reg(704, "SetFocus", [](U h) { return ToGuestHandle(SetFocus(Win(h))); });
@@ -857,6 +2245,14 @@ void MinimalHle::RegisterWindow() {
         auto r = ReadGui<RECT>(mem_, p);
         return InvalidateRect(Win(h), p ? &r : nullptr, erase);
     });
+    reg(278, "ValidateRect", [this](U h, U p) {
+        auto r = ReadGui<RECT>(mem_, p);
+        return ValidateRect(Win(h), p ? &r : nullptr);
+    });
+    reg(725, "DestroyIcon", [](U h) { return DestroyIcon(ToHostHandle<HICON>(h)); });
+    reg(891, "RegisterWindowMessageW", [this](U p) {
+        return p ? RegisterWindowMessageW(ReadWide(mem_, p).c_str()) : 0u;
+    });
     reg(286, "FindWindowW", [this](U cls, U title) {
         auto t = ReadWide(mem_, title);
         return ToGuestHandle(FindWindowW(ResourceName(mem_, cls), title ? t.c_str() : nullptr));
@@ -921,7 +2317,39 @@ void MinimalHle::RegisterWindow() {
     reg(843, "RemoveMenu", [](U menu, U id, U flags) { return RemoveMenu(Menu(menu), id, flags); });
     reg(847, "EnableMenuItem", [](U menu, U id, U flags) { return EnableMenuItem(Menu(menu), id, flags); });
     reg(848, "CheckMenuItem", [](U menu, U id, U flags) { return CheckMenuItem(Menu(menu), id, flags); });
+    reg(849, "CheckMenuRadioItem", [](U menu, U first, U last, U check, U flags) {
+        return CheckMenuRadioItem(Menu(menu), first, last, check, flags);
+    });
+    reg(853, "SetMenuItemInfoW", [this](U menu, U item, int byPos, U p) {
+        std::array<U, 12> raw{};
+        if (!p || !mem_.ReadBytes(p, raw.data(), 4) || (raw[0] != 44 && raw[0] != 48) ||
+            !mem_.ReadBytes(p, raw.data(), raw[0]))
+            return false;
+        MENUITEMINFOW info{};
+        info.cbSize = sizeof info;
+        info.fMask = raw[1];
+        info.fType = raw[2];
+        info.fState = raw[3];
+        info.wID = raw[4];
+        info.hSubMenu = Menu(raw[5]);
+        info.hbmpChecked = ToHostHandle<HBITMAP>(raw[6]);
+        info.hbmpUnchecked = ToHostHandle<HBITMAP>(raw[7]);
+        info.dwItemData = raw[8];
+        std::wstring text;
+        bool has_text = (info.fMask & MIIM_STRING) || ((info.fMask & MIIM_TYPE) && !(info.fType & (MFT_BITMAP | MFT_SEPARATOR | MFT_OWNERDRAW)));
+        if (has_text && raw[9]) {
+            text = ReadWide(mem_, raw[9]);
+            info.dwTypeData = text.data();
+            info.cch = U(text.size());
+        } else {
+            info.dwTypeData = reinterpret_cast<LPWSTR>(uintptr_t(raw[9]));
+            info.cch = raw[10];
+        }
+        if (raw[0] == 48) info.hbmpItem = ToHostHandle<HBITMAP>(raw[11]);
+        return SetMenuItemInfoW(Menu(menu), item, byPos, &info) != FALSE;
+    });
     reg(855, "GetSubMenu", [](U menu, int pos) { return ToGuestHandle(GetSubMenu(Menu(menu), pos)); });
+    reg(856, "DrawMenuBar", [](U h) { return DrawMenuBar(Win(h)); });
     reg(691, "EndDialog", [](U h, int result) { return EndDialog(Win(h), result); });
     reg(692, "GetDlgItem", [](U h, int id) { return ToGuestHandle(GetDlgItem(Win(h), id)); });
     reg(700, "SetDlgItemInt",

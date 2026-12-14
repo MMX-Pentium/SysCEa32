@@ -10,11 +10,6 @@ namespace wcecl {
 namespace {
 using U = uint32_t;
 constexpr U process_heap = 0x50000001;
-bool ValidHeap(GuestCpu& c, U h) {
-    if (h == process_heap) return true;
-    c.SetLastError(ERROR_INVALID_HANDLE);
-    return false;
-}
 } // namespace
 
 void MinimalHle::RegisterSystem() {
@@ -94,16 +89,54 @@ void MinimalHle::RegisterSystem() {
     reg(186, "GetACP", [] { return GetACP(); });
     reg(187, "GetOEMCP", [] { return GetOEMCP(); });
 
-    reg(50, "GetProcessHeap", [] { return process_heap; });
-    reg(46, "HeapAlloc", [this](GuestCpu& c, U h, U flags, U size) {
-        return ValidHeap(c, h) ? heap_.Alloc(size, (flags & 8) != 0) : 0;
+    auto heaps = std::make_shared<std::pair<std::mutex, std::pair<U, std::vector<U>>>>();
+    heaps->second.first = process_heap;
+    auto valid_heap = [heaps](GuestCpu& c, U h) {
+        if (h == process_heap) return true;
+        std::lock_guard lock(heaps->first);
+        if (std::find(heaps->second.second.begin(), heaps->second.second.end(), h) != heaps->second.second.end())
+            return true;
+        c.SetLastError(ERROR_INVALID_HANDLE);
+        return false;
+    };
+    reg(44, "HeapCreate", [heaps](U, U, U) {
+        std::lock_guard lock(heaps->first);
+        U id = ++heaps->second.first;
+        heaps->second.second.push_back(id);
+        return id;
     });
-    reg(47, "HeapReAlloc", [this](GuestCpu& c, U h, U flags, U p, U size) {
-        return ValidHeap(c, h) ? heap_.ReAlloc(p, size, (flags & 8) != 0, (flags & 16) != 0) : 0;
+    reg(45, "HeapDestroy", [heaps](GuestCpu& c, U h) {
+        std::lock_guard lock(heaps->first);
+        auto& list = heaps->second.second;
+        auto it = std::find(list.begin(), list.end(), h);
+        if (it == list.end()) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return false;
+        }
+        list.erase(it);
+        return true;
+    });
+    reg(50, "GetProcessHeap", [] { return process_heap; });
+    reg(46, "HeapAlloc", [this, valid_heap](GuestCpu& c, U h, U flags, U size) {
+        return valid_heap(c, h) ? heap_.Alloc(size, (flags & 8) != 0) : 0;
+    });
+    reg(47, "HeapReAlloc", [this, valid_heap](GuestCpu& c, U h, U flags, U p, U size) {
+        return valid_heap(c, h) ? heap_.ReAlloc(p, size, (flags & 8) != 0, (flags & 16) != 0) : 0;
     });
     reg(48, "HeapSize",
-        [this](GuestCpu& c, U h, U, U p) { return ValidHeap(c, h) ? heap_.Size(p) : UINT32_MAX; });
-    reg(49, "HeapFree", [this](GuestCpu& c, U h, U, U p) { return ValidHeap(c, h) && heap_.Free(p); });
+        [this, valid_heap](GuestCpu& c, U h, U, U p) { return valid_heap(c, h) ? heap_.Size(p) : UINT32_MAX; });
+    reg(49, "HeapFree", [this, valid_heap](GuestCpu& c, U h, U, U p) { return valid_heap(c, h) && heap_.Free(p); });
+    auto rng_state = std::make_shared<std::atomic<U>>(GetTickCount() ^ 0x9E3779B9u);
+    reg(80, "Random", [rng_state]() {
+        U x = rng_state->load(std::memory_order_relaxed);
+        for (;;) {
+            U y = x ? x : 0x6D2B79F5u;
+            y ^= y << 13;
+            y ^= y >> 17;
+            y ^= y << 5;
+            if (rng_state->compare_exchange_weak(x, y, std::memory_order_relaxed)) return y;
+        }
+    });
     reg(33, "LocalAlloc",
         [this](U flags, U size) { return heap_.Alloc(size, (flags & LMEM_ZEROINIT) != 0); });
     reg(34, "LocalReAlloc", [this](U p, U size, U flags) {
@@ -122,8 +155,19 @@ void MinimalHle::RegisterSystem() {
         return 0u;
     });
     auto release = [this](U p) { heap_.Free(p); };
+    auto alloc_new = [this](U n) { return heap_.Alloc(n ? n : 1u); };
     reg(1018, "free", release);
     reg(1094, "delete", release);
+    reg(1095, "new", alloc_new);
+    reg(1646, "??2@YAPAXIABUnothrow_t@std@@@Z", alloc_new);
+    reg(1662, "??3@YAXPAXABUnothrow_t@std@@@Z", release);
+    reg(1232, "DisableThreadLibraryCalls", [](U) { return 1; });
+    reg(1758, "IsProcessorFeaturePresent", [](U feature) {
+        // Report ARMv4T baseline capabilities cleanly (no VFP/NEON/WMMX).
+        constexpr U kPfArmV4 = 0x80000001u;
+        constexpr U kPfArmThumb = 0x80000005u;
+        return (feature == kPfArmV4 || feature == kPfArmThumb) ? 1 : 0;
+    });
 
     reg(532, "FindResourceW", [this](GuestCpu& c, U h, U name, U type) {
         auto base = ModuleBase(h);
@@ -212,10 +256,20 @@ void MinimalHle::RegisterSystem() {
         return mem_.WriteBytes(dst, str->c_str(), 2 * n) ? n : 0;
     });
     reg(717, "GetVersionExW", [this](GuestCpu& c, U dst) {
-        U info[71]{0, 6, 0, 0, 3};
+        U info[71]{};
         if (!mem_.ReadBytes(dst, info, 4) || (info[0] != 276 && info[0] != 284)) {
             c.SetLastError(ERROR_INVALID_PARAMETER);
             return false;
+        }
+        info[1] = config_.os_major;
+        info[2] = config_.os_minor;
+        info[3] = config_.os_build;
+        info[4] = config_.os_platform_id;
+        if (!config_.os_csd.empty()) {
+            auto* csd = reinterpret_cast<wchar_t*>(&info[5]);
+            const size_t n = std::min<size_t>(config_.os_csd.size(), 127);
+            std::memcpy(csd, config_.os_csd.data(), n * sizeof(wchar_t));
+            csd[n] = L'\0';
         }
         return mem_.WriteBytes(dst, info, info[0]);
     });
@@ -223,8 +277,20 @@ void MinimalHle::RegisterSystem() {
         U info[]{5, 4096, 65536, 0x7fffffff, 1, 1, 2577, 65536, 0};
         if (!mem_.WriteBytes(dst, info, sizeof info)) c.SetLastError(ERROR_NOACCESS);
     });
-    reg(89, "SystemParametersInfoW", [this](GuestCpu& c, U action, U bytes, U dst, U) {
-        if (action == SPI_GETWORKAREA) {
+    reg(89, "SystemParametersInfoW", [this](GuestCpu& c, U action, U param, U dst, U) {
+        auto write_str = [&](const std::wstring& s, bool chars_unit) {
+            const size_t cap_bytes = chars_unit ? size_t(param) * sizeof(wchar_t) : size_t(param);
+            const size_t need_bytes = (s.size() + 1) * sizeof(wchar_t);
+            if (!dst || cap_bytes < need_bytes) {
+                c.SetLastError(ERROR_INSUFFICIENT_BUFFER);
+                return false;
+            }
+            return mem_.WriteBytes(dst, s.c_str(), need_bytes);
+        };
+        auto read_u32 = [&](U& out) { return dst && mem_.ReadBytes(dst, &out, 4); };
+        auto write_u32 = [&](U val) { return dst && mem_.WriteBytes(dst, &val, 4); };
+        switch (action) {
+        case SPI_GETWORKAREA: {
             RECT area{};
             int vw = 0, vh = 0;
             if (gui_->VirtualScreen(vw, vh)) {
@@ -232,15 +298,66 @@ void MinimalHle::RegisterSystem() {
             } else if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0)) {
                 area = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
             }
-            return mem_.WriteBytes(dst, &area, sizeof area);
+            return dst && mem_.WriteBytes(dst, &area, sizeof area);
         }
-        std::wstring_view s = action == 257 ? L"PocketPC" : L"WCECL x64";
-        auto need = (s.size() + 1) * 2;
-        if ((action != 257 && action != 258) || bytes < need) {
+        case 225: { // SPI_GETSIPINFO
+            U raw[12]{};
+            if (!dst || !mem_.ReadBytes(dst, raw, 4) || raw[0] < 48) {
+                c.SetLastError(ERROR_INVALID_PARAMETER);
+                return false;
+            }
+            RECT area{};
+            int vw = 0, vh = 0;
+            if (gui_->VirtualScreen(vw, vh)) {
+                area = {0, 0, vw, vh};
+            } else if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0)) {
+                area = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+            }
+            raw[1] = 0; // SIPF_OFF
+            raw[2] = U(area.left);
+            raw[3] = U(area.top);
+            raw[4] = U(area.right);
+            raw[5] = U(area.bottom);
+            raw[6] = 0;
+            raw[7] = U(area.bottom);
+            raw[8] = U(area.right);
+            raw[9] = U(area.bottom);
+            return mem_.WriteBytes(dst, raw, sizeof(raw));
+        }
+        case 251: { // SPI_SETBATTERYIDLETIMEOUT
+            if (param) battery_idle_timeout_.store(param, std::memory_order_relaxed);
+            else if (U v{}; read_u32(v) && v) battery_idle_timeout_.store(v, std::memory_order_relaxed);
+            return true;
+        }
+        case 252: // SPI_GETBATTERYIDLETIMEOUT
+            return write_u32(battery_idle_timeout_.load(std::memory_order_relaxed));
+        case 253: { // SPI_SETEXTERNALIDLETIMEOUT
+            if (param) external_idle_timeout_.store(param, std::memory_order_relaxed);
+            else if (U v{}; read_u32(v) && v) external_idle_timeout_.store(v, std::memory_order_relaxed);
+            return true;
+        }
+        case 254: // SPI_GETEXTERNALIDLETIMEOUT
+            return write_u32(external_idle_timeout_.load(std::memory_order_relaxed));
+        case 255: { // SPI_SETWAKEUPIDLETIMEOUT
+            if (param) wakeup_idle_timeout_.store(param, std::memory_order_relaxed);
+            else if (U v{}; read_u32(v) && v) wakeup_idle_timeout_.store(v, std::memory_order_relaxed);
+            return true;
+        }
+        case 256: // SPI_GETWAKEUPIDLETIMEOUT
+            return write_u32(wakeup_idle_timeout_.load(std::memory_order_relaxed));
+        case 257: // SPI_GETPLATFORMTYPE
+            return write_str(config_.platform_type,
+                             config_.platform_type_unit == wce_cfg::SpiBufferUnit::Chars);
+        case 258: // SPI_GETOEMINFO
+            return write_str(config_.oem_info, false);
+        case 260: // SPI_GETPLATFORMNAME
+            return write_str(config_.platform_name, false);
+        case 262: // SPI_GETPLATFORMMANUFACTURER
+            return write_str(config_.platform_manufacturer, false);
+        default:
             c.SetLastError(ERROR_INVALID_PARAMETER);
             return false;
         }
-        return mem_.WriteBytes(dst, s.data(), need);
     });
 }
 } // namespace wcecl
