@@ -5,7 +5,7 @@
 
 namespace wcecl {
 struct MinimalHle::Handle {
-    enum Kind { File, Thread, Event, Mutex, Find, Mapping, Key };
+    enum Kind { File, Thread, Event, Mutex, Semaphore, Find, Mapping, Key };
     HANDLE value;
     Kind kind;
     uint32_t code{STILL_ACTIVE};

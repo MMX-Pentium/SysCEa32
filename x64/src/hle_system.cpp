@@ -1,4 +1,4 @@
-#include "minimal_hle.h"
+#include "hle_gui_state.h"
 #include "abi_marshal.h"
 #include "guest_rsrc.h"
 #include <windows.h>
@@ -71,7 +71,7 @@ void MinimalHle::RegisterSystem() {
             return 0u;
         });
     }
-    reg(873, "LoadBitmapW", [this](GuestCpu& c, U h, U name) -> U {
+    auto bitmap = [this](GuestCpu& c, U h, U name) -> U {
         auto base = ModuleBase(h);
         auto res = FindGuestResource(mem_, base, name, 2 /*RT_BITMAP*/);
         if (!res || res->size < sizeof(BITMAPINFOHEADER)) {
@@ -106,16 +106,21 @@ void MinimalHle::RegisterSystem() {
             return 0;
         }
         return static_cast<U>(reinterpret_cast<uintptr_t>(bmp));
-    });
-    reg(912, "DeleteObject", [](GuestCpu& c, U obj) {
-        if (!obj) {
-            c.SetLastError(ERROR_INVALID_HANDLE);
-            return false;
+    };
+    reg(873, "LoadBitmapW", bitmap);
+    reg(730, "LoadImageW", [this, bitmap](GuestCpu& c, U inst, U name, U type, int w, int h, U flags) {
+        if (flags & LR_LOADFROMFILE) {
+            auto image = LoadImageW(nullptr, Path(name).c_str(), type, w, h, flags);
+            if (!image) c.SetLastError(GetLastError());
+            return U(reinterpret_cast<uintptr_t>(image));
         }
-        auto h = reinterpret_cast<HGDIOBJ>(static_cast<intptr_t>(static_cast<int32_t>(obj)));
-        bool ok = ::DeleteObject(h) != 0;
-        if (!ok) c.SetLastError(GetLastError());
-        return ok;
+        if (type != IMAGE_BITMAP) return 0u;
+        auto handle = bitmap(c, inst, name);
+        if (!handle || (!w && !h && !(flags & LR_CREATEDIBSECTION))) return handle;
+        auto src = reinterpret_cast<HANDLE>(intptr_t(int32_t(handle)));
+        auto image = CopyImage(src, type, w, h, flags);
+        if (src != image) DeleteObject(src);
+        return U(reinterpret_cast<uintptr_t>(image));
     });
     reg(874, "LoadStringW", [this](GuestCpu& c, U h, U id, U dst, U cap) {
         auto base = ModuleBase(h);
@@ -145,7 +150,13 @@ void MinimalHle::RegisterSystem() {
     });
     reg(89, "SystemParametersInfoW", [this](GuestCpu& c, U action, U bytes, U dst, U) {
         if (action == SPI_GETWORKAREA) {
-            RECT area{0, 0, 800, 480};
+            RECT area{};
+            int vw = 0, vh = 0;
+            if (gui_->VirtualScreen(vw, vh)) {
+                area = {0, 0, vw, vh};
+            } else if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0)) {
+                area = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+            }
             return mem_.WriteBytes(dst, &area, sizeof area);
         }
         std::wstring_view s = action == 257 ? L"PocketPC" : L"WCECL x64";

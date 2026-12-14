@@ -7,6 +7,7 @@
 
 namespace wcecl {
 
+struct GuiState;
 class MinimalHle {
 public:
     explicit MinimalHle(bool verbose = false);
@@ -15,6 +16,8 @@ public:
     GuestLoader& Loader() { return loader_; }
     std::wstring DebugLog();
     uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size);
+    void SetWindowMode(std::optional<bool> force_windowed,
+                       std::optional<std::pair<int, int>> screen_size);
     bool RunExecutable(const std::wstring& path, const std::wstring& cmdline, uint32_t& exit_code);
 
 private:
@@ -22,7 +25,7 @@ private:
     uint32_t ModuleBase(uint32_t h);
     struct HostCS;
     struct Handle;
-    uint32_t CreateSync(GuestCpu& cpu, bool event, bool manual, bool initial, uint32_t name);
+    uint32_t CreateSync(GuestCpu& cpu, bool event, bool manual, bool initial, uint32_t name, int count = 0, int maximum = 0);
     uint32_t Wait(GuestCpu& cpu, std::span<const uint32_t> ids, uint32_t timeout);
     void RegisterSync();
     using Ref = std::shared_ptr<Handle>;
@@ -31,6 +34,10 @@ private:
     void RegisterApis();
     void RegisterCrt();
     void RegisterSystem();
+    void RegisterWindow();
+    void RegisterGdi();
+    void RegisterShellControls();
+    std::unique_ptr<GuiState> gui_;
     void RegisterFiles();
     void RegisterRegistry();
     void RegisterStrings();

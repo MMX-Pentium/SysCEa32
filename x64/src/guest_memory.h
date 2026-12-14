@@ -30,6 +30,8 @@ public:
     enum class AtomicOp { Increment, Decrement, Exchange, CompareExchange };
     bool Atomic32(uint32_t addr, AtomicOp op, uint32_t value, uint32_t compare, uint32_t& result);
     bool Free(uint32_t addr);
+    struct Region { uint32_t base, allocation, size; uint8_t original, prot; bool committed; };
+    Region Query(uint32_t addr);
     bool Protect(uint32_t addr, size_t size, uint8_t prot);
 
     void RegisterJit(Dynarmic::A32::Jit* jit);
@@ -55,6 +57,7 @@ private:
     uint8_t* base_;
     std::mutex mutex_;
     std::map<uint32_t, size_t> regions_;
+    std::map<uint32_t, uint8_t> original_;
     std::mutex jit_mutex_;
     std::set<Dynarmic::A32::Jit*> jits_;
 

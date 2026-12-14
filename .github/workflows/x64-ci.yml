@@ -78,7 +78,7 @@ jobs:
         with:
           name: ce-diff-probe-armv4
           path: tests/ce_diff/dist
-      - name: Run ce_diff_probe non-GUI 7 groups vs CE 6.0 baseline
+      - name: Run ce_diff_probe all 12 groups (133 cases) vs CE 6.0 baseline
         shell: pwsh
         run: |
           python x64/tests/run_ce_diff_x64.py `

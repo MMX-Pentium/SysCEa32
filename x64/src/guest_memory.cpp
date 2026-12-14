@@ -66,10 +66,11 @@ bool GuestMemory::Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bo
             if (prev->first + prev->second > addr) return false;
         }
         regions_.emplace(addr, size);
+        original_[addr] = prot;
     } else if (!Contains(addr, size)) return false;
     if (!commit) return true;
     if (!VirtualAlloc(base_ + addr, size, MEM_COMMIT, PAGE_READWRITE)) {
-        if (reserve) regions_.erase(addr);
+        if (reserve) { regions_.erase(addr); original_.erase(addr); }
         return false;
     }
     for (size_t a = addr; a < addr + size; a += kPage) {
@@ -143,7 +144,7 @@ bool GuestMemory::Unmap(uint32_t addr, size_t size, bool release) {
         if (!Contains(addr, size)) return false;
     }
     if (!VirtualFree(base_ + addr, size, MEM_DECOMMIT)) return false;
-    if (release) regions_.erase(addr);
+    if (release) { regions_.erase(addr); original_.erase(addr); }
     bool executed = false;
     for (size_t a = addr; a < addr + size; a += kPage) {
         auto& page = pages_[a / kPage];
@@ -154,6 +155,25 @@ bool GuestMemory::Unmap(uint32_t addr, size_t size, bool release) {
     lock.unlock();
     if (executed) InvalidateCodeRange(addr, size);
     return true;
+}
+
+GuestMemory::Region GuestMemory::Query(uint32_t addr) {
+    std::lock_guard lock(mutex_);
+    const auto base = addr & ~4095u;
+    auto next = regions_.upper_bound(addr);
+    if (!Contains(addr, 1)) {
+        const auto end = next == regions_.end() ? kSpace : next->first;
+        return {base, 0, uint32_t(std::min<size_t>(end - base, 0xfffff000u)), 0, 0, false};
+    }
+    auto [start, length] = *std::prev(next);
+    const auto& page = pages_[base / kPage];
+    size_t end = size_t(base) + kPage;
+    while (end < start + length) {
+        const auto& p = pages_[end / kPage];
+        if (p.committed != page.committed || p.prot != page.prot) break;
+        end += kPage;
+    }
+    return {base, start, uint32_t(end - base), original_.at(start), page.prot, page.committed};
 }
 
 bool GuestMemory::Protect(uint32_t addr, size_t size, uint8_t prot) {

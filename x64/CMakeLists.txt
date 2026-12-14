@@ -68,19 +68,24 @@ add_library(wcecl_x64_core STATIC
     src/minimal_hle.cpp
     src/guest_loader.cpp
     src/guest_heap.cpp
+    src/guest_dpa_dsa.cpp
     src/guest_rsrc.cpp
     src/hle_system.cpp
+    src/hle_window.cpp
+    src/hle_gdi.cpp
+    src/hle_shell_ctl.cpp
     src/hle_fs_reg.cpp
     src/hle_str_crt.cpp
     ../pelauncher/pelauncher/pe_image.cpp
 )
 target_include_directories(wcecl_x64_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated" PRIVATE ../pelauncher/pelauncher ../common)
 target_compile_definitions(wcecl_x64_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32)
+target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32 msimg32 comctl32 comdlg32 shell32)
 
 add_executable(wcecl_x64
     src/main.cpp
 )
+target_include_directories(wcecl_x64 PRIVATE ../common)
 target_link_libraries(wcecl_x64 PRIVATE wcecl_x64_core)
 if(MSVC)
     target_compile_options(wcecl_x64_core PRIVATE /W4 /permissive- /EHsc)
@@ -109,7 +114,7 @@ if(BUILD_TESTING)
     add_test(NAME abi_marshal COMMAND test_abi_marshal)
     set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
 
-    foreach(name guest_heap guest_rsrc)
+    foreach(name gui_reentry guest_dpa_dsa guest_heap guest_rsrc)
         add_executable(test_${name} tests/test_${name}.cpp)
         target_link_libraries(test_${name} PRIVATE wcecl_x64_core)
         if(MSVC)
@@ -117,6 +122,8 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
+
+    set_tests_properties(gui_reentry PROPERTIES TIMEOUT 30)
 
     add_executable(test_dynarmic_smoke
         tests/test_dynarmic_smoke.cpp
@@ -156,13 +163,13 @@ if(BUILD_TESTING)
     set(ce_diff_probe_exe "${CMAKE_CURRENT_SOURCE_DIR}/../tests/ce_diff/dist/ce_diff_probe.exe")
     if(Python3_FOUND AND EXISTS "${ce_diff_probe_exe}")
         add_test(
-            NAME ce_diff_nongui
+            NAME ce_diff_all
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_ce_diff_x64.py"
                 --wcecl "$<TARGET_FILE:wcecl_x64>"
                 --probe "${ce_diff_probe_exe}"
                 --out-dir "${CMAKE_CURRENT_BINARY_DIR}/ce_diff_x64"
         )
-        set_tests_properties(ce_diff_nongui PROPERTIES TIMEOUT 120)
+        set_tests_properties(ce_diff_all PROPERTIES TIMEOUT 120)
     endif()
 endif()

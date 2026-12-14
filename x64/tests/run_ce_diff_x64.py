@@ -11,7 +11,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-DEFAULT_GROUPS = "loader,fs,abi_sys,sync_thread,str_time,file_io_ext,crt_abi"
+DEFAULT_GROUPS = (
+    "loader,fs,abi_sys,reg_ui,sync_thread,str_time,"
+    "res_gdi_wnd,file_io_ext,wnd_msg,gdi_draw,crt_abi,menu_ctl"
+)
 
 
 def parse_jsonl_records(path: Path) -> tuple[dict | None, list[dict], dict | None]:

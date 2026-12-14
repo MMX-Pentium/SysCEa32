@@ -1,5 +1,7 @@
 #include "hle_handle.h"
+#include "hle_gui_state.h"
 #include "abi_marshal.h"
+#include "wce_window_mode.h"
 
 #include <windows.h>
 #undef GetModuleFileName
@@ -38,13 +40,49 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     stop_(std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr))) {
     if (!stop_->value) throw std::runtime_error("cannot create shutdown event");
     slots_ = 0xF;
+    gui_ = std::make_unique<GuiState>(*this, loader_, mem_);
+    if (wchar_t buf[64]{}; GetEnvironmentVariableW(WCECL_ENV_FORCE_WINDOWED, buf, 64)) {
+        gui_->force_windowed = (buf[0] == L'1' || buf[0] == L'y' || buf[0] == L'Y' ||
+                                buf[0] == L't' || buf[0] == L'T');
+    }
+    if (wchar_t buf[64]{}; GetEnvironmentVariableW(WCECL_ENV_SCREEN_SIZE, buf, 64)) {
+        int32_t w = 0, h = 0;
+        if (WceParseScreenSizeStringW(buf, &w, &h)) {
+            gui_->screen_width = w;
+            gui_->screen_height = h;
+        }
+    } else {
+        wchar_t bw[32]{}, bh[32]{};
+        if (GetEnvironmentVariableW(WCECL_ENV_SCREEN_WIDTH, bw, 32) &&
+            GetEnvironmentVariableW(WCECL_ENV_SCREEN_HEIGHT, bh, 32)) {
+            std::wstring combined = std::wstring(bw) + L"x" + bh;
+            int32_t w = 0, h = 0;
+            if (WceParseScreenSizeStringW(combined.c_str(), &w, &h)) {
+                gui_->screen_width = w;
+                gui_->screen_height = h;
+            }
+        }
+    }
     RegisterApis();
     RegisterSync();
     RegisterCrt();
     RegisterSystem();
+    RegisterWindow();
+    RegisterGdi();
+    RegisterShellControls();
     RegisterFiles();
     RegisterRegistry();
     RegisterStrings();
+}
+
+void MinimalHle::SetWindowMode(std::optional<bool> force_windowed,
+                               std::optional<std::pair<int, int>> screen_size) {
+    if (!gui_) return;
+    if (force_windowed.has_value()) gui_->force_windowed = *force_windowed;
+    if (screen_size.has_value()) {
+        gui_->screen_width = screen_size->first;
+        gui_->screen_height = screen_size->second;
+    }
 }
 
 MinimalHle::~MinimalHle() {
@@ -104,6 +142,7 @@ StopReason MinimalHle::RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& c
         threads_[&cpu] = stack;
         if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) cpu.RequestExit();
     }
+    ThreadGuiContext context(*gui_, cpu);
     auto reason = run();
     {
         std::lock_guard lock(mutex_);
@@ -180,6 +219,26 @@ void MinimalHle::RegisterApis() {
                                        (type & MEM_RESERVE) != 0, (type & MEM_COMMIT) != 0);
         if (!va) c.SetLastError(ERROR_INVALID_PARAMETER);
         return va;
+    }));
+    auto native = [](uint8_t p) -> uint32_t {
+        if (p & kExec) return p & kWrite ? PAGE_EXECUTE_READWRITE : PAGE_EXECUTE_READ;
+        return p & kWrite ? PAGE_READWRITE : p & kRead ? PAGE_READONLY : PAGE_NOACCESS;
+    };
+    reg(526, "VirtualProtect", BindApi([this, native](GuestCpu& c, uint32_t addr, uint32_t size,
+                                                    uint32_t flags, uint32_t out) {
+        auto region = mem_.Query(addr);
+        auto old = native(region.prot);
+        if (region.committed && size && (Protection(flags) || flags == PAGE_NOACCESS) && mem_.WriteBytes(out, &old, 4)
+            && mem_.Protect(addr, size, Protection(flags))) return true;
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return false;
+    }));
+    reg(527, "VirtualQuery", BindApi([this, native](uint32_t addr, uint32_t out, uint32_t size) {
+        auto r = mem_.Query(addr);
+        uint32_t info[]{r.base, r.allocation, r.allocation ? native(r.original) : 0, r.size,
+                        uint32_t(r.committed ? MEM_COMMIT : r.allocation ? MEM_RESERVE : MEM_FREE),
+                        r.committed ? native(r.prot) : 0, r.allocation ? MEM_PRIVATE : 0u};
+        return size >= sizeof(info) && mem_.WriteBytes(out, info, sizeof(info)) ? 28u : 0u;
     }));
     reg(525, "VirtualFree", BindApi([this](GuestCpu& c, uint32_t addr, uint32_t size, uint32_t type) {
         bool ok = type == MEM_DECOMMIT ? mem_.Decommit(addr, size)
@@ -331,9 +390,10 @@ void MinimalHle::RegisterApis() {
     });
 }
 
-uint32_t MinimalHle::CreateSync(GuestCpu& c, bool event, bool manual, bool initial, uint32_t name) {
+uint32_t MinimalHle::CreateSync(GuestCpu& c, bool event, bool manual, bool initial, uint32_t name,
+                                int count, int maximum) {
     auto key = name ? ReadWide(mem_, name) : std::wstring{};
-    auto kind = event ? Handle::Event : Handle::Mutex;
+    auto kind = maximum ? Handle::Semaphore : event ? Handle::Event : Handle::Mutex;
     std::lock_guard lock(mutex_);
     Ref h;
     if (!key.empty()) h = named_[key].lock();
@@ -344,7 +404,8 @@ uint32_t MinimalHle::CreateSync(GuestCpu& c, bool event, bool manual, bool initi
         }
         c.SetLastError(ERROR_ALREADY_EXISTS);
     } else {
-        HANDLE value = event ? CreateEventW(nullptr, manual, initial, nullptr)
+        HANDLE value = maximum ? CreateSemaphoreW(nullptr, count, maximum, nullptr)
+                     : event ? CreateEventW(nullptr, manual, initial, nullptr)
                              : CreateMutexW(nullptr, initial, nullptr);
         if (!value) {
             c.SetLastError(GetLastError());
@@ -423,6 +484,29 @@ void MinimalHle::RegisterSync() {
     }
     reg(495, "CreateEventW", [this](GuestCpu& c, uint32_t, uint32_t manual, uint32_t initial, uint32_t name) {
         return CreateSync(c, true, manual != 0, initial != 0, name);
+    });
+    reg(1233, "TryEnterCriticalSection", [this](GuestCpu& c, uint32_t addr) {
+        std::shared_ptr<HostCS> cs;
+        {
+            std::lock_guard lock(mutex_);
+            auto it = sections_.find(addr);
+            if (it != sections_.end()) cs = it->second;
+        }
+        if (!cs) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return cs && ::TryEnterCriticalSection(&cs->native);
+    });
+    reg(1238, "CreateSemaphoreW", [this](GuestCpu& c, uint32_t, int count, int max, uint32_t name) {
+        if (max > 0) return CreateSync(c, false, false, false, name, count, max);
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return 0u;
+    });
+    reg(1239, "ReleaseSemaphore", [this](GuestCpu& c, uint32_t id, int count, uint32_t out) {
+        auto h = Lookup(id);
+        LONG old{};
+        if (!h || h->kind != Handle::Semaphore) c.SetLastError(ERROR_INVALID_HANDLE);
+        else if (!::ReleaseSemaphore(h->value, count, &old)) c.SetLastError(ERROR_INVALID_PARAMETER);
+        else return !out || mem_.WriteBytes(out, &old, 4);
+        return false;
     });
     reg(555, "CreateMutexW", [this](GuestCpu& c, uint32_t, uint32_t initial, uint32_t name) {
         return CreateSync(c, false, false, initial != 0, name);

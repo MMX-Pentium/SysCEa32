@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -223,7 +224,12 @@ class GenX64ExportsTests(unittest.TestCase):
         )
         _validate_cpp_syntax(self, self.header)
 
-        compiler = shutil.which("clang++") or shutil.which("g++")
+        cl_compiler = (
+            shutil.which("cl")
+            if os.name == "nt" and os.environ.get("INCLUDE")
+            else None
+        )
+        compiler = cl_compiler or shutil.which("clang++") or shutil.which("g++")
         if compiler is None:
             return
 
@@ -235,20 +241,35 @@ class GenX64ExportsTests(unittest.TestCase):
                 f'#include "{OUTPUT_NAME}"\nint main() {{ return 0; }}\n',
                 encoding="utf-8",
             )
-            result = subprocess.run(
-                [
+            if cl_compiler is not None:
+                cmd = [
+                    cl_compiler,
+                    "/nologo",
+                    "/std:c++20",
+                    "/Zs",
+                    f"/I{include_dir}",
+                    str(source),
+                ]
+            else:
+                cmd = [
                     compiler,
                     "-std=c++20",
                     "-fsyntax-only",
-                    "-I",
-                    str(include_dir),
-                    str(source),
-                ],
+                ]
+                if os.name == "nt" and "clang" in Path(compiler).name.lower():
+                    cmd.append("-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH")
+                cmd.extend(["-I", str(include_dir), str(source)])
+            result = subprocess.run(
+                cmd,
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertEqual(
+                result.returncode,
+                0,
+                msg=result.stderr or result.stdout,
+            )
 
     def test_generation_is_idempotent(self) -> None:
         before_bytes = self.output_path.read_bytes()
