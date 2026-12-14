@@ -10,6 +10,11 @@
 namespace wcecl {
 
 struct GuiState;
+struct SocketTable {
+    std::mutex mutex;
+    uint32_t next = 0x77000001u;
+    std::map<uint32_t, uintptr_t> sockets;
+};
 class MinimalHle {
 public:
     explicit MinimalHle(bool verbose = false);
@@ -45,12 +50,21 @@ private:
     void RegisterCommCtrlExt();
     void RegisterMediaGx();
     void RegisterNetSysExt();
+    void RegisterShlwapi();
+    void RegisterShcoreCell();
+    void RegisterIpHlpUrl();
+    void RegisterWinInet();
+    void RegisterCeShellNetExt();
+    void RegisterOleCom();
+    void RegisterAygShellExt();
+    void RegisterCoreDllExt();
     std::unique_ptr<GuiState> gui_;
     void RegisterFiles();
     void RegisterRegistry();
     void RegisterStrings();
     std::wstring Path(uint32_t addr, bool for_write = false);
     struct MappingObj;
+    SocketTable sockets_;
     void Stop();
     void Join();
     StopReason RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& code,

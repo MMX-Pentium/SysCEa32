@@ -134,32 +134,37 @@ struct Record {
     }
 };
 struct Network {
+    SocketTable& table;
     std::mutex mutex;
-    U next = 0x77000001, startups = 0;
-    std::map<U, SOCKET> sockets;
+    U startups = 0;
     std::map<std::pair<DWORD, U>, U> buffers;
     std::set<U> addresses;
+    explicit Network(SocketTable& t) : table(t) {}
     ~Network() {
-        for (auto& item : sockets)
-            ::closesocket(item.second);
+        {
+            std::lock_guard lock(table.mutex);
+            for (auto& item : table.sockets)
+                ::closesocket(static_cast<SOCKET>(item.second));
+            table.sockets.clear();
+        }
         while (startups) {
             ::WSACleanup();
             --startups;
         }
     }
     SOCKET lookup(U id) {
-        std::lock_guard lock(mutex);
-        auto it = sockets.find(id);
-        return it == sockets.end() ? INVALID_SOCKET : it->second;
+        std::lock_guard lock(table.mutex);
+        auto it = table.sockets.find(id);
+        return it == table.sockets.end() ? INVALID_SOCKET : static_cast<SOCKET>(it->second);
     }
     U add(GuestCpu& c, SOCKET s) {
         if (s == INVALID_SOCKET) {
             c.SetLastError(WSAGetLastError());
             return invalid;
         }
-        std::lock_guard lock(mutex);
-        sockets.emplace(next, s);
-        return next++;
+        std::lock_guard lock(table.mutex);
+        table.sockets.emplace(table.next, static_cast<uintptr_t>(s));
+        return table.next++;
     }
     U save(GuestCpu& c, GuestHeap& heap, U kind, Record& r) {
         std::lock_guard lock(mutex);
@@ -320,7 +325,7 @@ void MinimalHle::RegisterNetSysExt() {
     });
 
     const U ws = loader_.FindModule(L"ws2.dll"), old = loader_.FindModule(L"winsock.dll");
-    auto net = std::make_shared<Network>();
+    auto net = std::make_shared<Network>(sockets_);
     auto sock = [this, ws, old](uint16_t ord, uint16_t legacy, const char* name, auto fn) {
         auto handler = BindApi(fn);
         loader_.RegisterFunction(ws, ord, name, handler);
@@ -358,20 +363,22 @@ void MinimalHle::RegisterNetSysExt() {
         if (!net->startups)
             return fault(c, WSANOTINITIALISED);
         int rc = result(c, ::WSACleanup());
-        if (!rc && !--net->startups)
-            net->sockets.clear();
+        if (!rc && !--net->startups) {
+            std::lock_guard slock(net->table.mutex);
+            net->table.sockets.clear();
+        }
         return rc;
     });
     sock(82, 33, "socket",
          [net](GuestCpu& c, int af, int type, int proto) { return net->add(c, ::socket(af, type, proto)); });
     sock(49, 9, "closesocket", [net](GuestCpu& c, U h) {
-        std::lock_guard lock(net->mutex);
-        auto it = net->sockets.find(h);
-        if (it == net->sockets.end())
+        std::lock_guard lock(net->table.mutex);
+        auto it = net->table.sockets.find(h);
+        if (it == net->table.sockets.end())
             return fault(c, WSAENOTSOCK);
-        int rc = result(c, ::closesocket(it->second));
+        int rc = result(c, ::closesocket(static_cast<SOCKET>(it->second)));
         if (!rc)
-            net->sockets.erase(it);
+            net->table.sockets.erase(it);
         return rc;
     });
     sock(71, 22, "listen", [net](GuestCpu& c, U h, int n) { return result(c, ::listen(net->lookup(h), n)); });
