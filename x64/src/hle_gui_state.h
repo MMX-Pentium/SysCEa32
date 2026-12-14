@@ -89,7 +89,53 @@ struct GuiState {
         std::lock_guard lock(imagelist_mutex);
         std::erase_if(imagelists, [list](const auto& e) { return e.second == list; });
     }
+    struct CommandBarState {
+        bool has_menubar{};
+        bool has_buttons{};
+        bool in_rebar{};
+        HMENU menu{};
+    };
+    std::mutex cmdbar_mutex;
+    std::map<HWND, CommandBarState> cmdbars;
+    std::map<HWND, std::vector<HBITMAP>> toolbar_bitmaps;
+    void RetainToolbarBitmap(HWND h, HBITMAP bmp) {
+        if (!h || !bmp) return;
+        std::lock_guard lock(cmdbar_mutex);
+        toolbar_bitmaps[h].push_back(bmp);
+    }
+    void ReleaseToolbarResources(HWND h) {
+        std::vector<HBITMAP> bmps;
+        {
+            std::lock_guard lock(cmdbar_mutex);
+            cmdbars.erase(h);
+            auto it = toolbar_bitmaps.find(h);
+            if (it != toolbar_bitmaps.end()) {
+                bmps.insert(bmps.end(), it->second.begin(), it->second.end());
+                toolbar_bitmaps.erase(it);
+            }
+            for (auto cit = cmdbars.begin(); cit != cmdbars.end();) {
+                if (!IsWindow(cit->first)) cit = cmdbars.erase(cit);
+                else ++cit;
+            }
+            for (auto bit = toolbar_bitmaps.begin(); bit != toolbar_bitmaps.end();) {
+                if (!IsWindow(bit->first)) {
+                    bmps.insert(bmps.end(), bit->second.begin(), bit->second.end());
+                    bit = toolbar_bitmaps.erase(bit);
+                } else {
+                    ++bit;
+                }
+            }
+        }
+        for (HBITMAP b : bmps) DeleteObject(b);
+    }
+    ~GuiState() {
+        for (auto& [_, bmps] : toolbar_bitmaps)
+            for (HBITMAP b : bmps) DeleteObject(b);
+    }
 };
+HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors = false);
+HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx = 0, int cy = 0,
+                            UINT flags = 0);
 struct ActiveMessageFrame;
 struct ThreadGuiContext {
     inline static thread_local ThreadGuiContext* current{};

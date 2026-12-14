@@ -14,32 +14,6 @@ BOOL InitClasses(DWORD mask) {
     return InitCommonControlsEx(&info);
 }
 
-HBITMAP ToolbarBitmap(GuestMemory& mem, U base, U name) {
-    auto res = FindGuestResource(mem, base, name, 2);
-    if (!res || res->size < sizeof(BITMAPINFOHEADER) || res->size > (128u << 20)) return nullptr;
-    std::vector<BYTE> data(res->size);
-    if (!mem.ReadBytes(res->data_va, data.data(), data.size())) return nullptr;
-    auto info = reinterpret_cast<const BITMAPINFO*>(data.data());
-    const auto& b = info->bmiHeader;
-    if (b.biSize < sizeof b || b.biSize > data.size() || b.biPlanes != 1 ||
-        b.biWidth <= 0 || !b.biHeight || b.biHeight == LONG_MIN ||
-        (b.biCompression != BI_RGB && b.biCompression != BI_BITFIELDS)) return nullptr;
-    switch (b.biBitCount) {
-    case 1: case 4: case 8: case 16: case 24: case 32: break;
-    default: return nullptr;
-    }
-    size_t colors = b.biClrUsed ? b.biClrUsed : (b.biBitCount <= 8 ? 1u << b.biBitCount : 0u);
-    size_t offset = b.biSize + colors * sizeof(RGBQUAD);
-    if (b.biCompression == BI_BITFIELDS && b.biSize == sizeof b) offset += 12;
-    size_t stride = ((size_t(b.biWidth) * b.biBitCount + 31) / 32) * 4;
-    int cy = abs(b.biHeight);
-    if (offset >= data.size() || size_t(cy) > (data.size() - offset) / stride) return nullptr;
-    HDC dc = GetDC(nullptr);
-    if (!dc) return nullptr;
-    HBITMAP bmp = CreateDIBitmap(dc, &b, CBM_INIT, data.data() + offset, info, DIB_RGB_COLORS);
-    ReleaseDC(nullptr, dc);
-    return bmp;
-}
 BOOL Gradient(HDC hdc, const RECT* prc, COLORREF crStart,
                                            COLORREF crEnd, DWORD dwFlags)
 {
@@ -383,14 +357,17 @@ void MinimalHle::RegisterCommCtrlExt() {
         HBITMAP bmp{};
         UINT_PTR image = bitmap;
         if (inst && inst != UINT32_MAX) {
-            bmp = ToolbarBitmap(mem_, ModuleBase(inst), bitmap);
+            bmp = LoadGuestDibResource(mem_, ModuleBase(inst), bitmap, true);
             if (!bmp) return 0;
             image = reinterpret_cast<UINT_PTR>(bmp);
         }
         HWND h = ::CreateToolbarEx(Win(parent), style, id, images,
             inst == UINT32_MAX ? HINST_COMMCTRL : nullptr, image, buttons.data(), count,
             dx, dy, bx, by, sizeof(TBBUTTON));
-        if (bmp) DeleteObject(bmp);
+        if (bmp) {
+            if (h) gui_->RetainToolbarBitmap(h, bmp);
+            else DeleteObject(bmp);
+        }
         return ToGuestHandle(h);
     };
     reg(15, "CreateToolbar", [toolbar](U parent, U style, U id, int images, U inst, U bitmap,

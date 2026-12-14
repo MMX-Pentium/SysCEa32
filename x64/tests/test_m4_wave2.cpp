@@ -273,6 +273,59 @@ int main() {
     DeleteDC(dc);
     DestroyWindow(parent);
 
+    // 7. UI & rendering compatibility regressions:
+    //    - Top-level WS_BORDER-only / bare windows gain WS_OVERLAPPEDWINDOW (min/max/close buttons)
+    //    - Un-childed STATIC with parent != NULL becomes WS_CHILD (FileManCE2 splitter case)
+    //    - CommandBar_AddBitmap adds standard/real bitmaps (non-stub) and reports height
+    //    - SYS_COLOR_INDEX_FLAG (0x40000000) normalized in GetSysColor / GetSysColorBrush
+    //    - GetWindow / GetDlgCtrlID / CopyRect / AdjustWindowRectEx / SetScrollRange
+    write(buf + 1900, L"STATIC");
+    write(buf + 1920, L"BorderTop");
+    U hBorder = core(246, {0, buf + 1900, buf + 1920, WS_BORDER, 0, 0, 200, 120, 0, 0, 0, 0});
+    CHECK(hBorder != 0);
+    HWND wBorder = reinterpret_cast<HWND>(uintptr_t(hBorder));
+    LONG borderStyle = GetWindowLongW(wBorder, GWL_STYLE);
+    CHECK((borderStyle & WS_CAPTION) == WS_CAPTION);
+    CHECK((borderStyle & WS_SYSMENU) != 0);
+    CHECK((borderStyle & WS_MINIMIZEBOX) != 0);
+    CHECK((borderStyle & WS_MAXIMIZEBOX) != 0);
+
+    // Un-childed STATIC created with parent != NULL and no WS_POPUP/WS_CAPTION becomes WS_CHILD.
+    U hSplit = core(246, {0, buf + 1900, 0, WS_VISIBLE, U(CW_USEDEFAULT), U(CW_USEDEFAULT),
+                          U(CW_USEDEFAULT), U(CW_USEDEFAULT), hBorder, 77, 0, 0});
+    CHECK(hSplit != 0);
+    HWND wSplit = reinterpret_cast<HWND>(uintptr_t(hSplit));
+    CHECK((GetWindowLongW(wSplit, GWL_STYLE) & WS_CHILD) != 0);
+    CHECK(GetParent(wSplit) == wBorder);
+    CHECK(core(693, {hSplit}) == 77); // GetDlgCtrlID
+    CHECK(core(251, {hBorder, GW_CHILD}) == hSplit); // GetWindow
+
+    // CommandBar_AddBitmap with HINST_COMMCTRL loads real standard toolbar bitmaps.
+    U hCb = cc(3, {0, hBorder, 901}); // CommandBar_Create
+    CHECK(hCb != 0);
+    CHECK(int(cc(5, {hCb, 0xFFFFFFFFu, IDB_STD_SMALL_COLOR, 15, 16, 16})) >= 0); // CommandBar_AddBitmap
+    CHECK(int(cc(12, {hCb})) > 0); // CommandBar_Height
+
+    // SYS_COLOR_INDEX_FLAG normalization.
+    CHECK(core(889, {0x40000000u | U(COLOR_WINDOW)}) == GetSysColor(COLOR_WINDOW));
+    CHECK(core(937, {0x40000000u | U(COLOR_BTNFACE)}) == U(uintptr_t(GetSysColorBrush(COLOR_BTNFACE))));
+    CHECK(cc(77, {0x40000000u | U(COLOR_WINDOW)}) == GetSysColor(COLOR_WINDOW));
+
+    // CopyRect, AdjustWindowRectEx, SetScrollRange.
+    RECT srcRc{10, 20, 110, 120};
+    write(buf + 1960, srcRc);
+    write(buf + 1980, RECT{});
+    CHECK(core(96, {buf + 1980, buf + 1960}) == 1); // CopyRect
+    RECT dstRc{};
+    CHECK(mem.ReadBytes(buf + 1980, &dstRc, sizeof dstRc));
+    CHECK(dstRc.left == 10 && dstRc.top == 20 && dstRc.right == 110 && dstRc.bottom == 120);
+    CHECK(core(887, {buf + 1980, WS_OVERLAPPEDWINDOW, 0, 0}) == 1); // AdjustWindowRectEx
+    CHECK(mem.ReadBytes(buf + 1980, &dstRc, sizeof dstRc));
+    CHECK((dstRc.right - dstRc.left) > 100 && (dstRc.bottom - dstRc.top) > 100);
+    CHECK(core(281, {hBorder, SB_VERT, 0, 100, 0}) == 1); // SetScrollRange
+
+    CHECK(core(265, {hBorder}) == 1); // DestroyWindow
+
     CHECK(loader.UnimplSummary().empty());
     std::puts("test_m4_wave2: PASS");
     return 0;

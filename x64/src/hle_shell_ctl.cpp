@@ -1,6 +1,7 @@
 #include "hle_gui_state.h"
 #include "guest_dpa_dsa.h"
 #include "guest_rsrc.h"
+#include "wce_ui_helpers.h"
 
 #include <commctrl.h>
 #include <commdlg.h>
@@ -421,16 +422,41 @@ void MinimalHle::RegisterShellControls() {
         }();
         (void)ok;
     };
-    reg_dll(commctrl, 3, "CommandBar_Create", [ensure_bar_class](U, U parent, int id) {
+    reg_dll(commctrl, 3, "CommandBar_Create", [&g, ensure_bar_class](U, U parent, int id) {
         ensure_bar_class();
         HWND h = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
                                  WS_CHILD | WS_VISIBLE | CCS_TOP, 0, 0, 0, 0,
                                  Win(parent), reinterpret_cast<HMENU>(intptr_t(id)), Instance(), nullptr);
-        if (h) SendMessageW(h, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+        if (h) {
+            SendMessageW(h, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+            std::lock_guard lock(g.cmdbar_mutex);
+            g.cmdbars[h] = {};
+        }
         return ToGuestHandle(h);
     });
-    reg_dll(commctrl, 4, "CommandBar_Show", [](U bar, int show) {
-        return ShowWindow(Win(bar), show ? SW_SHOW : SW_HIDE) != FALSE;
+    reg_dll(commctrl, 4, "CommandBar_Show", [&g](U bar, int show) {
+        HWND h = Win(bar);
+        if (!h || !IsWindow(h)) return false;
+        if (show) {
+            bool maybe_menu_only = false;
+            {
+                std::lock_guard lock(g.cmdbar_mutex);
+                auto it = g.cmdbars.find(h);
+                if (it != g.cmdbars.end() && !it->second.in_rebar &&
+                    it->second.has_menubar && !it->second.has_buttons) {
+                    maybe_menu_only = true;
+                }
+            }
+            if (maybe_menu_only && SendMessageW(h, TB_BUTTONCOUNT, 0, 0) <= 0) {
+                ShowWindow(h, SW_HIDE);
+                return true;
+            }
+            ShowWindow(h, SW_SHOW);
+            SendMessageW(h, TB_AUTOSIZE, 0, 0);
+            return true;
+        }
+        ShowWindow(h, SW_HIDE);
+        return true;
     });
 
     reg_dll(commctrl, 17, "CreateStatusWindowW", [this, ensure_bar_class](int style, U text, U parent, U id) {
@@ -438,21 +464,34 @@ void MinimalHle::RegisterShellControls() {
         auto title = text ? ReadWide(mem_, text) : std::wstring{};
         return ToGuestHandle(::CreateStatusWindowW(style, title.c_str(), Win(parent), id));
     });
-    auto add_control = [](U bar, int width, LPCWSTR cls, U style, WORD id, WORD button, int height) {
+    auto add_control = [&g](U bar, int width, LPCWSTR cls, U style, WORD id, WORD button, int height) {
         HWND parent = Win(bar);
         RECT r{};
         SendMessageW(parent, TB_GETITEMRECT, button, reinterpret_cast<LPARAM>(&r));
         HWND child = CreateWindowExW(0, cls, nullptr, WS_CHILD | WS_VISIBLE | style,
                                      r.left, 0, width, height, parent, reinterpret_cast<HMENU>(UINT_PTR(id)),
                                      Instance(), nullptr);
-        if (child) SetPropW(parent, (L"WCE.Item." + std::to_wstring(button)).c_str(), child);
+        if (child) {
+            SetPropW(parent, (L"WCE.Item." + std::to_wstring(button)).c_str(), child);
+            bool re_show = false;
+            {
+                std::lock_guard lock(g.cmdbar_mutex);
+                auto& st = g.cmdbars[parent];
+                re_show = !st.in_rebar && !st.has_buttons;
+                st.has_buttons = true;
+            }
+            if (re_show && !(GetWindowLongW(parent, GWL_STYLE) & WS_VISIBLE)) {
+                ShowWindow(parent, SW_SHOW);
+                SendMessageW(parent, TB_AUTOSIZE, 0, 0);
+            }
+        }
         return ToGuestHandle(child);
     };
     reg_dll(commctrl, 6, "CommandBar_InsertComboBox", [add_control](U bar, U, int width, U style,
                                                                    WORD id, WORD button) {
         return add_control(bar, width, L"COMBOBOX", style, id, button, 160);
     });
-    reg_dll(commctrl, 7, "CommandBar_InsertControl", [](U bar, U ctrl, WORD button) {
+    reg_dll(commctrl, 7, "CommandBar_InsertControl", [&g](U bar, U ctrl, WORD button) {
         HWND parent = Win(bar);
         HWND child = Win(ctrl);
         if (!IsWindow(parent) || !IsWindow(child) || child == parent || IsChild(child, parent)) return false;
@@ -461,6 +500,17 @@ void MinimalHle::RegisterShellControls() {
         SendMessageW(parent, TB_GETITEMRECT, button, reinterpret_cast<LPARAM>(&r));
         SetWindowPos(child, nullptr, r.left, 0, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         SetPropW(parent, (L"WCE.Item." + std::to_wstring(button)).c_str(), child);
+        bool re_show = false;
+        {
+            std::lock_guard lock(g.cmdbar_mutex);
+            auto& st = g.cmdbars[parent];
+            re_show = !st.in_rebar && !st.has_buttons;
+            st.has_buttons = true;
+        }
+        if (re_show && !(GetWindowLongW(parent, GWL_STYLE) & WS_VISIBLE)) {
+            ShowWindow(parent, SW_SHOW);
+            SendMessageW(parent, TB_AUTOSIZE, 0, 0);
+        }
         return true;
     });
     reg_dll(commctrl, 11, "CommandBar_GetItemWindow", [](U bar, int button) {
@@ -474,15 +524,20 @@ void MinimalHle::RegisterShellControls() {
     reg_dll(commctrl, 36, "CommandBands_Create", [il](U, U parent, U id, U styles, U images) {
         INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_BAR_CLASSES | ICC_COOL_CLASSES};
         if (!InitCommonControlsEx(&icc)) return 0u;
-        HWND rb = CreateWindowExW(0, REBARCLASSNAMEW, nullptr, WS_CHILD | WS_VISIBLE | styles,
-                                  0, 0, 0, 0, Win(parent), Menu(id), Instance(), nullptr);
+        HWND par = Win(parent);
+        RECT rc{};
+        int init_w = (par && GetClientRect(par, &rc) && rc.right > rc.left) ? (rc.right - rc.left) : 640;
+        HWND rb = CreateWindowExW(WS_EX_TOOLWINDOW, REBARCLASSNAMEW, nullptr,
+                                  WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | CCS_TOP |
+                                      (styles & ~U(WS_POPUP)),
+                                  0, 0, init_w, 28, par, Menu(id), Instance(), nullptr);
         if (rb && images) {
             REBARINFO info{sizeof(info), RBIM_IMAGELIST, il(images)};
             SendMessageW(rb, RB_SETBARINFO, 0, reinterpret_cast<LPARAM>(&info));
         }
         return ToGuestHandle(rb);
     });
-    reg_dll(commctrl, 37, "CommandBands_AddBands", [this](U bar, U, U count, U p) {
+    reg_dll(commctrl, 37, "CommandBands_AddBands", [this, &g](U bar, U, U count, U p) {
         struct Band32 {
             U size, mask, style, fore, back, text, cch;
             int image;
@@ -532,8 +587,13 @@ void MinimalHle::RegisterShellControls() {
                     0, 0, 0, 26, rb, Menu(b.wID), Instance(), nullptr);
                 if (!b.hwndChild) return false;
                 SendMessageW(b.hwndChild, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+                {
+                    std::lock_guard lock(g.cmdbar_mutex);
+                    g.cmdbars[b.hwndChild] = {false, false, true, nullptr};
+                }
                 b.fMask |= RBBIM_CHILD | RBBIM_CHILDSIZE;
                 if (!b.cyMinChild) b.cyMinChild = 26;
+                if (!b.cyChild) b.cyChild = b.cyMinChild;
             }
             // The rebar stores the ID/child pair, including across band moves.
             b.cbSize = UINT(REBARBANDINFOW_V6_SIZE);
@@ -543,7 +603,10 @@ void MinimalHle::RegisterShellControls() {
                 inserted = SendMessageW(rb, RB_INSERTBANDW, WPARAM(-1), reinterpret_cast<LPARAM>(&b));
             }
             if (!inserted) {
-                if (create) DestroyWindow(b.hwndChild);
+                if (create) {
+                    DestroyWindow(b.hwndChild);
+                    g.ReleaseToolbarResources(b.hwndChild);
+                }
                 return false;
             }
         }
@@ -583,12 +646,7 @@ void MinimalHle::RegisterShellControls() {
         return mem_.WriteBytes(p, out, sizeof out);
     });
 
-    struct BarMenus {
-        std::mutex mutex;
-        std::map<U, HMENU> menus;
-    };
-    auto bars = std::make_shared<BarMenus>();
-    auto insert = [this, bars](U bar, U inst, U name, U) {
+    auto insert = [this, &g](U bar, U inst, U name, U) {
         HWND bw = Win(bar);
         HWND parent = GetAncestor(bw, GA_ROOT);
         if (!parent || parent == bw) parent = GetParent(bw);
@@ -607,30 +665,91 @@ void MinimalHle::RegisterShellControls() {
             if (!borrowed) DestroyMenu(menu);
             return false;
         }
-        std::lock_guard lock(bars->mutex);
-        bars->menus[bar] = menu;
+        DrawMenuBar(parent);
+        bool maybe_hide = false;
+        {
+            std::lock_guard lock(g.cmdbar_mutex);
+            auto& st = g.cmdbars[bw];
+            st.has_menubar = true;
+            st.menu = menu;
+            maybe_hide = !st.in_rebar && !st.has_buttons;
+        }
+        if (maybe_hide && SendMessageW(bw, TB_BUTTONCOUNT, 0, 0) <= 0) ShowWindow(bw, SW_HIDE);
         return true;
     };
     reg_dll(commctrl, 8, "CommandBar_InsertMenubar", insert);
     reg_dll(commctrl, 42, "CommandBar_InsertMenubarEx", insert);
-    reg_dll(commctrl, 9, "CommandBar_GetMenu", [bars](U bar) {
-        std::lock_guard lock(bars->mutex);
-        auto it = bars->menus.find(bar);
-        return it == bars->menus.end() ? 0u : ToGuestHandle(it->second);
+    reg_dll(commctrl, 9, "CommandBar_GetMenu", [&g](U bar) {
+        HWND bw = Win(bar);
+        std::lock_guard lock(g.cmdbar_mutex);
+        auto it = g.cmdbars.find(bw);
+        return (it == g.cmdbars.end() || !it->second.menu) ? 0u : ToGuestHandle(it->second.menu);
     });
-    reg_dll(commctrl, 5, "CommandBar_AddBitmap", [] { return 0; });
+    reg_dll(commctrl, 5, "CommandBar_AddBitmap", [this, &g](U bar, U inst, U id_bmp, int num_images,
+                                                            int img_w, int img_h) -> int {
+        HWND bw = Win(bar);
+        if (!bw || !IsWindow(bw)) return -1;
+        if (img_w > 0 && img_h > 0)
+            SendMessageW(bw, TB_SETBITMAPSIZE, 0, MAKELPARAM(img_w, img_h));
+        TBADDBITMAP tbab{};
+        HBITMAP owned{};
+        if (inst == UINT32_MAX) {
+            tbab.hInst = HINST_COMMCTRL;
+            tbab.nID = id_bmp;
+        } else if (!inst || id_bmp > 0xFFFFu) {
+            tbab.hInst = nullptr;
+            tbab.nID = UINT_PTR(ToHostHandle<HBITMAP>(id_bmp));
+        } else {
+            owned = LoadGuestDibResource(mem_, ModuleBase(inst), id_bmp, true);
+            if (!owned) return -1;
+            tbab.hInst = nullptr;
+            tbab.nID = UINT_PTR(owned);
+        }
+        int idx = int(SendMessageW(bw, TB_ADDBITMAP, WPARAM(num_images), reinterpret_cast<LPARAM>(&tbab)));
+        if (idx < 0) {
+            if (owned) DeleteObject(owned);
+            return idx;
+        }
+        if (owned) g.RetainToolbarBitmap(bw, owned);
+        bool re_show = false;
+        {
+            std::lock_guard lock(g.cmdbar_mutex);
+            auto& st = g.cmdbars[bw];
+            re_show = !st.in_rebar && !st.has_buttons;
+            st.has_buttons = true;
+        }
+        if (re_show && !(GetWindowLongW(bw, GWL_STYLE) & WS_VISIBLE)) {
+            ShowWindow(bw, SW_SHOW);
+            SendMessageW(bw, TB_AUTOSIZE, 0, 0);
+        }
+        return idx;
+    });
     reg_dll(commctrl, 43, "CommandBar_DrawMenuBar", [](U bar) {
-        auto parent = GetParent(Win(bar));
+        auto parent = GetAncestor(Win(bar), GA_ROOT);
+        if (!parent || parent == Win(bar)) parent = GetParent(Win(bar));
         return parent && DrawMenuBar(parent);
     });
 
     reg_dll(commctrl, 10, "CommandBar_AddAdornments", [](U, U, U) { return 1; });
-    reg_dll(commctrl, 12, "CommandBar_Height", [](U bar) {
+    reg_dll(commctrl, 12, "CommandBar_Height", [&g](U bar) {
+        HWND bw = Win(bar);
+        if (!bw || !IsWindow(bw)) return 0;
+        bool maybe_menu_only = false;
+        {
+            std::lock_guard lock(g.cmdbar_mutex);
+            auto it = g.cmdbars.find(bw);
+            if (it != g.cmdbars.end() && !it->second.in_rebar &&
+                it->second.has_menubar && !it->second.has_buttons) {
+                maybe_menu_only = true;
+            }
+        }
+        if (maybe_menu_only && SendMessageW(bw, TB_BUTTONCOUNT, 0, 0) <= 0) return 0;
+        if (!(GetWindowLongW(bw, GWL_STYLE) & WS_VISIBLE)) return 0;
         RECT r{};
-        if (bar && GetWindowRect(Win(bar), &r) && r.bottom > r.top) return int(r.bottom - r.top);
+        if (GetWindowRect(bw, &r) && r.bottom > r.top) return int(r.bottom - r.top);
         return 26;
     });
-    reg_dll(commctrl, 77, "SHGetSysColor", [](int idx) { return GetSysColor(idx); });
+    reg_dll(commctrl, 77, "SHGetSysColor", [](int idx) { return GetSysColor(WceNormalizeSysColorIndex(idx)); });
     reg_dll(commctrl, 78, "SHGetSystemMetrics", [this](int idx) {
         int vw = 0, vh = 0;
         if (gui_->VirtualScreen(vw, vh)) {
