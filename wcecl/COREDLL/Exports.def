@@ -792,7 +792,7 @@ EXPORTS
     ChangeDisplaySettingsEx = ChangeDisplaySettingsExW_WCECL @1611
     MoveToEx @1651
     GetCurrentPositionEx @1653
-    GetDIBColorTable @1665
+    GetDIBColorTable = GetDIBColorTable_WCECL @1665
     GetKeyboardLayoutList @1767
     InvertRect @1770
     GetKeyboardType @1771
@@ -1686,7 +1686,7 @@ EXPORTS
     KeybdInitStates = p4_829_KeybdInitStates_WCECL @829
     KeybdVKeyToUnicode = p4_830_KeybdVKeyToUnicode_WCECL @830
     PegRemoveFontResource = p4_899_PegRemoveFontResource_WCECL @899
-    CreateBitmapFromPointer = p4_946_CreateBitmapFromPointer_WCECL @946
+    CreateBitmapFromPointer = CreateBitmapFromPointer_WCECL @946
     SetObjectOwner = p4_984_SetObjectOwner_WCECL @984
     _atodbl = p4_996__atodbl_WCECL @996
     _atoflt = p4_997__atoflt_WCECL @997

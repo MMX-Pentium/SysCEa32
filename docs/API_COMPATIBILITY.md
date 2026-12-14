@@ -13,7 +13,7 @@
 
 | WinCE DLL | Shim DLL | WinCE Exports | Internal | IMPLEMENTED | PARTIAL | STUB_SUCCESS | STUB_FAILURE | MISSING | UNKNOWN | DEFERRED | Impl % |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | `COREDLL.dll` | 1894 | 5 | 1281 | 13 | 22 | 578 | 0 | 0 | 588 | 67.6% |
+| `COREDLL.dll` | `COREDLL.dll` | 1894 | 5 | 1282 | 13 | 22 | 577 | 0 | 0 | 587 | 67.7% |
 | `aygshell.dll` | `aygshell.dll` | 429 | 0 | 61 | 0 | 12 | 356 | 0 | 0 | 352 | 14.2% |
 | `commctrl.dll` | `commctrl.dll` | 103 | 0 | 101 | 0 | 1 | 1 | 0 | 0 | 1 | 98.1% |
 | `commdlg.dll` | `commdlg.dll` | 9 | 0 | 1 | 8 | 0 | 0 | 0 | 0 | 0 | 11.1% |
@@ -31,7 +31,7 @@
 | `ole32.dll` | `wce32.dll` | 41 | 0 | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `oleaut32.dll` | `wceoleau.dll` | 231 | 0 | 231 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
 | `urlmon.dll` | `wceurl.dll` | 54 | 0 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% |
-| **Total** | **18 shims** | **3551** | **5** | **2441** | **21** | **35** | **1054** | **0** | **0** | **1060** | **68.7%** |
+| **Total** | **18 shims** | **3551** | **5** | **2442** | **21** | **35** | **1053** | **0** | **0** | **1059** | **68.8%** |
 
 ## Reference Export Coverage (vs WinCE Reference Manifests)
 
@@ -63,7 +63,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 
 | WinCE DLL | WinCE Exports | ADAPTED | FORWARDED | CE_MATCH | INTENTIONAL_DIFF | CE_MISMATCH | UNTESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `COREDLL.dll` | 1894 | 1597 | 297 | 229 | 12 | 0 | 1653 |
+| `COREDLL.dll` | 1894 | 1598 | 296 | 229 | 12 | 0 | 1653 |
 | `aygshell.dll` | 429 | 429 | 0 | 0 | 0 | 0 | 429 |
 | `commctrl.dll` | 103 | 99 | 4 | 0 | 0 | 0 | 103 |
 | `commdlg.dll` | 9 | 9 | 0 | 0 | 0 | 0 | 9 |
@@ -81,7 +81,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `ole32.dll` | 41 | 41 | 0 | 0 | 0 | 0 | 41 |
 | `oleaut32.dll` | 231 | 231 | 0 | 0 | 0 | 0 | 231 |
 | `urlmon.dll` | 54 | 54 | 0 | 0 | 0 | 0 | 54 |
-| **Total** | **3551** | **3148** | **403** | **229** | **12** | **0** | **3310** |
+| **Total** | **3551** | **3149** | **402** | **229** | **12** | **0** | **3310** |
 
 ## Active Silent-Success Stubs (`STUB_SUCCESS`) (20)
 
@@ -148,7 +148,7 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!VirtualFree` | `@525` | `PARTIAL` | #82 | VirtualFree(NULL, 0, MEM_RELEASE) returns FALSE with ERROR_INVALID_ADDRESS (487) on desktop/WCECL vs ERROR_INVALID_PARAMETER (87) on WinCE 6.0 (#72) |
 | `COREDLL.dll!WriteMsgQueue` | `@1531` | `PARTIAL` | #11 | Process-local queue implementation only; cross-process IPC not supported (#11) |
 
-## Deferred Roadmap APIs (`DEFERRED`) (1060)
+## Deferred Roadmap APIs (`DEFERRED`) (1059)
 
 | API | Ordinal | Status | Issue | Note |
 |---|---|---|---|---|
@@ -817,7 +817,6 @@ Compares `wcecl/*/*.def` against [`compatibility/reference_exports/`](../compati
 | `COREDLL.dll!ConnectOsAxsT1` | `@1983` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CreateAPIHandle` | `@636` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
 | `COREDLL.dll!CreateAPISet` | `@559` | `STUB_FAILURE` | #51 | WinCE kernel-mode / driver / interrupt / power / AFS API not portable to ARMNT user mode; returns safe WinCE failure |
-| `COREDLL.dll!CreateBitmapFromPointer` | `@946` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CreateCrit` | `@616` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CreateDeviceHandle` | `@245` | `STUB_FAILURE` | #51 | WinCE CE-only handle API unavailable on ARMNT; returns INVALID_HANDLE_VALUE + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |
 | `COREDLL.dll!CreateEnrollmentConfigDialog` | `@1976` | `STUB_FAILURE` | #51 | WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95) |

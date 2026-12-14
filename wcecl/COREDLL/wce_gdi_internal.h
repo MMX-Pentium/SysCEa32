@@ -57,6 +57,18 @@ int WceSetDIBitsToDevice(
 	const BITMAPINFO* lpbmi,
 	UINT ColorUse);
 
+// Issue #112 Wave 2 (Item 5): 2bpp shadow color-table & SetBitmapBits helpers.
+UINT WceGetDIBColorTable(HDC hdc, UINT iStart, UINT cEntries, RGBQUAD* prgbq);
+UINT WceSetDIBColorTable(HDC hdc, UINT iStart, UINT cEntries, const RGBQUAD* prgbq);
+LONG WceSetBitmapBits(HBITMAP hbm, DWORD cb, const VOID* pvBits);
+
+// Issue #112 Wave 2 (Item 6): resolve PALETTEINDEX(n) / PALETTERGB(r,g,b)
+// transparent color keys to plain 0x00BBGGRR COLORREF for msimg32!TransparentBlt.
+UINT WceResolveTransparentColor(HDC hdcDest, HDC hdcSrc, UINT crTransparent);
+
+// Issue #112 Wave 2 (Item 7): WinCE CreateBitmapFromPointer (@946).
+HBITMAP WceCreateBitmapFromPointer(const BITMAP* pbmp, int iStride, PVOID pvBits);
+
 #ifdef __cplusplus
 }
 #endif

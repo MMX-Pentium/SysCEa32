@@ -4,6 +4,7 @@
 // C++ nothrow/Xlen/Xran, Exception/TLS/Misc Win32 & GDI/MM wrappers.
 
 #include "stdafx.h"
+#include "wce_gdi_internal.h"
 #include "stdio_wcecl.h"
 #include "wce_path.h"
 #include "wce_vfs.h"
@@ -714,7 +715,7 @@ void __cdecl wcecl_std_Xran(void)
 
 LONG WINAPI SetBitmapBits_WCECL(HBITMAP hbm, DWORD cb, const VOID* pvBits)
 {
-    return ::SetBitmapBits(hbm, cb, pvBits);
+    return WceSetBitmapBits(hbm, cb, pvBits);
 }
 
 BOOL WINAPI CeGetFileNotificationInfo_WCECL(

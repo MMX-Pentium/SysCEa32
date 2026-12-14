@@ -1419,10 +1419,8 @@
       "note": "Verified on real device by api_compat_wce_test (G11_COMMCTRL_Controls)"
     },
     "COREDLL.dll!CreateBitmapFromPointer": {
-      "status": "STUB_FAILURE",
-      "disposition": "DEFERRED",
-      "issue": 51,
-      "note": "WinCE CE-only / kernel-internal API unavailable on ARMNT; returns 0/FALSE/NULL + ERROR_CALL_NOT_IMPLEMENTED (Phase 4 #95)"
+      "status": "IMPLEMENTED",
+      "note": "Verified on real device by gdi_ce_compat_wave2_test (1/2/4/8/16-RGB565/24/32bpp live external-buffer sync, #112)"
     },
     "COREDLL.dll!CreateCaret": {
       "status": "IMPLEMENTED",

@@ -916,7 +916,7 @@ extern "C" int WINAPI SetDIBitsToDevice_WCECL(
 
 extern "C" UINT WINAPI SetDIBColorTable_WCECL(HDC hdc, UINT iStart, UINT cEntries, const RGBQUAD* prgbq)
 {
-    return ::SetDIBColorTable(hdc, iStart, cEntries, prgbq);
+    return WceSetDIBColorTable(hdc, iStart, cEntries, prgbq);
 }
 
 extern "C" HPALETTE WINAPI CreatePalette_WCECL(const LOGPALETTE* plpal)

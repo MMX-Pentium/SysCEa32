@@ -1639,15 +1639,17 @@ BOOL WINAPI TransparentBlt_WCECL(
 		if (!hMem)
 			return FALSE;
 		HGDIOBJ hOld = ::SelectObject(hMem, reinterpret_cast<HGDIOBJ>(hdcSrc));
+		UINT resolvedColor = WceResolveTransparentColor(hdcDest, hMem, crTransparent);
 		BOOL ok = ::TransparentBlt(
 			hdcDest, xoriginDest, yoriginDest, wDest, hDest,
-			hMem, xoriginSrc, yoriginSrc, wSrc, hSrc, crTransparent);
+			hMem, xoriginSrc, yoriginSrc, wSrc, hSrc, resolvedColor);
 		::SelectObject(hMem, hOld);
 		::DeleteDC(hMem);
 		if (ok)
 			WcePack2bppDest(hdcDest);
 		return ok;
 	}
+	UINT resolvedColor = WceResolveTransparentColor(hdcDest, hdcSrc, crTransparent);
 	BOOL result = ::TransparentBlt(
 		hdcDest,
 		xoriginDest,
@@ -1659,7 +1661,7 @@ BOOL WINAPI TransparentBlt_WCECL(
 		yoriginSrc,
 		wSrc,
 		hSrc,
-		crTransparent);
+		resolvedColor);
 	if (result)
 		WcePack2bppDest(hdcDest);
 	return result;
