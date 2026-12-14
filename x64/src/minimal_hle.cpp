@@ -171,10 +171,12 @@ uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t 
     handles_[id] = thread;
     try {
         workers_.emplace_back([this, thread, entry, param, stack_size] {
-            GuestCpu cpu(mem_);
-            RunThread(cpu, stack_size, thread->code, [&] {
-                return cpu.CallGuest(entry, {param}, &thread->code);
-            });
+            {
+                GuestCpu cpu(mem_);
+                RunThread(cpu, stack_size, thread->code, [&] {
+                    return cpu.CallGuest(entry, {param}, &thread->code);
+                });
+            }
             SetEvent(thread->value);
         });
         DuplicateHandle(GetCurrentProcess(), workers_.back().native_handle(), GetCurrentProcess(),

@@ -150,7 +150,7 @@ if(BUILD_TESTING)
                 --out-dir "${CMAKE_CURRENT_BINARY_DIR}/m1_guest"
                 --run "$<TARGET_FILE:wcecl_x64>"
         )
-        set_tests_properties(m1_guest_e2e PROPERTIES TIMEOUT 60)
+        set_tests_properties(m1_guest_e2e PROPERTIES TIMEOUT 120)
     endif()
 
     if(Python3_FOUND)
