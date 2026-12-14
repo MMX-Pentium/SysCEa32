@@ -25,6 +25,10 @@ public:
     bool AllocateAt(uint32_t addr, size_t size, uint8_t prot);
     uint32_t Allocate(size_t size, uint8_t prot, uint32_t min_addr = 0x10000000u,
                       uint32_t max_addr = 0x6FFFFFFFu);
+    uint32_t AllocateVirtual(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit);
+    bool Decommit(uint32_t addr, size_t size);
+    enum class AtomicOp { Increment, Decrement, Exchange, CompareExchange };
+    bool Atomic32(uint32_t addr, AtomicOp op, uint32_t value, uint32_t compare, uint32_t& result);
     bool Free(uint32_t addr);
     bool Protect(uint32_t addr, size_t size, uint8_t prot);
 
@@ -54,7 +58,10 @@ private:
     std::mutex jit_mutex_;
     std::set<Dynarmic::A32::Jit*> jits_;
 
-    bool Commit(size_t addr, size_t size, uint8_t prot);
+    bool Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit);
+    bool Contains(uint32_t addr, size_t size);
+    bool Unmap(uint32_t addr, size_t size, bool release);
+    uint32_t AllocateRange(size_t size, uint8_t prot, uint32_t low, uint32_t high, bool commit);
     void Refresh(size_t page);
     bool Check(size_t addr, size_t size, uint8_t prot, bool* executed = nullptr);
     void MarkExecuted(size_t page);

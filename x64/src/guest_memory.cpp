@@ -49,26 +49,53 @@ bool GuestMemory::Check(size_t addr, size_t size, uint8_t prot, bool* executed) 
     return true;
 }
 
-bool GuestMemory::Commit(size_t addr, size_t size, uint8_t prot) {
-    for (size_t a = addr; a < addr + size; a += kPage)
-        if (pages_[a / kPage].committed) return false;
+bool GuestMemory::Contains(uint32_t addr, size_t size) {
+    auto it = regions_.upper_bound(addr);
+    if (it == regions_.begin()) return false;
+    --it;
+    return addr + size <= it->first + it->second;
+}
 
-    regions_.emplace(static_cast<uint32_t>(addr), size);
+// The caller holds mutex_ and supplies a page-aligned range.
+bool GuestMemory::Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit) {
+    if (reserve) {
+        auto next = regions_.lower_bound(addr);
+        if (next != regions_.end() && next->first < addr + size) return false;
+        if (next != regions_.begin()) {
+            auto prev = std::prev(next);
+            if (prev->first + prev->second > addr) return false;
+        }
+        regions_.emplace(addr, size);
+    } else if (!Contains(addr, size)) return false;
+    if (!commit) return true;
     if (!VirtualAlloc(base_ + addr, size, MEM_COMMIT, PAGE_READWRITE)) {
-        regions_.erase(static_cast<uint32_t>(addr));
+        if (reserve) regions_.erase(addr);
         return false;
     }
     for (size_t a = addr; a < addr + size; a += kPage) {
-        pages_[a / kPage] = {prot, true, false};
+        auto& p = pages_[a / kPage];
+        if (!p.committed) p = {prot, true, false};
         Refresh(a / kPage);
     }
     return true;
 }
 
+uint32_t GuestMemory::AllocateVirtual(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit) {
+    if ((!reserve && !commit) || !size || size > kSpace - addr) return 0;
+    if (!addr) return AllocateRange(size, prot, 0x10000000, 0x6FFFFFFF, commit);
+    auto start = addr & ~0xFFFu;
+    size = RoundUp(addr + size) - start;
+    std::unique_lock lock(mutex_);
+    if (!start || !Map(start, size, prot, reserve, commit)) return 0;
+    lock.unlock();
+    if (commit && (prot & kExec)) InvalidateCodeRange(start, size);
+    return start;
+}
+
 bool GuestMemory::AllocateAt(uint32_t addr, size_t size, uint8_t prot) {
     if (addr % kPage || !size || size > kSpace - addr) return false;
     std::unique_lock lock(mutex_);
-    if (!Commit(addr, RoundUp(size), prot)) return false;
+    if (!Map(addr, RoundUp(size), prot, true, true)) return false;
     lock.unlock();
     // Dynarmic can cache a NoExecuteFault for a previously unmapped address.
     if (prot & kExec) InvalidateCodeRange(addr, RoundUp(size));
@@ -76,6 +103,11 @@ bool GuestMemory::AllocateAt(uint32_t addr, size_t size, uint8_t prot) {
 }
 
 uint32_t GuestMemory::Allocate(size_t size, uint8_t prot, uint32_t min_addr, uint32_t max_addr) {
+    return AllocateRange(size, prot, min_addr, max_addr, true);
+}
+
+uint32_t GuestMemory::AllocateRange(size_t size, uint8_t prot, uint32_t min_addr,
+                                    uint32_t max_addr, bool commit) {
     if (!size || size > kSpace) return 0;
     std::unique_lock lock(mutex_);
     size = RoundUp(size);
@@ -84,19 +116,34 @@ uint32_t GuestMemory::Allocate(size_t size, uint8_t prot, uint32_t min_addr, uin
         if (addr + size <= start) break;
         addr = std::max(addr, start + length);
     }
-    if (addr + size > size_t(max_addr) + 1 || !Commit(addr, size, prot)) return 0;
+    if (addr + size > size_t(max_addr) + 1 || !Map(uint32_t(addr), size, prot, true, commit)) return 0;
     lock.unlock();
     if (prot & kExec) InvalidateCodeRange(static_cast<uint32_t>(addr), size);
     return static_cast<uint32_t>(addr);
 }
 
 bool GuestMemory::Free(uint32_t addr) {
+    return Unmap(addr, 0, true);
+}
+
+bool GuestMemory::Decommit(uint32_t addr, size_t size) {
+    if (size > kSpace - addr) return false;
+    return Unmap(addr, size, false);
+}
+
+bool GuestMemory::Unmap(uint32_t addr, size_t size, bool release) {
     std::unique_lock lock(mutex_);
-    auto it = regions_.find(addr);
-    if (it == regions_.end()) return false;
-    const size_t size = it->second;
+    if (!size) {
+        auto it = regions_.find(addr);
+        if (it == regions_.end()) return false;
+        size = it->second;
+    } else {
+        size = RoundUp(addr + size) - (addr & ~0xFFFu);
+        addr &= ~0xFFFu;
+        if (!Contains(addr, size)) return false;
+    }
     if (!VirtualFree(base_ + addr, size, MEM_DECOMMIT)) return false;
-    regions_.erase(it);
+    if (release) regions_.erase(addr);
     bool executed = false;
     for (size_t a = addr; a < addr + size; a += kPage) {
         auto& page = pages_[a / kPage];
@@ -183,6 +230,19 @@ bool GuestMemory::Modify(uint32_t addr, size_t size, uint8_t prot, F modify) {
 
 bool GuestMemory::WriteBytes(uint32_t addr, const void* src, size_t size) {
     return Modify(addr, size, kWrite, [&](auto* p) { std::memcpy(p, src, size); });
+}
+
+bool GuestMemory::Atomic32(uint32_t addr, AtomicOp op, uint32_t value, uint32_t compare,
+                           uint32_t& result) {
+    return !(addr & 3) && Modify(addr, 4, kWrite, [&](auto* p) {
+        auto word = reinterpret_cast<LONG*>(p);
+        switch (op) {
+        case AtomicOp::Increment: result = InterlockedIncrement(word); break;
+        case AtomicOp::Decrement: result = InterlockedDecrement(word); break;
+        case AtomicOp::Exchange: result = InterlockedExchange(word, value); break;
+        case AtomicOp::CompareExchange: result = InterlockedCompareExchange(word, value, compare); break;
+        }
+    });
 }
 
 bool GuestMemory::AtomicSwap32(uint32_t addr, uint32_t value, uint32_t& old) {

@@ -43,7 +43,9 @@ void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool 
     auto section = IMAGE_FIRST_SECTION(nt);
     section->VirtualAddress = 4096;
     section->PointerToRawData = 512;
-    section->SizeOfRawData = section->Misc.VirtualSize = 4096;
+    section->SizeOfRawData = 4096;
+    // Exercise protection clamping for a section extending past SizeOfImage.
+    section->Misc.VirtualSize = dll ? 4096 : 4097;
     section->Characteristics = IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_CNT_CODE;
     auto p = bytes.data() + 512;
     auto words = [p](size_t off, std::initializer_list<uint32_t> values) {
@@ -73,8 +75,8 @@ void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool 
         memcpy(p + 0x180, "CoReDlL", 8);
         words(0x200, {0x80000021, 0x1280, 0x8000049D, 0x12A0, 0x12C0});
         if (terminate) {
-            // mov r1,#73; ldr pc,[pc,#0x248] -> IAT at RVA 1254
-            words(0, {0xE3A01049, 0xE59FF248});
+            // mov r0,#0; mov r1,#73; ldr pc,[pc,#0x244] -> IAT at RVA 1254
+            words(0, {0xE3A00000, 0xE3A01049, 0xE59FF244});
             words(0x214, {IMAGE_ORDINAL_FLAG32 | 544});
         }
         memcpy(p + 0x282, "LocalFree", 10);
@@ -95,6 +97,28 @@ void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool 
     }
     std::ofstream file(path, std::ios::binary);
     CHECK(file.write(reinterpret_cast<char*>(bytes.data()), bytes.size()));
+}
+
+void TestFallbacks() {
+    GuestMemory mem;
+    GuestCpu cpu(mem);
+    GuestLoader loader(mem);
+    loader.Bind(cpu);
+    CHECK(mem.AllocateAt(scratch, 4096, kRead | kWrite));
+    auto fallback = [&](const std::wstring& name) {
+        CHECK(mem.WriteBytes(scratch, name.c_str(), (name.size() + 1) * sizeof(wchar_t)));
+        auto stub = loader.GetProcAddress(GuestLoader::kCore, scratch);
+        uint32_t result{};
+        CHECK(cpu.CallGuest(stub, {123}, &result) == StopReason::ReturnSentinel);
+        CHECK(cpu.LastError() == ERROR_CALL_NOT_IMPLEMENTED);
+        return result;
+    };
+    for (auto name : {L"CreateFileW", L"CreateFileA", L"CreateFileForMappingW", L"FindFirstFileMissing",
+                      L"FindFirstChangeNotificationW", L"CreateToolhelp32Snapshot"})
+        CHECK(fallback(name) == UINT32_MAX);
+    for (auto name : {L"CreateEventMissing", L"OpenEventMissing", L"CreateFileMappingMissing",
+                      L"CreateWindowW", L"CreateDirectoryW", L"CreateMutexW"})
+        CHECK(fallback(name) == 0);
 }
 
 void TestApis(const fs::path& dir) {
@@ -129,9 +153,11 @@ void TestApis(const fs::path& dir) {
     CHECK(cpu.MemoryRead32(cpu.MemoryRead32(exe + 0x124C)) == 0x9875);
     CHECK(call(cpu.MemoryRead32(exe + 0x1250)) == 120);
     CHECK(call(api(wide(L"OleMissing"))) == 0x80004001);
-    CHECK(call(api(wide(L"OpenMissing"))) == UINT32_MAX);
+    CHECK(call(api(wide(L"OpenMissing"))) == 0);
     auto strict = loader.RegisterFunction(0, "StrictMissing", {}, UnimplPolicy::StrictHalt);
     CHECK(cpu.CallGuest(strict, {}) == StopReason::UndefinedInstruction);
+    CHECK(cpu.Fault().fault_pc == strict + 4);
+    CHECK(call(api(516)) == ERROR_CALL_NOT_IMPLEMENTED);
     CHECK(call(api(508), {0, 0, 0}) == 1);
     call(api(577));
     loader.RegisterAlias(0, "HugeAlias", api(1181));
@@ -139,6 +165,38 @@ void TestApis(const fs::path& dir) {
     auto block = call(api(33), {0, 32});
     CHECK(block && call(api(36), {block}) == 0);
 
+    cpu.SetLastError(77);
+    auto pathOut = scratch + 0x1000;
+    CHECK(call(api(1177), {0}) == 0x42);
+    CHECK(call(api(537), {0x42, pathOut, 1024}) == (dir / "guest.exe").wstring().size());
+    CHECK(call(api(537), {0, pathOut, 1024}) == (dir / "guest.exe").wstring().size());
+    CHECK(ReadWide(mem, pathOut) == (dir / "guest.exe").wstring() && cpu.LastError() == 77);
+    CHECK(!call(api(537), {0, pathOut, 4}) && cpu.LastError() == ERROR_INVALID_PARAMETER);
+    CHECK(!call(api(46), {0, 8, 32}) && cpu.LastError() == ERROR_INVALID_HANDLE);
+    CHECK(call(api(48), {call(api(50)), 0, 1}) == UINT32_MAX);
+    // The first 64-bit value straddles r3 and the stack.
+    CHECK(call(api(1097), {pathOut, wide(L"%d|%I64X|%.2f"), 7, 1, 2, 0, 0x3ff80000}) == 16);
+    CHECK(ReadWide(mem, pathOut) == L"7|200000001|1.50");
+    const uint32_t slots[]{6, 3, 42, UINT32_MAX, UINT32_MAX};
+    CHECK(mem.WriteBytes(pathOut + 512, slots, sizeof slots));
+    CHECK(call(api(1099), {pathOut, wide(L"%*.*u|%lld"), pathOut + 512}) == 9);
+    CHECK(ReadWide(mem, pathOut) == L"   042|-1");
+    CHECK(call(api(1096), {pathOut, 3, wide(L"abcdef")}) == UINT32_MAX);
+    wchar_t truncated[3]{};
+    CHECK(mem.ReadBytes(pathOut, truncated, sizeof truncated));
+    CHECK(std::wstring(truncated, 3) == L"abc");
+    auto mapping = call(api(548), {UINT32_MAX, 0, PAGE_READWRITE, 0, 4096, wide(L"shared")});
+    CHECK(mapping);
+    auto view = call(api(549), {mapping, FILE_MAP_WRITE, 0, 0, 0});
+    CHECK(view && mem.WriteBytes(view, slots, sizeof slots));
+    CHECK(call(api(553), {mapping}));
+    auto reopened = call(api(548), {UINT32_MAX, 0, PAGE_READWRITE, 0, 4096, wide(L"shared")});
+    CHECK(reopened && cpu.LastError() == ERROR_ALREADY_EXISTS);
+    CHECK(call(api(550), {view}));
+    auto restored = call(api(549), {reopened, FILE_MAP_READ, 0, 0, 0});
+    uint32_t firstWord{};
+    CHECK(restored && mem.ReadBytes(restored, &firstWord, 4) && firstWord == slots[0]);
+    CHECK(call(api(550), {restored}) && call(api(553), {reopened}));
     auto dll = call(api(528), {wide(L"helper.dll")});
     CHECK(dll && cpu.MemoryRead32(scratch) == 1);
     CHECK(cpu.MemoryRead16(dll + 0x80 + 4 + offsetof(IMAGE_FILE_HEADER, Characteristics)) & IMAGE_FILE_DLL);
@@ -158,9 +216,9 @@ void TestApis(const fs::path& dir) {
     CHECK(cpu.CallGuest(api(2000), {0, 0xFFFFFFFE, 2, 0}, &lo, &hi) == StopReason::ReturnSentinel);
     CHECK(lo == 0 && hi == UINT32_MAX);
 
-    CHECK(call(api(520), {0, 0}) == 0);
-    CHECK(call(api(16), {0, 55}));
-    CHECK(call(api(15), {0}) == 55 && cpu.MemoryRead32(cpu.MemoryRead32(kKDataBase)) == 55);
+    CHECK(call(api(520), {0, 0}) == 4);
+    CHECK(call(api(16), {4, 55}));
+    CHECK(call(api(15), {4}) == 55 && cpu.MemoryRead32(cpu.MemoryRead32(kKDataBase) + 16) == 55);
     call(api(517), {77});
     // Worker calls through the table in r4. Save initial last error, set TLS,
     // read it through both KData and the API, then set a private last error.
@@ -168,9 +226,9 @@ void TestApis(const fs::path& dir) {
     const uint32_t worker[]{
         0xE92D4010, 0xE1A04000,                       // push {r4,lr}; mov r4,r0
         0xE5943000, 0xE1A0E00F, 0xE12FFF13, 0xE5840014,
-        0xE3A00000, 0xE3A01063, 0xE5943004, 0xE1A0E00F, 0xE12FFF13,
-        0xE5942010, 0xE5922000, 0xE5922000, 0xE5842018,
-        0xE3A00000, 0xE5943008, 0xE1A0E00F, 0xE12FFF13, 0xE584001C,
+        0xE3A00004, 0xE3A01063, 0xE5943004, 0xE1A0E00F, 0xE12FFF13,
+        0xE5942010, 0xE5922000, 0xE5922010, 0xE5842018,
+        0xE3A00004, 0xE5943008, 0xE1A0E00F, 0xE12FFF13, 0xE584001C,
         0xE3A0002A, 0xE594300C, 0xE1A0E00F, 0xE12FFF13,
         0xE8BD4010, bx_lr};
     auto param = scratch + 0x3000;
@@ -181,14 +239,17 @@ void TestApis(const fs::path& dir) {
     CHECK(thread && call(api(497), {thread, 5000}) == WAIT_OBJECT_0);
     CHECK(cpu.MemoryRead32(param + 20) == 0);
     CHECK(cpu.MemoryRead32(param + 24) == 99 && cpu.MemoryRead32(param + 28) == 99);
-    CHECK(call(api(516)) == 77 && call(api(15), {0}) == 55);
-    CHECK(call(api(553), {thread}) && call(api(520), {1, 0}));
+    CHECK(call(api(516)) == 77 && call(api(15), {4}) == 55);
+    CHECK(call(api(553), {thread}) && call(api(520), {1, 4}));
 
     auto path = wide((dir / "file.bin").wstring());
     auto file = call(api(168), {path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0});
     CHECK(file != UINT32_MAX);
     auto buffer = scratch + 0x5000;
     cpu.MemoryWrite32(buffer, 0x12345678);
+    const auto saved = cpu.Regs();
+    CHECK(call(api(171), {file, buffer, 4, 0xDEADBEEF, 0}) == 0);
+    CHECK(cpu.Regs() == saved && call(api(516)) == ERROR_NOACCESS);
     CHECK(call(api(171), {file, buffer, 4, scratch, 0}) && cpu.MemoryRead32(scratch) == 4);
     CHECK(call(api(553), {file}));
     file = call(api(168), {path, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0});
@@ -204,6 +265,7 @@ int main() {
     CHECK(fs::create_directory(dir));
     MakeImage(dir / "guest.exe", false);
     MakeImage(dir / "helper.dll", true);
+    TestFallbacks();
     TestApis(dir);
     MakeImage(dir / "linked.exe", false, true);
     MinimalHle process;

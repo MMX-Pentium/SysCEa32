@@ -33,6 +33,13 @@ public:
     uint32_t Cpsr() const { return jit_->Cpsr(); }
     void SetCpsr(uint32_t value) { jit_->SetCpsr(value); }
     void SetSvcHandler(SvcHandler handler) { svc_handler_ = std::move(handler); }
+    GuestMemory& Memory() { return mem_; }
+    uint32_t TlsBase() const { return tls_base_va_; }
+    // HLE dispatch runs after the JIT has already stopped.
+    void StopWith(StopReason reason, uint32_t fault_pc = 0) {
+        fault_ = {fault_pc};
+        pending_stop_ = reason;
+    }
     void SetTlsBase(uint32_t addr) { tls_base_va_ = addr; }
     void SetLastError(uint32_t value) { guest_last_error_ = value; }
     uint32_t LastError() const { return guest_last_error_; }

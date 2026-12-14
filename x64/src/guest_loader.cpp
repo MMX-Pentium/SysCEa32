@@ -1,5 +1,7 @@
 #include "guest_loader.h"
 #include "pe_image.h"
+#include "x64_exports_table.h"
+#undef GetModuleFileName
 
 #include <algorithm>
 #include <fstream>
@@ -36,21 +38,29 @@ struct Image {
         return {start, size_t(end - start)};
     }
 
-    void Exports(IMAGE_DATA_DIRECTORY dir, uint32_t base, std::map<std::string, uint32_t>& out) {
+    void Exports(IMAGE_DATA_DIRECTORY dir, uint32_t base, std::map<std::string, uint32_t>& out,
+                 std::map<std::string, std::string>& forwarders) {
         if (!dir.VirtualAddress) return;
         auto d = At<IMAGE_EXPORT_DIRECTORY>(dir.VirtualAddress);
         for (size_t i = 0; i < d.NumberOfFunctions; ++i) {
             auto rva = At<DWORD>(d.AddressOfFunctions + i * 4);
             if (!rva || rva >= bytes.size()) continue;
-            if (rva >= dir.VirtualAddress && rva - dir.VirtualAddress < dir.Size)
-                continue; // Forwarder strings cannot be called as code.
+            if (rva >= dir.VirtualAddress && rva - dir.VirtualAddress < dir.Size) {
+                auto target = String(rva);
+                if (target.size() >= dir.Size - (rva - dir.VirtualAddress))
+                    throw std::runtime_error("unterminated forwarder");
+                forwarders[Ord(d.Base + uint32_t(i))] = target;
+                continue;
+            }
             out[Ord(d.Base + uint32_t(i))] = base + rva;
         }
         for (size_t i = 0; i < d.NumberOfNames; ++i) {
             auto index = At<WORD>(d.AddressOfNameOrdinals + i * 2);
             if (index >= d.NumberOfFunctions) throw std::runtime_error("invalid export index");
-            auto it = out.find(Ord(d.Base + index));
-            if (it != out.end()) out[String(At<DWORD>(d.AddressOfNames + i * 4))] = it->second;
+            auto key = Ord(d.Base + index);
+            auto name = String(At<DWORD>(d.AddressOfNames + i * 4));
+            if (auto it = out.find(key); it != out.end()) out[name] = it->second;
+            if (auto it = forwarders.find(key); it != forwarders.end()) forwarders[name] = it->second;
         }
     }
 };
@@ -67,10 +77,29 @@ std::wstring ReadWide(GuestMemory& mem, uint32_t va) {
 }
 
 GuestLoader::GuestLoader(GuestMemory& mem) : mem_(mem) {
-    auto& core = modules_[kCore];
-    core.base = kCore;
-    core.name = L"coredll.dll";
-    core.is_dll = core.is_virtual = true;
+    static_assert(generated::kVirtualDlls[0].base_va == kCore);
+    for (const auto& dll : generated::kVirtualDlls) {
+        auto& mod = modules_[dll.base_va];
+        mod.base = dll.base_va;
+        mod.name = Key(dll.name);
+        if (dll.alias) mod.alias = Key(dll.alias);
+        mod.is_dll = mod.is_virtual = true;
+        for (uint32_t i = 0; i < dll.export_count; ++i) {
+            const auto& e = generated::kVirtualExports[dll.export_offset + i];
+            mod.metadata[e.name] = &e;
+            if (e.ordinal) mod.metadata[Ord(e.ordinal)] = &e;
+        }
+    }
+}
+
+void GuestLoader::Module::Publish(uint16_t ordinal, const std::string& symbol, uint32_t va) {
+    auto bind = [&](const std::string& key) {
+        auto it = metadata.find(key);
+        if (it == metadata.end()) exports[key] = va;
+        else targets[it->second->target] = va;
+    };
+    if (ordinal) bind(Ord(ordinal));
+    if (!symbol.empty()) bind(symbol);
 }
 
 void GuestLoader::Bind(GuestCpu& cpu) {
@@ -81,23 +110,29 @@ void GuestLoader::Bind(GuestCpu& cpu) {
             if (id < handlers_.size()) h = handlers_[id];
         }
         if (h) h(c);
-        else c.ExceptionRaised(c.Regs()[15], Dynarmic::A32::Exception::UndefinedInstruction);
+        else c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
     });
 }
 
 void GuestLoader::RegisterAlias(uint16_t ordinal, std::string name, uint32_t va) {
     std::lock_guard lock(mutex_);
-    auto& exports = modules_.at(kCore).exports;
-    if (ordinal) exports[Ord(ordinal)] = va;
-    if (!name.empty()) exports[name] = va;
+    modules_.at(kCore).Publish(ordinal, name, va);
 }
 
 uint32_t GuestLoader::RegisterFunction(uint16_t ordinal, std::string name, Handler handler,
                                        UnimplPolicy policy) {
+    return RegisterFunction(kCore, ordinal, std::move(name), std::move(handler), policy);
+}
+
+uint32_t GuestLoader::RegisterFunction(uint32_t base, uint16_t ordinal, std::string name,
+                                       Handler handler, UnimplPolicy policy) {
     std::lock_guard lock(mutex_);
+    auto it = modules_.find(base);
+    if (it == modules_.end() || !it->second.is_virtual) return 0;
     if (!handler) {
-        handler = [policy, label = name.empty() ? Ord(ordinal) : name](GuestCpu& c) {
-            std::fprintf(stderr, "[wcecl_x64] UNIMPL COREDLL.dll!%s\n", label.c_str());
+        handler = [policy, dll = fs::path(it->second.name).string(),
+                   label = name.empty() ? Ord(ordinal) : name](GuestCpu& c) {
+            std::fprintf(stderr, "[wcecl_x64] UNIMPL %s!%s\n", dll.c_str(), label.c_str());
             c.SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
             auto& result = c.Regs()[0];
             switch (policy) {
@@ -106,7 +141,7 @@ uint32_t GuestLoader::RegisterFunction(uint16_t ordinal, std::string name, Handl
             case UnimplPolicy::ErrorCode: result = ERROR_CALL_NOT_IMPLEMENTED; break;
             case UnimplPolicy::HResult: result = 0x80004001; break;
             case UnimplPolicy::StrictHalt:
-                c.ExceptionRaised(c.Regs()[15], Dynarmic::A32::Exception::UndefinedInstruction);
+                c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
                 break;
             }
         };
@@ -117,50 +152,118 @@ uint32_t GuestLoader::RegisterFunction(uint16_t ordinal, std::string name, Handl
     if (va > 0xFEFFFBF8 || (!(va % 4096) && !mem_.AllocateAt(va, 4096, rw | kExec)) ||
         !mem_.WriteBytes(va, code, sizeof(code))) return 0;
     handlers_.push_back(std::move(handler));
-    RegisterAlias(ordinal, name, va);
+    it->second.Publish(ordinal, name, va);
     return va;
 }
 
 uint32_t GuestLoader::RegisterData(uint16_t ordinal, std::string name,
                                   std::span<const std::byte> bytes) {
+    return RegisterData(kCore, ordinal, std::move(name), bytes);
+}
+
+uint32_t GuestLoader::RegisterData(uint32_t base, uint16_t ordinal, std::string name,
+                                   std::span<const std::byte> bytes) {
+    std::lock_guard lock(mutex_);
+    auto it = modules_.find(base);
+    if (it == modules_.end() || !it->second.is_virtual) return 0;
     auto va = mem_.Allocate(bytes.size(), rw, 0x6F000000, 0x6FFFFFFF);
     if (!va || !mem_.WriteBytes(va, bytes.data(), bytes.size())) return 0;
-    RegisterAlias(ordinal, name, va);
+    it->second.Publish(ordinal, name, va);
     return va;
 }
 
-uint32_t GuestLoader::Resolve(uint32_t base, const std::string& symbol) {
-    std::lock_guard lock(mutex_);
-    auto mod = modules_.find(base);
-    if (mod == modules_.end() || symbol.empty()) return 0;
-    auto& exports = mod->second.exports;
-    auto it = exports.find(symbol);
-    if (it != exports.end()) return it->second;
-    if (!mod->second.is_virtual) return 0;
-    // Unknown ordinals and other names return zero with last error 120.
-    // Explicit registration overrides these name-based defaults.
+uint32_t GuestLoader::Resolve(uint32_t base, const std::string& symbol,
+                               GuestCpu* cpu, unsigned depth, bool call_main) {
+    std::unique_lock lock(mutex_);
+    auto found = modules_.find(base);
+    if (found == modules_.end() || symbol.empty()) return 0;
+    auto& mod = found->second;
+    if (auto it = mod.exports.find(symbol); it != mod.exports.end()) return it->second;
+    if (!mod.is_virtual) {
+        auto it = mod.forwarders.find(symbol);
+        if (it == mod.forwarders.end() || depth >= 8) return 0;
+        auto target = it->second;
+        auto dot = target.rfind('.');
+        if (!dot || dot == std::string::npos || dot + 1 == target.size()) return 0;
+        auto dll = fs::path(target.substr(0, dot)).wstring();
+        lock.unlock(); // DllMain can reenter the loader.
+        std::unique_ptr<GuestCpu> local;
+        if (!cpu) {
+            local = std::make_unique<GuestCpu>(mem_);
+            cpu = local.get();
+            Bind(*cpu);
+            call_main = false;
+        }
+        uint32_t dep{};
+        if (!LoadDll(dll, *cpu, call_main, dep)) return 0;
+        auto va = Resolve(dep, target.substr(dot + 1), cpu, depth + 1, call_main);
+        lock.lock();
+        auto owner = modules_.find(base);
+        if (owner == modules_.end() || !owner->second.ref_count) va = 0;
+        if (va) {
+            auto [entry, inserted] = owner->second.exports.emplace(symbol, va);
+            if (inserted) {
+                owner->second.dependencies.push_back(dep);
+                return va;
+            }
+            va = entry->second;
+        }
+        lock.unlock();
+        FreeLibrary(dep, *cpu);
+        return va;
+    }
+    if (auto it = mod.metadata.find(symbol); it != mod.metadata.end()) {
+        const auto& desc = *it->second;
+        auto bound = mod.targets.find(desc.target);
+        if (bound != mod.targets.end()) return bound->second;
+        if (desc.is_data) return RegisterData(base, desc.ordinal, desc.name, std::array<std::byte, 16>{});
+        return RegisterFunction(base, desc.ordinal, desc.name, {}, UnimplPolicy(desc.policy));
+    }
     auto policy = UnimplPolicy::Zero;
-    if (symbol.starts_with("Reg")) policy = UnimplPolicy::ErrorCode;
-    else if (symbol.starts_with("Co") || symbol.starts_with("Ole")) policy = UnimplPolicy::HResult;
-    else if (symbol.starts_with("Create") || symbol.starts_with("Open"))
+    if (symbol.starts_with("Reg") && !symbol.starts_with("Register")) policy = UnimplPolicy::ErrorCode;
+    else if (symbol.starts_with("CoCreate") || symbol.starts_with("CoInitialize") ||
+             symbol.starts_with("Ole") || symbol.starts_with("Stg")) policy = UnimplPolicy::HResult;
+    else if (symbol == "CreateFileW" || symbol == "CreateFileA" || symbol == "CreateFileForMappingW" ||
+             symbol.starts_with("FindFirstFile") || symbol.starts_with("FindFirstChangeNotification") ||
+             symbol == "CreateToolhelp32Snapshot")
         policy = UnimplPolicy::InvalidHandle;
-    return RegisterFunction(0, symbol, {}, policy);
+    return RegisterFunction(base, 0, symbol, {}, policy);
 }
 
-uint32_t GuestLoader::GetProcAddress(uint32_t base, uint32_t arg) {
-    if (arg < 65536) return Resolve(base, Ord(arg));
+uint32_t GuestLoader::GetProcAddress(uint32_t base, uint32_t arg, GuestCpu* cpu) {
+    if (arg < 65536) return Resolve(base, Ord(arg), cpu);
     auto name = ReadWide(mem_, arg);
     if (std::any_of(name.begin(), name.end(), [](wchar_t ch) { return ch > 127; })) return 0;
     std::string ascii;
     for (auto ch : name) ascii += static_cast<char>(ch);
-    return Resolve(base, ascii);
+    return Resolve(base, ascii, cpu);
+}
+
+uint32_t GuestLoader::GetProcAddressA(uint32_t base, uint32_t arg, GuestCpu* cpu) {
+    if (arg < 65536) return Resolve(base, Ord(arg), cpu);
+    std::string name;
+    char ch;
+    while (name.size() < 32768 && mem_.ReadBytes(arg++, &ch, 1)) {
+        if (!ch) return Resolve(base, name, cpu);
+        if (uint8_t(ch) > 127 || !arg) break;
+        name += ch;
+    }
+    return 0;
+}
+
+std::wstring GuestLoader::GetModuleFileName(uint32_t base) {
+    std::lock_guard lock(mutex_);
+    auto it = modules_.find(base ? base : exe_);
+    if (it == modules_.end()) return {};
+    auto& mod = it->second;
+    return mod.is_virtual ? L"\\Windows\\" + mod.name : mod.path.wstring();
 }
 
 uint32_t GuestLoader::FindModule(const std::wstring& name) {
     std::lock_guard lock(mutex_);
     if (name.empty()) return exe_;
     auto key = Key(name);
-    for (auto& [base, mod] : modules_) if (mod.name == key) return base;
+    for (auto& [base, mod] : modules_) if (mod.name == key || mod.alias == key) return base;
     return 0;
 }
 
@@ -259,12 +362,12 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
         if (no_entry) oh.AddressOfEntryPoint = pe.entryRVA = 0;
         FixWceEmptyIat(pe.image.data(), size, &oh);
         mod.size = uint32_t(size);
-        mod.path = path;
+        mod.path = fs::absolute(path);
         mod.name = Key(path);
         mod.entry_va = no_entry ? 0 : mod.base + pe.entryRVA;
         mod.is_dll = dll;
         mod.loading_cpu = &cpu;
-        image.Exports(oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT], mod.base, mod.exports);
+        image.Exports(oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT], mod.base, mod.exports, mod.forwarders);
         // Publish exports before walking imports so circular references can bind.
         {
             std::lock_guard lock(mutex_);
@@ -290,7 +393,7 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
                 if (!thunk) break;
                 auto symbol = IMAGE_SNAP_BY_ORDINAL32(thunk) ? Ord(IMAGE_ORDINAL32(thunk))
                                                             : image.String(thunk + 2);
-                auto va = Resolve(dep, symbol);
+                auto va = Resolve(dep, symbol, &cpu, 0, call_main);
                 if (!va) throw std::runtime_error("missing import " + name + "!" + symbol);
                 image.At<DWORD>(dst) = va;
             }
@@ -310,7 +413,8 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
             if (flags & IMAGE_SCN_MEM_WRITE) prot |= kWrite;
             if (flags & IMAGE_SCN_MEM_EXECUTE) prot |= kExec;
             size_t end = size_t(s.VirtualAddress) + std::max(s.Misc.VirtualSize, s.SizeOfRawData);
-            if (end > size) throw std::runtime_error("invalid section range");
+            if (s.VirtualAddress >= size) throw std::runtime_error("invalid section range");
+            end = std::min(end, size);
             for (size_t p = s.VirtualAddress / 4096; p * 4096 < end; ++p) pages[p] |= prot;
         }
         for (size_t p = 0; p < pages.size(); ++p)
@@ -325,7 +429,7 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
         std::lock_guard lock(mutex_);
         auto& loaded = modules_.at(mod.base);
         loaded.loading_cpu = nullptr;
-        loaded.dependencies = std::move(mod.dependencies);
+        loaded.dependencies.insert(loaded.dependencies.end(), mod.dependencies.begin(), mod.dependencies.end());
         loaded.attached = dll && call_main && !no_entry;
         base = mod.base;
         return true;
@@ -334,6 +438,8 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
         error = std::string(reinterpret_cast<const char*>(file.c_str())) + ": " + ex.what();
         if (published) {
             std::lock_guard lock(mutex_);
+            auto& extra = modules_.at(mod.base).dependencies;
+            mod.dependencies.insert(mod.dependencies.end(), extra.begin(), extra.end());
             modules_.erase(mod.base);
             if (!dll) exe_ = 0;
         }

@@ -50,16 +50,33 @@ if(needs_patch)
     execute_process(COMMAND ${apply_patch} "${swp_patch}" COMMAND_ERROR_IS_FATAL ANY)
 endif()
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(GLOB_RECURSE export_defs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../wcecl/*.def")
+set(export_table "${CMAKE_CURRENT_BINARY_DIR}/generated/x64_exports_table.h")
+add_custom_command(
+    OUTPUT "${export_table}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/gen_x64_exports.py"
+            --out "${export_table}"
+    DEPENDS ../scripts/gen_x64_exports.py ../common/wce_pe_patcher.h ${export_defs}
+    VERBATIM
+)
+
 add_library(wcecl_x64_core STATIC
+    "${export_table}"
     src/guest_memory.cpp
     src/guest_cpu.cpp
     src/minimal_hle.cpp
     src/guest_loader.cpp
+    src/guest_heap.cpp
+    src/guest_rsrc.cpp
+    src/hle_system.cpp
+    src/hle_fs_reg.cpp
+    src/hle_str_crt.cpp
     ../pelauncher/pelauncher/pe_image.cpp
 )
-target_include_directories(wcecl_x64_core PUBLIC src PRIVATE ../pelauncher/pelauncher ../common)
+target_include_directories(wcecl_x64_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated" PRIVATE ../pelauncher/pelauncher ../common)
 target_compile_definitions(wcecl_x64_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(wcecl_x64_core PUBLIC dynarmic)
+target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32)
 
 add_executable(wcecl_x64
     src/main.cpp
@@ -77,23 +94,43 @@ if(BUILD_TESTING)
     add_test(NAME loader_hle COMMAND test_loader_hle)
     set_tests_properties(loader_hle PROPERTIES TIMEOUT 60)
 
+    add_executable(test_sync_core tests/test_sync_core.cpp)
+    target_link_libraries(test_sync_core PRIVATE wcecl_x64_core)
+    add_test(NAME sync_core COMMAND test_sync_core)
+    set_tests_properties(sync_core PROPERTIES TIMEOUT 60)
+
     add_executable(test_runtime_core tests/test_runtime_core.cpp)
     target_link_libraries(test_runtime_core PRIVATE wcecl_x64_core)
     add_test(NAME runtime_core COMMAND test_runtime_core)
     set_tests_properties(runtime_core PROPERTIES TIMEOUT 60)
+
+    add_executable(test_abi_marshal tests/test_abi_marshal.cpp)
+    target_link_libraries(test_abi_marshal PRIVATE wcecl_x64_core)
+    add_test(NAME abi_marshal COMMAND test_abi_marshal)
+    set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
+
+    foreach(name guest_heap guest_rsrc)
+        add_executable(test_${name} tests/test_${name}.cpp)
+        target_link_libraries(test_${name} PRIVATE wcecl_x64_core)
+        if(MSVC)
+            target_compile_options(test_${name} PRIVATE /W4 /permissive- /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN)
+        endif()
+        add_test(NAME ${name} COMMAND test_${name})
+    endforeach()
 
     add_executable(test_dynarmic_smoke
         tests/test_dynarmic_smoke.cpp
     )
     target_link_libraries(test_dynarmic_smoke PRIVATE dynarmic)
     if(MSVC)
+        target_compile_options(test_sync_core PRIVATE /W4 /permissive- /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN)
         target_compile_options(test_loader_hle PRIVATE /W4 /permissive- /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN)
+        target_compile_options(test_abi_marshal PRIVATE /W4 /permissive- /EHsc)
         target_compile_options(test_runtime_core PRIVATE /W4 /permissive- /EHsc)
         target_compile_options(test_dynarmic_smoke PRIVATE /W4 /permissive- /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN)
     endif()
     add_test(NAME dynarmic_smoke COMMAND test_dynarmic_smoke)
 
-    find_package(Python3 COMPONENTS Interpreter QUIET)
     find_program(WCECL_CLANG_EXE clang)
     find_program(WCECL_LLD_EXE ld.lld)
     if(Python3_FOUND AND WCECL_CLANG_EXE AND WCECL_LLD_EXE)
@@ -105,5 +142,27 @@ if(BUILD_TESTING)
                 --run "$<TARGET_FILE:wcecl_x64>"
         )
         set_tests_properties(m1_guest_e2e PROPERTIES TIMEOUT 60)
+    endif()
+
+    if(Python3_FOUND)
+        add_test(
+            NAME gen_x64_exports
+            COMMAND "${Python3_EXECUTABLE}" -m unittest x64/tests/test_gen_x64_exports.py
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+        )
+        set_tests_properties(gen_x64_exports PROPERTIES TIMEOUT 60)
+    endif()
+
+    set(ce_diff_probe_exe "${CMAKE_CURRENT_SOURCE_DIR}/../tests/ce_diff/dist/ce_diff_probe.exe")
+    if(Python3_FOUND AND EXISTS "${ce_diff_probe_exe}")
+        add_test(
+            NAME ce_diff_nongui
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_ce_diff_x64.py"
+                --wcecl "$<TARGET_FILE:wcecl_x64>"
+                --probe "${ce_diff_probe_exe}"
+                --out-dir "${CMAKE_CURRENT_BINARY_DIR}/ce_diff_x64"
+        )
+        set_tests_properties(ce_diff_nongui PROPERTIES TIMEOUT 120)
     endif()
 endif()

@@ -1,6 +1,8 @@
-#include "minimal_hle.h"
+#include "hle_handle.h"
+#include "abi_marshal.h"
 
 #include <windows.h>
+#undef GetModuleFileName
 #include <algorithm>
 #include <cstdio>
 
@@ -8,10 +10,6 @@ namespace wcecl {
 namespace {
 constexpr uint8_t rw = kRead | kWrite;
 constexpr uint32_t stack_default = 256 * 1024;
-
-uint32_t Arg(GuestCpu& cpu, unsigned i) {
-    return i < 4 ? cpu.Regs()[i] : cpu.MemoryRead32(cpu.Regs()[13] + 4 * (i - 4));
-}
 
 uint8_t Protection(uint32_t flags) {
     switch (flags & 255) {
@@ -30,19 +28,23 @@ void Invalidate(GuestMemory& mem, uint32_t addr, uint32_t size) {
 }
 }  // namespace
 
-struct MinimalHle::Handle {
-    HANDLE value;
-    bool thread;
-    uint32_t code{STILL_ACTIVE};
-    explicit Handle(HANDLE h, bool is_thread = false) : value(h), thread(is_thread) {}
-    ~Handle() { if (value) CloseHandle(value); }
+struct MinimalHle::HostCS {
+    CRITICAL_SECTION native;
+    HostCS() { InitializeCriticalSection(&native); }
+    ~HostCS() { DeleteCriticalSection(&native); }
 };
 
 MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     stop_(std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr))) {
     if (!stop_->value) throw std::runtime_error("cannot create shutdown event");
+    slots_ = 0xF;
     RegisterApis();
+    RegisterSync();
     RegisterCrt();
+    RegisterSystem();
+    RegisterFiles();
+    RegisterRegistry();
+    RegisterStrings();
 }
 
 MinimalHle::~MinimalHle() {
@@ -121,7 +123,7 @@ StopReason MinimalHle::RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& c
 }
 
 uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size) {
-    auto thread = std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr), true);
+    auto thread = std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr), Handle::Thread);
     if (!thread->value) return 0;
     std::lock_guard lock(mutex_);
     if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) return 0;
@@ -164,39 +166,70 @@ bool MinimalHle::RunExecutable(const std::wstring& path, const std::wstring& cmd
     return !faulted_;
 }
 
+uint32_t MinimalHle::ModuleBase(uint32_t h) {
+    return !h || h == kCurrentProcessHandle ? loader_.FindModule(L"") : h;
+}
+
 void MinimalHle::RegisterApis() {
     auto reg = [this](uint16_t ordinal, const char* name, GuestLoader::Handler fn) {
         return loader_.RegisterFunction(ordinal, name, std::move(fn));
     };
-    reg(33, "LocalAlloc", [this](GuestCpu& c) {
-        c.Regs()[0] = mem_.Allocate(c.Regs()[1], rw);
-    });
-    reg(36, "LocalFree", [this](GuestCpu& c) {
-        if (mem_.Free(c.Regs()[0])) c.Regs()[0] = 0;
-    });
-    reg(524, "VirtualAlloc", [this](GuestCpu& c) {
-        auto& r = c.Regs();
-        auto prot = Protection(r[3]);
-        if (!r[0]) r[0] = mem_.Allocate(r[1], prot);
-        else if (!mem_.AllocateAt(r[0], r[1], prot) &&
-                 !(r[2] == MEM_COMMIT && mem_.Protect(r[0], r[1], prot))) r[0] = 0;
-    });
-    reg(525, "VirtualFree", [this](GuestCpu& c) { c.Regs()[0] = mem_.Free(c.Regs()[0]); });
+    reg(524, "VirtualAlloc", BindApi([this](GuestCpu& c, uint32_t addr, uint32_t size,
+                                           uint32_t type, uint32_t flags) {
+        auto va = mem_.AllocateVirtual(addr, size, Protection(flags),
+                                       (type & MEM_RESERVE) != 0, (type & MEM_COMMIT) != 0);
+        if (!va) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return va;
+    }));
+    reg(525, "VirtualFree", BindApi([this](GuestCpu& c, uint32_t addr, uint32_t size, uint32_t type) {
+        bool ok = type == MEM_DECOMMIT ? mem_.Decommit(addr, size)
+                                      : type == MEM_RELEASE && !size && mem_.Free(addr);
+        if (!ok) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return ok;
+    }));
     reg(1177, "GetModuleHandleW", [this](GuestCpu& c) {
-        auto name = ReadWide(mem_, c.Regs()[0]);
-        c.Regs()[0] = c.Regs()[0] && name.empty() ? 0 : loader_.FindModule(name);
+        // CE6 returns the process pseudo-handle for NULL and searches only DLLs by name.
+        auto& arg = c.Regs()[0];
+        if (!arg) {
+            arg = kCurrentProcessHandle;
+            return;
+        }
+        auto name = ReadWide(mem_, arg);
+        arg = name.empty() ? 0 : loader_.FindModule(name);
+        if (arg == loader_.FindModule(L"")) arg = 0;
+        if (!arg) c.SetLastError(ERROR_FILE_NOT_FOUND);
     });
     reg(528, "LoadLibraryW", [this](GuestCpu& c) {
         uint32_t base{};
         loader_.LoadDll(ReadWide(mem_, c.Regs()[0]), c, true, base);
+        c.SetLastError(base ? 0 : ERROR_MOD_NOT_FOUND);
         c.Regs()[0] = base;
     });
     reg(529, "FreeLibrary", [this](GuestCpu& c) {
         c.Regs()[0] = loader_.FreeLibrary(c.Regs()[0], c);
     });
     reg(530, "GetProcAddressW", [this](GuestCpu& c) {
-        c.Regs()[0] = loader_.GetProcAddress(c.Regs()[0], c.Regs()[1]);
+        c.Regs()[0] = loader_.GetProcAddress(ModuleBase(c.Regs()[0]), c.Regs()[1], &c);
+        if (!c.Regs()[0]) c.SetLastError(ERROR_INVALID_PARAMETER);
     });
+    reg(1230, "GetProcAddressA", BindApi([this](GuestCpu& c, uint32_t base, uint32_t arg) {
+        auto result = loader_.GetProcAddressA(ModuleBase(base), arg, &c);
+        if (!result) c.SetLastError(ERROR_INVALID_PARAMETER);
+        return result;
+    }));
+    reg(537, "GetModuleFileNameW", BindApi([this](GuestCpu& c, uint32_t base, uint32_t dst, uint32_t cap) {
+        auto path = loader_.GetModuleFileName(ModuleBase(base));
+        // Both CE6 baselines report 0 and error 87 for a short buffer.
+        if (path.empty() || path.size() >= cap) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return 0u;
+        }
+        if (!mem_.WriteBytes(dst, path.c_str(), (path.size() + 1) * sizeof(wchar_t))) {
+            c.SetLastError(ERROR_NOACCESS);
+            return 0u;
+        }
+        return uint32_t(path.size());
+    }));
     reg(1231, "GetCommandLineW", [this](GuestCpu& c) { c.Regs()[0] = command_line_; });
     auto terminate = [this](GuestCpu& c, uint32_t code) {
         {
@@ -206,24 +239,41 @@ void MinimalHle::RegisterApis() {
         Stop();
         c.ExitThread();
     };
-    reg(544, "TerminateProcess", [terminate](GuestCpu& c) { terminate(c, c.Regs()[1]); });
+    reg(544, "TerminateProcess", [terminate](GuestCpu& c) {
+        auto h = c.Regs()[0];
+        if (!h || h == UINT32_MAX || h == kCurrentProcessHandle) terminate(c, c.Regs()[1]);
+        else {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            c.Regs()[0] = 0;
+        }
+    });
     reg(0, "ExitProcess", [terminate](GuestCpu& c) { terminate(c, c.Regs()[0]); });
     reg(492, "CreateThread", [this](GuestCpu& c) {
         auto& r = c.Regs();
-        auto tid = Arg(c, 5);
+        AbiSlotReader args(c, 4);
+        args.Next(); // creation flags
+        auto tid = args.Next();
+        const uint32_t zero{};
+        if (!args.ok() || (tid && !mem_.WriteBytes(tid, &zero, 4))) {
+            c.SetLastError(ERROR_NOACCESS);
+            r[0] = 0;
+            return;
+        }
         r[0] = CreateGuestThread(r[2], r[3], r[1]);
-        if (tid) c.MemoryWrite32(tid, r[0]);
+        // Keep the live thread handle if the guest unmapped tid during creation.
+        if (tid && !mem_.WriteBytes(tid, &r[0], 4)) c.SetLastError(ERROR_NOACCESS);
     });
     reg(6, "ExitThread", [](GuestCpu& c) { c.ExitThread(); });
-    reg(497, "WaitForSingleObject", [this](GuestCpu& c) {
-        auto h = Lookup(c.Regs()[0]);
-        HANDLE events[]{stop_->value, h ? h->value : nullptr};
-        auto status = h ? WaitForMultipleObjects(2, events, FALSE, c.Regs()[1]) : WAIT_FAILED;
-        c.Regs()[0] = status == WAIT_OBJECT_0 + 1 ? WAIT_OBJECT_0 : status;
-    });
     reg(553, "CloseHandle", [this](GuestCpu& c) {
         std::lock_guard lock(mutex_);
-        c.Regs()[0] = handles_.erase(c.Regs()[0]) != 0;
+        auto it = handles_.find(c.Regs()[0]);
+        if (it == handles_.end() || it->second->kind == Handle::Find || it->second->kind == Handle::Key) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            c.Regs()[0] = 0;
+        } else {
+            handles_.erase(it);
+            c.Regs()[0] = 1;
+        }
     });
     reg(496, "Sleep", [this](GuestCpu& c) { WaitForSingleObject(stop_->value, c.Regs()[0]); });
     reg(535, "GetTickCount", [](GuestCpu& c) { c.Regs()[0] = GetTickCount(); });
@@ -240,7 +290,7 @@ void MinimalHle::RegisterApis() {
                 break;
             }
         } else {
-            func = func == 1 && slot < slots_.size() && slots_[slot];
+            func = func == 1 && slot >= 4 && slot < slots_.size() && slots_[slot];
             if (func) {
                 slots_.reset(slot);
                 uint32_t zero{};
@@ -257,9 +307,13 @@ void MinimalHle::RegisterApis() {
                 slot = 0;
                 return;
             }
-            auto addr = c.MemoryRead32(kKDataBase) + slot * 4;
-            if (set) slot = mem_.WriteBytes(addr, &c.Regs()[1], 4);
-            else slot = c.MemoryRead32(addr);
+            auto addr = c.TlsBase() + slot * 4;
+            uint32_t result = 1;
+            if (!(set ? mem_.WriteBytes(addr, &c.Regs()[1], 4) : mem_.ReadBytes(addr, &result, 4))) {
+                c.SetLastError(ERROR_NOACCESS);
+                result = 0;
+            } else if (!set) c.SetLastError(0);
+            slot = result;
         });
     }
     reg(516, "GetLastError", [](GuestCpu& c) { c.Regs()[0] = c.LastError(); });
@@ -275,50 +329,159 @@ void MinimalHle::RegisterApis() {
         debug_ += s;
         if (verbose_) std::fprintf(stderr, "%ls", s.c_str());
     });
-    reg(168, "CreateFileW", [this](GuestCpu& c) {
-        auto& r = c.Regs();
-        auto path = directory_ / ReadWide(mem_, r[0]);
-        auto file = CreateFileW(path.c_str(), r[1], r[2], nullptr, Arg(c, 4),
-                                Arg(c, 5) & ~FILE_FLAG_OVERLAPPED, nullptr);
-        if (file == INVALID_HANDLE_VALUE) {
+}
+
+uint32_t MinimalHle::CreateSync(GuestCpu& c, bool event, bool manual, bool initial, uint32_t name) {
+    auto key = name ? ReadWide(mem_, name) : std::wstring{};
+    auto kind = event ? Handle::Event : Handle::Mutex;
+    std::lock_guard lock(mutex_);
+    Ref h;
+    if (!key.empty()) h = named_[key].lock();
+    if (h) {
+        if (h->kind != kind) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return 0;
+        }
+        c.SetLastError(ERROR_ALREADY_EXISTS);
+    } else {
+        HANDLE value = event ? CreateEventW(nullptr, manual, initial, nullptr)
+                             : CreateMutexW(nullptr, initial, nullptr);
+        if (!value) {
             c.SetLastError(GetLastError());
-            r[0] = UINT32_MAX;
-        } else r[0] = Insert(std::make_shared<Handle>(file));
-    });
-    for (bool read : {false, true}) {
-        reg(read ? 170 : 171, read ? "ReadFile" : "WriteFile", [this, read](GuestCpu& c) {
-            auto& r = c.Regs();
-            auto h = Lookup(r[0]);
-            r[0] = 0;
-            if (!h || h->thread) {
-                c.SetLastError(ERROR_INVALID_HANDLE);
-                return;
-            }
-            std::array<BYTE, 65536> buffer;
-            DWORD total{};
-            while (total < r[2]) {
-                DWORD n = std::min<DWORD>(r[2] - total, DWORD(buffer.size()));
-                DWORD done{};
-                if (!read && !mem_.ReadBytes(r[1] + total, buffer.data(), n)) {
-                    c.SetLastError(ERROR_NOACCESS);
-                    return;
-                }
-                if (!(read ? ReadFile(h->value, buffer.data(), n, &done, nullptr)
-                           : WriteFile(h->value, buffer.data(), n, &done, nullptr))) {
-                    c.SetLastError(GetLastError());
-                    return;
-                }
-                if (read && done && !mem_.WriteBytes(r[1] + total, buffer.data(), done)) {
-                    c.SetLastError(ERROR_NOACCESS);
-                    return;
-                }
-                total += done;
-                if (done < n) break;
-            }
-            if (r[3]) c.MemoryWrite32(r[3], total);
-            r[0] = 1;
-        });
+            return 0;
+        }
+        h = std::make_shared<Handle>(value, kind);
+        if (!key.empty()) named_[key] = h;
+        c.SetLastError(0);
     }
+    auto id = next_handle_++;
+    handles_[id] = h;
+    return id;
+}
+
+uint32_t MinimalHle::Wait(GuestCpu& c, std::span<const uint32_t> ids, uint32_t timeout) {
+    std::array<Ref, MAXIMUM_WAIT_OBJECTS> refs;
+    HANDLE objects[MAXIMUM_WAIT_OBJECTS]{};
+    DWORD count = DWORD(ids.size());
+    for (DWORD i = 0; i < count; ++i) {
+        refs[i] = Lookup(ids[i]);
+        if (!refs[i] || refs[i]->kind >= Handle::Find) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return WAIT_FAILED;
+        }
+        objects[i] = refs[i]->value;
+    }
+    // A stop handle cannot participate in a full 64-handle set.
+    const bool append = count < MAXIMUM_WAIT_OBJECTS;
+    if (append) objects[count] = stop_->value;
+    auto start = GetTickCount64();
+    DWORD left = timeout;
+    for (;;) {
+        if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) return WAIT_FAILED;
+        DWORD slice = append ? left : std::min<DWORD>(left, 10);
+        DWORD status = WaitForMultipleObjects(count + DWORD(append), objects, FALSE, slice);
+        if (status == WAIT_FAILED) c.SetLastError(GetLastError());
+        if (append && status == WAIT_OBJECT_0 + count) return WAIT_FAILED;
+        if (status != WAIT_TIMEOUT || append) return status;
+        if (timeout != INFINITE) {
+            auto elapsed = GetTickCount64() - start;
+            if (elapsed >= timeout) return WAIT_TIMEOUT;
+            left = timeout - DWORD(elapsed);
+        }
+    }
+}
+
+void MinimalHle::RegisterSync() {
+    auto reg = [this](uint16_t ordinal, const char* name, auto fn) {
+        loader_.RegisterFunction(ordinal, name, BindApi(fn));
+    };
+    reg(2, "InitializeCriticalSection", [this](GuestCpu& c, uint32_t addr) {
+        const uint32_t marker[5]{0x4353};
+        std::lock_guard lock(mutex_);
+        if (!mem_.WriteBytes(addr, marker, sizeof(marker))) c.SetLastError(ERROR_NOACCESS);
+        else sections_.try_emplace(addr, std::make_shared<HostCS>());
+    });
+    reg(3, "DeleteCriticalSection", [this](GuestCpu& c, uint32_t addr) {
+        const uint32_t empty[5]{};
+        std::lock_guard lock(mutex_);
+        sections_.erase(addr);
+        if (!mem_.WriteBytes(addr, empty, sizeof(empty))) c.SetLastError(ERROR_NOACCESS);
+    });
+    for (bool enter : {true, false}) {
+        reg(enter ? 4 : 5, enter ? "EnterCriticalSection" : "LeaveCriticalSection",
+            [this, enter](GuestCpu& c, uint32_t addr) {
+                std::shared_ptr<HostCS> cs;
+                {
+                    std::lock_guard lock(mutex_);
+                    auto it = sections_.find(addr);
+                    if (it != sections_.end()) cs = it->second;
+                }
+                if (!cs) c.SetLastError(ERROR_INVALID_PARAMETER);
+                else if (enter) ::EnterCriticalSection(&cs->native);
+                else ::LeaveCriticalSection(&cs->native);
+            });
+    }
+    reg(495, "CreateEventW", [this](GuestCpu& c, uint32_t, uint32_t manual, uint32_t initial, uint32_t name) {
+        return CreateSync(c, true, manual != 0, initial != 0, name);
+    });
+    reg(555, "CreateMutexW", [this](GuestCpu& c, uint32_t, uint32_t initial, uint32_t name) {
+        return CreateSync(c, false, false, initial != 0, name);
+    });
+    reg(494, "EventModify", [this](GuestCpu& c, uint32_t id, uint32_t func) {
+        auto h = Lookup(id);
+        if (!h || h->kind != Handle::Event) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return FALSE;
+        }
+        switch (func) {
+        case 1: return PulseEvent(h->value);
+        case 2: return ResetEvent(h->value);
+        case 3: return SetEvent(h->value);
+        default: c.SetLastError(ERROR_INVALID_PARAMETER); return FALSE;
+        }
+    });
+    reg(556, "ReleaseMutex", [this](GuestCpu& c, uint32_t id) {
+        auto h = Lookup(id);
+        if (!h || h->kind != Handle::Mutex) c.SetLastError(ERROR_INVALID_HANDLE);
+        else if (ReleaseMutex(h->value)) return true;
+        else c.SetLastError(GetLastError());
+        return false;
+    });
+    reg(497, "WaitForSingleObject", [this](GuestCpu& c, uint32_t id, uint32_t timeout) {
+        return Wait(c, {&id, 1}, timeout);
+    });
+    reg(498, "WaitForMultipleObjects", [this](GuestCpu& c, uint32_t count, uint32_t addr,
+                                              uint32_t all, uint32_t timeout) -> uint32_t {
+        uint32_t ids[MAXIMUM_WAIT_OBJECTS];
+        if (all || !count || count > MAXIMUM_WAIT_OBJECTS) c.SetLastError(ERROR_INVALID_PARAMETER);
+        else if (!mem_.ReadBytes(addr, ids, count * 4)) c.SetLastError(ERROR_NOACCESS);
+        else return Wait(c, {ids, count}, timeout);
+        return WAIT_FAILED;
+    });
+    reg(518, "GetExitCodeThread", [this](GuestCpu& c, uint32_t id, uint32_t dst) {
+        auto h = Lookup(id);
+        if (!h || h->kind != Handle::Thread) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return false;
+        }
+        // The worker publishes code before signaling its completion event.
+        uint32_t code = WaitForSingleObject(h->value, 0) == WAIT_OBJECT_0 ? h->code : STILL_ACTIVE;
+        if (mem_.WriteBytes(dst, &code, 4)) return true;
+        c.SetLastError(ERROR_NOACCESS);
+        return false;
+    });
+    using Op = GuestMemory::AtomicOp;
+    auto atomic = [this](Op op) {
+        return [this, op](GuestCpu& c, uint32_t addr, uint32_t value, uint32_t compare) {
+            uint32_t result{};
+            if (!mem_.Atomic32(addr, op, value, compare, result)) c.SetLastError(ERROR_NOACCESS);
+            return result;
+        };
+    };
+    reg(10, "InterlockedIncrement", atomic(Op::Increment));
+    reg(11, "InterlockedDecrement", atomic(Op::Decrement));
+    reg(12, "InterlockedExchange", atomic(Op::Exchange));
+    reg(1492, "InterlockedCompareExchange", atomic(Op::CompareExchange));
 }
 
 void MinimalHle::RegisterCrt() {
