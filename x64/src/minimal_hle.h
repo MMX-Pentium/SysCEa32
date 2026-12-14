@@ -58,6 +58,12 @@ private:
     void RegisterOleCom();
     void RegisterAygShellExt();
     void RegisterCoreDllExt();
+    void RegisterCoreDllKern();
+    void RegisterCoreDllShellDpa();
+    void RegisterCoreDllUiGdi();
+    void RegisterCoreDllStrSafeCrt();
+    void RegisterCoreDllCryptoMedia();
+    void RegisterCoreDllCommNlsNet();
     std::unique_ptr<GuiState> gui_;
     void RegisterFiles();
     void RegisterRegistry();

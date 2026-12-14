@@ -569,6 +569,45 @@ void MinimalHle::RegisterRegistry() {
                 return ERROR_NOACCESS;
             return query(h, s, type, data, size);
         });
+    reg(460, "RegEnumKeyExW",
+        [this, key, collect, put](U id, U index, U name, U len, U, U cls, U clsLen, U lastWrite) -> LSTATUS {
+            auto h = key(id);
+            Entries entries;
+            auto rc = collect(h, false, entries);
+            if (rc) return rc;
+            if (index >= entries.size()) return ERROR_NO_MORE_ITEMS;
+            auto& s = std::next(entries.begin(), index)->first;
+            DWORD cap{};
+            if (!len || !mem_.ReadBytes(len, &cap, 4)) return ERROR_INVALID_PARAMETER;
+            if (cap <= s.size()) return ERROR_MORE_DATA;
+            if (!mem_.WriteBytes(name, s.c_str(), 2 * (s.size() + 1)) || !put(len, DWORD(s.size())))
+                return ERROR_NOACCESS;
+            if (cls && clsLen) {
+                DWORD ccap{};
+                if (mem_.ReadBytes(clsLen, &ccap, 4) && ccap > 0) {
+                    wchar_t z = 0;
+                    mem_.WriteBytes(cls, &z, 2);
+                    put(clsLen, 0);
+                }
+            }
+            if (lastWrite) {
+                FILETIME ft{};
+                mem_.WriteBytes(lastWrite, &ft, sizeof ft);
+            }
+            return ERROR_SUCCESS;
+        });
+    reg(1152, "RegFlushKey", [key](U id) -> LSTATUS {
+        auto h = key(id);
+        if (!h) return ERROR_INVALID_HANDLE;
+        LSTATUS rc = ERROR_SUCCESS;
+        if (h->overlay) rc = RegFlushKey(h->overlay);
+        if (h->Native()) {
+            LSTATUS rc2 = RegFlushKey(h->Native());
+            if (!rc) rc = rc2;
+        }
+        return rc;
+    });
+    reg(1478, "RegSaveKey", [](U, U, U) -> LSTATUS { return ERROR_CALL_NOT_IMPLEMENTED; });
     reg(462, "RegQueryInfoKeyW",
         [this, key, put, collect](U id, U cls, U clsLen, U, U sub, U maxSub, U maxClass, U count, U maxName,
                                   U maxData, U security, U time) -> LSTATUS {
