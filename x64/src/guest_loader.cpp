@@ -76,7 +76,35 @@ std::wstring ReadWide(GuestMemory& mem, uint32_t va) {
     return {};
 }
 
+void GuestLoader::RecordUnimpl(const std::string& symbol) {
+    if (!trace_) return;
+    std::lock_guard lock(trace_mutex_);
+    ++counts_[symbol];
+}
+
+GuestLoader::Summary GuestLoader::UnimplSummary() {
+    Summary sorted;
+    {
+        std::lock_guard lock(trace_mutex_);
+        sorted.assign(counts_.begin(), counts_.end());
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.second > b.second;
+    });
+    return sorted;
+}
+
+GuestLoader::~GuestLoader() {
+    if (!trace_) return;
+    auto summary = UnimplSummary();
+    std::fprintf(stderr, "[wcecl_x64] unimplemented API summary (%zu unique):\n", summary.size());
+    for (auto& [symbol, count] : summary)
+        std::fprintf(stderr, "  %8llu  %s\n", count, symbol.c_str());
+}
+
 GuestLoader::GuestLoader(GuestMemory& mem) : mem_(mem) {
+    wchar_t env[2]{};
+    trace_ = GetEnvironmentVariableW(L"WCECL_TRACE_UNIMPL", env, 2) == 1 && env[0] == L'1';
     static_assert(generated::kVirtualDlls[0].base_va == kCore);
     for (const auto& dll : generated::kVirtualDlls) {
         auto& mod = modules_[dll.base_va];
@@ -130,9 +158,10 @@ uint32_t GuestLoader::RegisterFunction(uint32_t base, uint16_t ordinal, std::str
     auto it = modules_.find(base);
     if (it == modules_.end() || !it->second.is_virtual) return 0;
     if (!handler) {
-        handler = [policy, dll = fs::path(it->second.name).string(),
+        handler = [this, policy, dll = fs::path(it->second.name).string(),
                    label = name.empty() ? Ord(ordinal) : name](GuestCpu& c) {
-            std::fprintf(stderr, "[wcecl_x64] UNIMPL %s!%s\n", dll.c_str(), label.c_str());
+            if (trace_) RecordUnimpl(dll + "!" + label);
+            else std::fprintf(stderr, "[wcecl_x64] UNIMPL %s!%s\n", dll.c_str(), label.c_str());
             c.SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
             auto& result = c.Regs()[0];
             switch (policy) {

@@ -121,7 +121,7 @@ int main() {
     for (U key : {U(blue), U(PALETTERGB(0, 0, 255)), U(PALETTEINDEX(1))}) {
         write(bits, 0xff0000u);
         write(bits + 4, 0u);
-        CHECK(api(967, {dc, 0, 0, 2, 1, src, 0, 0, 2, 1, key}));
+        CHECK(api(906, {dc, 0, 0, 2, 1, src, 0, 0, 2, 1, key}));
         CHECK(pixel(0, 0) == 0xff0000 && pixel(1, 0) == 0xff00);
     }
     CHECK(api(921, {src, prev}) == bmp && api(912, {bmp}));

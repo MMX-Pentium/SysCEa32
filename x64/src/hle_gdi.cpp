@@ -222,7 +222,7 @@ void MinimalHle::RegisterGdi() {
     });
     reg(937, "GetSysColorBrush", [](int index) { return ToGuestHandle(GetSysColorBrush(index)); });
     reg(931, "CreateSolidBrush", [](U color) { return ToGuestHandle(CreateSolidBrush(color)); });
-    reg(909, "CreateCompatibleBitmap", [](U dc, int width, int height) {
+    reg(902, "CreateCompatibleBitmap", [](U dc, int width, int height) {
         return ToGuestHandle(CreateCompatibleBitmap(Dc(dc), width, height));
     });
     reg(922, "SetBkColor", [](U dc, U color) { return SetBkColor(Dc(dc), color); });
@@ -489,6 +489,25 @@ void MinimalHle::RegisterGdi() {
             g.mem.Free(owned);
         return true;
     });
+    reg(908, "SaveDC", [](U h) { return SaveDC(Dc(h)); });
+    reg(907, "RestoreDC", [&g](U h, int level) {
+        auto dc = Dc(h);
+        g.SyncDcToHost(dc);
+        if (!RestoreDC(dc, level)) return false;
+        auto bitmap = GetCurrentObject(dc, OBJ_BITMAP);
+        {
+            std::lock_guard lock(g.gdi_mutex);
+            if (bitmap) g.selected[dc] = bitmap;
+            else g.selected.erase(dc);
+        }
+        g.SyncDcToHost(dc);
+        return true;
+    });
+    reg(952, "GetNearestColor", [](U h, U color) { return GetNearestColor(Dc(h), color); });
+    reg(969, "CreateRectRgnIndirect", [this](U p) {
+        RECT rect{};
+        return mem_.ReadBytes(p, &rect, sizeof rect) ? ToGuestHandle(CreateRectRgnIndirect(&rect)) : 0u;
+    });
     reg(921, "SelectObject", [&g](U h, U o) {
         auto dc = Dc(h);
         auto obj = ToHostHandle<HGDIOBJ>(o);
@@ -566,7 +585,7 @@ void MinimalHle::RegisterGdi() {
         auto f = ReadGui<LOGFONTW>(mem_, p);
         return ToGuestHandle(CreateFontIndirectW(&f));
     });
-    reg(908, "CreateBitmap", [this](int w, int h, U planes, U bpp, U p) {
+    reg(901, "CreateBitmap", [this](int w, int h, U planes, U bpp, U p) {
         if (w <= 0 || h <= 0 || !planes || planes > 32 || !bpp || bpp > 32)
             return 0u;
         size_t row = ((size_t(w) * bpp + 15) / 16) * 2 * planes;
@@ -582,7 +601,7 @@ void MinimalHle::RegisterGdi() {
         return BitBlt(draw.dc, x, y, w, h, Dc(src), sx, sy, op);
     });
     for (bool transparent : {false, true}) {
-        reg(transparent ? 967 : 905, transparent ? "TransparentBlt" : "StretchBlt",
+        reg(transparent ? 906 : 905, transparent ? "TransparentBlt" : "StretchBlt",
             [&g, transparent](U d, int x, int y, int w, int h, U src, int sx, int sy, int sw, int sh, U op) {
                 Drawing draw(g, d, src);
                 if (transparent)

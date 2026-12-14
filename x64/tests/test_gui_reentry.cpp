@@ -85,7 +85,7 @@ int main() {
     auto thread = hle.CreateGuestThread(worker, 0, 0);
     CHECK(thread);
     do {
-        CHECK(api(860, {msg, 0, 0, 0}) == 1);
+        CHECK(api(861, {msg, 0, 0, 0}) == 1);
         api(859, {msg});
     } while (read(msg + 4) != WM_USER + 11);
     CHECK(read(msg + 8) == 77 && api(497, {thread, 5000}) == WAIT_OBJECT_0);
@@ -126,7 +126,7 @@ int main() {
     U code[]{0xe59f000c, 0xe5901000, 0xe2811001, 0xe5801000, 0xe12fff1e, counter};
     write(timer, code);
     auto id = api(875, {h, 3, 10, timer});
-    CHECK(id && api(860, {msg, h, WM_TIMER, WM_TIMER}) == 1);
+    CHECK(id && api(861, {msg, h, WM_TIMER, WM_TIMER}) == 1);
     CHECK(read(msg + 12) == timer);
     api(859, {msg});
     CHECK(read(counter) == 1 && api(876, {h, id}));

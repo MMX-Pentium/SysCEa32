@@ -20,424 +20,393 @@
 #include <stdlib.h>
 #include <string.h>
 
-static inline double bits_to_double(uint64_t b)
-{
-    double d;
-    memcpy(&d, &b, sizeof(d));
-    return d;
-}
-
-static inline uint64_t double_to_bits(double d)
-{
-    uint64_t b;
-    memcpy(&b, &d, sizeof(b));
-    return b;
-}
-
-static inline float bits_to_float(uint32_t b)
-{
-    float f;
-    memcpy(&f, &b, sizeof(f));
-    return f;
-}
-
-static inline uint32_t float_to_bits(float f)
-{
-    uint32_t b;
-    memcpy(&b, &f, sizeof(b));
-    return b;
-}
-
-// --- 32-bit & 64-bit integer compiler helpers (@2000..@2011) ---
+#include "wce_arm_rt_math.h"
+using wcecl::arm_rt::BitsToDouble;
+using wcecl::arm_rt::DoubleToBits;
 
 extern "C" int64_t __rt_sdiv64by64_wcecl(int64_t a, int64_t b)
 {
-    if (b == 0)
-        return 0;
-    if (b == -1 && a == INT64_MIN)
-        return INT64_MIN;
-    return a / b;
+    return wcecl::arm_rt::Sdiv64by64(a, b);
 }
 
 extern "C" int64_t __rt_srem64by64_wcecl(int64_t a, int64_t b)
 {
-    if (b == 0)
-        return a;
-    if (b == -1 && a == INT64_MIN)
-        return 0;
-    return a % b;
+    return wcecl::arm_rt::Srem64by64(a, b);
 }
 
 extern "C" uint64_t __rt_udiv64by64_wcecl(uint64_t a, uint64_t b)
 {
-    if (b == 0)
-        return 0;
-    return a / b;
+    return wcecl::arm_rt::Udiv64by64(a, b);
 }
 
 extern "C" uint64_t __rt_urem64by64_wcecl(uint64_t a, uint64_t b)
 {
-    if (b == 0)
-        return a;
-    return a % b;
+    return wcecl::arm_rt::Urem64by64(a, b);
 }
 
 // WinCE ARM __rt_sdiv / __rt_udiv:
 //   r0 = divisor, r1 = dividend  ->  r0 = quotient, r1 = remainder
 extern "C" uint64_t __rt_sdiv_wcecl(int32_t divisor, int32_t dividend)
 {
-    int32_t quotient = 0;
-    int32_t remainder = dividend;
-
-    if (divisor != 0)
-    {
-        if (divisor == -1 && dividend == INT32_MIN)
-        {
-            quotient = INT32_MIN;
-            remainder = 0;
-        }
-        else
-        {
-            quotient = dividend / divisor;
-            remainder = dividend % divisor;
-        }
-    }
-
-    return ((uint64_t)(uint32_t)remainder << 32) | (uint32_t)quotient;
+    return wcecl::arm_rt::Sdiv(divisor, dividend);
 }
 
 extern "C" uint64_t __rt_udiv_wcecl(uint32_t divisor, uint32_t dividend)
 {
-    uint32_t quotient = 0;
-    uint32_t remainder = dividend;
-
-    if (divisor != 0)
-    {
-        quotient = dividend / divisor;
-        remainder = dividend % divisor;
-    }
-
-    return ((uint64_t)remainder << 32) | quotient;
+    return wcecl::arm_rt::Udiv(divisor, dividend);
 }
 
 extern "C" uint64_t __rt_udiv10_wcecl(uint32_t dividend)
 {
-    uint32_t quotient = dividend / 10u;
-    uint32_t remainder = dividend % 10u;
-    return ((uint64_t)remainder << 32) | quotient;
+    return wcecl::arm_rt::Udiv10(dividend);
 }
 
 extern "C" int64_t __rt_srsh_wcecl(int64_t val, int32_t shift)
 {
-    if (shift <= 0)
-        return val;
-    if (shift >= 64)
-        return val < 0 ? -1 : 0;
-    return val >> shift;
+    return wcecl::arm_rt::Srsh(val, shift);
 }
 
 extern "C" uint64_t __rt_ursh_wcecl(uint64_t val, int32_t shift)
 {
-    if (shift <= 0)
-        return val;
-    if (shift >= 64)
-        return 0;
-    return val >> shift;
+    return wcecl::arm_rt::Ursh(val, shift);
 }
 
 // --- ARM soft-float compiler helpers (@2012..@2053) ---
 
 extern "C" uint64_t __utod_wcecl(uint32_t a)
 {
-    return double_to_bits((double)a);
+    return wcecl::arm_rt::Utod(a);
 }
 
 extern "C" uint32_t __u64tos_wcecl(uint64_t a)
 {
-    return float_to_bits((float)a);
+    return wcecl::arm_rt::U64tos(a);
 }
 
 extern "C" uint64_t __u64tod_wcecl(uint64_t a)
 {
-    return double_to_bits((double)a);
+    return wcecl::arm_rt::U64tod(a);
 }
 
 extern "C" uint32_t __subs_wcecl(uint32_t a, uint32_t b)
 {
-    return float_to_bits(bits_to_float(a) - bits_to_float(b));
+    return wcecl::arm_rt::Subs(a, b);
 }
 
 extern "C" uint64_t __subd_wcecl(uint64_t a, uint64_t b)
 {
-    return double_to_bits(bits_to_double(a) - bits_to_double(b));
+    return wcecl::arm_rt::Subd(a, b);
 }
 
 extern "C" uint64_t __stou64_wcecl(uint32_t a)
 {
-    return (uint64_t)bits_to_float(a);
+    return wcecl::arm_rt::Stou64(a);
 }
 
 extern "C" uint32_t __stou_wcecl(uint32_t a)
 {
-    return (uint32_t)bits_to_float(a);
+    return wcecl::arm_rt::Stou(a);
 }
 
 extern "C" int64_t __stoi64_wcecl(uint32_t a)
 {
-    return (int64_t)bits_to_float(a);
+    return wcecl::arm_rt::Stoi64(a);
 }
 
 extern "C" int32_t __stoi_wcecl(uint32_t a)
 {
-    return (int32_t)bits_to_float(a);
+    return wcecl::arm_rt::Stoi(a);
 }
 
 extern "C" uint64_t __stod_wcecl(uint32_t a)
 {
-    return double_to_bits((double)bits_to_float(a));
+    return wcecl::arm_rt::Stod(a);
 }
 
 extern "C" int32_t __nes_wcecl(uint32_t a, uint32_t b)
 {
-    return (bits_to_float(a) != bits_to_float(b)) ? 1 : 0;
+    return wcecl::arm_rt::Nes(a, b);
 }
 
 extern "C" uint32_t __negs_wcecl(uint32_t a)
 {
-    return a ^ 0x80000000u;
+    return wcecl::arm_rt::Negs(a);
 }
 
 extern "C" uint64_t __negd_wcecl(uint64_t a)
 {
-    return a ^ 0x8000000000000000ull;
+    return wcecl::arm_rt::Negd(a);
 }
 
 extern "C" int32_t __ned_wcecl(uint64_t a, uint64_t b)
 {
-    return (bits_to_double(a) != bits_to_double(b)) ? 1 : 0;
+    return wcecl::arm_rt::Ned(a, b);
 }
 
 extern "C" uint32_t __muls_wcecl(uint32_t a, uint32_t b)
 {
-    return float_to_bits(bits_to_float(a) * bits_to_float(b));
+    return wcecl::arm_rt::Muls(a, b);
 }
 
 extern "C" uint64_t __muld_wcecl(uint64_t a, uint64_t b)
 {
-    return double_to_bits(bits_to_double(a) * bits_to_double(b));
+    return wcecl::arm_rt::Muld(a, b);
 }
 
 extern "C" int32_t __lts_wcecl(uint32_t a, uint32_t b)
 {
-    return (bits_to_float(a) < bits_to_float(b)) ? 1 : 0;
+    return wcecl::arm_rt::Lts(a, b);
 }
 
 extern "C" int32_t __ltd_wcecl(uint64_t a, uint64_t b)
 {
-    return (bits_to_double(a) < bits_to_double(b)) ? 1 : 0;
+    return wcecl::arm_rt::Ltd(a, b);
 }
 
 extern "C" int32_t __les_wcecl(uint32_t a, uint32_t b)
 {
-    return (bits_to_float(a) <= bits_to_float(b)) ? 1 : 0;
+    return wcecl::arm_rt::Les(a, b);
 }
 
 extern "C" int32_t __led_wcecl(uint64_t a, uint64_t b)
 {
-    return (bits_to_double(a) <= bits_to_double(b)) ? 1 : 0;
+    return wcecl::arm_rt::Led(a, b);
 }
 
 extern "C" uint32_t __itos_wcecl(int32_t a)
 {
-    return float_to_bits((float)a);
+    return wcecl::arm_rt::Itos(a);
 }
 
 extern "C" uint64_t __itod_wcecl(int32_t a)
 {
-    return double_to_bits((double)a);
+    return wcecl::arm_rt::Itod(a);
 }
 
 extern "C" uint32_t __i64tos_wcecl(int64_t a)
 {
-    return float_to_bits((float)a);
+    return wcecl::arm_rt::I64tos(a);
 }
 
 extern "C" uint64_t __i64tod_wcecl(int64_t a)
 {
-    return double_to_bits((double)a);
+    return wcecl::arm_rt::I64tod(a);
 }
 
 extern "C" int32_t __gts_wcecl(uint32_t a, uint32_t b)
 {
-    return (bits_to_float(a) > bits_to_float(b)) ? 1 : 0;
+    return wcecl::arm_rt::Gts(a, b);
 }
 
 extern "C" int32_t __gtd_wcecl(uint64_t a, uint64_t b)
 {
-    return (bits_to_double(a) > bits_to_double(b)) ? 1 : 0;
+    return wcecl::arm_rt::Gtd(a, b);
 }
 
 extern "C" int32_t __ges_wcecl(uint32_t a, uint32_t b)
 {
-    return (bits_to_float(a) >= bits_to_float(b)) ? 1 : 0;
+    return wcecl::arm_rt::Ges(a, b);
 }
 
 extern "C" int32_t __ged_wcecl(uint64_t a, uint64_t b)
 {
-    return (bits_to_double(a) >= bits_to_double(b)) ? 1 : 0;
+    return wcecl::arm_rt::Ged(a, b);
 }
 
 extern "C" int32_t __eqs_wcecl(uint32_t a, uint32_t b)
 {
-    return (bits_to_float(a) == bits_to_float(b)) ? 1 : 0;
+    return wcecl::arm_rt::Eqs(a, b);
 }
 
 extern "C" int32_t __eqd_wcecl(uint64_t a, uint64_t b)
 {
-    return (bits_to_double(a) == bits_to_double(b)) ? 1 : 0;
+    return wcecl::arm_rt::Eqd(a, b);
 }
 
 extern "C" uint64_t __dtou64_wcecl(uint64_t a)
 {
-    return (uint64_t)bits_to_double(a);
+    return wcecl::arm_rt::Dtou64(a);
 }
 
 extern "C" uint32_t __dtou_wcecl(uint64_t a)
 {
-    return (uint32_t)bits_to_double(a);
+    return wcecl::arm_rt::Dtou(a);
 }
 
 extern "C" uint32_t __dtos_wcecl(uint64_t a)
 {
-    return float_to_bits((float)bits_to_double(a));
+    return wcecl::arm_rt::Dtos(a);
 }
 
 extern "C" int64_t __dtoi64_wcecl(uint64_t a)
 {
-    return (int64_t)bits_to_double(a);
+    return wcecl::arm_rt::Dtoi64(a);
 }
 
 extern "C" int32_t __dtoi_wcecl(uint64_t a)
 {
-    return (int32_t)bits_to_double(a);
+    return wcecl::arm_rt::Dtoi(a);
 }
 
 extern "C" uint32_t __divs_wcecl(uint32_t a, uint32_t b)
 {
-    return float_to_bits(bits_to_float(a) / bits_to_float(b));
+    return wcecl::arm_rt::Divs(a, b);
 }
 
 extern "C" uint64_t __divd_wcecl(uint64_t a, uint64_t b)
 {
-    return double_to_bits(bits_to_double(a) / bits_to_double(b));
+    return wcecl::arm_rt::Divd(a, b);
 }
 
 extern "C" int32_t __cmps_wcecl(uint32_t a, uint32_t b)
 {
-    float fa = bits_to_float(a);
-    float fb = bits_to_float(b);
-    if (fa < fb) return -1;
-    if (fa > fb) return 1;
-    return 0;
+    return wcecl::arm_rt::Cmps(a, b);
 }
 
 extern "C" int32_t __cmpd_wcecl(uint64_t a, uint64_t b)
 {
-    double da = bits_to_double(a);
-    double db = bits_to_double(b);
-    if (da < db) return -1;
-    if (da > db) return 1;
-    return 0;
+    return wcecl::arm_rt::Cmpd(a, b);
 }
 
 extern "C" uint32_t __adds_wcecl(uint32_t a, uint32_t b)
 {
-    return float_to_bits(bits_to_float(a) + bits_to_float(b));
+    return wcecl::arm_rt::Adds(a, b);
 }
 
 extern "C" uint32_t __utos_wcecl(uint32_t a)
 {
-    return float_to_bits((float)a);
+    return wcecl::arm_rt::Utos(a);
 }
 
 extern "C" uint64_t __addd_wcecl(uint64_t a, uint64_t b)
 {
-    return double_to_bits(bits_to_double(a) + bits_to_double(b));
+    return wcecl::arm_rt::Addd(a, b);
 }
 
 // --- Soft-float CRT math wrappers (r0:r1 / r2:r3 instead of VFP d0/d1) ---
 
 extern "C" uint64_t floor_wcecl(uint64_t a)
 {
-    return double_to_bits(floor(bits_to_double(a)));
+    return wcecl::arm_rt::Floor(a);
 }
 
 extern "C" char* _gcvt_wcecl(uint64_t a, int ndigits, char* buf)
 {
-    return _gcvt(bits_to_double(a), ndigits, buf);
+    return _gcvt(BitsToDouble(a), ndigits, buf);
 }
 
 extern "C" uint64_t log10_wcecl(uint64_t a)
 {
-    return double_to_bits(log10(bits_to_double(a)));
+    return wcecl::arm_rt::Log10(a);
 }
 
 extern "C" uint64_t modf_wcecl(uint64_t a, double* iptr)
 {
-    return double_to_bits(modf(bits_to_double(a), iptr));
+    return wcecl::arm_rt::Modf(a, iptr);
 }
 
 extern "C" uint64_t _nextafter_wcecl(uint64_t a, uint64_t b)
 {
-    return double_to_bits(_nextafter(bits_to_double(a), bits_to_double(b)));
+    return DoubleToBits(_nextafter(BitsToDouble(a), BitsToDouble(b)));
 }
 
 extern "C" uint64_t pow_wcecl(uint64_t a, uint64_t b)
 {
-    return double_to_bits(pow(bits_to_double(a), bits_to_double(b)));
+    return wcecl::arm_rt::Pow(a, b);
 }
 
 extern "C" uint64_t sqrt_wcecl(uint64_t a)
 {
-    return double_to_bits(sqrt(bits_to_double(a)));
+    return wcecl::arm_rt::Sqrt(a);
 }
 
-extern "C" uint64_t sin_wcecl(uint64_t a) { return double_to_bits(sin(bits_to_double(a))); }
-extern "C" uint64_t cos_wcecl(uint64_t a) { return double_to_bits(cos(bits_to_double(a))); }
-extern "C" uint64_t tan_wcecl(uint64_t a) { return double_to_bits(tan(bits_to_double(a))); }
-extern "C" uint64_t asin_wcecl(uint64_t a) { return double_to_bits(asin(bits_to_double(a))); }
-extern "C" uint64_t acos_wcecl(uint64_t a) { return double_to_bits(acos(bits_to_double(a))); }
-extern "C" uint64_t atan_wcecl(uint64_t a) { return double_to_bits(atan(bits_to_double(a))); }
-extern "C" uint64_t atan2_wcecl(uint64_t y, uint64_t x) { return double_to_bits(atan2(bits_to_double(y), bits_to_double(x))); }
-extern "C" uint64_t sinh_wcecl(uint64_t a) { return double_to_bits(sinh(bits_to_double(a))); }
-extern "C" uint64_t cosh_wcecl(uint64_t a) { return double_to_bits(cosh(bits_to_double(a))); }
-extern "C" uint64_t tanh_wcecl(uint64_t a) { return double_to_bits(tanh(bits_to_double(a))); }
-extern "C" uint64_t ceil_wcecl(uint64_t a) { return double_to_bits(ceil(bits_to_double(a))); }
-extern "C" uint64_t fabs_wcecl(uint64_t a) { return double_to_bits(fabs(bits_to_double(a))); }
-extern "C" uint64_t fmod_wcecl(uint64_t a, uint64_t b) { return double_to_bits(fmod(bits_to_double(a), bits_to_double(b))); }
-extern "C" uint64_t exp_wcecl(uint64_t a) { return double_to_bits(exp(bits_to_double(a))); }
-extern "C" uint64_t log_wcecl(uint64_t a) { return double_to_bits(log(bits_to_double(a))); }
-extern "C" uint64_t frexp_wcecl(uint64_t a, int* expPtr) { return double_to_bits(frexp(bits_to_double(a), expPtr)); }
-extern "C" uint64_t ldexp_wcecl(uint64_t a, int expVal) { return double_to_bits(ldexp(bits_to_double(a), expVal)); }
-extern "C" int _isnan_wcecl(uint64_t a) { return _isnan(bits_to_double(a)); }
-extern "C" int _finite_wcecl(uint64_t a) { return _finite(bits_to_double(a)); }
-extern "C" int _fpclass_wcecl(uint64_t a) { return _fpclass(bits_to_double(a)); }
-extern "C" uint64_t _copysign_wcecl(uint64_t a, uint64_t b) { return double_to_bits(_copysign(bits_to_double(a), bits_to_double(b))); }
-extern "C" uint64_t _scalb_wcecl(uint64_t a, long expVal) { return double_to_bits(_scalb(bits_to_double(a), expVal)); }
-extern "C" uint64_t _chgsign_wcecl(uint64_t a) { return double_to_bits(_chgsign(bits_to_double(a))); }
-extern "C" uint64_t _logb_wcecl(uint64_t a) { return double_to_bits(_logb(bits_to_double(a))); }
-extern "C" uint64_t _hypot_wcecl(uint64_t a, uint64_t b) { return double_to_bits(_hypot(bits_to_double(a), bits_to_double(b))); }
-extern "C" uint64_t _j0_wcecl(uint64_t a) { return double_to_bits(_j0(bits_to_double(a))); }
-extern "C" uint64_t _j1_wcecl(uint64_t a) { return double_to_bits(_j1(bits_to_double(a))); }
-extern "C" uint64_t _jn_wcecl(int n, uint64_t a) { return double_to_bits(_jn(n, bits_to_double(a))); }
-extern "C" uint64_t _y0_wcecl(uint64_t a) { return double_to_bits(_y0(bits_to_double(a))); }
-extern "C" uint64_t _y1_wcecl(uint64_t a) { return double_to_bits(_y1(bits_to_double(a))); }
-extern "C" uint64_t _yn_wcecl(int n, uint64_t a) { return double_to_bits(_yn(n, bits_to_double(a))); }
-extern "C" uint64_t atof_wcecl(const char* s) { return double_to_bits(s ? atof(s) : 0.0); }
-extern "C" uint64_t strtod_wcecl(const char* s, char** end) { return double_to_bits(strtod(s, end)); }
-extern "C" uint64_t wcstod_wcecl(const wchar_t* s, wchar_t** end) { return double_to_bits(wcstod(s, end)); }
-extern "C" char* _ecvt_wcecl(uint64_t val, int count, int* dec, int* sign) { return _ecvt(bits_to_double(val), count, dec, sign); }
-extern "C" char* _fcvt_wcecl(uint64_t val, int count, int* dec, int* sign) { return _fcvt(bits_to_double(val), count, dec, sign); }
+extern "C" uint64_t sin_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Sin(a);
+}
+extern "C" uint64_t cos_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Cos(a);
+}
+extern "C" uint64_t tan_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Tan(a);
+}
+extern "C" uint64_t asin_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Asin(a);
+}
+extern "C" uint64_t acos_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Acos(a);
+}
+extern "C" uint64_t atan_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Atan(a);
+}
+extern "C" uint64_t atan2_wcecl(uint64_t y, uint64_t x)
+{
+    return wcecl::arm_rt::Atan2(y, x);
+}
+extern "C" uint64_t sinh_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Sinh(a);
+}
+extern "C" uint64_t cosh_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Cosh(a);
+}
+extern "C" uint64_t tanh_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Tanh(a);
+}
+extern "C" uint64_t ceil_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Ceil(a);
+}
+extern "C" uint64_t fabs_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Fabs(a);
+}
+extern "C" uint64_t fmod_wcecl(uint64_t a, uint64_t b)
+{
+    return wcecl::arm_rt::Fmod(a, b);
+}
+extern "C" uint64_t exp_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Exp(a);
+}
+extern "C" uint64_t log_wcecl(uint64_t a)
+{
+    return wcecl::arm_rt::Log(a);
+}
+extern "C" uint64_t frexp_wcecl(uint64_t a, int* expPtr)
+{
+    return wcecl::arm_rt::Frexp(a, expPtr);
+}
+extern "C" uint64_t ldexp_wcecl(uint64_t a, int expVal)
+{
+    return wcecl::arm_rt::Ldexp(a, expVal);
+}
+extern "C" int _isnan_wcecl(uint64_t a) { return _isnan(BitsToDouble(a)); }
+extern "C" int _finite_wcecl(uint64_t a) { return _finite(BitsToDouble(a)); }
+extern "C" int _fpclass_wcecl(uint64_t a) { return _fpclass(BitsToDouble(a)); }
+extern "C" uint64_t _copysign_wcecl(uint64_t a, uint64_t b) { return DoubleToBits(_copysign(BitsToDouble(a), BitsToDouble(b))); }
+extern "C" uint64_t _scalb_wcecl(uint64_t a, long expVal) { return DoubleToBits(_scalb(BitsToDouble(a), expVal)); }
+extern "C" uint64_t _chgsign_wcecl(uint64_t a) { return DoubleToBits(_chgsign(BitsToDouble(a))); }
+extern "C" uint64_t _logb_wcecl(uint64_t a) { return DoubleToBits(_logb(BitsToDouble(a))); }
+extern "C" uint64_t _hypot_wcecl(uint64_t a, uint64_t b) { return DoubleToBits(_hypot(BitsToDouble(a), BitsToDouble(b))); }
+extern "C" uint64_t _j0_wcecl(uint64_t a) { return DoubleToBits(_j0(BitsToDouble(a))); }
+extern "C" uint64_t _j1_wcecl(uint64_t a) { return DoubleToBits(_j1(BitsToDouble(a))); }
+extern "C" uint64_t _jn_wcecl(int n, uint64_t a) { return DoubleToBits(_jn(n, BitsToDouble(a))); }
+extern "C" uint64_t _y0_wcecl(uint64_t a) { return DoubleToBits(_y0(BitsToDouble(a))); }
+extern "C" uint64_t _y1_wcecl(uint64_t a) { return DoubleToBits(_y1(BitsToDouble(a))); }
+extern "C" uint64_t _yn_wcecl(int n, uint64_t a) { return DoubleToBits(_yn(n, BitsToDouble(a))); }
+extern "C" uint64_t atof_wcecl(const char* s) { return DoubleToBits(s ? atof(s) : 0.0); }
+extern "C" uint64_t strtod_wcecl(const char* s, char** end) { return DoubleToBits(strtod(s, end)); }
+extern "C" uint64_t wcstod_wcecl(const wchar_t* s, wchar_t** end) { return DoubleToBits(wcstod(s, end)); }
+extern "C" char* _ecvt_wcecl(uint64_t val, int count, int* dec, int* sign) { return _ecvt(BitsToDouble(val), count, dec, sign); }
+extern "C" char* _fcvt_wcecl(uint64_t val, int count, int* dec, int* sign) { return _fcvt(BitsToDouble(val), count, dec, sign); }
 
 // --- WinCE CRT 12-byte long-double string conversion (@1087 / @1089) ---
 // Used by WinCE MSVC's statically linked atof() / _fltin2() in calc.exe.

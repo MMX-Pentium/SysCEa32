@@ -32,6 +32,7 @@ private:
     uint32_t Insert(Ref handle);
     Ref Lookup(uint32_t id);
     void RegisterApis();
+    void RegisterArmRt();
     void RegisterCrt();
     void RegisterSystem();
     void RegisterWindow();
