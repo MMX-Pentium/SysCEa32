@@ -1,5 +1,6 @@
 #include "hle_handle.h"
 #include "abi_marshal.h"
+#include "wce_vfs_rules.h"
 #include <algorithm>
 #include <cwchar>
 
@@ -43,14 +44,11 @@ bool Result(GuestCpu& c, BOOL ok) {
 }
 } // namespace
 
-std::wstring MinimalHle::Path(U addr) {
+std::wstring MinimalHle::Path(U addr, bool for_write) {
     auto s = ReadWide(mem_, addr);
     if (s.empty()) return {};
-    if (!_wcsnicmp(s.c_str(), L"\\Temp", 5) && (s.size() == 5 || s[5] == '\\'))
-        return Temp() + s.substr(std::min<size_t>(6, s.size()));
     std::filesystem::path p(s);
-    if (p.is_absolute()) return s;
-    if (p.has_root_directory()) {
+    if (!p.is_absolute() && p.has_root_directory()) {
         // Some CE callers strip the drive from GetModuleFileNameW.
         const auto prefix = directory_.root_directory() / directory_.relative_path();
         const auto& root = prefix.native();
@@ -58,7 +56,16 @@ std::wstring MinimalHle::Path(U addr) {
             (s.size() == root.size() || s[root.size()] == L'\\'))
             return (directory_.root_name() / p).wstring();
     }
-    return (directory_ / p.relative_path()).wstring();
+    auto roots = wcecl::vfs::VfsRoots::FromEnvironment(directory_.wstring());
+    auto resolved = wcecl::vfs::ResolvePath(roots, s);
+    if (for_write) {
+        if (resolved.kind == wcecl::vfs::MountKind::Direct ||
+            resolved.kind == wcecl::vfs::MountKind::Overlay) {
+            wcecl::vfs::EnsureDirectoryTree(roots.wcecl_root);
+        }
+        return wcecl::vfs::SelectForWrite(resolved, false);
+    }
+    return wcecl::vfs::SelectForRead(resolved);
 }
 
 struct MinimalHle::MappingObj {
@@ -98,7 +105,6 @@ struct MinimalHle::MappingObj {
 void MinimalHle::RegisterFiles() {
     loader_.RegisterFunction(168, "CreateFileW", [this](GuestCpu& c) {
         auto& r = c.Regs();
-        auto path = Path(r[0]);
         AbiSlotReader args(c, 4);
         auto disposition = args.Next();
         auto flags = args.Next();
@@ -107,6 +113,9 @@ void MinimalHle::RegisterFiles() {
             r[0] = UINT32_MAX;
             return;
         }
+        bool creating = disposition == CREATE_NEW || disposition == CREATE_ALWAYS ||
+                        disposition == OPEN_ALWAYS;
+        auto path = Path(r[0], creating);
         SetLastError(0);
         auto file = CreateFileW(path.c_str(), r[1], r[2], nullptr, disposition, flags & ~FILE_FLAG_OVERLAPPED,
                                 nullptr);
@@ -209,15 +218,15 @@ void MinimalHle::RegisterFiles() {
         return h && Result(c, FlushFileBuffers(h->value));
     });
     reg(160, "CreateDirectoryW",
-        [this](GuestCpu& c, U p) { return Result(c, CreateDirectoryW(Path(p).c_str(), nullptr)); });
+        [this](GuestCpu& c, U p) { return Result(c, CreateDirectoryW(Path(p, true).c_str(), nullptr)); });
     reg(161, "RemoveDirectoryW",
         [this](GuestCpu& c, U p) { return Result(c, RemoveDirectoryW(Path(p).c_str())); });
     reg(165, "DeleteFileW",
         [this](GuestCpu& c, U p) { return Result(c, DeleteFileW(Path(p).c_str())); });
     reg(163, "MoveFileW",
-        [this](GuestCpu& c, U a, U b) { return Result(c, MoveFileW(Path(a).c_str(), Path(b).c_str())); });
+        [this](GuestCpu& c, U a, U b) { return Result(c, MoveFileW(Path(a).c_str(), Path(b, true).c_str())); });
     reg(164, "CopyFileW", [this](GuestCpu& c, U a, U b, U fail) {
-        return Result(c, CopyFileW(Path(a).c_str(), Path(b).c_str(), fail != 0));
+        return Result(c, CopyFileW(Path(a).c_str(), Path(b, true).c_str(), fail != 0));
     });
     reg(166, "GetFileAttributesW", [this](GuestCpu& c, U p) {
         auto attr = GetFileAttributesW(Path(p).c_str());
@@ -250,15 +259,29 @@ void MinimalHle::RegisterFiles() {
         return Result(c, n != 0) && mem_.WriteBytes(dst, buf, 2 * (wcslen(buf) + 1)) ? n : 0;
     });
     reg(167, "FindFirstFileW", [this](GuestCpu& c, U p, U dst) {
-        WIN32_FIND_DATAW data{};
-        auto h = FindFirstFileW(Path(p).c_str(), &data);
-        if (h == INVALID_HANDLE_VALUE) {
-            auto e = GetLastError();
-            c.SetLastError(e == ERROR_FILE_NOT_FOUND ? ERROR_NO_MORE_FILES : e);
+        auto raw = ReadWide(mem_, p);
+        auto roots = wcecl::vfs::VfsRoots::FromEnvironment(directory_.wstring());
+        auto resolved = wcecl::vfs::ResolvePath(roots, raw);
+        auto try_open = [&](const std::wstring& pattern) -> uint32_t {
+            if (pattern.empty()) return UINT32_MAX;
+            WIN32_FIND_DATAW data{};
+            auto h = FindFirstFileW(pattern.c_str(), &data);
+            if (h == INVALID_HANDLE_VALUE) return UINT32_MAX;
+            auto ref = std::make_shared<Handle>(h, Handle::Find);
+            if (FindResult(c, h, dst, &data)) return Insert(ref);
             return UINT32_MAX;
+        };
+        auto primary = Path(p);
+        uint32_t id = try_open(primary);
+        if (id != UINT32_MAX) return id;
+        DWORD err = GetLastError();
+        if (resolved.kind == wcecl::vfs::MountKind::Overlay && !resolved.fallback.empty() &&
+            resolved.fallback != primary) {
+            id = try_open(resolved.fallback);
+            if (id != UINT32_MAX) return id;
         }
-        auto ref = std::make_shared<Handle>(h, Handle::Find);
-        return FindResult(c, h, dst, &data) ? Insert(ref) : UINT32_MAX;
+        c.SetLastError(err == ERROR_FILE_NOT_FOUND ? ERROR_NO_MORE_FILES : err);
+        return UINT32_MAX;
     });
     reg(181, "FindNextFileW", [this](GuestCpu& c, U id, U dst) {
         auto h = Lookup(id);

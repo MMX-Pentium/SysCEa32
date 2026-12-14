@@ -41,7 +41,7 @@ private:
     void RegisterFiles();
     void RegisterRegistry();
     void RegisterStrings();
-    std::wstring Path(uint32_t addr);
+    std::wstring Path(uint32_t addr, bool for_write = false);
     struct MappingObj;
     void Stop();
     void Join();

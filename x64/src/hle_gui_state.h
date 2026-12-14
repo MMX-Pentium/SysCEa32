@@ -35,7 +35,10 @@ struct CreatingWindowCtx {
 struct DibShadow {
     void* bits;
     U va, size;
-    int width, height, bpp;
+    int width, height, bpp, stride;
+    bool owns_va;
+    RGBQUAD palette[4]{};
+    DWORD hostHash{};
 };
 struct GuiState {
     MinimalHle& hle;

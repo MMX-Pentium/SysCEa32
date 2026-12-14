@@ -1,8 +1,8 @@
 #pragma once
 #include <windows.h>
-namespace wcecl {
-// CE system palette shared with the ARMNT implementation in COREDLL/wingdi_wcecl.cpp.
-inline constexpr RGBQUAD kSystemPalette[256] = {
+#include <cstring>
+
+inline constexpr RGBQUAD kWceSystemPalette[256] = {
 	{0,0,0,0}, {0,0,128,0}, {0,128,0,0}, {0,128,128,0}, {128,0,0,0}, {128,0,128,0}, {128,128,0,0}, {192,192,192,0},
 	{192,220,192,0}, {240,202,166,0}, {170,63,42,0}, {255,63,42,0}, {0,95,42,0}, {85,95,42,0}, {170,95,42,0}, {255,95,42,0},
 	{0,127,42,0}, {85,127,42,0}, {170,127,42,0}, {255,127,42,0}, {0,159,42,0}, {85,159,42,0}, {170,159,42,0}, {255,159,42,0},
@@ -36,4 +36,29 @@ inline constexpr RGBQUAD kSystemPalette[256] = {
 	{0,31,42,0}, {85,31,42,0}, {170,31,42,0}, {255,31,42,0}, {0,63,42,0}, {85,63,42,0}, {240,251,255,0}, {164,160,160,0},
 	{128,128,128,0}, {0,0,255,0}, {0,255,0,0}, {0,255,255,0}, {255,0,0,0}, {255,0,255,0}, {255,255,0,0}, {255,255,255,0},
 };
-} // namespace wcecl
+
+inline constexpr RGBQUAD kWceMonoPalette[2] = { {0,0,0,0}, {255,255,255,0} };
+inline constexpr RGBQUAD kWceVgaPalette[16] = {
+	{0,0,0,0}, {0,0,128,0}, {0,128,0,0}, {0,128,128,0},
+	{128,0,0,0}, {128,0,128,0}, {128,128,0,0}, {192,192,192,0},
+	{128,128,128,0}, {0,0,255,0}, {0,255,0,0}, {0,255,255,0},
+	{255,0,0,0}, {255,0,255,0}, {255,255,0,0}, {255,255,255,0},
+};
+
+inline void WceFillPalColorsTable(HDC hdc, RGBQUAD out[256])
+{
+	::memcpy(out, kWceSystemPalette, sizeof(kWceSystemPalette));
+	if (hdc == NULL)
+		return;
+	HPALETTE hPal = static_cast<HPALETTE>(::GetCurrentObject(hdc, OBJ_PAL));
+	if (hPal == NULL || hPal == ::GetStockObject(DEFAULT_PALETTE))
+		return;
+	PALETTEENTRY pe[256];
+	const UINT count = ::GetPaletteEntries(hPal, 0, 256, pe);
+	for (UINT i = 0; i < count; ++i)
+		out[i] = { pe[i].peBlue, pe[i].peGreen, pe[i].peRed, 0 };
+}
+
+inline constexpr RGBQUAD kWceGray2bppPalette[4] = {
+	{0,0,0,0}, {0x55,0x55,0x55,0}, {0xAA,0xAA,0xAA,0}, {0xFF,0xFF,0xFF,0}
+};
