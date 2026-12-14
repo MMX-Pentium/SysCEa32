@@ -75,13 +75,16 @@ add_library(wcecl_x64_core STATIC
     src/hle_window.cpp
     src/hle_gdi.cpp
     src/hle_shell_ctl.cpp
+    src/hle_commctrl_ext.cpp
+    src/hle_media_gx.cpp
+    src/hle_net_sys_ext.cpp
     src/hle_fs_reg.cpp
     src/hle_str_crt.cpp
     ../pelauncher/pelauncher/pe_image.cpp
 )
 target_include_directories(wcecl_x64_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated" ../common PRIVATE ../pelauncher/pelauncher)
 target_compile_definitions(wcecl_x64_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32 imm32 msimg32 comctl32 comdlg32 shell32)
+target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32 imm32 msimg32 comctl32 comdlg32 shell32 winmm ws2_32)
 
 add_executable(wcecl_x64
     src/main.cpp
@@ -115,7 +118,7 @@ if(BUILD_TESTING)
     add_test(NAME abi_marshal COMMAND test_abi_marshal)
     set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
 
-    foreach(name m4_wave1 m4_wave2 ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math)
+    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math)
         add_executable(test_${name} tests/test_${name}.cpp)
         target_include_directories(test_${name} PRIVATE ../common)
         target_link_libraries(test_${name} PRIVATE wcecl_x64_core)
@@ -125,7 +128,7 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
 
-    set_tests_properties(m4_wave1 m4_wave2 gui_reentry PROPERTIES TIMEOUT 30)
+    set_tests_properties(m4_wave1 m4_wave2 commctrl_ext wave3_media_net gui_reentry PROPERTIES TIMEOUT 30)
 
     add_executable(test_dynarmic_smoke
         tests/test_dynarmic_smoke.cpp

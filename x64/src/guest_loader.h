@@ -44,6 +44,14 @@ public:
     uint32_t FindModule(const std::wstring& name);
     uint32_t GetProcAddress(uint32_t base, uint32_t name_or_ord_va, GuestCpu* cpu = nullptr);
     uint32_t GetProcAddressA(uint32_t base, uint32_t arg, GuestCpu* cpu = nullptr);
+    struct ModuleSnapshot {
+        uint32_t base{}, size{};
+        unsigned ref_count{};
+        bool is_virtual{};
+        std::wstring name;
+        std::wstring path;
+    };
+    std::vector<ModuleSnapshot> LoadedModules();
     std::wstring GetModuleFileName(uint32_t base);
     uint32_t Entry();
 
