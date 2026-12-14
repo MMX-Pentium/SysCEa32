@@ -64,6 +64,12 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     RegisterOleCom();
     RegisterAygShellExt();
     RegisterCoreDllExt();
+    RegisterCoreDllKern();
+    RegisterCoreDllShellDpa();
+    RegisterCoreDllUiGdi();
+    RegisterCoreDllStrSafeCrt();
+    RegisterCoreDllCryptoMedia();
+    RegisterCoreDllCommNlsNet();
 }
 
 void MinimalHle::RefreshConfig(const std::wstring& target_exe_path) {
