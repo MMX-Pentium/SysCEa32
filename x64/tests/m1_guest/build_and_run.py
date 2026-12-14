@@ -196,25 +196,31 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     dll_path = build_helper_dll(out_dir)
     exe_path = build_guest_exe(out_dir)
-    print(f"Built {dll_path} and {exe_path}")
+    print(f"Built {dll_path} and {exe_path}", flush=True)
 
     if args.run is not None:
         io_tmp = out_dir / "m1_io_test.tmp"
         if io_tmp.exists():
             io_tmp.unlink()
-        proc = subprocess.run(
-            [str(args.run), "--verbose", str(exe_path), "M1ARG"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        try:
+            proc = subprocess.run(
+                [str(args.run), "--verbose", str(exe_path), "M1ARG"],
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+        except subprocess.TimeoutExpired as exc:
+            out = (exc.stdout or b"" if isinstance(exc.stdout, bytes) else (exc.stdout or ""))
+            err = (exc.stderr or b"" if isinstance(exc.stderr, bytes) else (exc.stderr or ""))
+            sys.stderr.write(f"FAIL: wcecl_x64 timed out after 45s\nstdout={out!r}\nstderr={err!r}\n")
+            return 1
         if io_tmp.exists():
             io_tmp.unlink()
         output = (proc.stdout or "") + (proc.stderr or "")
         if proc.returncode != 0 or "M1_GUEST_PASS" not in output:
             sys.stderr.write(f"FAIL: rc={proc.returncode}\n{output}\n")
             return 1
-        print(f"PASS: real WinCE ARMv4T guest E2E ({exe_path.name} + {dll_path.name}) -> M1_GUEST_PASS")
+        print(f"PASS: real WinCE ARMv4T guest E2E ({exe_path.name} + {dll_path.name}) -> M1_GUEST_PASS", flush=True)
     return 0
 
 

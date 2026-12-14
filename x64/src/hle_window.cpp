@@ -2,6 +2,8 @@
 #include "guest_rsrc.h"
 #include <algorithm>
 #include <utility>
+#include <imm.h>
+#include <commctrl.h>
 
 namespace wcecl {
 namespace {
@@ -206,6 +208,42 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 return result;
             }
         }
+    if (m == TB_INSERTMARKHITTEST || m == TB_ADDBUTTONSW || m == TB_BUTTONSTRUCTSIZE) {
+        wchar_t cls[64]{};
+        GetClassNameW(hwnd, cls, 64);
+        if (!_wcsicmp(cls, TOOLBARCLASSNAMEW)) {
+            // CE TB_ADDTOOLTIPS collides with desktop TB_INSERTMARKHITTEST.
+            if (m == TB_INSERTMARKHITTEST) return TRUE;
+            if (m == TB_BUTTONSTRUCTSIZE) return send(sizeof(TBBUTTON), 0);
+            if (post || !l || w > 65535) return 0;
+            struct CeButton {
+                int bitmap, command;
+                BYTE state, style, reserved[2];
+                U data, text;
+            };
+            static_assert(sizeof(CeButton) == 20);
+            std::vector<CeButton> input(w);
+            if (!mem.ReadBytes(l, input.data(), w * sizeof(CeButton))) return 0;
+            std::vector<TBBUTTON> buttons(w);
+            std::vector<std::wstring> strings(w);
+            for (U i = 0; i < w; ++i) {
+                const auto& src = input[i];
+                auto& dst = buttons[i];
+                dst.iBitmap = src.bitmap;
+                dst.idCommand = src.command;
+                dst.fsState = src.state;
+                dst.fsStyle = src.style;
+                dst.dwData = src.data;
+                if (src.text < 65536 || src.text == UINT32_MAX) {
+                    dst.iString = int32_t(src.text);
+                } else {
+                    strings[i] = ReadWide(mem, src.text);
+                    dst.iString = reinterpret_cast<INT_PTR>(strings[i].c_str());
+                }
+            }
+            return send(w, LPARAM(buttons.data()));
+        }
+    }
     // USER32 requires synchronous delivery for messages carrying pointers.
     if (post && (StringIn(m) || StringOut(m) || m == EM_GETSEL || m == WM_NOTIFY || m == WM_GETMINMAXINFO ||
                  m == WM_WINDOWPOSCHANGING || m == WM_WINDOWPOSCHANGED || m == WM_NCCALCSIZE ||
@@ -493,6 +531,151 @@ void MinimalHle::RegisterWindow() {
             WithGuiContext(g, cpu, handler);
         });
     };
+
+    reg(860, "GetKeyState", [](int k) { return int(GetKeyState(k)); });
+    reg(826, "GetAsyncKeyState", [](int k) { return int(GetAsyncKeyState(k)); });
+    reg(704, "SetFocus", [](U h) { return ToGuestHandle(SetFocus(Win(h))); });
+    reg(705, "GetFocus", [] { return ToGuestHandle(GetFocus()); });
+    reg(703, "SetActiveWindow", [](U h) { return ToGuestHandle(SetActiveWindow(Win(h))); });
+    reg(706, "GetActiveWindow", [] { return ToGuestHandle(GetActiveWindow()); });
+    reg(702, "SetForegroundWindow", [](U h) { return SetForegroundWindow(Win(h)); });
+    reg(701, "GetForegroundWindow", [] { return ToGuestHandle(GetForegroundWindow()); });
+    reg(708, "SetCapture", [](U h) { return ToGuestHandle(SetCapture(Win(h))); });
+    reg(709, "ReleaseCapture", [] { return ReleaseCapture(); });
+    reg(707, "GetCapture", [] { return ToGuestHandle(GetCapture()); });
+    reg(734, "GetCursorPos", [this](U p) {
+        POINT pos{};
+        return GetCursorPos(&pos) && mem_.WriteBytes(p, &pos, sizeof pos);
+    });
+    reg(862, "GetMessagePos", [] { return GetMessagePos(); });
+    reg(845, "TrackPopupMenuEx", [this](U menu, U flags, int x, int y, U h, U p) {
+        TPMPARAMS params{};
+        if (p && !mem_.ReadBytes(p, &params, sizeof params)) return FALSE;
+        return TrackPopupMenuEx(Menu(menu), flags, x, y, Win(h), p ? &params : nullptr);
+    });
+    reg(682, "SetCursor", [](U h) { return ToGuestHandle(SetCursor(ToHostHandle<HCURSOR>(h))); });
+    reg(737, "ShowCursor", [](int show) { return ShowCursor(show); });
+    reg(835, "RegisterHotKey",
+        [](U h, int id, U mods, U key) { return RegisterHotKey(Win(h), id, mods, key); });
+    reg(836, "UnregisterHotKey", [](U h, int id) { return UnregisterHotKey(Win(h), id); });
+    reg(1156, "UnregisterFunc1", [] { return TRUE; });
+    for (bool icon : {true, false}) {
+        reg(icon ? 728 : 683, icon ? "LoadIconW" : "LoadCursorW", [this, icon](U inst, U name) {
+            if (!inst) {
+                ResourceName resource(mem_, name);
+                return ToGuestHandle(icon ? LoadIconW(nullptr, resource) : LoadCursorW(nullptr, resource));
+            }
+            U base = ModuleBase(inst);
+            auto group = FindGuestResource(mem_, base, name, icon ? 14 : 12);
+            if (group && group->size >= 20 && group->size <= 6 + 14 * 65535) {
+                std::vector<BYTE> dir(group->size);
+                if (!mem_.ReadBytes(group->data_va, dir.data(), dir.size())) return 0u;
+                U count = dir[4] | (U(dir[5]) << 8);
+                if (!count || 6 + count * 14 > dir.size()) return 0u;
+                int id = LookupIconIdFromDirectoryEx(dir.data(), icon, 0, 0, LR_DEFAULTSIZE);
+                auto image = FindGuestResource(mem_, base, U(id), icon ? 3 : 1);
+                if (id && image && image->size >= 4 && image->size <= 16 * 1024 * 1024) {
+                    std::vector<BYTE> data(image->size);
+                    if (mem_.ReadBytes(image->data_va, data.data(), data.size())) {
+                        auto h = CreateIconFromResourceEx(data.data(), image->size, icon, 0x30000, 0, 0,
+                                                          LR_DEFAULTSIZE);
+                        if (h) return ToGuestHandle(h);
+                    }
+                }
+            }
+            return icon ? 0u : ToGuestHandle(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512) /* IDC_ARROW */));
+        });
+    }
+    reg(726, "DrawIconEx", [&g](U dc, int x, int y, U icon, int w, int h, U frame, U brush, U flags) {
+        g.SyncDcToHost(Dc(dc));
+        auto ok = DrawIconEx(Dc(dc), x, y, ToHostHandle<HICON>(icon), w, h, frame,
+                             ToHostHandle<HBRUSH>(brush), flags);
+        g.SyncDcToGuest(Dc(dc));
+        return ok;
+    });
+    reg(291, "EnumWindows", [](GuestCpu& c, U fn, U param) {
+        std::vector<HWND> windows;
+        if (!fn || !EnumWindows(
+                       [](HWND h, LPARAM p) -> BOOL {
+                           reinterpret_cast<std::vector<HWND>*>(p)->push_back(h);
+                           return TRUE;
+                       },
+                       reinterpret_cast<LPARAM>(&windows)))
+            return false;
+        for (auto h : windows) {
+            U result{};
+            if (c.CallGuest(fn, {ToGuestHandle(h), param}, &result) != StopReason::ReturnSentinel || !result)
+                return false;
+        }
+        return true;
+    });
+
+    reg(673, "RegisterClipboardFormatW",
+        [this](U p) { return RegisterClipboardFormatW(ReadWide(mem_, p).c_str()); });
+    reg(668, "OpenClipboard", [](U h) { return OpenClipboard(Win(h)); });
+    reg(669, "CloseClipboard", [] { return CloseClipboard(); });
+    reg(677, "EmptyClipboard", [] { return EmptyClipboard(); });
+    reg(678, "IsClipboardFormatAvailable", [](U format) { return IsClipboardFormatAvailable(format); });
+    reg(672, "GetClipboardData", [this](U format) {
+        if (format != CF_TEXT && format != CF_UNICODETEXT) return 0u;
+        auto data = GetClipboardData(format);
+        if (!data) return 0u;
+        auto size = GlobalSize(data);
+        if (!size || size > UINT32_MAX) return 0u;
+        auto src = GlobalLock(data);
+        if (!src) return 0u;
+        U dst = heap_.Alloc(U(size));
+        if (dst && !mem_.WriteBytes(dst, src, size)) {
+            heap_.Free(dst);
+            dst = 0;
+        }
+        GlobalUnlock(data);
+        return dst;
+    });
+    reg(671, "SetClipboardData", [this](U format, U p) {
+        if (!p || (format != CF_TEXT && format != CF_UNICODETEXT)) return 0u;
+        U unit = format == CF_TEXT ? 1u : 2u;
+        U size = 0;
+        WORD ch{};
+        do {
+            if (size >= 16 * 1024 * 1024 || size > UINT32_MAX - p || !mem_.ReadBytes(p + size, &ch, unit))
+                return 0u;
+            size += unit;
+        } while (ch);
+        auto data = GlobalAlloc(GMEM_MOVEABLE, size);
+        if (!data) return 0u;
+        auto dst = GlobalLock(data);
+        bool ok = dst && mem_.ReadBytes(p, dst, size);
+        if (dst) GlobalUnlock(data);
+        if (ok && SetClipboardData(format, data)) return p;
+        GlobalFree(data);
+        return 0u;
+    });
+
+    reg(783, "ImmGetContext", [](U h) { return ToGuestHandle(ImmGetContext(Win(h))); });
+    reg(803, "ImmReleaseContext",
+        [](U h, U ctx) { return ImmReleaseContext(Win(h), ToHostHandle<HIMC>(ctx)); });
+    reg(792, "ImmGetOpenStatus", [](U ctx) { return ImmGetOpenStatus(ToHostHandle<HIMC>(ctx)); });
+    reg(814, "ImmSetOpenStatus",
+        [](U ctx, int open) { return ImmSetOpenStatus(ToHostHandle<HIMC>(ctx), open); });
+    reg(785, "ImmGetConversionStatus", [this](U ctx, U a, U b) {
+        DWORD conversion{}, sentence{};
+        return ImmGetConversionStatus(ToHostHandle<HIMC>(ctx), &conversion, &sentence) &&
+               (!a || mem_.WriteBytes(a, &conversion, 4)) && (!b || mem_.WriteBytes(b, &sentence, 4));
+    });
+    reg(811, "ImmSetConversionStatus",
+        [](U ctx, U a, U b) { return ImmSetConversionStatus(ToHostHandle<HIMC>(ctx), a, b); });
+    reg(781, "ImmGetCompositionStringW", [this](U ctx, U index, U p, U len) -> LONG {
+        if (!p || !len) return ImmGetCompositionStringW(ToHostHandle<HIMC>(ctx), index, nullptr, 0);
+        if (len > 16 * 1024 * 1024) return IMM_ERROR_GENERAL;
+        std::vector<BYTE> data(len);
+        LONG n = ImmGetCompositionStringW(ToHostHandle<HIMC>(ctx), index, data.data(), len);
+        if (index != GCS_CURSORPOS && index != GCS_DELTASTART && n > 0 && U(n) <= len &&
+            !mem_.WriteBytes(p, data.data(), U(n)))
+            return IMM_ERROR_GENERAL;
+        return n;
+    });
+
     reg(95, "RegisterClassW", [&g](U p) {
         auto a = ReadGui<GuiState::Class>(g.mem, p);
         ResourceName name(g.mem, a[9]);
@@ -624,7 +807,7 @@ void MinimalHle::RegisterWindow() {
         }
         return ok;
     });
-    reg(860, "GetMessageW", [&g](U p, U h, U lo, U hi) {
+    reg(861, "GetMessageW", [&g](U p, U h, U lo, U hi) {
         MSG msg{};
         int result = GetMessageW(&msg, Win(h), lo, hi);
         return StoreMsg(g, p, msg) ? result : -1;
@@ -641,7 +824,7 @@ void MinimalHle::RegisterWindow() {
         auto msg = NativeMsg(mem_, p);
         return U(DispatchMessageW(&msg));
     });
-    reg(697, "IsDialogMessageW", [this](U h, U p) {
+    reg(698, "IsDialogMessageW", [this](U h, U p) {
         auto msg = NativeMsg(mem_, p);
         return IsDialogMessageW(Win(h), &msg);
     });

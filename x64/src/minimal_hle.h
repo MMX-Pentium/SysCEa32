@@ -32,6 +32,7 @@ private:
     uint32_t Insert(Ref handle);
     Ref Lookup(uint32_t id);
     void RegisterApis();
+    void RegisterArmRt();
     void RegisterCrt();
     void RegisterSystem();
     void RegisterWindow();
@@ -41,7 +42,7 @@ private:
     void RegisterFiles();
     void RegisterRegistry();
     void RegisterStrings();
-    std::wstring Path(uint32_t addr);
+    std::wstring Path(uint32_t addr, bool for_write = false);
     struct MappingObj;
     void Stop();
     void Join();

@@ -7,6 +7,7 @@ namespace wcecl {
 struct MinimalHle::Handle {
     enum Kind { File, Thread, Event, Mutex, Semaphore, Find, Mapping, Key };
     HANDLE value;
+    HANDLE native_thread{};
     Kind kind;
     uint32_t code{STILL_ACTIVE};
     std::shared_ptr<MappingObj> mapping;
@@ -18,6 +19,7 @@ struct MinimalHle::Handle {
     HKEY Native() const { return static_cast<HKEY>(value); }
     explicit Handle(HANDLE h, Kind type = File) : value(h), kind(type) {}
     ~Handle() {
+        if (native_thread) CloseHandle(native_thread);
         if (overlay) RegCloseKey(overlay);
         if (!value || predefined) return;
         if (kind == Find)

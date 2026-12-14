@@ -1,5 +1,6 @@
 #include "hle_gui_state.h"
-#include "ce_palette.h"
+#include "wce_dib_conv.h"
+#include "wce_palette.h"
 #include <algorithm>
 #include <cstring>
 
@@ -25,35 +26,138 @@ struct Section32 {
     U section, offset;
 };
 static_assert(sizeof(Section32) == 84);
-// CE packs four indices per byte, most significant first. Desktop GDI
-// draws into an 8-bit surface with the same four palette entries.
-void Transfer(GuestMemory& mem, const DibShadow& s, bool toHost) {
-    if (s.bpp != 2) {
-        if (toHost)
-            mem.ReadBytes(s.va, s.bits, s.size);
-        else
-            mem.WriteBytes(s.va, s.bits, s.size);
-        return;
+bool SupportedDepth(int bpp) {
+    return bpp == 1 || bpp == 2 || bpp == 4 || bpp == 8 || bpp == 16 || bpp == 24 || bpp == 32;
+}
+
+// Normalize guest headers and palettes before passing buffers to desktop GDI.
+struct GuestDib {
+    BITMAPINFOHEADER hdr{};
+    RGBQUAD palette[4]{};
+    std::vector<BYTE> info, pixels;
+    U pixelOffset{};
+    BITMAPINFO* native() { return reinterpret_cast<BITMAPINFO*>(info.data()); }
+
+    bool Load(GuestMemory& mem, HDC dc, U p, U usage) {
+        if (!mem.ReadBytes(p, &hdr, sizeof hdr) || !WceValidDibHeight(hdr) || hdr.biPlanes != 1 ||
+            !SupportedDepth(hdr.biBitCount) || usage > DIB_PAL_COLORS ||
+            (hdr.biSize != 40 && hdr.biSize != 52 && hdr.biSize != 56 && hdr.biSize != 108 &&
+             hdr.biSize != 124))
+            return false;
+        U header = hdr.biSize;
+        if (hdr.biCompression == BI_BITFIELDS && (hdr.biBitCount == 16 || hdr.biBitCount == 32)) {
+            if (header == 40)
+                header += 12;
+        } else if (hdr.biCompression != BI_RGB)
+            return false;
+        U limit = hdr.biBitCount <= 8 ? 1u << hdr.biBitCount : 0;
+        if (hdr.biClrUsed > (limit ? limit : 256u))
+            return false;
+        U count = limit ? WceDibColorCount(hdr, limit) : hdr.biClrUsed;
+        info.resize(header + 4 * count);
+        if (uint64_t(p) + info.size() > 0x100000000ULL)
+            return false;
+        memcpy(info.data(), &hdr, sizeof hdr);
+        if (header > sizeof hdr && !mem.ReadBytes(p + 40, info.data() + 40, header - 40))
+            return false;
+        auto table = reinterpret_cast<RGBQUAD*>(info.data() + header);
+        pixelOffset = header;
+        if (usage == DIB_PAL_COLORS) {
+            RGBQUAD base[256];
+            WceFillPalColorsTable(dc, base);
+            WORD indices[256]{};
+            if (hdr.biClrUsed && !mem.ReadBytes(p + header, indices, count * 2))
+                return false;
+            for (U i = 0; i < count; ++i)
+                table[i] = base[hdr.biClrUsed ? indices[i] & 255 : i];
+            pixelOffset += hdr.biClrUsed * 2;
+        } else {
+            if (count && !mem.ReadBytes(p + header, table, count * 4))
+                return false;
+            pixelOffset += count * 4;
+        }
+        native()->bmiHeader.biSizeImage = 0;
+        if (hdr.biBitCount == 2) {
+            WceRead2bppPalette(palette, table, count);
+            info.resize(hdr.biSize);
+            native()->bmiHeader = WceHost32bppHeader(hdr);
+        }
+        return true;
     }
-    auto packedStride = s.size / U(std::abs(s.height));
-    auto hostStride = (s.width + 3) & ~3;
-    std::vector<BYTE> packed(s.size);
-    if (!mem.ReadBytes(s.va, packed.data(), s.size))
-        return;
-    for (int y = 0; y < std::abs(s.height); ++y) {
-        auto src = packed.data() + y * packedStride;
-        auto dst = static_cast<BYTE*>(s.bits) + y * hostStride;
-        for (int x = 0; x < s.width; ++x) {
-            int shift = 6 - 2 * (x % 4);
-            auto& b = src[x / 4];
-            if (toHost)
-                dst[x] = BYTE((b >> shift) & 3);
-            else
-                b = BYTE((b & ~(3 << shift)) | ((dst[x] & 3) << shift));
+
+    bool ReadPixels(GuestMemory& mem, U p, U rows) {
+        if (!rows || rows > U(std::abs(hdr.biHeight)))
+            return false;
+        U stride = WceDibStride(hdr.biWidth, hdr.biBitCount);
+        pixels.resize(rows * stride);
+        if (!mem.ReadBytes(p, pixels.data(), pixels.size()))
+            return false;
+        if (hdr.biBitCount == 2) {
+            std::vector<BYTE> expanded(rows * hdr.biWidth * 4);
+            for (U y = 0; y < rows; ++y)
+                WceExpandRowTo32(pixels.data() + y * stride, expanded.data() + y * hdr.biWidth * 4,
+                                 hdr.biWidth, 2, palette);
+            pixels.swap(expanded);
+        }
+        return true;
+    }
+};
+
+U RowAddress(const DibShadow& s, int y) { return U(int64_t(s.va) + int64_t(y) * s.stride); }
+
+// Only guest memory copies and pure conversion run under gdi_mutex.
+// Skip unchanged host images so selecting a bitmap preserves duplicate indices.
+bool Transfer(GuestMemory& mem, DibShadow& s, bool toHost) {
+    if (s.owns_va && s.bpp != 2)
+        return toHost ? mem.ReadBytes(s.va, s.bits, s.size) : mem.WriteBytes(s.va, s.bits, s.size);
+    auto host = static_cast<BYTE*>(s.bits);
+    int height = std::abs(s.height);
+    size_t bytes = size_t(s.width) * height * 4;
+    if (!toHost && WceHashBytes(host, bytes) == s.hostHash)
+        return true;
+    std::vector<BYTE> row((s.width * s.bpp + 7) / 8);
+    for (int y = 0; y < height; ++y) {
+        auto dst = host + y * s.width * 4;
+        U va = RowAddress(s, y);
+        if (!mem.ReadBytes(va, row.data(), row.size()))
+            return false;
+        if (!toHost) {
+            WcePack32RowToBpp(dst, row.data(), s.width, s.bpp, s.palette);
+            if (!mem.WriteBytes(va, row.data(), row.size()))
+                return false;
+        }
+        WceExpandRowTo32(row.data(), dst, s.width, s.bpp, s.palette);
+    }
+    s.hostHash = WceHashBytes(host, bytes);
+    return true;
+}
+
+UINT ColorTable(GuiState& g, HDC dc, UINT start, UINT count, RGBQUAD* colors, bool set = false) {
+    auto bmp = GetCurrentObject(dc, OBJ_BITMAP);
+    GdiFlush();
+    {
+        std::lock_guard lock(g.gdi_mutex);
+        auto it = g.shadows.find(bmp);
+        if (it != g.shadows.end() && it->second.bpp == 2) {
+            auto& s = it->second;
+            if (start >= 4)
+                return 0;
+            count = std::min(count, 4u - start);
+            if (set) {
+                memcpy(s.palette + start, colors, count * 4);
+                Transfer(g.mem, s, true);
+            } else
+                memcpy(colors, s.palette + start, count * 4);
+            return count;
         }
     }
-    if (!toHost)
-        mem.WriteBytes(s.va, packed.data(), s.size);
+    return set ? ::SetDIBColorTable(dc, start, count, colors) : ::GetDIBColorTable(dc, start, count, colors);
+}
+
+HDC CeMode(HDC dc) {
+    if (dc && GetStretchBltMode(dc) == BLACKONWHITE)
+        SetStretchBltMode(dc, COLORONCOLOR);
+    return dc;
 }
 struct Drawing {
     GuiState& g;
@@ -67,6 +171,7 @@ struct Drawing {
 };
 } // namespace
 void GuiState::SyncDcToHost(HDC dc) {
+    GdiFlush();
     std::lock_guard lock(gdi_mutex);
     auto it = selected.find(dc);
     if (it == selected.end())
@@ -77,6 +182,7 @@ void GuiState::SyncDcToHost(HDC dc) {
     Transfer(mem, obj->second, true);
 }
 void GuiState::SyncDcToGuest(HDC dc) {
+    GdiFlush();
     std::lock_guard lock(gdi_mutex);
     auto it = selected.find(dc);
     if (it == selected.end())
@@ -84,7 +190,6 @@ void GuiState::SyncDcToGuest(HDC dc) {
     auto obj = shadows.find(it->second);
     if (obj == shadows.end())
         return;
-    GdiFlush();
     Transfer(mem, obj->second, false);
 }
 void MinimalHle::RegisterGdi() {
@@ -94,8 +199,7 @@ void MinimalHle::RegisterGdi() {
     };
     reg(262, "GetDC", [](U h) {
         auto dc = GetDC(Win(h));
-        if (dc)
-            SetStretchBltMode(dc, COLORONCOLOR);
+        CeMode(dc);
         return ToGuestHandle(dc);
     });
     reg(263, "ReleaseDC", [](U h, U dc) { return ReleaseDC(Win(h), Dc(dc)); });
@@ -118,7 +222,7 @@ void MinimalHle::RegisterGdi() {
     });
     reg(937, "GetSysColorBrush", [](int index) { return ToGuestHandle(GetSysColorBrush(index)); });
     reg(931, "CreateSolidBrush", [](U color) { return ToGuestHandle(CreateSolidBrush(color)); });
-    reg(909, "CreateCompatibleBitmap", [](U dc, int width, int height) {
+    reg(902, "CreateCompatibleBitmap", [](U dc, int width, int height) {
         return ToGuestHandle(CreateCompatibleBitmap(Dc(dc), width, height));
     });
     reg(922, "SetBkColor", [](U dc, U color) { return SetBkColor(Dc(dc), color); });
@@ -144,8 +248,7 @@ void MinimalHle::RegisterGdi() {
         [](U region, int x, int y) { return PtInRegion(ToHostHandle<HRGN>(region), x, y); });
     reg(910, "CreateCompatibleDC", [](U h) {
         auto dc = CreateCompatibleDC(Dc(h));
-        if (dc)
-            SetStretchBltMode(dc, COLORONCOLOR);
+        CeMode(dc);
         return ToGuestHandle(dc);
     });
     reg(911, "DeleteDC", [&g](U h) {
@@ -159,8 +262,7 @@ void MinimalHle::RegisterGdi() {
     reg(260, "BeginPaint", [this](U h, U p) {
         PAINTSTRUCT ps{};
         auto dc = BeginPaint(Win(h), &ps);
-        if (dc)
-            SetStretchBltMode(dc, COLORONCOLOR);
+        CeMode(dc);
         Paint32 out{ToGuestHandle(dc), ps.fErase, ps.rcPaint, ps.fRestore, ps.fIncUpdate, {}};
         memcpy(out.reserved, ps.rgbReserved, 32);
         if (!mem_.WriteBytes(p, &out, sizeof out)) {
@@ -176,94 +278,235 @@ void MinimalHle::RegisterGdi() {
         memcpy(ps.rgbReserved, a.reserved, 32);
         return EndPaint(Win(h), &ps);
     });
+    reg(270, "GetWindowDC", [](U h) { return ToGuestHandle(CeMode(GetWindowDC(Win(h)))); });
+    reg(1185, "GetDCEx", [](U h, U region, U flags) {
+        return ToGuestHandle(CeMode(GetDCEx(Win(h), ToHostHandle<HRGN>(region), flags)));
+    });
     reg(90, "CreateDIBSection", [&g](U h, U p, U usage, U out, U section, U offset) {
-        auto hdr = ReadGui<BITMAPINFOHEADER>(g.mem, p);
-        if (section || hdr.biSize < 40 || hdr.biSize > 124 || hdr.biWidth <= 0 || !hdr.biHeight ||
-            hdr.biPlanes != 1 || !hdr.biBitCount || hdr.biBitCount > 32)
+        GuestDib dib;
+        if (section || !dib.Load(g.mem, Dc(h), p, usage))
             return 0u;
-        U colors = hdr.biClrUsed;
-        if (!colors && hdr.biBitCount <= 8)
-            colors = 1u << hdr.biBitCount;
-        if (colors > 65536)
-            return 0u;
-        size_t n = hdr.biSize + colors * (usage == DIB_PAL_COLORS ? 2u : 4u);
-        if (hdr.biCompression == BI_BITFIELDS && hdr.biSize == 40)
-            n += 12;
-        bool palColors =
-            hdr.biSize == 40 && hdr.biBitCount <= 8 && hdr.biCompression == BI_RGB && usage == DIB_PAL_COLORS;
-        bool headerOnlyPal8 = palColors && hdr.biBitCount == 8 && hdr.biClrUsed == 0;
-        U palEntries = headerOnlyPal8 ? 256u : std::min<U>(colors, 256u);
-        std::vector<BYTE> buf(palColors ? 40 + palEntries * sizeof(RGBQUAD) : n);
-        if (!g.mem.ReadBytes(p, buf.data(), palColors ? 40 : n))
-            return 0u;
-        auto& native = *reinterpret_cast<BITMAPINFOHEADER*>(buf.data());
-        if (palColors) {
-            RGBQUAD base_pal[256];
-            memcpy(base_pal, kSystemPalette, sizeof base_pal);
-            auto palette = static_cast<HPALETTE>(GetCurrentObject(Dc(h), OBJ_PAL));
-            if (palette && palette != GetStockObject(DEFAULT_PALETTE)) {
-                PALETTEENTRY entries[256]{};
-                auto count = GetPaletteEntries(palette, 0, 256, entries);
-                for (U i = 0; i < count; ++i)
-                    base_pal[i] = {entries[i].peBlue, entries[i].peGreen, entries[i].peRed, 0};
-            }
-            auto table = reinterpret_cast<RGBQUAD*>(buf.data() + 40);
-            if (headerOnlyPal8) {
-                native.biClrUsed = 256;
-                memcpy(table, base_pal, sizeof base_pal);
-            } else {
-                std::vector<WORD> indices(palEntries, 0);
-                if (palEntries && !g.mem.ReadBytes(p + 40, indices.data(), palEntries * sizeof(WORD)))
-                    return 0u;
-                native.biClrUsed = palEntries;
-                for (U i = 0; i < palEntries; ++i)
-                    table[i] = base_pal[indices[i] & 0xFFu];
-            }
-            usage = DIB_RGB_COLORS;
-        }
-        if (hdr.biBitCount == 2) {
-            if (hdr.biCompression != BI_RGB || usage != DIB_RGB_COLORS || colors > 4 || hdr.biWidth > 32768 ||
-                hdr.biHeight < -32768 || hdr.biHeight > 32768)
-                return 0u;
-            native.biBitCount = 8;
-            native.biClrUsed = colors;
-            native.biSizeImage = 0;
-            buf.resize(hdr.biSize + 256 * 4);
-        }
-        auto stride = ((uint64_t(hdr.biWidth) * hdr.biBitCount + 31) / 32) * 4;
-        auto height = uint64_t(std::abs(int64_t(hdr.biHeight)));
-        if (stride > 0x40000000 / height)
-            return 0u;
-        auto size = U(stride * height);
+        auto& hdr = dib.hdr;
+        int stride = WceDibStride(hdr.biWidth, hdr.biBitCount);
+        U size = stride * std::abs(hdr.biHeight);
         void* bits{};
-        auto bmp =
-            CreateDIBSection(Dc(h), reinterpret_cast<BITMAPINFO*>(buf.data()), usage, &bits, nullptr, offset);
+        auto bmp = CreateDIBSection(Dc(h), dib.native(), DIB_RGB_COLORS, &bits, nullptr, offset);
         if (!bmp)
             return 0u;
         U va = g.mem.Allocate(size, kRead | kWrite);
-        bool copy_ok = hdr.biBitCount == 2 ? true : g.mem.WriteBytes(va, bits, size);
-        if (!va || !copy_ok || (out && !g.mem.WriteBytes(out, &va, 4))) {
+        DibShadow s{bits, va, size, hdr.biWidth, hdr.biHeight, hdr.biBitCount, stride, true};
+        memcpy(s.palette, dib.palette, sizeof s.palette);
+        if (!va || !Transfer(g.mem, s, hdr.biBitCount == 2) || (out && !g.mem.WriteBytes(out, &va, 4))) {
             if (va)
                 g.mem.Free(va);
             DeleteObject(bmp);
             return 0u;
         }
         std::lock_guard lock(g.gdi_mutex);
-        g.shadows[bmp] = {bits, va, size, hdr.biWidth, hdr.biHeight, hdr.biBitCount};
+        g.shadows[bmp] = s;
         return ToGuestHandle(bmp);
     });
+    reg(946, "CreateBitmapFromPointer", [&g](U p, int stride, U va) {
+        auto b = ReadGui<Bitmap32>(g.mem, p);
+        BITMAPINFO info{};
+        auto& hdr = info.bmiHeader;
+        hdr.biSize = sizeof hdr;
+        hdr.biWidth = b.width;
+        hdr.biHeight = b.height;
+        hdr.biPlanes = 1;
+        hdr.biBitCount = 32;
+        int height = WceValidDibHeight(hdr);
+        if (!height || !va || b.planes != 1 || !SupportedDepth(b.bpp))
+            return 0u;
+        hdr.biHeight = -height;
+        if (!stride)
+            stride = b.stride ? b.stride : WceDibStride(b.width, b.bpp);
+        int row = (b.width * b.bpp + 7) / 8;
+        int64_t last = int64_t(va) + int64_t(height - 1) * stride;
+        if (stride == INT_MIN || std::abs(stride) < row || last <= 0 ||
+            std::max<int64_t>(va, last) + row > 0x100000000LL)
+            return 0u;
+        DibShadow s{nullptr, va, U(row * height), b.width, -height, b.bpp, stride, false};
+        WceRead2bppPalette(s.palette, nullptr, 0);
+        auto bmp = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &s.bits, nullptr, 0);
+        if (!bmp)
+            return 0u;
+        if (!Transfer(g.mem, s, true)) {
+            DeleteObject(bmp);
+            return 0u;
+        }
+        std::lock_guard lock(g.gdi_mutex);
+        g.shadows[bmp] = s;
+        return ToGuestHandle(bmp);
+    });
+    reg(950, "GetSystemPaletteEntries", [&g](U d, U start, U count, U p) {
+        auto dc = Dc(d);
+        PALETTEENTRY entries[256]{};
+        count = std::min(count, 256u);
+        U n = GetSystemPaletteEntries(dc, start, count, p ? entries : nullptr);
+        if (!n) {
+            auto type = GetObjectType(dc);
+            if (type != OBJ_DC && type != OBJ_MEMDC)
+                return 0u;
+            if (!p)
+                return 256u;
+            if (start >= 256)
+                return 0u;
+            n = std::min(count, 256 - start);
+            for (U i = 0; i < n; ++i) {
+                auto& c = kWceSystemPalette[start + i];
+                entries[i] = {c.rgbRed, c.rgbGreen, c.rgbBlue, 0};
+            }
+        }
+        return !p || (n <= count && g.mem.WriteBytes(p, entries, n * 4)) ? n : 0u;
+    });
+    for (bool set : {false, true})
+        reg(set ? 1666 : 1665, set ? "SetDIBColorTable" : "GetDIBColorTable",
+            [&g, set](U d, U start, U count, U p) {
+                if (!p || start >= 256)
+                    return 0u;
+                count = std::min(count, 256 - start);
+                RGBQUAD colors[256]{};
+                if (set && !g.mem.ReadBytes(p, colors, count * 4))
+                    return 0u;
+                U n = ColorTable(g, Dc(d), start, count, colors, set);
+                return set || g.mem.WriteBytes(p, colors, n * 4) ? n : 0u;
+            });
+    reg(1725, "SetBitmapBits", [&g](U h, U cb, U p) -> LONG {
+        auto bmp = ToHostHandle<HBITMAP>(h);
+        if (!cb || !p)
+            return 0;
+        GdiFlush();
+        {
+            std::lock_guard lock(g.gdi_mutex);
+            auto it = g.shadows.find(bmp);
+            if (it != g.shadows.end()) {
+                auto& s = it->second;
+                U row = (s.width * s.bpp + 7) / 8, pitch = (row + 1) & ~1u;
+                int height = std::abs(s.height);
+                cb = std::min(cb, pitch * height);
+                std::vector<BYTE> data(cb);
+                if (!g.mem.ReadBytes(p, data.data(), cb))
+                    return 0;
+                for (U off = 0; off < cb; off += pitch) {
+                    int y = off / pitch;
+                    if (s.height > 0)
+                        y = height - 1 - y;
+                    if (!g.mem.WriteBytes(RowAddress(s, y), data.data() + off, std::min(row, cb - off)))
+                        return 0;
+                }
+                return Transfer(g.mem, s, true) ? LONG(cb) : 0;
+            }
+        }
+        BITMAP b{};
+        if (!GetObjectW(bmp, sizeof b, &b))
+            return 0;
+        cb = U(std::min<uint64_t>(cb, uint64_t(b.bmWidthBytes) * b.bmHeight));
+        std::vector<BYTE> data(cb);
+        return g.mem.ReadBytes(p, data.data(), cb) ? ::SetBitmapBits(bmp, cb, data.data()) : 0;
+    });
+    reg(1667, "StretchDIBits",
+        [&g](U d, int x, int y, int w, int h, int sx, int sy, int sw, int sh, U bits, U p, U usage,
+             U op) -> int {
+            GuestDib dib;
+            if (!dib.Load(g.mem, Dc(d), p, usage) || !dib.ReadPixels(g.mem, bits, std::abs(dib.hdr.biHeight)))
+                return GDI_ERROR;
+            Drawing draw(g, d);
+            return ::StretchDIBits(draw.dc, x, y, w, h, sx, sy, sw, sh, dib.pixels.data(), dib.native(),
+                                   DIB_RGB_COLORS, op);
+        });
+    reg(1726, "SetDIBitsToDevice",
+        [&g](U d, int x, int y, U w, U h, int sx, int sy, U start, U rows, U bits, U p, U usage) {
+            GuestDib dib;
+            if (!dib.Load(g.mem, Dc(d), p, usage) || !dib.ReadPixels(g.mem, bits, rows))
+                return 0;
+            Drawing draw(g, d);
+            return ::SetDIBitsToDevice(draw.dc, x, y, w, h, sx, sy, start, rows, dib.pixels.data(),
+                                       dib.native(), DIB_RGB_COLORS);
+        });
+    reg(929, "CreateDIBPatternBrushPt", [&g](U p, U usage) {
+        GuestDib dib;
+        if (!dib.Load(g.mem, nullptr, p, usage) ||
+            !dib.ReadPixels(g.mem, p + dib.pixelOffset, std::abs(dib.hdr.biHeight)))
+            return 0u;
+        dib.info.insert(dib.info.end(), dib.pixels.begin(), dib.pixels.end());
+        return ToGuestHandle(::CreateDIBPatternBrushPt(dib.info.data(), DIB_RGB_COLORS));
+    });
+    reg(926, "CreatePen",
+        [](int style, int width, U color) { return ToGuestHandle(CreatePen(style, width, color)); });
+    reg(930, "CreatePenIndirect", [&g](U p) {
+        LOGPEN pen{};
+        static_assert(sizeof pen == 16);
+        return g.mem.ReadBytes(p, &pen, sizeof pen) ? ToGuestHandle(CreatePenIndirect(&pen)) : 0u;
+    });
+    reg(1651, "MoveToEx", [&g](U d, int x, int y, U p) {
+        Drawing draw(g, d);
+        POINT old{};
+        return MoveToEx(draw.dc, x, y, &old) && (!p || g.mem.WriteBytes(p, &old, sizeof old));
+    });
+    reg(1652, "LineTo", [&g](U d, int x, int y) {
+        Drawing draw(g, d);
+        return LineTo(draw.dc, x, y);
+    });
+    reg(941, "Rectangle", [&g](U d, int l, int t, int r, int b) {
+        Drawing draw(g, d);
+        return Rectangle(draw.dc, l, t, r, b);
+    });
+    reg(934, "Ellipse", [&g](U d, int l, int t, int r, int b) {
+        Drawing draw(g, d);
+        return Ellipse(draw.dc, l, t, r, b);
+    });
+    reg(942, "RoundRect", [&g](U d, int l, int t, int r, int b, int w, int h) {
+        Drawing draw(g, d);
+        return RoundRect(draw.dc, l, t, r, b, w, h);
+    });
+    for (bool closed : {false, true})
+        reg(closed ? 939 : 940, closed ? "Polygon" : "Polyline", [&g, closed](U d, U p, int n) -> BOOL {
+            if (n < 2 || n > 0x100000)
+                return FALSE;
+            std::vector<POINT> points(n);
+            if (!g.mem.ReadBytes(p, points.data(), points.size() * sizeof(POINT)))
+                return FALSE;
+            Drawing draw(g, d);
+            return closed ? Polygon(draw.dc, points.data(), n) : Polyline(draw.dc, points.data(), n);
+        });
     reg(912, "DeleteObject", [&g](GuestCpu& c, U h) {
         auto obj = ToHostHandle<HGDIOBJ>(h);
-        std::lock_guard lock(g.gdi_mutex);
         if (!DeleteObject(obj)) {
             c.SetLastError(ERROR_INVALID_HANDLE);
             return false;
         }
-        if (auto it = g.shadows.find(obj); it != g.shadows.end()) {
-            g.mem.Free(it->second.va);
-            g.shadows.erase(it);
+        U owned = 0;
+        {
+            std::lock_guard lock(g.gdi_mutex);
+            if (auto it = g.shadows.find(obj); it != g.shadows.end()) {
+                if (it->second.owns_va)
+                    owned = it->second.va;
+                g.shadows.erase(it);
+            }
         }
+        if (owned)
+            g.mem.Free(owned);
         return true;
+    });
+    reg(908, "SaveDC", [](U h) { return SaveDC(Dc(h)); });
+    reg(907, "RestoreDC", [&g](U h, int level) {
+        auto dc = Dc(h);
+        g.SyncDcToHost(dc);
+        if (!RestoreDC(dc, level)) return false;
+        auto bitmap = GetCurrentObject(dc, OBJ_BITMAP);
+        {
+            std::lock_guard lock(g.gdi_mutex);
+            if (bitmap) g.selected[dc] = bitmap;
+            else g.selected.erase(dc);
+        }
+        g.SyncDcToHost(dc);
+        return true;
+    });
+    reg(952, "GetNearestColor", [](U h, U color) { return GetNearestColor(Dc(h), color); });
+    reg(969, "CreateRectRgnIndirect", [this](U p) {
+        RECT rect{};
+        return mem_.ReadBytes(p, &rect, sizeof rect) ? ToGuestHandle(CreateRectRgnIndirect(&rect)) : 0u;
     });
     reg(921, "SelectObject", [&g](U h, U o) {
         auto dc = Dc(h);
@@ -304,9 +547,12 @@ void MinimalHle::RegisterGdi() {
                 std::lock_guard lock(g.gdi_mutex);
                 if (auto it = g.shadows.find(obj); it != g.shadows.end()) {
                     auto& shadow = it->second;
-                    Transfer(g.mem, shadow, true);
-                    if (shadow.bpp == 2) {
-                        out.bitmap.stride = LONG(shadow.size / U(std::abs(shadow.height)));
+                    if (!shadow.owns_va) {
+                        out.bitmap.stride = std::abs(shadow.stride);
+                        out.bitmap.bpp = WORD(shadow.bpp);
+                        n = sizeof(BITMAP);
+                    } else if (shadow.bpp == 2) {
+                        out.bitmap.stride = shadow.stride;
                         out.bitmap.bpp = 2;
                         out.header.biHeight = shadow.height;
                         out.header.biBitCount = 2;
@@ -339,7 +585,7 @@ void MinimalHle::RegisterGdi() {
         auto f = ReadGui<LOGFONTW>(mem_, p);
         return ToGuestHandle(CreateFontIndirectW(&f));
     });
-    reg(908, "CreateBitmap", [this](int w, int h, U planes, U bpp, U p) {
+    reg(901, "CreateBitmap", [this](int w, int h, U planes, U bpp, U p) {
         if (w <= 0 || h <= 0 || !planes || planes > 32 || !bpp || bpp > 32)
             return 0u;
         size_t row = ((size_t(w) * bpp + 15) / 16) * 2 * planes;
@@ -355,9 +601,14 @@ void MinimalHle::RegisterGdi() {
         return BitBlt(draw.dc, x, y, w, h, Dc(src), sx, sy, op);
     });
     for (bool transparent : {false, true}) {
-        reg(transparent ? 967 : 905, transparent ? "TransparentBlt" : "StretchBlt",
+        reg(transparent ? 906 : 905, transparent ? "TransparentBlt" : "StretchBlt",
             [&g, transparent](U d, int x, int y, int w, int h, U src, int sx, int sy, int sw, int sh, U op) {
                 Drawing draw(g, d, src);
+                if (transparent)
+                    op = WceResolveTransparentColorCommon(
+                        draw.dc, Dc(src), op, [&g](HDC dc, UINT start, UINT count, RGBQUAD* colors) {
+                            return ColorTable(g, dc, start, count, colors);
+                        });
                 return transparent ? TransparentBlt(draw.dc, x, y, w, h, Dc(src), sx, sy, sw, sh, op)
                                    : StretchBlt(draw.dc, x, y, w, h, Dc(src), sx, sy, sw, sh, op);
             });

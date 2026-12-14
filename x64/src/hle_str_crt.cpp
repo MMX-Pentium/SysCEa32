@@ -73,7 +73,7 @@ template <class T> U Format(GuestCpu& c, bool bounded, bool indirect) {
     auto& mem = c.Memory();
     auto& r = c.Regs();
     auto fmt = Read<T>(mem, r[bounded ? 2 : 1]);
-    Arguments args{AbiSlotReader(c, bounded ? 3 : 2), mem, r[2], indirect};
+    Arguments args{AbiSlotReader(c, bounded ? 3 : 2), mem, r[bounded ? 3 : 2], indirect};
     std::basic_string<T> out;
     size_t i = 0;
     auto number = [&]() {
@@ -204,6 +204,168 @@ void MinimalHle::RegisterStrings() {
     auto reg = [this](uint16_t ord, const char* name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
     };
+
+    reg(1132, "_vsnwprintf", [](GuestCpu& c) { return Format<wchar_t>(c, true, true); });
+    reg(1098, "swscanf", [this](GuestCpu& c, U input, U format) {
+        auto text = ReadWide(mem_, input), fmt = ReadWide(mem_, format);
+        AbiSlotReader args(c, 2);
+        int count = 0;
+        auto p = text.c_str();
+        for (auto f = fmt.c_str(); *f; ++f) {
+            if (iswspace(*f)) {
+                while (iswspace(*p))
+                    ++p;
+                continue;
+            }
+            if (*f != '%' || f[1] == '%') {
+                if (*f == '%') ++f;
+                if (*p != *f) break;
+                ++p;
+                continue;
+            }
+            ++f;
+            U width = 0;
+            while (iswdigit(*f))
+                width = std::min<U>(limit, width * 10 + U(*f++ - L'0'));
+            bool large = *f == 'l';
+            if (large) ++f;
+            if (*f != 'c')
+                while (iswspace(*p))
+                    ++p;
+            if (!*p) return count ? count : -1;
+            auto dst = args.Next();
+            if (!args.ok()) break;
+            if (*f == 's' || *f == 'c') {
+                auto start = p;
+                if (!width) width = *f == 'c' ? 1u : U(limit);
+                while (width-- && *p && (*f == 'c' || !iswspace(*p)))
+                    ++p;
+                std::wstring value(start, p);
+                if (!mem_.WriteBytes(dst, value.c_str(), (value.size() + (*f == 's')) * 2)) break;
+            } else {
+                std::wstring field;
+                if (width) field.assign(p, std::min<size_t>(width, text.c_str() + text.size() - p));
+                auto start = width ? field.c_str() : p;
+                wchar_t* end{};
+                if (*f == 'f') {
+                    double d = wcstod(start, &end);
+                    float single = float(d);
+                    if (end == start ||
+                        !(large ? mem_.WriteBytes(dst, &d, 8) : mem_.WriteBytes(dst, &single, 4)))
+                        break;
+                } else if (*f == 'd' || *f == 'u' || *f == 'x') {
+                    U v = *f == 'd' ? U(wcstol(start, &end, 10)) : wcstoul(start, &end, *f == 'x' ? 16 : 10);
+                    if (end == start || !mem_.WriteBytes(dst, &v, 4)) break;
+                } else
+                    break;
+                p += end - start;
+            }
+            ++count;
+        }
+        return count;
+    });
+    auto duplicate = [this](U p, const auto& s) {
+        if (!p) return 0u;
+        auto dst = heap_.Alloc(U((s.size() + 1) * sizeof(s[0])));
+        if (dst && !Copy(mem_, dst, s)) {
+            heap_.Free(dst);
+            return 0u;
+        }
+        return dst;
+    };
+    reg(74, "_wcsdup", [this, duplicate](U p) { return duplicate(p, ReadWide(mem_, p)); });
+    reg(1409, "_strdup", [this, duplicate](U p) { return duplicate(p, Read<char>(mem_, p)); });
+    reg(77, "wcstok", [this](GuestCpu& c, U p, U delim) {
+        if (!p) p = c.wcstok_next;
+        c.wcstok_next = 0;
+        if (!p) return 0u;
+        auto s = ReadWide(mem_, p), d = ReadWide(mem_, delim);
+        auto first = s.find_first_not_of(d);
+        if (first == s.npos) return 0u;
+        auto last = s.find_first_of(d, first);
+        if (last != s.npos) {
+            wchar_t zero{};
+            if (!mem_.WriteBytes(p + U(last) * 2, &zero, 2)) return 0u;
+            c.wcstok_next = p + U(last + 1) * 2;
+        }
+        return p + 2 * U(first);
+    });
+    reg(64, "wcsncat", [this](U dst, U src, U n) {
+        return Copy(mem_, dst, ReadWide(mem_, dst) + Read<wchar_t>(mem_, src, n));
+    });
+    reg(1069, "strncat", [this](U dst, U src, U n) {
+        return Copy(mem_, dst, Read<char>(mem_, dst) + Read<char>(mem_, src, n));
+    });
+    for (bool last : {true, false}) {
+        reg(last ? 1407 : 1064, last ? "strrchr" : "strchr", [this, last](U p, U ch) {
+            auto s = Read<char>(mem_, p);
+            auto pos = !char(ch) ? s.size() : last ? s.rfind(char(ch)) : s.find(char(ch));
+            return pos == s.npos ? 0 : p + U(pos);
+        });
+    }
+    reg(1072, "strstr", [this](U p, U q) {
+        auto pos = Read<char>(mem_, p).find(Read<char>(mem_, q));
+        return pos == std::string::npos ? 0 : p + U(pos);
+    });
+    reg(195, "towupper", [](U ch) { return towupper(wint_t(ch)); });
+    reg(194, "towlower", [](U ch) { return towlower(wint_t(ch)); });
+    reg(1091, "toupper", [](int ch) { return ch == EOF ? EOF : toupper(uint8_t(ch)); });
+    reg(1090, "tolower", [](int ch) { return ch == EOF ? EOF : tolower(uint8_t(ch)); });
+    reg(1122, "fflush", [] { return 0; });
+
+    // In-place heapsort keeps every comparator argument inside the guest array.
+    reg(1052, "qsort", [this](GuestCpu& c, U base, U n, U size, U cmp) {
+        if (!size || !cmp || n < 2 || n > (UINT32_MAX - base) / size) return;
+        auto addr = [=](U i) { return base + i * size; };
+        auto swap = [&](U i, U j) {
+            char a[512], b[512];
+            for (U offset = 0; offset < size;) {
+                U len = std::min<U>(sizeof a, size - offset);
+                U x = addr(i) + offset, y = addr(j) + offset;
+                if (!mem_.ReadBytes(x, a, len) || !mem_.ReadBytes(y, b, len) || !mem_.WriteBytes(x, b, len) ||
+                    !mem_.WriteBytes(y, a, len))
+                    return false;
+                offset += len;
+            }
+            return true;
+        };
+        U root = n / 2;
+        while (n > 1) {
+            if (root)
+                --root;
+            else if (!swap(0, --n))
+                return;
+            for (U i = root; i < n / 2;) {
+                U child = 2 * i + 1, result{};
+                if (child + 1 < n) {
+                    if (c.CallGuest(cmp, {addr(child), addr(child + 1)}, &result) !=
+                        StopReason::ReturnSentinel)
+                        return;
+                    if (int32_t(result) < 0) ++child;
+                }
+                if (c.CallGuest(cmp, {addr(i), addr(child)}, &result) != StopReason::ReturnSentinel) return;
+                if (int32_t(result) >= 0) break;
+                if (!swap(i, child)) return;
+                i = child;
+            }
+        }
+    });
+    // COREDLL has no bsearch ordinal.
+    reg(0, "bsearch", [](GuestCpu& c, U key, U base, U n, U size, U cmp) {
+        if (!size || !cmp || n > (UINT32_MAX - base) / size) return 0u;
+        U lo = 0;
+        while (lo < n) {
+            U mid = lo + (n - lo) / 2, p = base + mid * size, result{};
+            if (c.CallGuest(cmp, {key, p}, &result) != StopReason::ReturnSentinel) return 0u;
+            if (!result) return p;
+            if (int32_t(result) < 0)
+                n = mid;
+            else
+                lo = mid + 1;
+        }
+        return 0u;
+    });
+
     auto wide = [](GuestCpu& c) { return Format<wchar_t>(c, false, false); };
     reg(56, "wsprintfW", wide);
     reg(1097, "swprintf", wide);

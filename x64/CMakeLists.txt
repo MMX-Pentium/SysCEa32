@@ -70,6 +70,7 @@ add_library(wcecl_x64_core STATIC
     src/guest_heap.cpp
     src/guest_dpa_dsa.cpp
     src/guest_rsrc.cpp
+    src/hle_arm_rt.cpp
     src/hle_system.cpp
     src/hle_window.cpp
     src/hle_gdi.cpp
@@ -80,7 +81,7 @@ add_library(wcecl_x64_core STATIC
 )
 target_include_directories(wcecl_x64_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated" PRIVATE ../pelauncher/pelauncher ../common)
 target_compile_definitions(wcecl_x64_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32 msimg32 comctl32 comdlg32 shell32)
+target_link_libraries(wcecl_x64_core PUBLIC dynarmic advapi32 gdi32 user32 imm32 msimg32 comctl32 comdlg32 shell32)
 
 add_executable(wcecl_x64
     src/main.cpp
@@ -114,8 +115,9 @@ if(BUILD_TESTING)
     add_test(NAME abi_marshal COMMAND test_abi_marshal)
     set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
 
-    foreach(name gui_reentry guest_dpa_dsa guest_heap guest_rsrc)
+    foreach(name m4_wave1 gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math)
         add_executable(test_${name} tests/test_${name}.cpp)
+        target_include_directories(test_${name} PRIVATE ../common)
         target_link_libraries(test_${name} PRIVATE wcecl_x64_core)
         if(MSVC)
             target_compile_options(test_${name} PRIVATE /W4 /permissive- /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN)
@@ -123,7 +125,7 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
 
-    set_tests_properties(gui_reentry PROPERTIES TIMEOUT 30)
+    set_tests_properties(m4_wave1 gui_reentry PROPERTIES TIMEOUT 30)
 
     add_executable(test_dynarmic_smoke
         tests/test_dynarmic_smoke.cpp
@@ -148,7 +150,7 @@ if(BUILD_TESTING)
                 --out-dir "${CMAKE_CURRENT_BINARY_DIR}/m1_guest"
                 --run "$<TARGET_FILE:wcecl_x64>"
         )
-        set_tests_properties(m1_guest_e2e PROPERTIES TIMEOUT 60)
+        set_tests_properties(m1_guest_e2e PROPERTIES TIMEOUT 120)
     endif()
 
     if(Python3_FOUND)

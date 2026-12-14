@@ -1,8 +1,10 @@
 #include "hle_gui_state.h"
 #include "abi_marshal.h"
 #include "guest_rsrc.h"
+#include "hle_handle.h"
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
 
 namespace wcecl {
 namespace {
@@ -19,6 +21,79 @@ void MinimalHle::RegisterSystem() {
     auto reg = [this](uint16_t ord, const char* name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
     };
+
+    reg(1346, "calloc",
+        [this](U n, U size) { return size && n > UINT32_MAX / size ? 0u : heap_.Alloc(n * size, true); });
+    for (bool freq : {true, false}) {
+        reg(freq ? 539 : 538, freq ? "QueryPerformanceFrequency" : "QueryPerformanceCounter",
+            [this, freq](U p) {
+                LARGE_INTEGER v{};
+                return (freq ? QueryPerformanceFrequency(&v) : QueryPerformanceCounter(&v)) &&
+                       mem_.WriteBytes(p, &v, sizeof v);
+            });
+    }
+    reg(88, "GlobalMemoryStatus", [this](U p) {
+        MEMORYSTATUSEX m{};
+        m.dwLength = sizeof m;
+        if (!GlobalMemoryStatusEx(&m)) return;
+        auto clamp = [](uint64_t n) { return U(std::min<uint64_t>(UINT32_MAX, n)); };
+        U status[]{32,
+                   m.dwMemoryLoad,
+                   clamp(m.ullTotalPhys),
+                   clamp(m.ullAvailPhys),
+                   clamp(m.ullTotalPageFile),
+                   clamp(m.ullAvailPageFile),
+                   clamp(m.ullTotalVirtual),
+                   clamp(m.ullAvailVirtual)};
+        mem_.WriteBytes(p, status, sizeof status);
+    });
+    auto pages = std::make_shared<std::atomic<U>>(16384);
+    reg(336, "GetSystemMemoryDivision", [this, pages](GuestCpu& c, U a, U b, U size) {
+        U store = pages->load(), ram = 65536 - store, page = 4096;
+        if (a && b && size && mem_.WriteBytes(a, &store, 4) && mem_.WriteBytes(b, &ram, 4) &&
+            mem_.WriteBytes(size, &page, 4))
+            return true;
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return false;
+    });
+    reg(337, "SetSystemMemoryDivision", [pages](GuestCpu& c, U n) {
+        if (n < 256 || n > 65536 - 1024) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return 3;
+        }
+        pages->store(n);
+        return 0;
+    });
+    reg(184, "GetDiskFreeSpaceExW", [this](GuestCpu& c, U path, U a, U b, U d) {
+        ULARGE_INTEGER avail{}, total{}, freeBytes{};
+        if (!GetDiskFreeSpaceExW(path ? Path(path).c_str() : nullptr, &avail, &total, &freeBytes)) {
+            c.SetLastError(GetLastError());
+            return false;
+        }
+        return (!a || mem_.WriteBytes(a, &avail, 8)) && (!b || mem_.WriteBytes(b, &total, 8)) &&
+               (!d || mem_.WriteBytes(d, &freeBytes, 8));
+    });
+    // Guest thread handles wrap completion events. Keep the thread reference
+    // alive until the priority operation on its native handle has finished.
+    auto threadHandle = [](U id, const Ref& h) -> HANDLE {
+        if (id == 0x41 || id == U(-2)) return GetCurrentThread();
+        return h && h->kind == Handle::Thread ? h->native_thread : nullptr;
+    };
+    reg(514, "SetThreadPriority", [this, threadHandle](U id, int level) {
+        auto h = Lookup(id);
+        return SetThreadPriority(threadHandle(id, h), level);
+    });
+    reg(515, "GetThreadPriority", [this, threadHandle](U id) {
+        auto h = Lookup(id);
+        return GetThreadPriority(threadHandle(id, h));
+    });
+    reg(213, "GetSystemDefaultLCID", [] { return GetSystemDefaultLCID(); });
+    reg(215, "GetUserDefaultLCID", [] { return GetUserDefaultLCID(); });
+    reg(211, "GetSystemDefaultLangID", [] { return GetSystemDefaultLangID(); });
+    reg(212, "GetUserDefaultLangID", [] { return GetUserDefaultLangID(); });
+    reg(186, "GetACP", [] { return GetACP(); });
+    reg(187, "GetOEMCP", [] { return GetOEMCP(); });
+
     reg(50, "GetProcessHeap", [] { return process_heap; });
     reg(46, "HeapAlloc", [this](GuestCpu& c, U h, U flags, U size) {
         return ValidHeap(c, h) ? heap_.Alloc(size, (flags & 8) != 0) : 0;

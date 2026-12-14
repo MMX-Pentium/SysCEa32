@@ -23,6 +23,11 @@ public:
     static constexpr uint32_t kCore = 0x7E000000;
 
     explicit GuestLoader(GuestMemory& mem);
+    ~GuestLoader();
+    void EnableTrace() { trace_ = true; }
+    void RecordUnimpl(const std::string& symbol);
+    using Summary = std::vector<std::pair<std::string, uint64_t>>;
+    Summary UnimplSummary();
     void Bind(GuestCpu& cpu);
     uint32_t RegisterFunction(uint16_t ordinal, std::string name, Handler handler,
                               UnimplPolicy policy = UnimplPolicy::Zero);
@@ -63,6 +68,9 @@ private:
                      unsigned depth = 0, bool call_main = true);
     bool Load(std::filesystem::path path, GuestCpu& cpu, bool dll, bool call_main,
               uint32_t& base, std::string& error);
+    bool trace_{};
+    std::mutex trace_mutex_;
+    std::map<std::string, uint64_t> counts_;
     GuestMemory& mem_;
     std::recursive_mutex mutex_;
     std::map<uint32_t, Module> modules_;

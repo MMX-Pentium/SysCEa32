@@ -65,6 +65,7 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     }
     RegisterApis();
     RegisterSync();
+    RegisterArmRt();
     RegisterCrt();
     RegisterSystem();
     RegisterWindow();
@@ -170,12 +171,16 @@ uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t 
     handles_[id] = thread;
     try {
         workers_.emplace_back([this, thread, entry, param, stack_size] {
-            GuestCpu cpu(mem_);
-            RunThread(cpu, stack_size, thread->code, [&] {
-                return cpu.CallGuest(entry, {param}, &thread->code);
-            });
+            {
+                GuestCpu cpu(mem_);
+                RunThread(cpu, stack_size, thread->code, [&] {
+                    return cpu.CallGuest(entry, {param}, &thread->code);
+                });
+            }
             SetEvent(thread->value);
         });
+        DuplicateHandle(GetCurrentProcess(), workers_.back().native_handle(), GetCurrentProcess(),
+                        &thread->native_thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
     } catch (const std::system_error&) {
         handles_.erase(id);
         return 0;
@@ -572,32 +577,6 @@ void MinimalHle::RegisterCrt() {
     auto reg = [this](uint16_t ordinal, const char* name, GuestLoader::Handler fn) {
         loader_.RegisterFunction(ordinal, name, std::move(fn));
     };
-    reg(2005, "__rt_sdiv", [](GuestCpu& c) {
-        auto& r = c.Regs();
-        int64_t a = int32_t(r[1]), b = int32_t(r[0]);
-        r[0] = b ? uint32_t(a / b) : 0;
-        r[1] = b ? uint32_t(a % b) : uint32_t(a);
-    });
-    reg(2008, "__rt_udiv", [](GuestCpu& c) {
-        auto& r = c.Regs();
-        auto b = r[0];
-        r[0] = b ? r[1] / b : 0;
-        if (b) r[1] %= b;
-    });
-    const char* names[]{"__rt_sdiv64by64", "__rt_srem64by64", "__rt_udiv64by64", "__rt_urem64by64"};
-    for (uint16_t i = 0; i < 4; ++i) {
-        reg(uint16_t(2000 + i), names[i], [i](GuestCpu& c) {
-            auto& r = c.Regs();
-            uint64_t a = r[0] | (uint64_t(r[1]) << 32);
-            uint64_t b = r[2] | (uint64_t(r[3]) << 32);
-            uint64_t result = (i & 1) ? a : 0;
-            if (b && i >= 2) result = i == 2 ? a / b : a % b;
-            else if (b && int64_t(b) == -1) result = i ? 0 : 0ULL - a;
-            else if (b) result = i ? int64_t(a) % int64_t(b) : int64_t(a) / int64_t(b);
-            r[0] = uint32_t(result);
-            r[1] = uint32_t(result >> 32);
-        });
-    }
     auto copy = [this](GuestCpu& c) {
         auto& r = c.Regs();
         std::array<BYTE, 65536> buffer;

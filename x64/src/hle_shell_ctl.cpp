@@ -1,5 +1,6 @@
 #include "hle_gui_state.h"
 #include "guest_dpa_dsa.h"
+#include "guest_rsrc.h"
 
 #include <commctrl.h>
 #include <commdlg.h>
@@ -198,11 +199,52 @@ void MinimalHle::RegisterShellControls() {
         HWND h = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
                                  WS_CHILD | WS_VISIBLE | CCS_TOP, 0, 0, 0, 0,
                                  Win(parent), reinterpret_cast<HMENU>(intptr_t(id)), Instance(), nullptr);
+        if (h) SendMessageW(h, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
         return ToGuestHandle(h);
     });
     reg_dll(commctrl, 4, "CommandBar_Show", [](U bar, int show) {
         return ShowWindow(Win(bar), show ? SW_SHOW : SW_HIDE) != FALSE;
     });
+
+    struct BarMenus {
+        std::mutex mutex;
+        std::map<U, HMENU> menus;
+    };
+    auto bars = std::make_shared<BarMenus>();
+    auto insert = [this, bars](U bar, U inst, U name, U) {
+        HWND parent = GetParent(Win(bar));
+        if (!parent) return false;
+        bool borrowed = !inst && IsMenu(Menu(name));
+        HMENU menu = borrowed ? Menu(name) : nullptr;
+        if (!borrowed) {
+            auto res = FindGuestResource(mem_, ModuleBase(inst), name, 4);
+            if (!res || !res->size) return false;
+            std::vector<BYTE> data(res->size);
+            if (!mem_.ReadBytes(res->data_va, data.data(), data.size())) return false;
+            menu = LoadMenuIndirectW(data.data());
+            if (!menu) return false;
+        }
+        if (!SetMenu(parent, menu)) {
+            if (!borrowed) DestroyMenu(menu);
+            return false;
+        }
+        std::lock_guard lock(bars->mutex);
+        bars->menus[bar] = menu;
+        return true;
+    };
+    reg_dll(commctrl, 8, "CommandBar_InsertMenubar", insert);
+    reg_dll(commctrl, 42, "CommandBar_InsertMenubarEx", insert);
+    reg_dll(commctrl, 9, "CommandBar_GetMenu", [bars](U bar) {
+        std::lock_guard lock(bars->mutex);
+        auto it = bars->menus.find(bar);
+        return it == bars->menus.end() ? 0u : ToGuestHandle(it->second);
+    });
+    reg_dll(commctrl, 5, "CommandBar_AddBitmap", [] { return 0; });
+    reg_dll(commctrl, 43, "CommandBar_DrawMenuBar", [](U bar) {
+        auto parent = GetParent(Win(bar));
+        return parent && DrawMenuBar(parent);
+    });
+
     reg_dll(commctrl, 10, "CommandBar_AddAdornments", [](U, U, U) { return 1; });
     reg_dll(commctrl, 12, "CommandBar_Height", [](U bar) {
         RECT r{};

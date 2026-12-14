@@ -7,7 +7,7 @@
 #include <string_view>
 
 int wmain(int argc, wchar_t** argv) try {
-    bool verbose = false;
+    bool verbose = false, trace = false;
     std::optional<bool> windowed;
     std::optional<std::pair<int32_t, int32_t>> screen_size;
 
@@ -17,6 +17,11 @@ int wmain(int argc, wchar_t** argv) try {
         if (opt == L"--") {
             ++first;
             break;
+        }
+        if (opt == L"--trace-unimpl") {
+            trace = true;
+            ++first;
+            continue;
         }
         if (opt == L"--verbose") {
             verbose = true;
@@ -60,7 +65,7 @@ int wmain(int argc, wchar_t** argv) try {
     if (argc <= first) {
         std::fprintf(
             stderr,
-            "Usage: wcecl_x64.exe [--verbose] [--windowed|--no-windowed] [--screen-size WxH] <guest.exe> [args...]\n");
+            "Usage: wcecl_x64.exe [--verbose] [--trace-unimpl] [--windowed|--no-windowed] [--screen-size WxH] <guest.exe> [args...]\n");
         return 1;
     }
 
@@ -88,6 +93,7 @@ int wmain(int argc, wchar_t** argv) try {
     }
 
     wcecl::MinimalHle process(verbose);
+    if (trace) process.Loader().EnableTrace();
     if (windowed.has_value() || screen_size.has_value()) {
         std::optional<std::pair<int, int>> sz;
         if (screen_size.has_value()) sz = {int(screen_size->first), int(screen_size->second)};
