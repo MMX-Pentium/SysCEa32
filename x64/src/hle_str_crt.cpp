@@ -280,6 +280,36 @@ void MinimalHle::RegisterStrings() {
         std::reverse(s.begin(), s.end());
         return Copy(mem_, p, s);
     });
+    for (bool upper : {false, true}) {
+        reg(upper ? 232 : 231, upper ? "_wcsupr" : "_wcslwr", [this, upper](U p) {
+            if (!p) return 0u;
+            auto s = ReadWide(mem_, p);
+            for (wchar_t& ch : s) ch = upper ? towupper(ch) : towlower(ch);
+            return Copy(mem_, p, s);
+        });
+    }
+    auto seed = std::make_shared<std::atomic<U>>(1u);
+    reg(1061, "srand", [seed](U s) { seed->store(s, std::memory_order_relaxed); });
+    reg(1053, "rand", [seed]() {
+        U cur = seed->load(std::memory_order_relaxed);
+        for (;;) {
+            U next = cur * 214013u + 2531011u;
+            if (seed->compare_exchange_weak(cur, next, std::memory_order_relaxed))
+                return (next >> 16) & 0x7FFFu;
+        }
+    });
+    for (bool unsign : {false, true}) {
+        reg(unsign ? 1083 : 1082, unsign ? "wcstoul" : "wcstol", [this, unsign](U p, U endp, int base) -> U {
+            auto s = ReadWide(mem_, p);
+            wchar_t* end = nullptr;
+            U res = unsign ? U(wcstoul(s.c_str(), &end, base)) : U(wcstol(s.c_str(), &end, base));
+            if (endp) {
+                U end_va = p + U((end - s.c_str()) * 2);
+                mem_.WriteBytes(endp, &end_va, 4);
+            }
+            return res;
+        });
+    }
     reg(1409, "_strdup", [this, duplicate](U p) { return duplicate(p, Read<char>(mem_, p)); });
     reg(77, "wcstok", [this](GuestCpu& c, U p, U delim) {
         if (!p) p = c.wcstok_next;

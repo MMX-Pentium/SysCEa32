@@ -50,6 +50,9 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     RegisterWindow();
     RegisterGdi();
     RegisterShellControls();
+    RegisterCommCtrlExt();
+    RegisterMediaGx();
+    RegisterNetSysExt();
     RegisterFiles();
     RegisterRegistry();
     RegisterStrings();

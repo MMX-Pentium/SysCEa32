@@ -296,6 +296,17 @@ uint32_t GuestLoader::GetProcAddressA(uint32_t base, uint32_t arg, GuestCpu* cpu
     return 0;
 }
 
+std::vector<GuestLoader::ModuleSnapshot> GuestLoader::LoadedModules() {
+    std::lock_guard lock(mutex_);
+    std::vector<ModuleSnapshot> out;
+    out.reserve(modules_.size());
+    for (const auto& [base, mod] : modules_) {
+        out.push_back({base, mod.size, mod.ref_count, mod.is_virtual, mod.name,
+                       mod.is_virtual ? (L"\\Windows\\" + mod.name) : mod.path.wstring()});
+    }
+    return out;
+}
+
 std::wstring GuestLoader::GetModuleFileName(uint32_t base) {
     std::lock_guard lock(mutex_);
     auto it = modules_.find(base ? base : exe_);

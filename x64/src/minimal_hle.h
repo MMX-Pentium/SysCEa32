@@ -42,6 +42,9 @@ private:
     void RegisterWindow();
     void RegisterGdi();
     void RegisterShellControls();
+    void RegisterCommCtrlExt();
+    void RegisterMediaGx();
+    void RegisterNetSysExt();
     std::unique_ptr<GuiState> gui_;
     void RegisterFiles();
     void RegisterRegistry();
