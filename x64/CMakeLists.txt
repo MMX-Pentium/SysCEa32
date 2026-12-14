@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 
 # Allow bundled dynarmic externals with older cmake_minimum_required() under CMake 4.x.
-if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
-    set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
+if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERSION_LESS 3.10)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 endif()
 
 project(wcecl_x64 LANGUAGES C CXX)
@@ -37,6 +37,10 @@ FetchContent_Declare(
         externals/zycore
         externals/zydis
 )
+# Dynarmic uses the Boost config package provided above. Its bundled mcl
+# still sets the legacy CMake deprecation variables.
+set(CMAKE_POLICY_DEFAULT_CMP0167 NEW)
+set(CMAKE_POLICY_DEFAULT_CMP0218 NEW)
 FetchContent_MakeAvailable(dynarmic)
 
 # Run at configure time even when FetchContent has already populated the tree.
@@ -67,6 +71,7 @@ add_library(wcecl_x64_core STATIC
     src/guest_cpu.cpp
     src/minimal_hle.cpp
     src/guest_loader.cpp
+    src/wce_seh_dispatch.cpp
     src/guest_heap.cpp
     src/guest_dpa_dsa.cpp
     src/guest_rsrc.cpp
@@ -132,7 +137,7 @@ if(BUILD_TESTING)
     add_test(NAME abi_marshal COMMAND test_abi_marshal)
     set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
 
-    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math shlwapi shcore_cell iphlp_url wininet ceshell_net_ext ole_com aygshell_ext coredll_ext coredll_kern coredll_shell_dpa coredll_ui_gdi coredll_strsafe_crt coredll_crypto_media coredll_comm_nls_net)
+    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata seh_dispatch app_compat_fixes ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math shlwapi shcore_cell iphlp_url wininet ceshell_net_ext ole_com aygshell_ext coredll_ext coredll_kern coredll_shell_dpa coredll_ui_gdi coredll_strsafe_crt coredll_crypto_media coredll_comm_nls_net)
         add_executable(test_${name} tests/test_${name}.cpp)
         target_include_directories(test_${name} PRIVATE ../common)
         target_link_libraries(test_${name} PRIVATE wcecl_x64_core)

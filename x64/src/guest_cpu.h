@@ -25,6 +25,9 @@ struct MemoryFaultInfo {
 
 class GuestCpu final : public Dynarmic::A32::UserCallbacks {
 public:
+    void Branch(uint32_t target);
+    using FaultHandler = std::function<bool(GuestCpu&, StopReason)>;
+    void SetFaultHandler(FaultHandler h) { fault_handler_ = std::move(h); }
     using SvcHandler = std::function<void(GuestCpu&, uint32_t)>;
     explicit GuestCpu(GuestMemory& mem);
     ~GuestCpu();
@@ -52,6 +55,10 @@ public:
     StopReason CallGuest(uint32_t entry_addr, const std::vector<uint32_t>& args,
                          uint32_t* out_r0 = nullptr, uint32_t* out_r1 = nullptr);
 
+    bool PreCodeReadHook(bool thumb, uint32_t, Dynarmic::A32::IREmitter&) override {
+        translating_thumb_ = thumb;
+        return true;
+    }
     std::optional<uint32_t> MemoryReadCode(uint32_t addr) override;
     uint8_t MemoryRead8(uint32_t addr) override { return Read<uint8_t>(addr); }
     uint16_t MemoryRead16(uint32_t addr) override { return Read<uint16_t>(addr); }
@@ -71,12 +78,13 @@ private:
     template<class T> T Read(uint32_t addr);
     template<class T> void Write(uint32_t addr, T value);
     void DataFault(uint32_t addr, size_t size, bool write);
-    void Branch(uint32_t target);
 
     std::atomic_bool exiting_{};
+    bool translating_thumb_{};
     GuestMemory& mem_;
     std::unique_ptr<Dynarmic::A32::Jit> jit_;
     SvcHandler svc_handler_;
+    FaultHandler fault_handler_;
     StopReason pending_stop_ = StopReason::None;
     MemoryFaultInfo fault_{};
     uint32_t pending_svc_{};

@@ -236,6 +236,19 @@ bool GuestMemory::TryReadCode32(uint32_t addr, uint32_t& out) {
     return true;
 }
 
+bool GuestMemory::TryReadWinCeCode32(uint32_t addr, uint32_t& out) {
+    std::lock_guard lock(mutex_);
+    // WinCE ARMv4/ARMv5 has no hardware NX bit: ATL/WTL CWndProcThunk executes
+    // ARM trampolines from committed readable heap/.data pages. Keep virtual
+    // data exports (0x6F000000..0x6FFFFFFF) non-executable.
+    const uint8_t req = (addr >= 0x6F000000u && addr <= 0x6FFFFFFFu) ? (kRead | kExec) : kRead;
+    if (!Check(addr, sizeof(out), req)) return false;
+    MarkExecuted(addr / kPage);
+    MarkExecuted((size_t(addr) + 3) / kPage);
+    std::memcpy(&out, base_ + addr, sizeof(out));
+    return true;
+}
+
 template<class F>
 bool GuestMemory::Modify(uint32_t addr, size_t size, uint8_t prot, F modify) {
     bool executed = false;

@@ -10,6 +10,7 @@
 #include <utility>
 #include <imm.h>
 #include <commctrl.h>
+#include <prsht.h>
 
 namespace wcecl {
 namespace {
@@ -128,9 +129,18 @@ bool StringIn(U m) {
 bool StringOut(U m) {
     return m == WM_GETTEXT || m == LB_GETTEXT || m == CB_GETLBTEXT;
 }
+U NormalizeWinCeSlot0CodeVa(GuestMemory& mem, U va) {
+    if (va >= 0x02000000u && va < 0x04000000u && !mem.Query(va & ~1u).committed) {
+        U slot0 = va & 0x01FFFFFFu;
+        if (mem.Query(slot0 & ~1u).committed)
+            return slot0;
+    }
+    return va;
+}
+
 U Invoke(GuestCpu& cpu, U proc, U h, U msg, U w, U l) {
     U result{};
-    cpu.CallGuest(proc, {h, msg, w, l}, &result);
+    cpu.CallGuest(NormalizeWinCeSlot0CodeVa(cpu.Memory(), proc), {h, msg, w, l}, &result);
     return result;
 }
 } // namespace
@@ -575,6 +585,9 @@ struct ActiveMessageFrame {
                 Copy(ptr, bytes, toHost);
         } else if (msg == WM_GETMINMAXINFO)
             Copy(ptr, 40, toHost);
+        else if (msg == EM_GETRECT || msg == EM_SETRECT || msg == EM_SETRECTNP ||
+                 msg == LB_GETITEMRECT || msg == CB_GETDROPPEDCONTROLRECT)
+            Copy(ptr, 16, toHost);
         else if (msg == WM_NOTIFY)
             Notify(toHost);
         else if (msg == WM_DRAWITEM) {
@@ -869,6 +882,106 @@ HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int 
 }
 
 namespace {
+enum class ControlKind {
+    None,
+    ListView,
+    TreeView,
+    Toolbar,
+    StatusBar,
+    Tab,
+    Header,
+    Rebar,
+    DateTime,
+    MonthCal,
+    UpDown,
+    Tooltips,
+    ComboBoxEx,
+    Trackbar,
+    Progress,
+    PropSheet,
+};
+
+ControlKind ControlKindFromName(const wchar_t* cls) {
+    if (!cls || !*cls) return ControlKind::None;
+    if (!_wcsicmp(cls, WC_LISTVIEWW)) return ControlKind::ListView;
+    if (!_wcsicmp(cls, WC_TREEVIEWW)) return ControlKind::TreeView;
+    if (!_wcsicmp(cls, TOOLBARCLASSNAMEW) || !_wcsicmp(cls, L"menu_worker") ||
+        !_wcsicmp(cls, L"WceCommandBar") || !_wcsicmp(cls, L"ToolBar"))
+        return ControlKind::Toolbar;
+    if (!_wcsicmp(cls, STATUSCLASSNAMEW)) return ControlKind::StatusBar;
+    if (!_wcsicmp(cls, WC_TABCONTROLW)) return ControlKind::Tab;
+    if (!_wcsicmp(cls, WC_HEADERW)) return ControlKind::Header;
+    if (!_wcsicmp(cls, REBARCLASSNAMEW)) return ControlKind::Rebar;
+    if (!_wcsicmp(cls, DATETIMEPICK_CLASSW)) return ControlKind::DateTime;
+    if (!_wcsicmp(cls, MONTHCAL_CLASSW)) return ControlKind::MonthCal;
+    if (!_wcsicmp(cls, UPDOWN_CLASSW)) return ControlKind::UpDown;
+    if (!_wcsicmp(cls, TOOLTIPS_CLASSW)) return ControlKind::Tooltips;
+    if (!_wcsicmp(cls, WC_COMBOBOXEXW)) return ControlKind::ComboBoxEx;
+    if (!_wcsicmp(cls, TRACKBAR_CLASSW)) return ControlKind::Trackbar;
+    if (!_wcsicmp(cls, PROGRESS_CLASSW)) return ControlKind::Progress;
+    return ControlKind::None;
+}
+
+ControlKind ControlKindFromProc(WNDPROC proc) {
+    if (!proc) return ControlKind::None;
+    static constexpr struct {
+        const wchar_t* cls;
+        ControlKind kind;
+    } kNativeControls[] = {
+        {WC_LISTVIEWW, ControlKind::ListView},
+        {WC_TREEVIEWW, ControlKind::TreeView},
+        {TOOLBARCLASSNAMEW, ControlKind::Toolbar},
+        {STATUSCLASSNAMEW, ControlKind::StatusBar},
+        {WC_TABCONTROLW, ControlKind::Tab},
+        {WC_HEADERW, ControlKind::Header},
+        {REBARCLASSNAMEW, ControlKind::Rebar},
+        {DATETIMEPICK_CLASSW, ControlKind::DateTime},
+        {MONTHCAL_CLASSW, ControlKind::MonthCal},
+        {UPDOWN_CLASSW, ControlKind::UpDown},
+        {TOOLTIPS_CLASSW, ControlKind::Tooltips},
+        {WC_COMBOBOXEXW, ControlKind::ComboBoxEx},
+        {TRACKBAR_CLASSW, ControlKind::Trackbar},
+        {PROGRESS_CLASSW, ControlKind::Progress},
+    };
+    for (const auto& item : kNativeControls) {
+        WNDCLASSW wc{};
+        if (GetClassInfoW(nullptr, item.cls, &wc) && wc.lpfnWndProc == proc)
+            return item.kind;
+    }
+    return ControlKind::None;
+}
+
+bool IsComctl32Proc(WNDPROC proc) {
+    if (!proc) return false;
+    HMODULE comctl = GetModuleHandleW(L"comctl32.dll");
+    if (!comctl) return false;
+    HMODULE owner = nullptr;
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                  GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              reinterpret_cast<LPCWSTR>(proc), &owner) &&
+           owner == comctl;
+}
+
+ControlKind ResolveControlKind(HWND hwnd, WNDPROC proc, GuiState* g) {
+    wchar_t cls[64]{};
+    GetClassNameW(hwnd, cls, 64);
+    if (auto k = ControlKindFromName(cls); k != ControlKind::None) return k;
+    if (auto k = ControlKindFromProc(proc); k != ControlKind::None) return k;
+    if (g) {
+        WNDPROC prev = nullptr;
+        {
+            std::lock_guard lock(g->gui_mutex);
+            if (auto it = g->windows.find(hwnd); it != g->windows.end()) prev = it->second.previous;
+        }
+        if (auto k = ControlKindFromProc(prev); k != ControlKind::None) return k;
+    }
+    if (!wcscmp(cls, L"#32770")) {
+        if (GetDlgItem(hwnd, 0x3020) != nullptr || IsComctl32Proc(proc))
+            return ControlKind::PropSheet;
+    }
+    return ControlKind::None;
+}
+
 U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
     auto hwnd = Win(h);
     auto& mem = cpu.Memory();
@@ -881,13 +994,25 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
     };
     auto send = [&](WPARAM a, LPARAM b) { return U(sendNative(a, b)); };
     auto ctx = ThreadGuiContext::current;
+    if (proc == DefWindowProcW && m == WM_NCCREATE && !IsWindow(hwnd) && ctx && ctx->frame &&
+        ctx->frame->msg == WM_NCCREATE && IsWindow(ctx->frame->hwnd)) {
+        // Some WinCE C++ apps (e.g. Nitrogen) store m_hWnd in WM_CREATE and
+        // pass their uninitialized member to DefWindowProcW during WM_NCCREATE.
+        hwnd = ctx->frame->hwnd;
+    }
     if (proc && ctx)
         for (auto f = ctx->frame; f; f = f->previous) {
             if (f->hwnd == hwnd && f->msg == m && f->w == w && f->l == l) {
-                f->Convert(true);
-                auto result = send(f->wp, f->lp);
-                f->Convert(false);
-                return result;
+                const bool from_host = f->temp != 0 || !f->aux_allocs.empty() ||
+                                       static_cast<uintptr_t>(f->lp) > UINT32_MAX ||
+                                       static_cast<uintptr_t>(f->wp) > UINT32_MAX;
+                if (from_host || m < WM_USER) {
+                    f->Convert(true);
+                    auto result = send(f->wp, f->lp);
+                    f->Convert(false);
+                    return result;
+                }
+                break;
             }
         }
 
@@ -1029,9 +1154,8 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
         return unsupported();
     }
     if (m >= WM_USER) {
-        wchar_t cls[64]{};
-        GetClassNameW(hwnd, cls, 64);
-        if (!_wcsicmp(cls, WC_LISTVIEWW)) {
+        const auto kind = ResolveControlKind(hwnd, proc, ctx ? &ctx->gui : nullptr);
+        if (kind == ControlKind::ListView) {
             switch (m) {
             case LVM_SETIMAGELIST:
             case LVM_GETIMAGELIST:
@@ -1169,7 +1293,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (m >= LVM_FIRST && m < LVM_FIRST + 0x200)
                     return unsupported();
             }
-        } else if (!_wcsicmp(cls, WC_TREEVIEWW)) {
+        } else if (kind == ControlKind::TreeView) {
             switch (m) {
             case TVM_SETIMAGELIST:
             case TVM_GETIMAGELIST:
@@ -1273,7 +1397,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (m >= TV_FIRST && m < TV_FIRST + 256)
                     return unsupported();
             }
-        } else if (!_wcsicmp(cls, TOOLBARCLASSNAMEW)) {
+        } else if (kind == ControlKind::Toolbar) {
             switch (m) {
             // CE TB_ADDTOOLTIPS shares this number with a desktop pointer message.
             case TB_INSERTMARKHITTEST:
@@ -1300,28 +1424,22 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                     return 0;
                 std::vector<TBBUTTON> buttons(count);
                 std::vector<std::wstring> strings(count);
-                std::vector<std::string> ansi(count);
+                // WinCE is Unicode-only and defines TB_ADDBUTTONS as WM_USER+20 (desktop
+                // TB_ADDBUTTONSA) and TB_INSERTBUTTON as WM_USER+21 (desktop TB_INSERTBUTTONA),
+                // both carrying UTF-16 iString pointers.
                 for (U i = 0; i < count; ++i) {
                     buttons[i] = NativeButton(src[i]);
                     U va = src[i].text;
                     if (va < 65536 || va == UINT32_MAX)
                         continue;
-                    if (m == TB_ADDBUTTONSA || m == TB_INSERTBUTTONA) {
-                        for (U j = 0; j < 32768; ++j) {
-                            char c{};
-                            if (!mem.ReadBytes(va + j, &c, 1))
-                                return 0;
-                            if (!c)
-                                break;
-                            ansi[i] += c;
-                        }
-                        buttons[i].iString = INT_PTR(ansi[i].c_str());
-                    } else {
-                        strings[i] = ReadWide(mem, va);
-                        buttons[i].iString = INT_PTR(strings[i].c_str());
-                    }
+                    strings[i] = ReadWide(mem, va);
+                    buttons[i].iString = INT_PTR(strings[i].c_str());
                 }
-                auto res = send(w, LPARAM(buttons.data()));
+                const U native_m = (m == TB_ADDBUTTONSA) ? TB_ADDBUTTONSW
+                                 : (m == TB_INSERTBUTTONA) ? TB_INSERTBUTTONW
+                                 : m;
+                auto res = U(proc ? CallWindowProcW(proc, hwnd, native_m, w, LPARAM(buttons.data()))
+                                  : SendMessageW(hwnd, native_m, w, LPARAM(buttons.data())));
                 if (res && ctx) {
                     bool re_show = false;
                     {
@@ -1489,7 +1607,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (m < WM_USER + 256)
                     return unsupported();
             }
-        } else if (!_wcsicmp(cls, STATUSCLASSNAMEW)) {
+        } else if (kind == ControlKind::StatusBar) {
             switch (m) {
             case SB_SETPARTS:
             case SB_GETPARTS:
@@ -1524,7 +1642,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (m < WM_USER + 256)
                     return unsupported();
             }
-        } else if (!_wcsicmp(cls, WC_TABCONTROLW)) {
+        } else if (kind == ControlKind::Tab) {
             switch (m) {
             case TCM_SETIMAGELIST:
             case TCM_GETIMAGELIST:
@@ -1581,7 +1699,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (m >= TCM_FIRST && m < TCM_FIRST + 256)
                     return unsupported();
             }
-        } else if (!_wcsicmp(cls, WC_HEADERW)) {
+        } else if (kind == ControlKind::Header) {
             switch (m) {
             case HDM_GETITEMRECT:
                 return fixed(RECT{});
@@ -1638,7 +1756,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (m >= HDM_FIRST && m < HDM_FIRST + 256)
                     return unsupported();
             }
-        } else if (!_wcsicmp(cls, REBARCLASSNAMEW)) {
+        } else if (kind == ControlKind::Rebar) {
             switch (m) {
             case RB_GETRECT:
                 return fixed(RECT{});
@@ -1740,6 +1858,200 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
             default:
                 if (m < WM_USER + 256)
                     return unsupported();
+            }
+        } else if (kind == ControlKind::PropSheet) {
+            switch (m) {
+            case PSM_SETTITLEW:
+            case PSM_SETFINISHTEXTW:
+            case PSM_SETHEADERTITLEW:
+            case PSM_SETHEADERSUBTITLEW: {
+                if (post) return reject();
+                if (!l || l < 65536u) return send(w, LPARAM(l));
+                auto text = ReadWide(mem, l);
+                return send(w, LPARAM(text.c_str()));
+            }
+            case PSM_SETCURSEL:
+            case PSM_REMOVEPAGE:
+                return l ? unsupported() : send(w, 0);
+            case PSM_CHANGED:
+            case PSM_UNCHANGED:
+            case PSM_HWNDTOINDEX:
+                return send(WPARAM(Win(w)), 0);
+            case PSM_SETCURSELID:
+            case PSM_APPLY:
+            case PSM_CANCELTOCLOSE:
+            case PSM_REBOOTSYSTEM:
+            case PSM_RESTARTWINDOWS:
+            case PSM_SETWIZBUTTONS:
+            case PSM_PRESSBUTTON:
+            case PSM_QUERYSIBLINGS:
+            case PSM_IDTOINDEX:
+            case PSM_INDEXTOID:
+                return send(w, int32_t(l));
+            case PSM_GETTABCONTROL:
+            case PSM_GETCURRENTPAGEHWND:
+            case PSM_INDEXTOHWND:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(w, int32_t(l))));
+            default:
+                if (m >= WM_USER + 100 && m < WM_USER + 180)
+                    return unsupported();
+            }
+        } else if (kind == ControlKind::DateTime) {
+            switch (m) {
+            case DTM_GETSYSTEMTIME:
+            case DTM_SETSYSTEMTIME:
+                return fixed(SYSTEMTIME{});
+            case DTM_GETRANGE:
+            case DTM_SETRANGE:
+                return fixed(std::array<SYSTEMTIME, 2>{});
+            case DTM_SETFORMATW:
+            case DTM_SETFORMATA: {
+                if (post) return reject();
+                if (!l) return send(w, 0);
+                auto fmt = ReadWide(mem, l);
+                return U(proc ? CallWindowProcW(proc, hwnd, DTM_SETFORMATW, w, LPARAM(fmt.c_str()))
+                              : SendMessageW(hwnd, DTM_SETFORMATW, w, LPARAM(fmt.c_str())));
+            }
+            case DTM_GETMONTHCAL:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(0, 0)));
+            case DTM_SETMCFONT:
+                return send(WPARAM(ToHostHandle<HFONT>(w)), l);
+            case DTM_GETMCFONT:
+                return ToGuestHandle(reinterpret_cast<HFONT>(sendNative(0, 0)));
+            case DTM_SETMCCOLOR:
+            case DTM_GETMCCOLOR:
+                return send(w, int32_t(l));
+            default:
+                if (m >= DTM_FIRST && m < DTM_FIRST + 256)
+                    return unsupported();
+            }
+        } else if (kind == ControlKind::MonthCal) {
+            switch (m) {
+            case MCM_GETCURSEL:
+            case MCM_SETCURSEL:
+            case MCM_GETTODAY:
+            case MCM_SETTODAY:
+                return fixed(SYSTEMTIME{});
+            case MCM_GETMINREQRECT:
+                return fixed(RECT{});
+            case MCM_GETSELRANGE:
+            case MCM_SETSELRANGE:
+            case MCM_GETRANGE:
+            case MCM_SETRANGE:
+                return fixed(std::array<SYSTEMTIME, 2>{});
+            case MCM_GETCOLOR:
+            case MCM_SETCOLOR:
+            case MCM_GETFIRSTDAYOFWEEK:
+            case MCM_SETFIRSTDAYOFWEEK:
+            case MCM_GETMAXSELCOUNT:
+            case MCM_SETMAXSELCOUNT:
+            case MCM_GETMAXTODAYWIDTH:
+            case MCM_GETMONTHDELTA:
+            case MCM_SETMONTHDELTA:
+                return send(w, int32_t(l));
+            default:
+                if (m >= MCM_FIRST && m < MCM_FIRST + 256)
+                    return unsupported();
+            }
+        } else if (kind == ControlKind::UpDown) {
+            switch (m) {
+            case UDM_SETBUDDY:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(WPARAM(Win(w)), 0)));
+            case UDM_GETBUDDY:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(0, 0)));
+            case UDM_GETRANGE32: {
+                if (post) return reject();
+                int lo{}, hi{};
+                auto r = send(w ? WPARAM(&lo) : 0, l ? LPARAM(&hi) : 0);
+                if (w) mem.WriteBytes(w, &lo, 4);
+                if (l) mem.WriteBytes(l, &hi, 4);
+                return r;
+            }
+            case UDM_GETPOS32: {
+                if (post) return reject();
+                BOOL err{};
+                auto r = send(0, l ? LPARAM(&err) : 0);
+                if (l) mem.WriteBytes(l, &err, 4);
+                return r;
+            }
+            case UDM_SETRANGE:
+            case UDM_GETRANGE:
+            case UDM_SETPOS:
+            case UDM_GETPOS:
+            case UDM_SETBASE:
+            case UDM_GETBASE:
+            case UDM_SETRANGE32:
+            case UDM_SETPOS32:
+                return send(w, int32_t(l));
+            default:
+                if (m >= WM_USER + 100 && m < WM_USER + 140)
+                    return unsupported();
+            }
+        } else if (kind == ControlKind::Tooltips) {
+            switch (m) {
+            case TTM_ACTIVATE:
+            case TTM_SETDELAYTIME:
+            case TTM_GETDELAYTIME:
+            case TTM_GETTOOLCOUNT:
+            case TTM_SETMAXTIPWIDTH:
+            case TTM_GETMAXTIPWIDTH:
+            case TTM_SETTIPBKCOLOR:
+            case TTM_SETTIPTEXTCOLOR:
+            case TTM_GETTIPBKCOLOR:
+            case TTM_GETTIPTEXTCOLOR:
+            case TTM_POP:
+            case TTM_UPDATE:
+                return send(w, int32_t(l));
+            default:
+                if (m < WM_USER + 256)
+                    return unsupported();
+            }
+        } else if (kind == ControlKind::ComboBoxEx) {
+            switch (m) {
+            case CBEM_SETIMAGELIST:
+            case CBEM_GETIMAGELIST:
+                return imageList(m == CBEM_SETIMAGELIST);
+            case CBEM_GETCOMBOCONTROL:
+            case CBEM_GETEDITCONTROL:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(0, 0)));
+            case CBEM_DELETEITEM:
+            case CBEM_SETEXTENDEDSTYLE:
+            case CBEM_GETEXTENDEDSTYLE:
+                return send(w, int32_t(l));
+            default:
+                if (m < WM_USER + 256)
+                    return unsupported();
+            }
+        } else if (kind == ControlKind::Trackbar) {
+            switch (m) {
+            case TBM_GETTHUMBRECT:
+            case TBM_GETCHANNELRECT:
+                return fixed(RECT{});
+            case TBM_GETPTICS:
+                return unsupported();
+            case TBM_SETBUDDY:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(w, LPARAM(Win(l)))));
+            case TBM_GETBUDDY:
+            case TBM_GETTOOLTIPS:
+                return ToGuestHandle(reinterpret_cast<HWND>(sendNative(w, 0)));
+            case TBM_SETTOOLTIPS:
+                return send(WPARAM(Win(w)), 0);
+            default:
+                if (m < WM_USER + 64)
+                    return send(w, int32_t(l));
+            }
+        } else if (kind == ControlKind::Progress) {
+            switch (m) {
+            case PBM_GETRANGE: {
+                if (post) return reject();
+                PBRANGE range{};
+                auto r = send(w, l ? LPARAM(&range) : 0);
+                if (l) mem.WriteBytes(l, &range, sizeof range);
+                return r;
+            }
+            default:
+                if (m < WM_USER + 32)
+                    return send(w, int32_t(l));
             }
         }
     }
@@ -1910,8 +2222,16 @@ U GuiState::Long(HWND h, int index, bool set, U value) {
             std::lock_guard lock(gui_mutex);
             auto& win = windows[h];
             win.proc = value;
-            if (native != WceHostWndProc)
+            if (native != WceHostWndProc) {
                 win.previous = native;
+            } else {
+                for (auto [host_proc, va] : reverse) {
+                    if (value == va && ControlKindFromProc(host_proc) != ControlKind::None) {
+                        win.previous = host_proc;
+                        break;
+                    }
+                }
+            }
         }
         return old;
     }
@@ -2219,7 +2539,7 @@ void MinimalHle::RegisterWindow() {
         return n;
     });
 
-    reg(95, "RegisterClassW", [&g](U p) {
+    reg(95, "RegisterClassW", [&g](GuestCpu& c, U p) {
         auto a = ReadGui<GuiState::Class>(g.mem, p);
         ResourceName name(g.mem, a[9]);
         HBRUSH hbr = ((a[7] & 0x40000000u) != 0 && (a[7] & ~0x40000000u) <= 0x40u)
@@ -2238,6 +2558,16 @@ void MinimalHle::RegisterWindow() {
         if (!a[1] || !a[9])
             return ATOM{};
         auto atom = RegisterClassW(&wc);
+        if (!atom) {
+            const DWORD err = GetLastError();
+            if (err == ERROR_INVALID_CURSOR_HANDLE || err == ERROR_INVALID_ICON_HANDLE ||
+                err == ERROR_INVALID_PARAMETER) {
+                wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+                if (err == ERROR_INVALID_ICON_HANDLE) wc.hIcon = nullptr;
+                atom = RegisterClassW(&wc);
+            }
+            if (!atom) c.SetLastError(GetLastError());
+        }
         if (atom) {
             std::lock_guard lock(g.gui_mutex);
             g.classes[atom] = {name.text, a};
@@ -2282,7 +2612,10 @@ void MinimalHle::RegisterWindow() {
             Creating scope(*ThreadGuiContext::current,
                            {{a[1], inst, ex, 0, DefWindowProcW}, param, cls, title});
             auto text = ReadWide(g.mem, title);
-            U host_ex = ex & 0x7fffffff;
+            // Strip WinCE-only high WS_EX_* bits (WS_EX_CAPTIONOKBTN 0x80000000,
+            // WS_EX_NODRAG 0x40000000, WS_EX_ABOVESTARTUP 0x20000000,
+            // WS_EX_INK 0x10000000, WS_EX_NOANIMATION 0x04000000) rejected by desktop Win32.
+            U host_ex = ex & ~0xF4000000u;
             U host_style = style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
             int host_x = x, host_y = y, host_cx = cx, host_cy = cy;
             if (parent && !(style & (WS_CHILD | WS_POPUP | WS_CAPTION)) &&
@@ -2651,7 +2984,7 @@ void MinimalHle::RegisterWindow() {
                     return modal ? UINT32_MAX : 0u;
                 auto t = reinterpret_cast<DLGTEMPLATE*>(bytes.data());
                 U orig_ex = t->dwExtendedStyle;
-                t->dwExtendedStyle &= 0x7fffffff;
+                t->dwExtendedStyle &= ~0xF4000000u;
                 if (!parent && !(t->style & WS_CHILD) && (t->style & WS_CAPTION) == WS_CAPTION &&
                     !(t->dwExtendedStyle & WS_EX_TOOLWINDOW)) {
                     t->style |= WS_SYSMENU;

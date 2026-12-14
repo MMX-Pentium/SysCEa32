@@ -1,6 +1,7 @@
 #pragma once
 
 #include "guest_cpu.h"
+#include "wce_seh_pdata.h"
 
 #include <filesystem>
 #include <span>
@@ -28,6 +29,14 @@ public:
     void RecordUnimpl(const std::string& symbol);
     using Summary = std::vector<std::pair<std::string, uint64_t>>;
     Summary UnimplSummary();
+    struct RuntimeFunctionMatch {
+        wce_seh::DecodedRuntimeFunction fn;
+        uint32_t module_base{}, preferred_base{}, module_size{}, reloc_delta{};
+        uint32_t handler_va{}, handler_data_va{};
+    };
+    std::optional<RuntimeFunctionMatch> LookupRuntimeFunction(uint32_t pc);
+    bool RegisterSyntheticPdata(uint32_t base, uint32_t size, uint32_t pdata_va, uint32_t pdata_size);
+    void SetFaultHandler(GuestCpu::FaultHandler h) { fault_handler_ = std::move(h); }
     void Bind(GuestCpu& cpu);
     uint32_t RegisterFunction(uint16_t ordinal, std::string name, Handler handler,
                               UnimplPolicy policy = UnimplPolicy::Zero);
@@ -58,6 +67,7 @@ public:
 private:
     struct Module {
         uint32_t base{}, size{}, entry_va{};
+        uint32_t preferred_base{}, pdata_rva{}, pdata_size{};
         std::filesystem::path path;
         std::wstring name;
         unsigned ref_count = 1;
@@ -76,7 +86,9 @@ private:
                      unsigned depth = 0, bool call_main = true);
     bool Load(std::filesystem::path path, GuestCpu& cpu, bool dll, bool call_main,
               uint32_t& base, std::string& error);
+    GuestCpu::FaultHandler fault_handler_;
     bool trace_{};
+    bool trace_calls_{};
     std::mutex trace_mutex_;
     std::map<std::string, uint64_t> counts_;
     GuestMemory& mem_;
@@ -84,6 +96,7 @@ private:
     std::map<uint32_t, Module> modules_;
     std::vector<std::filesystem::path> paths_;
     std::vector<Handler> handlers_;
+    std::vector<std::string> handler_names_;
     uint32_t exe_{};
 };
 

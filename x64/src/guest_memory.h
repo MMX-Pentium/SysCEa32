@@ -42,6 +42,7 @@ public:
     bool ReadBytes(uint32_t vaddr, void* dst, size_t size);
     bool WriteBytes(uint32_t vaddr, const void* src, size_t size);
     bool TryReadCode32(uint32_t vaddr, uint32_t& out);
+    bool TryReadWinCeCode32(uint32_t vaddr, uint32_t& out);
     bool AtomicSwap32(uint32_t vaddr, uint32_t new_val, uint32_t& old_val);
     bool AtomicSwap8(uint32_t vaddr, uint8_t new_val, uint8_t& old_val);
 
