@@ -1,6 +1,7 @@
 #include "hle_gui_state.h"
 #include "wce_dib_conv.h"
 #include "wce_palette.h"
+#include "wce_ui_helpers.h"
 #include <algorithm>
 #include <cstring>
 
@@ -244,7 +245,9 @@ void MinimalHle::RegisterGdi() {
             return 24;
         return result;
     });
-    reg(937, "GetSysColorBrush", [](int index) { return ToGuestHandle(GetSysColorBrush(index)); });
+    reg(937, "GetSysColorBrush", [](int index) {
+        return ToGuestHandle(GetSysColorBrush(WceNormalizeSysColorIndex(index)));
+    });
     reg(931, "CreateSolidBrush", [](U color) { return ToGuestHandle(CreateSolidBrush(color)); });
     reg(902, "CreateCompatibleBitmap", [](U dc, int width, int height) {
         return ToGuestHandle(CreateCompatibleBitmap(Dc(dc), width, height));
@@ -722,7 +725,10 @@ void MinimalHle::RegisterGdi() {
     reg(935, "FillRect", [&g](U d, U p, U brush) {
         auto r = ReadGui<RECT>(g.mem, p);
         Drawing draw(g, d);
-        return FillRect(draw.dc, &r, ToHostHandle<HBRUSH>(brush));
+        HBRUSH hbr = ((brush & 0x40000000u) != 0 && (brush & ~0x40000000u) <= 0x40u)
+                         ? reinterpret_cast<HBRUSH>(WceNormalizeClassBrush(brush))
+                         : ToHostHandle<HBRUSH>(brush);
+        return FillRect(draw.dc, &r, hbr);
     });
     reg(944, "SetPixel", [&g](U d, int x, int y, U color) {
         Drawing draw(g, d);

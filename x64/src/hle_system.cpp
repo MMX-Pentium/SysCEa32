@@ -190,51 +190,36 @@ void MinimalHle::RegisterSystem() {
             return 0u;
         });
     }
-    auto bitmap = [this](GuestCpu& c, U h, U name) -> U {
-        auto base = ModuleBase(h);
-        auto res = FindGuestResource(mem_, base, name, 2 /*RT_BITMAP*/);
-        if (!res || res->size < sizeof(BITMAPINFOHEADER)) {
-            c.SetLastError(ERROR_RESOURCE_NAME_NOT_FOUND);
-            return 0;
-        }
-        std::vector<BYTE> dib(res->size);
-        if (!mem_.ReadBytes(res->data_va, dib.data(), dib.size())) {
-            c.SetLastError(ERROR_NOACCESS);
-            return 0;
-        }
-        BITMAPINFOHEADER hdr{};
-        std::memcpy(&hdr, dib.data(), sizeof(hdr));
-        if (hdr.biSize < sizeof(BITMAPINFOHEADER) || hdr.biSize > dib.size()) {
-            c.SetLastError(ERROR_INVALID_DATA);
-            return 0;
-        }
-        size_t colors = 0;
-        if (hdr.biBitCount <= 8) colors = hdr.biClrUsed ? hdr.biClrUsed : (size_t{1} << hdr.biBitCount);
-        else if (hdr.biCompression == BI_BITFIELDS) colors = 3;
-        const size_t bits_off = size_t(hdr.biSize) + colors * sizeof(RGBQUAD);
-        if (bits_off > dib.size()) {
-            c.SetLastError(ERROR_INVALID_DATA);
-            return 0;
-        }
-        HDC dc = GetDC(nullptr);
-        HBITMAP bmp = CreateDIBitmap(dc, &hdr, CBM_INIT, dib.data() + bits_off,
-                                     reinterpret_cast<const BITMAPINFO*>(dib.data()), DIB_RGB_COLORS);
-        if (dc) ReleaseDC(nullptr, dc);
+    auto bitmap = [this](GuestCpu& c, U h, U name, bool map_3d) -> U {
+        SetLastError(0);
+        HBITMAP bmp = LoadGuestDibResource(mem_, ModuleBase(h), name, map_3d);
         if (!bmp) {
-            c.SetLastError(GetLastError());
+            DWORD err = GetLastError();
+            c.SetLastError(err ? err : ERROR_RESOURCE_NAME_NOT_FOUND);
             return 0;
         }
         return static_cast<U>(reinterpret_cast<uintptr_t>(bmp));
     };
-    reg(873, "LoadBitmapW", bitmap);
+    reg(873, "LoadBitmapW", [bitmap](GuestCpu& c, U h, U name) { return bitmap(c, h, name, false); });
     reg(730, "LoadImageW", [this, bitmap](GuestCpu& c, U inst, U name, U type, int w, int h, U flags) {
         if (flags & LR_LOADFROMFILE) {
             auto image = LoadImageW(nullptr, Path(name).c_str(), type, w, h, flags);
             if (!image) c.SetLastError(GetLastError());
             return U(reinterpret_cast<uintptr_t>(image));
         }
+        if (type == IMAGE_ICON || type == IMAGE_CURSOR) {
+            if (!inst) {
+                ResourceName r(mem_, name);
+                auto image = LoadImageW(nullptr, r, type, w, h, flags);
+                if (!image) c.SetLastError(GetLastError());
+                return U(reinterpret_cast<uintptr_t>(image));
+            }
+            auto icon = LoadGuestIconResource(mem_, ModuleBase(inst), name, type == IMAGE_ICON, w, h, flags);
+            if (!icon) c.SetLastError(ERROR_RESOURCE_NAME_NOT_FOUND);
+            return U(reinterpret_cast<uintptr_t>(icon));
+        }
         if (type != IMAGE_BITMAP) return 0u;
-        auto handle = bitmap(c, inst, name);
+        auto handle = bitmap(c, inst, name, (flags & LR_LOADMAP3DCOLORS) != 0);
         if (!handle || (!w && !h && !(flags & LR_CREATEDIBSECTION))) return handle;
         auto src = reinterpret_cast<HANDLE>(intptr_t(int32_t(handle)));
         auto image = CopyImage(src, type, w, h, flags);

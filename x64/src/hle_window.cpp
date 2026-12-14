@@ -1,5 +1,7 @@
 #include "hle_gui_state.h"
 #include "guest_rsrc.h"
+#include "wce_dib_conv.h"
+#include "wce_ui_helpers.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
@@ -716,43 +718,157 @@ struct ControlText {
         mem.WriteBytes(va, value.c_str(), (n + 1) * 2);
     }
 };
-HBITMAP ToolbarBitmap(GuestMemory& mem, U module, U id) {
-    auto resource = FindGuestResource(mem, module, id, 2);
-    if (!resource || resource->size < sizeof(BITMAPINFOHEADER) || resource->size > 64u * 1024 * 1024)
-        return nullptr;
-    std::vector<BYTE> bytes(resource->size);
-    if (!mem.ReadBytes(resource->data_va, bytes.data(), bytes.size()))
-        return nullptr;
-    auto info = reinterpret_cast<BITMAPINFO*>(bytes.data());
-    const auto& b = info->bmiHeader;
-    if (b.biSize < sizeof b || b.biSize > bytes.size() || b.biWidth <= 0 || !b.biHeight || b.biPlanes != 1 ||
-        (b.biCompression != BI_RGB && b.biCompression != BI_BITFIELDS))
-        return nullptr;
-    switch (b.biBitCount) {
-    case 1:
-    case 4:
-    case 8:
-    case 16:
-    case 24:
-    case 32:
-        break;
-    default:
-        return nullptr;
+void MapDib3DColors(RGBQUAD* colors, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        RGBQUAD& c = colors[i];
+        int sys = -1;
+        if (c.rgbRed == 128 && c.rgbGreen == 128 && c.rgbBlue == 128) sys = COLOR_3DSHADOW;
+        else if (c.rgbRed == 192 && c.rgbGreen == 192 && c.rgbBlue == 192) sys = COLOR_3DFACE;
+        else if (c.rgbRed == 223 && c.rgbGreen == 223 && c.rgbBlue == 223) sys = COLOR_3DLIGHT;
+        if (sys < 0) continue;
+        COLORREF m = GetSysColor(sys);
+        c.rgbRed = GetRValue(m);
+        c.rgbGreen = GetGValue(m);
+        c.rgbBlue = GetBValue(m);
+        c.rgbReserved = 0;
     }
-    size_t colors = b.biClrUsed;
-    if (!colors && b.biBitCount <= 8)
-        colors = size_t(1) << b.biBitCount;
-    size_t offset = b.biSize + 4 * colors;
-    if (b.biCompression == BI_BITFIELDS && b.biSize == 40)
-        offset += 12;
-    size_t stride = ((size_t(b.biWidth) * b.biBitCount + 31) / 32) * 4;
-    if (offset >= bytes.size() || size_t(std::abs(int64_t(b.biHeight))) > (bytes.size() - offset) / stride)
+}
+} // namespace
+
+HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors) {
+    auto resource = FindGuestResource(mem, base, name, 2 /*RT_BITMAP*/);
+    if (!resource || resource->size < sizeof(BITMAPCOREHEADER) || resource->size > 64u * 1024 * 1024)
         return nullptr;
-    auto dc = GetDC(nullptr);
-    auto bitmap = CreateDIBitmap(dc, &b, CBM_INIT, bytes.data() + offset, info, DIB_RGB_COLORS);
+    std::vector<BYTE> src(resource->size);
+    if (!mem.ReadBytes(resource->data_va, src.data(), src.size()))
+        return nullptr;
+
+    DWORD bi_size{};
+    std::memcpy(&bi_size, src.data(), sizeof bi_size);
+    if (bi_size < sizeof(BITMAPCOREHEADER) || bi_size > src.size())
+        return nullptr;
+
+    BITMAPINFOHEADER bih{};
+    const bool core = (bi_size == sizeof(BITMAPCOREHEADER));
+    size_t src_hdr = 0, src_color = 0, color_count = 0;
+    size_t out_hdr = sizeof(BITMAPINFOHEADER), out_color = 0;
+    if (core) {
+        BITMAPCOREHEADER bch{};
+        std::memcpy(&bch, src.data(), sizeof bch);
+        if (!bch.bcWidth || !bch.bcHeight || !bch.bcBitCount) return nullptr;
+        bih.biSize = sizeof(BITMAPINFOHEADER);
+        bih.biWidth = bch.bcWidth;
+        bih.biHeight = bch.bcHeight;
+        bih.biPlanes = bch.bcPlanes;
+        bih.biBitCount = bch.bcBitCount;
+        bih.biCompression = BI_RGB;
+        src_hdr = sizeof(BITMAPCOREHEADER);
+        if (bch.bcBitCount <= 8) {
+            color_count = size_t(1) << bch.bcBitCount;
+            bih.biClrUsed = DWORD(color_count);
+            src_color = color_count * sizeof(RGBTRIPLE);
+            out_color = color_count * sizeof(RGBQUAD);
+        }
+    } else {
+        if (bi_size < sizeof(BITMAPINFOHEADER)) return nullptr;
+        std::memcpy(&bih, src.data(), sizeof bih);
+        if (bih.biWidth <= 0 || !bih.biHeight || bih.biHeight == LONG_MIN || !bih.biBitCount ||
+            bih.biPlanes != 1 || (bih.biCompression != BI_RGB && bih.biCompression != BI_BITFIELDS))
+            return nullptr;
+        switch (bih.biBitCount) {
+        case 1: case 2: case 4: case 8: case 16: case 24: case 32: break;
+        default: return nullptr;
+        }
+        src_hdr = bi_size;
+        out_hdr = bi_size;
+        if (bih.biCompression == BI_BITFIELDS && bi_size < 52) {
+            src_color = 12;
+            out_color = 12;
+        } else if (bih.biBitCount <= 8) {
+            DWORD entries = bih.biClrUsed ? bih.biClrUsed : (1u << bih.biBitCount);
+            if (entries > 256) return nullptr;
+            color_count = entries;
+            src_color = color_count * sizeof(RGBQUAD);
+            out_color = src_color;
+        } else if (bih.biCompression == BI_RGB && bih.biClrUsed) {
+            if (bih.biClrUsed > 256) return nullptr;
+            color_count = bih.biClrUsed;
+            src_color = color_count * sizeof(RGBQUAD);
+            out_color = src_color;
+        }
+    }
+    if (src_hdr > src.size() || src_color > src.size() - src_hdr) return nullptr;
+    const size_t bits_off = src_hdr + src_color;
+    if (bits_off >= src.size()) return nullptr;
+    const uint64_t abs_h = uint64_t(bih.biHeight < 0 ? -int64_t(bih.biHeight) : int64_t(bih.biHeight));
+    const uint64_t stride = ((uint64_t(uint32_t(bih.biWidth)) * bih.biBitCount + 31u) / 32u) * 4u;
+    if (!stride || abs_h > (src.size() - bits_off) / stride) return nullptr;
+
+    std::vector<BYTE> hdr_buf(out_hdr + out_color);
+    if (core) std::memcpy(hdr_buf.data(), &bih, sizeof bih);
+    else std::memcpy(hdr_buf.data(), src.data(), out_hdr);
+    if (core && color_count) {
+        auto* triples = reinterpret_cast<const RGBTRIPLE*>(src.data() + src_hdr);
+        auto* quads = reinterpret_cast<RGBQUAD*>(hdr_buf.data() + out_hdr);
+        for (size_t i = 0; i < color_count; ++i)
+            quads[i] = {triples[i].rgbtBlue, triples[i].rgbtGreen, triples[i].rgbtRed, 0};
+    } else if (src_color) {
+        std::memcpy(hdr_buf.data() + out_hdr, src.data() + src_hdr, src_color);
+    }
+    if (map_3d_colors && bih.biBitCount <= 8 && color_count)
+        MapDib3DColors(reinterpret_cast<RGBQUAD*>(hdr_buf.data() + out_hdr), color_count);
+
+    // Expand WinCE 2bpp DIBs to 32bpp since desktop CreateDIBitmap rejects biBitCount == 2.
+    if (bih.biBitCount == 2 && bih.biCompression == BI_RGB) {
+        const int h = WceValidDibHeight(bih);
+        if (!h) return nullptr;
+        RGBQUAD pal[4]{};
+        WceRead2bppPalette(pal, hdr_buf.data() + out_hdr, std::min<size_t>(color_count, 4));
+        if (map_3d_colors) MapDib3DColors(pal, 4);
+        const int src_stride = WceDibStride(bih.biWidth, 2);
+        const int dst_stride = bih.biWidth * 4;
+        std::vector<BYTE> bgra(size_t(dst_stride) * h);
+        for (int y = 0; y < h; ++y) {
+            WceExpandIndexedRow<2>(src.data() + bits_off + size_t(y) * src_stride,
+                                   bgra.data() + size_t(y) * dst_stride, bih.biWidth, pal);
+        }
+        BITMAPINFO info32{};
+        info32.bmiHeader = WceHost32bppHeader(bih);
+        info32.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        HDC dc = GetDC(nullptr);
+        HBITMAP bmp = dc ? CreateDIBitmap(dc, &info32.bmiHeader, CBM_INIT, bgra.data(), &info32,
+                                          DIB_RGB_COLORS)
+                         : nullptr;
+        if (dc) ReleaseDC(nullptr, dc);
+        return bmp;
+    }
+
+    HDC dc = GetDC(nullptr);
+    if (!dc) return nullptr;
+    HBITMAP bitmap = CreateDIBitmap(dc, reinterpret_cast<const BITMAPINFOHEADER*>(hdr_buf.data()),
+                                    CBM_INIT, src.data() + bits_off,
+                                    reinterpret_cast<const BITMAPINFO*>(hdr_buf.data()), DIB_RGB_COLORS);
     ReleaseDC(nullptr, dc);
     return bitmap;
 }
+
+HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx, int cy, UINT flags) {
+    auto group = FindGuestResource(mem, base, name, is_icon ? 14 : 12);
+    if (!group || group->size < 20 || group->size > 6 + 14 * 65535) return nullptr;
+    std::vector<BYTE> dir(group->size);
+    if (!mem.ReadBytes(group->data_va, dir.data(), dir.size())) return nullptr;
+    U count = dir[4] | (U(dir[5]) << 8);
+    if (!count || 6 + count * 14 > dir.size()) return nullptr;
+    UINT lookup_flags = flags & (LR_DEFAULTSIZE | LR_MONOCHROME);
+    int id = LookupIconIdFromDirectoryEx(dir.data(), is_icon, cx, cy, lookup_flags);
+    auto image = FindGuestResource(mem, base, U(id), is_icon ? 3 : 1);
+    if (!id || !image || image->size < 4 || image->size > 16 * 1024 * 1024) return nullptr;
+    std::vector<BYTE> data(image->size);
+    if (!mem.ReadBytes(image->data_va, data.data(), data.size())) return nullptr;
+    return CreateIconFromResourceEx(data.data(), image->size, is_icon, 0x30000, cx, cy, lookup_flags);
+}
+
+namespace {
 U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
     auto hwnd = Win(h);
     auto& mem = cpu.Memory();
@@ -1205,7 +1321,23 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                         buttons[i].iString = INT_PTR(strings[i].c_str());
                     }
                 }
-                return send(w, LPARAM(buttons.data()));
+                auto res = send(w, LPARAM(buttons.data()));
+                if (res && ctx) {
+                    bool re_show = false;
+                    {
+                        std::lock_guard lock(ctx->gui.cmdbar_mutex);
+                        auto it = ctx->gui.cmdbars.find(hwnd);
+                        if (it != ctx->gui.cmdbars.end()) {
+                            re_show = !it->second.in_rebar && !it->second.has_buttons;
+                            it->second.has_buttons = true;
+                        }
+                    }
+                    if (re_show && !(GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE)) {
+                        ShowWindow(hwnd, SW_SHOW);
+                        SendMessageW(hwnd, TB_AUTOSIZE, 0, 0);
+                    }
+                }
+                return res;
             }
             case TB_GETBUTTON: {
                 if (post)
@@ -1250,20 +1382,38 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                     return reject();
                 auto a = ReadGui<std::array<U, 2>>(mem, l);
                 TBADDBITMAP add{nullptr, a[1]};
+                HBITMAP owned{};
                 if (a[0] == UINT32_MAX)
                     add.hInst = HINST_COMMCTRL;
                 else if (a[0]) {
-                    auto bmp = ToolbarBitmap(mem, a[0], a[1]);
-                    if (!bmp)
+                    owned = LoadGuestDibResource(mem, a[0], a[1], true);
+                    if (!owned)
                         return UINT32_MAX;
-                    add.nID = UINT_PTR(bmp);
-                    auto result = send(w, LPARAM(&add));
-                    if (result == UINT32_MAX)
-                        DeleteObject(bmp);
-                    return result;
+                    add.nID = UINT_PTR(owned);
                 } else
                     add.nID = UINT_PTR(ToHostHandle<HBITMAP>(a[1]));
-                return send(w, LPARAM(&add));
+                auto result = send(w, LPARAM(&add));
+                if (result == UINT32_MAX) {
+                    if (owned) DeleteObject(owned);
+                    return result;
+                }
+                if (ctx) {
+                    if (owned) ctx->gui.RetainToolbarBitmap(hwnd, owned);
+                    bool re_show = false;
+                    {
+                        std::lock_guard lock(ctx->gui.cmdbar_mutex);
+                        auto it = ctx->gui.cmdbars.find(hwnd);
+                        if (it != ctx->gui.cmdbars.end()) {
+                            re_show = !it->second.in_rebar && !it->second.has_buttons;
+                            it->second.has_buttons = true;
+                        }
+                    }
+                    if (re_show && !(GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE)) {
+                        ShowWindow(hwnd, SW_SHOW);
+                        SendMessageW(hwnd, TB_AUTOSIZE, 0, 0);
+                    }
+                }
+                return result;
             }
             case TB_ADDSTRINGW: {
                 if (post)
@@ -1705,9 +1855,12 @@ LRESULT Dispatch(HWND h, U m, WPARAM w, LPARAM l, bool dialog) {
             frame.Convert(false, matched_create);
             auto result = Invoke(ctx->cpu, proc, ToGuestHandle(h), m, frame.w, frame.l);
             if (m == WM_NCDESTROY) {
-                std::lock_guard lock(g.gui_mutex);
-                g.windows.erase(h);
-                std::erase_if(g.timers, [h](auto& t) { return t.first.first == h; });
+                {
+                    std::lock_guard lock(g.gui_mutex);
+                    g.windows.erase(h);
+                    std::erase_if(g.timers, [h](auto& t) { return t.first.first == h; });
+                }
+                g.ReleaseToolbarResources(h);
             }
             return int32_t(result);
         }
@@ -1775,6 +1928,24 @@ U GuiState::Long(HWND h, int index, bool set, U value) {
     if (index == GWLP_USERDATA || index == GWLP_ID ||
         (info.dialog && (index == DWLP_USER || index == DWLP_MSGRESULT)))
         return U(set ? SetWindowLongPtrW(h, index, int32_t(value)) : GetWindowLongPtrW(h, index));
+    if (index == GWL_STYLE && set) {
+        U current = U(GetWindowLongW(h, GWL_STYLE));
+        U applied = value;
+        if (!(current & WS_CHILD) && !GetParent(h) && (current & WS_CAPTION) == WS_CAPTION) {
+            if (force_windowed || (!(current & WS_POPUP) && (current & WS_SYSMENU))) {
+                applied |= WS_CAPTION | WS_SYSMENU | (current & (WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX));
+                if (!(current & WS_POPUP)) applied &= ~U(WS_POPUP);
+            }
+        }
+        U old = U(SetWindowLongW(h, index, LONG(applied)));
+        constexpr U kFrameMask = WS_CAPTION | WS_BORDER | WS_THICKFRAME | WS_DLGFRAME | WS_SYSMENU |
+                                 WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_POPUP | WS_CHILD;
+        if ((current ^ applied) & kFrameMask) {
+            SetWindowPos(h, nullptr, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+        return old;
+    }
     U old = U(set ? SetWindowLongW(h, index, LONG(value)) : GetWindowLongW(h, index));
     if (index == GWL_EXSTYLE) {
         old |= info.ex & 0x80000000u;
@@ -1953,24 +2124,8 @@ void MinimalHle::RegisterWindow() {
                 ResourceName resource(mem_, name);
                 return ToGuestHandle(icon ? LoadIconW(nullptr, resource) : LoadCursorW(nullptr, resource));
             }
-            U base = ModuleBase(inst);
-            auto group = FindGuestResource(mem_, base, name, icon ? 14 : 12);
-            if (group && group->size >= 20 && group->size <= 6 + 14 * 65535) {
-                std::vector<BYTE> dir(group->size);
-                if (!mem_.ReadBytes(group->data_va, dir.data(), dir.size())) return 0u;
-                U count = dir[4] | (U(dir[5]) << 8);
-                if (!count || 6 + count * 14 > dir.size()) return 0u;
-                int id = LookupIconIdFromDirectoryEx(dir.data(), icon, 0, 0, LR_DEFAULTSIZE);
-                auto image = FindGuestResource(mem_, base, U(id), icon ? 3 : 1);
-                if (id && image && image->size >= 4 && image->size <= 16 * 1024 * 1024) {
-                    std::vector<BYTE> data(image->size);
-                    if (mem_.ReadBytes(image->data_va, data.data(), data.size())) {
-                        auto h = CreateIconFromResourceEx(data.data(), image->size, icon, 0x30000, 0, 0,
-                                                          LR_DEFAULTSIZE);
-                        if (h) return ToGuestHandle(h);
-                    }
-                }
-            }
+            auto h = LoadGuestIconResource(mem_, ModuleBase(inst), name, icon, 0, 0, LR_DEFAULTSIZE);
+            if (h) return ToGuestHandle(h);
             return icon ? 0u : ToGuestHandle(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512) /* IDC_ARROW */));
         });
     }
@@ -2067,6 +2222,9 @@ void MinimalHle::RegisterWindow() {
     reg(95, "RegisterClassW", [&g](U p) {
         auto a = ReadGui<GuiState::Class>(g.mem, p);
         ResourceName name(g.mem, a[9]);
+        HBRUSH hbr = ((a[7] & 0x40000000u) != 0 && (a[7] & ~0x40000000u) <= 0x40u)
+                         ? reinterpret_cast<HBRUSH>(WceNormalizeClassBrush(a[7]))
+                         : ToHostHandle<HBRUSH>(a[7]);
         WNDCLASSW wc{a[0],
                      WceHostWndProc,
                      int(a[2]),
@@ -2074,7 +2232,7 @@ void MinimalHle::RegisterWindow() {
                      Instance(),
                      ToHostHandle<HICON>(a[5]),
                      ToHostHandle<HCURSOR>(a[6]),
-                     ToHostHandle<HBRUSH>(a[7]),
+                     hbr,
                      nullptr,
                      name};
         if (!a[1] || !a[9])
@@ -2127,13 +2285,50 @@ void MinimalHle::RegisterWindow() {
             U host_ex = ex & 0x7fffffff;
             U host_style = style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
             int host_x = x, host_y = y, host_cx = cx, host_cy = cy;
-            if (g.force_windowed && !(style & WS_CHILD) && !parent) {
-                host_ex &= ~U(WS_EX_TOPMOST);
-                if ((style & WS_POPUP) && !(style & WS_CAPTION)) {
-                    host_style = (host_style & ~U(WS_POPUP)) | WS_OVERLAPPEDWINDOW;
+            if (parent && !(style & (WS_CHILD | WS_POPUP | WS_CAPTION)) &&
+                (!_wcsicmp(name.text.c_str(), L"STATIC") || !_wcsicmp(name.text.c_str(), L"BUTTON") ||
+                 !_wcsicmp(name.text.c_str(), L"EDIT") || !_wcsicmp(name.text.c_str(), L"LISTBOX") ||
+                 !_wcsicmp(name.text.c_str(), L"COMBOBOX") || !_wcsicmp(name.text.c_str(), L"SCROLLBAR"))) {
+                // Some WinCE apps (e.g. FileManCE2 splitter) create a child control with parent != NULL
+                // and WS_VISIBLE while omitting WS_CHILD, which desktop Win32 turns into an owned top-level window.
+                host_style |= WS_CHILD;
+                if (host_x == CW_USEDEFAULT) host_x = 0;
+                if (host_y == CW_USEDEFAULT) host_y = 0;
+                if (host_cx == CW_USEDEFAULT) host_cx = 0;
+                if (host_cy == CW_USEDEFAULT) host_cy = 0;
+            }
+            const bool is_top_level = !(host_style & WS_CHILD) && !parent;
+            bool frame_injected = false;
+            if (is_top_level) {
+                const bool small_tool = (host_ex & WS_EX_TOOLWINDOW) && (style & WS_POPUP) &&
+                                        cx > 0 && cx <= 128 && cy > 0 && cy <= 128;
+                if (g.force_windowed) {
+                    host_style &= ~U(WS_MAXIMIZE);
+                    if (!small_tool) host_ex &= ~U(WS_EX_TOPMOST);
+                    if ((style & WS_POPUP) && !(style & WS_CAPTION) && !small_tool) {
+                        host_style = (host_style & ~U(WS_POPUP)) | WS_OVERLAPPEDWINDOW;
+                        host_ex &= ~U(WS_EX_CONTEXTHELP);
+                        frame_injected = true;
+                    }
+                }
+                if (!(host_style & WS_POPUP)) {
+                    if (!(host_ex & (WS_EX_TOOLWINDOW | WS_EX_DLGMODALFRAME)) &&
+                        _wcsicmp(name.text.c_str(), L"#32770") != 0) {
+                        const bool had_caption = (host_style & WS_CAPTION) == WS_CAPTION;
+                        // WinCE top-level windows often omit WS_CAPTION/WS_SYSMENU/WS_MINIMIZEBOX/
+                        // WS_MAXIMIZEBOX/WS_THICKFRAME (or pass only WS_BORDER like Solitaire).
+                        host_style |= WS_OVERLAPPEDWINDOW;
+                        host_ex &= ~U(WS_EX_CONTEXTHELP);
+                        if (!had_caption) frame_injected = true;
+                    }
+                } else if ((host_style & WS_CAPTION) == WS_CAPTION && !(host_ex & WS_EX_TOOLWINDOW)) {
+                    host_style |= WS_SYSMENU;
+                    if (!(host_ex & WS_EX_DLGMODALFRAME)) host_style |= WS_MINIMIZEBOX;
+                    host_ex &= ~U(WS_EX_CONTEXTHELP);
                 }
                 int vw = 0, vh = 0;
-                if (g.VirtualScreen(vw, vh)) {
+                const bool has_vscreen = g.VirtualScreen(vw, vh);
+                if (g.force_windowed && has_vscreen) {
                     if (host_cx == CW_USEDEFAULT || host_cx <= 0 || host_cx >= vw) host_cx = vw;
                     if (host_cy == CW_USEDEFAULT || host_cy <= 0 || host_cy >= vh) host_cy = vh;
                     RECT r{0, 0, host_cx, host_cy};
@@ -2141,9 +2336,33 @@ void MinimalHle::RegisterWindow() {
                         host_cx = r.right - r.left;
                         host_cy = r.bottom - r.top;
                     }
-                    if (host_x == 0 && host_y == 0) {
-                        host_x = CW_USEDEFAULT;
-                        host_y = CW_USEDEFAULT;
+                } else if (frame_injected) {
+                    const bool exp_w = host_cx != CW_USEDEFAULT && host_cx > 0;
+                    const bool exp_h = host_cy != CW_USEDEFAULT && host_cy > 0;
+                    if (exp_w || exp_h) {
+                        RECT r{0, 0, exp_w ? host_cx : 0, exp_h ? host_cy : 0};
+                        if (AdjustWindowRectEx(&r, host_style, menu != 0, host_ex)) {
+                            if (exp_w) host_cx = r.right - r.left;
+                            if (exp_h) host_cy = r.bottom - r.top;
+                        }
+                    }
+                }
+                if (host_x == CW_USEDEFAULT || host_y == CW_USEDEFAULT) {
+                    RECT wa{};
+                    if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0)) {
+                        if (host_x == CW_USEDEFAULT) host_x = wa.left;
+                        if (host_y == CW_USEDEFAULT) host_y = wa.top;
+                    }
+                }
+                if (g.force_windowed) {
+                    RECT wa{};
+                    if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0)) {
+                        int work_w = wa.right - wa.left;
+                        int work_h = wa.bottom - wa.top;
+                        if (work_w > 0 && host_cx != CW_USEDEFAULT && host_cx > work_w) host_cx = work_w;
+                        if (work_h > 0 && host_cy != CW_USEDEFAULT && host_cy > work_h) host_cy = work_h;
+                        if (host_x != CW_USEDEFAULT) host_x = std::clamp<int>(host_x, wa.left, wa.right - 64);
+                        if (host_y != CW_USEDEFAULT) host_y = std::clamp<int>(host_y, wa.top, wa.bottom - 64);
                     }
                 }
             }
@@ -2153,6 +2372,17 @@ void MinimalHle::RegisterWindow() {
             if (h && !a[1]) {
                 std::lock_guard lock(g.gui_mutex);
                 g.windows[h] = {0, inst, ex};
+            }
+            // If WM_CREATE attached a native desktop menu (e.g. via CommandBar_InsertMenubar),
+            // SetMenu() delivered an early WM_SIZE before the rest of WM_CREATE created child
+            // controls (such as FileManCE2's ListViews). Post a fresh WM_SIZE so it runs once
+            // CreateWindowExW has returned and the app has stored its main/child HWNDs.
+            if (h && is_top_level && !menu && GetMenu(h) != nullptr) {
+                RECT rc{};
+                if (GetClientRect(h, &rc)) {
+                    PostMessageW(h, WM_SIZE, SIZE_RESTORED,
+                                 MAKELPARAM(rc.right - rc.left, rc.bottom - rc.top));
+                }
             }
             return ToGuestHandle(h);
         });
@@ -2175,6 +2405,10 @@ void MinimalHle::RegisterWindow() {
     });
     reg(264, "DefWindowProcW",
         [](GuestCpu& c, U h, U m, U w, U l) { return Forward(c, DefWindowProcW, h, m, w, l); });
+    reg(689, "DefDlgProcW",
+        [](GuestCpu& c, U h, U m, U w, U l) { return Forward(c, DefDlgProcW, h, m, w, l); });
+    reg(251, "GetWindow", [](U h, U cmd) { return ToGuestHandle(GetWindow(Win(h), cmd)); });
+    reg(693, "GetDlgCtrlID", [](U h) { return GetDlgCtrlID(Win(h)); });
     reg(868, "SendMessageW", [](GuestCpu& c, U h, U m, U w, U l) { return Forward(c, nullptr, h, m, w, l); });
     reg(865, "PostMessageW",
         [](GuestCpu& c, U h, U m, U w, U l) { return Forward(c, nullptr, h, m, w, l, true); });
@@ -2217,10 +2451,14 @@ void MinimalHle::RegisterWindow() {
         return IsDialogMessageW(Win(h), &msg);
     });
     reg(265, "DestroyWindow", [&g](U h) {
-        auto ok = DestroyWindow(Win(h));
+        HWND hwnd = Win(h);
+        auto ok = DestroyWindow(hwnd);
         if (ok) {
-            std::lock_guard lock(g.gui_mutex);
-            g.windows.erase(Win(h));
+            {
+                std::lock_guard lock(g.gui_mutex);
+                g.windows.erase(hwnd);
+            }
+            g.ReleaseToolbarResources(hwnd);
         }
         return ok;
     });
@@ -2280,7 +2518,18 @@ void MinimalHle::RegisterWindow() {
                               return ToGuestHandle(RemovePropW(Win(h), ResourceName(mem_, p)));
                           }));
 
-    reg(266, "ShowWindow", [](U h, int cmd) { return ShowWindow(Win(h), cmd); });
+    reg(266, "ShowWindow", [&g](U h, int cmd) {
+        HWND hwnd = Win(h);
+        int actual = cmd;
+        if (cmd == 11) actual = SW_SHOWMAXIMIZED;       // WINCE_SW_SHOWMAXIMIZED
+        else if (cmd == 12) actual = SW_MAXIMIZE;       // WINCE_SW_MAXIMIZE
+        else if (cmd == 13) actual = SW_RESTORE;        // WINCE_SW_RESTORE
+        else if (cmd > 13) actual = SW_SHOWMAXIMIZED;
+        if (g.force_windowed && !(GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD) &&
+            actual == SW_SHOWMAXIMIZED)
+            actual = SW_SHOWNORMAL;
+        return ShowWindow(hwnd, actual);
+    });
     reg(267, "UpdateWindow", [](U h) { return UpdateWindow(Win(h)); });
     reg(272, "MoveWindow", [](U h, int x, int y, int width, int height, int repaint) {
         return MoveWindow(Win(h), x, y, width, height, repaint);
@@ -2299,6 +2548,9 @@ void MinimalHle::RegisterWindow() {
     reg(276, "GetWindowTextLengthW", [](U h) { return GetWindowTextLengthW(Win(h)); });
     reg(280, "SetScrollPos",
         [](U h, int bar, int pos, int redraw) { return SetScrollPos(Win(h), bar, pos, redraw); });
+    reg(281, "SetScrollRange", [](U h, int bar, int min_pos, int max_pos, int redraw) {
+        return SetScrollRange(Win(h), bar, min_pos, max_pos, redraw);
+    });
     reg(885, "GetSystemMetrics", [&g](int index) {
         int vw = 0, vh = 0;
         if (g.VirtualScreen(vw, vh)) {
@@ -2309,7 +2561,7 @@ void MinimalHle::RegisterWindow() {
         }
         return GetSystemMetrics(index);
     });
-    reg(889, "GetSysColor", [](int index) { return GetSysColor(index); });
+    reg(889, "GetSysColor", [](int index) { return GetSysColor(WceNormalizeSysColorIndex(index)); });
     reg(851, "CreateMenu", []() { return ToGuestHandle(CreateMenu()); });
     reg(852, "CreatePopupMenu", []() { return ToGuestHandle(CreatePopupMenu()); });
     reg(844, "DestroyMenu", [](U menu) { return DestroyMenu(Menu(menu)); });
@@ -2395,11 +2647,19 @@ void MinimalHle::RegisterWindow() {
         reg(modal ? 690 : 688, modal ? "DialogBoxIndirectParamW" : "CreateDialogIndirectParamW",
             [this, modal](U inst, U p, U parent, U proc, U param) {
                 auto bytes = Template(mem_, p);
-                if (bytes.empty())
+                if (bytes.size() < sizeof(DLGTEMPLATE))
                     return modal ? UINT32_MAX : 0u;
                 auto t = reinterpret_cast<DLGTEMPLATE*>(bytes.data());
-                Creating scope(*ThreadGuiContext::current, {{0, inst, t->dwExtendedStyle, proc}, param});
+                U orig_ex = t->dwExtendedStyle;
                 t->dwExtendedStyle &= 0x7fffffff;
+                if (!parent && !(t->style & WS_CHILD) && (t->style & WS_CAPTION) == WS_CAPTION &&
+                    !(t->dwExtendedStyle & WS_EX_TOOLWINDOW)) {
+                    t->style |= WS_SYSMENU;
+                    if (!(t->style & DS_MODALFRAME) && !(t->dwExtendedStyle & WS_EX_DLGMODALFRAME))
+                        t->style |= WS_MINIMIZEBOX;
+                    t->dwExtendedStyle &= ~DWORD(WS_EX_CONTEXTHELP);
+                }
+                Creating scope(*ThreadGuiContext::current, {{0, inst, orig_ex, proc}, param});
                 if (modal)
                     return U(
                         DialogBoxIndirectParamW(Instance(), t, Win(parent), WceHostDlgProc, int32_t(param)));
@@ -2455,6 +2715,17 @@ void MinimalHle::RegisterWindow() {
              m.cch,
              ToGuestHandle(m.hbmpItem)};
         return mem_.WriteBytes(p, &a, a[0]);
+    });
+    reg(96, "CopyRect", [this](U dst, U src) {
+        if (!dst || !src) return FALSE;
+        auto r = ReadGui<RECT>(mem_, src);
+        return mem_.WriteBytes(dst, &r, sizeof r) ? TRUE : FALSE;
+    });
+    reg(887, "AdjustWindowRectEx", [this](U p, U style, int menu, U ex) {
+        if (!p) return FALSE;
+        auto r = ReadGui<RECT>(mem_, p);
+        if (!AdjustWindowRectEx(&r, style, menu != 0, ex & 0x7fffffff)) return FALSE;
+        return mem_.WriteBytes(p, &r, sizeof r) ? TRUE : FALSE;
     });
     reg(100, "IsRectEmpty", [this](U p) {
         auto r = ReadGui<RECT>(mem_, p);
