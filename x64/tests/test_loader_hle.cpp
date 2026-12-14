@@ -1,0 +1,224 @@
+#include "minimal_hle.h"
+#include "pe_image.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+
+namespace {
+using namespace wcecl;
+namespace fs = std::filesystem;
+#define CHECK(expr) do { if (!(expr)) { \
+    std::fprintf(stderr, "Line %d failed: %s\n", __LINE__, #expr); \
+    std::abort(); \
+} } while (false)
+
+constexpr uint32_t preferred = 0x200000;
+constexpr uint32_t scratch = 0x500000;
+constexpr uint32_t bx_lr = 0xE12FFF1E;
+
+// One RX section at RVA 1000, file offset 200.
+void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool terminate = false) {
+    std::vector<BYTE> bytes(0x1200);
+    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(bytes.data());
+    dos->e_magic = IMAGE_DOS_SIGNATURE;
+    dos->e_lfanew = 0x80;
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(bytes.data() + 0x80);
+    nt->Signature = IMAGE_NT_SIGNATURE;
+    auto& fh = nt->FileHeader;
+    fh.Machine = IMAGE_FILE_MACHINE_ARM;
+    fh.NumberOfSections = 1;
+    fh.SizeOfOptionalHeader = sizeof(nt->OptionalHeader);
+    fh.Characteristics = IMAGE_FILE_EXECUTABLE_IMAGE | (dll ? IMAGE_FILE_DLL : 0);
+    auto& oh = nt->OptionalHeader;
+    oh.Magic = IMAGE_NT_OPTIONAL_HDR32_MAGIC;
+    oh.ImageBase = preferred;
+    oh.AddressOfEntryPoint = 0x1000;
+    oh.SectionAlignment = 4096;
+    oh.FileAlignment = 512;
+    oh.SizeOfImage = 8192;
+    oh.SizeOfHeaders = 512;
+    oh.Subsystem = IMAGE_SUBSYSTEM_WINDOWS_CE_GUI;
+    oh.NumberOfRvaAndSizes = IMAGE_NUMBEROF_DIRECTORY_ENTRIES;
+    auto section = IMAGE_FIRST_SECTION(nt);
+    section->VirtualAddress = 4096;
+    section->PointerToRawData = 512;
+    section->SizeOfRawData = section->Misc.VirtualSize = 4096;
+    section->Characteristics = IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_CNT_CODE;
+    auto p = bytes.data() + 512;
+    auto words = [p](size_t off, std::initializer_list<uint32_t> values) {
+        memcpy(p + off, values.begin(), values.size() * 4);
+    };
+    oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC] = {0x1500, 12};
+    words(0x500, {0x1000, 12, 0x3080});
+    words(0x80, {preferred + 0x1040});
+    if (dll) {
+        // DllMain stores the reason outside its mapping, then returns TRUE.
+        words(0, {0xE59F2008, 0xE5821000, 0xE3A00001, bx_lr, scratch});
+        words(0x40, {0xE3A0002A, bx_lr});
+        oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT] = {0x1200, 0x100};
+        auto d = reinterpret_cast<IMAGE_EXPORT_DIRECTORY*>(p + 0x200);
+        d->Base = 17;
+        d->NumberOfFunctions = d->NumberOfNames = 1;
+        d->AddressOfFunctions = 0x1240;
+        d->AddressOfNames = 0x1244;
+        d->AddressOfNameOrdinals = 0x1248;
+        words(0x240, {0x1040, 0x1260, 0});
+        memcpy(p + 0x260, "Answer", 7);
+    } else {
+        // Return the first UTF-16 command line character from r2.
+        words(0, {0xE1D200B0, bx_lr});
+        oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT] = {0x1100, 60};
+        words(0x100, {0x1200, 0, 0, 0x1180, 0x1240});
+        memcpy(p + 0x180, "CoReDlL", 8);
+        words(0x200, {0x80000021, 0x1280, 0x8000049D, 0x12A0, 0x12C0});
+        if (terminate) {
+            // mov r1,#73; ldr pc,[pc,#0x248] -> IAT at RVA 1254
+            words(0, {0xE3A01049, 0xE59FF248});
+            words(0x214, {IMAGE_ORDINAL_FLAG32 | 544});
+        }
+        memcpy(p + 0x282, "LocalFree", 10);
+        memcpy(p + 0x2A2, "_fltused", 9);
+        memcpy(p + 0x2C2, "RegMissing", 11);
+        if (import_helper) {
+            words(0x114, {0, 0, 0, 0x1190, 0x1300});
+            memcpy(p + 0x190, "helper.dll", 11);
+            words(0x300, {0x80000011, 0x1340});
+            memcpy(p + 0x342, "Answer", 7);
+        }
+        LoadedPeImage loaded;
+        int err{};
+        CHECK(ParseAndFlattenPeImage(bytes.data(), bytes.size(), true, loaded, {}, err));
+        CHECK(ReadU32LE(&loaded.image[0x1240]) == 0);
+        FixWceEmptyIat(loaded.image.data(), loaded.image.size(), &oh);
+        CHECK(ReadU32LE(&loaded.image[0x1240]) == 0x80000021);
+    }
+    std::ofstream file(path, std::ios::binary);
+    CHECK(file.write(reinterpret_cast<char*>(bytes.data()), bytes.size()));
+}
+
+void TestApis(const fs::path& dir) {
+    MinimalHle hle;
+    auto& mem = hle.Memory();
+    auto& loader = hle.Loader();
+    GuestCpu cpu(mem);
+    CHECK(mem.AllocateAt(scratch, 0x10000, kRead | kWrite | kExec));
+    cpu.Regs()[13] = scratch + 0x10000;
+    cpu.SetTlsBase(scratch + 0x2000);
+    CHECK(mem.AllocateAt(preferred, 4096, kRead));
+    std::string error;
+    CHECK(loader.LoadExecutable((dir / "guest.exe").wstring(), cpu, error));
+    auto exe = loader.FindModule(L"");
+    CHECK(exe != preferred && cpu.MemoryRead32(exe + 0x1080) == exe + 0x1040);
+    CHECK(!mem.WriteBytes(exe + 0x1240, &exe, 4));
+    auto core = loader.FindModule(L"COREDLL.DLL");
+    CHECK(core == GuestLoader::kCore && loader.FindModule(L"coredll") == core);
+    auto api = [&](uint32_t ord) { return loader.GetProcAddress(core, ord); };
+    auto wide = [&](const std::wstring& s) {
+        CHECK(mem.WriteBytes(scratch + 32, s.c_str(), 2 * (s.size() + 1)));
+        return scratch + 32;
+    };
+    auto call = [&](uint32_t va, std::vector<uint32_t> args = {}) {
+        uint32_t result{};
+        CHECK(cpu.CallGuest(va, args, &result) == StopReason::ReturnSentinel);
+        return result;
+    };
+    CHECK(cpu.MemoryRead32(exe + 0x1240) == api(33));
+    CHECK(cpu.MemoryRead32(exe + 0x1244) == api(36));
+    CHECK(cpu.MemoryRead64(cpu.MemoryRead32(exe + 0x1248)) == 0x7FF0000000000000ULL);
+    CHECK(cpu.MemoryRead32(cpu.MemoryRead32(exe + 0x124C)) == 0x9875);
+    CHECK(call(cpu.MemoryRead32(exe + 0x1250)) == 120);
+    CHECK(call(api(wide(L"OleMissing"))) == 0x80004001);
+    CHECK(call(api(wide(L"OpenMissing"))) == UINT32_MAX);
+    auto strict = loader.RegisterFunction(0, "StrictMissing", {}, UnimplPolicy::StrictHalt);
+    CHECK(cpu.CallGuest(strict, {}) == StopReason::UndefinedInstruction);
+    CHECK(call(api(508), {0, 0, 0}) == 1);
+    call(api(577));
+    loader.RegisterAlias(0, "HugeAlias", api(1181));
+    CHECK(api(wide(L"HugeAlias")) == api(1181));
+    auto block = call(api(33), {0, 32});
+    CHECK(block && call(api(36), {block}) == 0);
+
+    auto dll = call(api(528), {wide(L"helper.dll")});
+    CHECK(dll && cpu.MemoryRead32(scratch) == 1);
+    CHECK(cpu.MemoryRead16(dll + 0x80 + 4 + offsetof(IMAGE_FILE_HEADER, Characteristics)) & IMAGE_FILE_DLL);
+    auto answer = call(api(530), {dll, wide(L"Answer")});
+    CHECK(answer == call(api(530), {dll, 17}) && call(answer) == 42);
+    CHECK(call(api(528), {wide(L"HELPER")}) == dll);
+    CHECK(call(api(529), {dll}) && call(answer) == 42);
+    CHECK(call(api(529), {dll}) && cpu.MemoryRead32(scratch) == 0);
+    CHECK(cpu.CallGuest(answer, {}) == StopReason::MemoryFault);
+    CHECK(cpu.Fault().is_exec);
+
+    uint32_t lo{}, hi{};
+    CHECK(cpu.CallGuest(api(2005), {3, uint32_t(-10)}, &lo, &hi) == StopReason::ReturnSentinel);
+    CHECK(lo == uint32_t(-3) && hi == UINT32_MAX);
+    CHECK(cpu.CallGuest(api(2008), {3, 10}, &lo, &hi) == StopReason::ReturnSentinel);
+    CHECK(lo == 3 && hi == 1);
+    CHECK(cpu.CallGuest(api(2000), {0, 0xFFFFFFFE, 2, 0}, &lo, &hi) == StopReason::ReturnSentinel);
+    CHECK(lo == 0 && hi == UINT32_MAX);
+
+    CHECK(call(api(520), {0, 0}) == 0);
+    CHECK(call(api(16), {0, 55}));
+    CHECK(call(api(15), {0}) == 55 && cpu.MemoryRead32(cpu.MemoryRead32(kKDataBase)) == 55);
+    call(api(517), {77});
+    // Worker calls through the table in r4. Save initial last error, set TLS,
+    // read it through both KData and the API, then set a private last error.
+    const uint32_t table[]{api(516), api(16), api(15), api(517), kKDataBase};
+    const uint32_t worker[]{
+        0xE92D4010, 0xE1A04000,                       // push {r4,lr}; mov r4,r0
+        0xE5943000, 0xE1A0E00F, 0xE12FFF13, 0xE5840014,
+        0xE3A00000, 0xE3A01063, 0xE5943004, 0xE1A0E00F, 0xE12FFF13,
+        0xE5942010, 0xE5922000, 0xE5922000, 0xE5842018,
+        0xE3A00000, 0xE5943008, 0xE1A0E00F, 0xE12FFF13, 0xE584001C,
+        0xE3A0002A, 0xE594300C, 0xE1A0E00F, 0xE12FFF13,
+        0xE8BD4010, bx_lr};
+    auto param = scratch + 0x3000;
+    CHECK(mem.WriteBytes(param, table, sizeof(table)));
+    CHECK(mem.WriteBytes(scratch + 0x4000, worker, sizeof(worker)));
+    cpu.MemoryWrite32(param + 20, 1);
+    auto thread = call(api(492), {0, 0, scratch + 0x4000, param, 0, 0});
+    CHECK(thread && call(api(497), {thread, 5000}) == WAIT_OBJECT_0);
+    CHECK(cpu.MemoryRead32(param + 20) == 0);
+    CHECK(cpu.MemoryRead32(param + 24) == 99 && cpu.MemoryRead32(param + 28) == 99);
+    CHECK(call(api(516)) == 77 && call(api(15), {0}) == 55);
+    CHECK(call(api(553), {thread}) && call(api(520), {1, 0}));
+
+    auto path = wide((dir / "file.bin").wstring());
+    auto file = call(api(168), {path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0});
+    CHECK(file != UINT32_MAX);
+    auto buffer = scratch + 0x5000;
+    cpu.MemoryWrite32(buffer, 0x12345678);
+    CHECK(call(api(171), {file, buffer, 4, scratch, 0}) && cpu.MemoryRead32(scratch) == 4);
+    CHECK(call(api(553), {file}));
+    file = call(api(168), {path, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0});
+    CHECK(call(api(170), {file, buffer + 4, 4, scratch, 0}));
+    CHECK(cpu.MemoryRead32(buffer + 4) == 0x12345678 && call(api(553), {file}));
+    call(api(541), {wide(L"guest debug")});
+    CHECK(hle.DebugLog() == L"guest debug");
+}
+}  // namespace
+
+int main() {
+    auto dir = fs::current_path() / ("loader-test-" + std::to_string(GetCurrentProcessId()));
+    CHECK(fs::create_directory(dir));
+    MakeImage(dir / "guest.exe", false);
+    MakeImage(dir / "helper.dll", true);
+    TestApis(dir);
+    MakeImage(dir / "linked.exe", false, true);
+    MinimalHle process;
+    CHECK(process.Memory().AllocateAt(scratch, 4096, kRead | kWrite));
+    uint32_t code{};
+    CHECK(process.RunExecutable((dir / "linked.exe").wstring(), L"ABC", code));
+    CHECK(code == 'A');
+    auto base = process.Loader().FindModule(L"");
+    auto dll = process.Loader().FindModule(L"helper");
+    uint32_t imports[2]{};
+    CHECK(dll && process.Memory().ReadBytes(base + 0x1300, imports, sizeof(imports)));
+    CHECK(imports[0] == dll + 0x1040 && imports[0] == imports[1]);
+    MakeImage(dir / "terminate.exe", false, false, true);
+    MinimalHle terminating;
+    CHECK(terminating.RunExecutable((dir / "terminate.exe").wstring(), L"", code));
+    CHECK(code == 73);
+    fs::remove_all(dir);
+}

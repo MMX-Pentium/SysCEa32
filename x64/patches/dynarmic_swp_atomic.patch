@@ -1,0 +1,32 @@
+diff --git a/src/dynarmic/frontend/A32/translate/impl/synchronization.cpp b/src/dynarmic/frontend/A32/translate/impl/synchronization.cpp
+index e9f04b70..a194668b 100644
+--- a/src/dynarmic/frontend/A32/translate/impl/synchronization.cpp
++++ b/src/dynarmic/frontend/A32/translate/impl/synchronization.cpp
+@@ -24,12 +24,7 @@ bool TranslatorVisitor::arm_SWP(Cond cond, Reg n, Reg t, Reg t2) {
+         return true;
+     }
+ 
+-    // TODO (HACK): Implement bus locking here
+-    const auto data = ir.ReadMemory32(ir.GetRegister(n), IR::AccType::SWAP);
+-    ir.WriteMemory32(ir.GetRegister(n), ir.GetRegister(t2), IR::AccType::SWAP);
+-    // TODO: Alignment check
+-    ir.SetRegister(t, data);
+-    return true;
++    return InterpretThisInstruction();
+ }
+ 
+ // SWPB<c> <Rt>, <Rt2>, [<Rn>]
+@@ -43,12 +38,7 @@ bool TranslatorVisitor::arm_SWPB(Cond cond, Reg n, Reg t, Reg t2) {
+         return true;
+     }
+ 
+-    // TODO (HACK): Implement bus locking here
+-    const auto data = ir.ReadMemory8(ir.GetRegister(n), IR::AccType::SWAP);
+-    ir.WriteMemory8(ir.GetRegister(n), ir.LeastSignificantByte(ir.GetRegister(t2)), IR::AccType::SWAP);
+-    // TODO: Alignment check
+-    ir.SetRegister(t, ir.ZeroExtendByteToWord(data));
+-    return true;
++    return InterpretThisInstruction();
+ }
+ 
+ // LDA<c> <Rt>, [<Rn>]
