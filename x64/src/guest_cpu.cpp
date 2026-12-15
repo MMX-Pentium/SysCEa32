@@ -1,8 +1,11 @@
 #include "guest_cpu.h"
 
+#include <dynarmic/interface/A32/coprocessor.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <memory>
 #include <utility>
 
 namespace wcecl {
@@ -26,6 +29,61 @@ bool ConditionPassed(uint32_t cond, uint32_t cpsr) {
     const bool tests[] = {z, c, n, v, c && !z, n == v, !z && n == v, true};
     return tests[cond >> 1] != bool(cond & 1);
 }
+
+// Dynarmic's x64 backend aborts on EmitCoprocessorException() when a coprocessor
+// slot is null or returns std::monostate/std::nullopt. Provide a safe fallback
+// coprocessor for all slots: CP15 Main ID reports baseline ARMv4T (ARM920T),
+// and any other coprocessor instruction raises UndefinedInstruction cleanly.
+class FallbackCoprocessor final : public Dynarmic::A32::Coprocessor {
+public:
+    FallbackCoprocessor(GuestCpu& cpu, unsigned cp) : cpu_(cpu), cp_(cp) {}
+
+    std::optional<Callback> CompileInternalOperation(bool, unsigned, Dynarmic::A32::CoprocReg,
+                                                     Dynarmic::A32::CoprocReg,
+                                                     Dynarmic::A32::CoprocReg, unsigned) override {
+        return UndefinedCb();
+    }
+    CallbackOrAccessOneWord CompileSendOneWord(bool, unsigned, Dynarmic::A32::CoprocReg,
+                                               Dynarmic::A32::CoprocReg, unsigned) override {
+        return UndefinedCb();
+    }
+    CallbackOrAccessTwoWords CompileSendTwoWords(bool, unsigned, Dynarmic::A32::CoprocReg) override {
+        return UndefinedCb();
+    }
+    CallbackOrAccessOneWord CompileGetOneWord(bool two, unsigned opc1, Dynarmic::A32::CoprocReg crn,
+                                              Dynarmic::A32::CoprocReg crm, unsigned opc2) override {
+        if (cp_ == 15 && !two && opc1 == 0 && crn == Dynarmic::A32::CoprocReg::C0 &&
+            crm == Dynarmic::A32::CoprocReg::C0 && opc2 == 0) {
+            return Callback{&ReadArmv4tMidr, nullptr};
+        }
+        return UndefinedCb();
+    }
+    CallbackOrAccessTwoWords CompileGetTwoWords(bool, unsigned, Dynarmic::A32::CoprocReg) override {
+        return UndefinedCb();
+    }
+    std::optional<Callback> CompileLoadWords(bool, bool, Dynarmic::A32::CoprocReg,
+                                             std::optional<std::uint8_t>) override {
+        return UndefinedCb();
+    }
+    std::optional<Callback> CompileStoreWords(bool, bool, Dynarmic::A32::CoprocReg,
+                                              std::optional<std::uint8_t>) override {
+        return UndefinedCb();
+    }
+
+private:
+    static std::uint64_t ReadArmv4tMidr(void*, std::uint32_t, std::uint32_t) {
+        return 0x41129200u; // ARM920T (ARMv4T, no WMMX/VFP)
+    }
+    static std::uint64_t RaiseUndefined(void* user_arg, std::uint32_t, std::uint32_t) {
+        auto* cpu = static_cast<GuestCpu*>(user_arg);
+        cpu->ExceptionRaised(cpu->Regs()[15], Dynarmic::A32::Exception::UndefinedInstruction);
+        return 0;
+    }
+    Callback UndefinedCb() const { return Callback{&RaiseUndefined, &cpu_}; }
+
+    GuestCpu& cpu_;
+    unsigned cp_;
+};
 }  // namespace
 
 GuestCpu::GuestCpu(GuestMemory& mem) : mem_(mem) {
@@ -41,6 +99,9 @@ GuestCpu::GuestCpu(GuestMemory& mem) : mem_(mem) {
     cfg.check_halt_on_memory_access = true;
     cfg.always_little_endian = true;
     cfg.enable_cycle_counting = false;
+    for (unsigned cp = 0; cp < 16; ++cp) {
+        cfg.coprocessors[cp] = std::make_shared<FallbackCoprocessor>(*this, cp);
+    }
     jit_ = std::make_unique<Dynarmic::A32::Jit>(cfg);
     SetCpsr(0x10);
     mem_.RegisterJit(jit_.get());
@@ -78,8 +139,16 @@ void GuestCpu::Write(uint32_t addr, T value) {
 
 std::optional<uint32_t> GuestCpu::MemoryReadCode(uint32_t addr) {
     uint32_t insn;
-    if ((addr & ~3u) == kReturnSentinel || IsTrap(addr) || !mem_.TryReadCode32(addr, insn))
+    if ((addr & ~3u) == kReturnSentinel || IsTrap(addr) || !mem_.TryReadWinCeCode32(addr, insn))
         return std::nullopt;
+    // A coprocessor callback only halts at a block boundary. Instructions
+    // after a WMMX probe (even BX LR) could otherwise overwrite the fault.
+    // Translate unconditional ARM CP0/CP1 probes as UDF so
+    // Dynarmic stops precisely at the probe. Never reinterpret Thumb pairs.
+    if (!translating_thumb_ && (insn >> 28) >= 14 && (insn & 0xE00u) == 0 &&
+        ((insn & 0x0E000000u) == 0x0C000000u || (insn & 0x0F000000u) == 0x0E000000u)) {
+        return 0xE7F000F0u;
+    }
     return insn;
 }
 
@@ -110,7 +179,7 @@ void GuestCpu::CallSVC(uint32_t swi) {
 void GuestCpu::InterpreterFallback(uint32_t pc, size_t count) {
     const uint32_t cpsr = Cpsr();
     uint32_t insn{};
-    if (!mem_.TryReadCode32(pc, insn) || count != 1 || (cpsr & kThumb) ||
+    if (!mem_.TryReadWinCeCode32(pc, insn) || count != 1 || (cpsr & kThumb) ||
         (insn & 0x0FB00FF0u) != 0x01000090u || (insn >> 28) == 15) {
         std::fprintf(stderr, "Unsupported fallback PC=%08X insn=%08X CPSR=%08X\n", pc, insn, cpsr);
         ExceptionRaised(pc, Dynarmic::A32::Exception::UndefinedInstruction);
@@ -172,7 +241,18 @@ StopReason GuestCpu::RunUntilStop() {
         case StopReason::MemoryFault:
             // MemoryAbort restores the exact instruction PC on return from Run.
             if (!fault_.is_exec) fault_.fault_pc = Regs()[15];
-            return pending_stop_;
+            [[fallthrough]];
+        case StopReason::UndefinedInstruction: {
+            // A guest filter can run a nested CallGuest and change the stop state.
+            const auto reason = pending_stop_;
+            const auto original = fault_;
+            if (fault_handler_ && fault_handler_(*this, reason)) {
+                pending_stop_ = StopReason::None;
+                break;
+            }
+            fault_ = original;
+            return pending_stop_ = reason;
+        }
         default:
             return pending_stop_;
         }

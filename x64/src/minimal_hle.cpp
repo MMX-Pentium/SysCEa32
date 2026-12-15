@@ -1,3 +1,4 @@
+#include "wce_seh_dispatch.h"
 #include "hle_handle.h"
 #include "hle_gui_state.h"
 #include "abi_marshal.h"
@@ -39,6 +40,13 @@ struct MinimalHle::HostCS {
 MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     stop_(std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr))) {
     if (!stop_->value) throw std::runtime_error("cannot create shutdown event");
+    // Bind installs this for main, worker and DLL initialization CPUs alike.
+    loader_.SetFaultHandler([this](GuestCpu& cpu, StopReason reason) {
+        const auto fault = cpu.Fault();
+        return DispatchGuestException(cpu, loader_, heap_,
+            reason == StopReason::MemoryFault ? 0xC0000005u : 0xC000001Du,
+            fault.fault_pc, fault.fault_va, fault.is_write);
+    });
     slots_ = 0xF;
     gui_ = std::make_unique<GuiState>(*this, loader_, mem_);
     RefreshConfig({});

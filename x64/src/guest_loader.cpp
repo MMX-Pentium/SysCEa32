@@ -105,6 +105,7 @@ GuestLoader::~GuestLoader() {
 GuestLoader::GuestLoader(GuestMemory& mem) : mem_(mem) {
     wchar_t env[2]{};
     trace_ = GetEnvironmentVariableW(L"WCECL_TRACE_UNIMPL", env, 2) == 1 && env[0] == L'1';
+    trace_calls_ = GetEnvironmentVariableW(L"WCECL_TRACE_CALLS", env, 2) == 1 && env[0] == L'1';
     static_assert(generated::kVirtualDlls[0].base_va == kCore);
     for (const auto& dll : generated::kVirtualDlls) {
         auto& mod = modules_[dll.base_va];
@@ -130,15 +131,73 @@ void GuestLoader::Module::Publish(uint16_t ordinal, const std::string& symbol, u
     if (!symbol.empty()) bind(symbol);
 }
 
+bool GuestLoader::RegisterSyntheticPdata(uint32_t base, uint32_t size, uint32_t pdata_va,
+                                         uint32_t pdata_size) {
+    if (!size || base > UINT32_MAX - (size - 1) || pdata_va - base >= size ||
+        pdata_size > size - (pdata_va - base) || !pdata_size ||
+        pdata_size % sizeof(wce_seh::PdataEntryRaw)) return false;
+    std::lock_guard lock(mutex_);
+    auto [it, inserted] = modules_.try_emplace(base);
+    if (!inserted) return false;
+    auto& mod = it->second;
+    mod.base = mod.preferred_base = base;
+    mod.size = size;
+    mod.pdata_rva = pdata_va - base;
+    mod.pdata_size = pdata_size;
+    return true;
+}
+
+std::optional<GuestLoader::RuntimeFunctionMatch> GuestLoader::LookupRuntimeFunction(uint32_t pc) {
+    std::lock_guard lock(mutex_);
+    auto it = modules_.upper_bound(pc & ~1u);
+    if (it == modules_.begin()) return {};
+    const auto& mod = (--it)->second;
+    const auto count = mod.pdata_size / sizeof(wce_seh::PdataEntryRaw);
+    if ((pc & ~1u) - mod.base >= mod.size || !count || mod.pdata_rva >= mod.size ||
+        mod.pdata_size > mod.size - mod.pdata_rva) return {};
+    std::vector<wce_seh::PdataEntryRaw> entries(count);
+    if (!mem_.ReadBytes(mod.base + mod.pdata_rva, entries.data(), count * sizeof(entries[0]))) return {};
+    const uint32_t delta = entries[0].begin_va - mod.base < mod.size ? 0 : mod.base - mod.preferred_base;
+    auto fn = wce_seh::FindRuntimeFunction(entries.data(), count, pc, delta);
+    if (!fn || fn->begin_va - mod.base >= mod.size) return {};
+    RuntimeFunctionMatch match{*fn, mod.base, mod.preferred_base, mod.size, delta};
+    if (fn->has_exception_handler && fn->begin_va - mod.base >= 8) {
+        auto slot = [&](uint32_t addr) {
+            uint32_t va{};
+            if (!mem_.ReadBytes(addr, &va, sizeof(va))) return 0u;
+            if (delta && va && va - mod.preferred_base < mod.size) va += delta;
+            return va;
+        };
+        match.handler_va = slot(fn->HandlerSlotVa());
+        match.handler_data_va = slot(fn->HandlerDataSlotVa());
+    }
+    return match;
+}
+
 void GuestLoader::Bind(GuestCpu& cpu) {
+    if (fault_handler_) cpu.SetFaultHandler(fault_handler_);
     cpu.SetSvcHandler([this](GuestCpu& c, uint32_t id) {
         Handler h;
+        std::string label;
         {
             std::lock_guard lock(mutex_);
-            if (id < handlers_.size()) h = handlers_[id];
+            if (id < handlers_.size()) {
+                h = handlers_[id];
+                if (trace_calls_ && id < handler_names_.size()) label = handler_names_[id];
+            }
         }
-        if (h) h(c);
-        else c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
+        if (h) {
+            if (!label.empty()) {
+                const uint32_t r0 = c.Regs()[0], r1 = c.Regs()[1], r2 = c.Regs()[2], r3 = c.Regs()[3];
+                h(c);
+                std::fprintf(stderr, "[call] %s(%08X,%08X,%08X,%08X) -> %08X (err=%u)\n",
+                             label.c_str(), r0, r1, r2, r3, c.Regs()[0], c.LastError());
+            } else {
+                h(c);
+            }
+        } else {
+            c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
+        }
     });
 }
 
@@ -181,6 +240,7 @@ uint32_t GuestLoader::RegisterFunction(uint32_t base, uint16_t ordinal, std::str
     if (va > 0xFEFFFBF8 || (!(va % 4096) && !mem_.AllocateAt(va, 4096, rw | kExec)) ||
         !mem_.WriteBytes(va, code, sizeof(code))) return 0;
     handlers_.push_back(std::move(handler));
+    handler_names_.push_back(fs::path(it->second.name).string() + "!" + (name.empty() ? Ord(ordinal) : name));
     it->second.Publish(ordinal, name, va);
     return va;
 }
@@ -418,6 +478,10 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
         if (no_entry) oh.AddressOfEntryPoint = pe.entryRVA = 0;
         FixWceEmptyIat(pe.image.data(), size, &oh);
         mod.size = uint32_t(size);
+        mod.preferred_base = oh.ImageBase;
+        const auto& pdata = oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+        mod.pdata_rva = pdata.VirtualAddress;
+        mod.pdata_size = pdata.Size;
         mod.path = fs::absolute(path);
         mod.name = Key(path);
         mod.entry_va = no_entry ? 0 : mod.base + pe.entryRVA;

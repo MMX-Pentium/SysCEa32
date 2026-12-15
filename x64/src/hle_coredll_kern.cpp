@@ -1,3 +1,4 @@
+#include "wce_seh_dispatch.h"
 #include "hle_handle.h"
 #include "hle_gui_state.h"
 #include <algorithm>
@@ -647,6 +648,14 @@ void MinimalHle::RegisterCoreDllKern() {
     auto identity = [](U p) { return p; };
     reg(598, "MapPtrToProcess", identity);
     reg(599, "MapPtrUnsecure", identity);
+    reg(640, "GetProcessIndexFromID", [](Cpu &c, U h_proc) {
+        if (h_proc == 0u || h_proc == 0x42u || h_proc == GetCurrentProcessId()) {
+            c.SetLastError(ERROR_SUCCESS);
+            return 0u;
+        }
+        c.SetLastError(ERROR_INVALID_PARAMETER);
+        return UINT32_MAX;
+    });
     reg(1602, "MapCallerPtr", identity);
     reg(1603, "MapPtrToProcWithSize", identity);
     reg(521, "IsBadCodePtr", [this](U p) { return !accessible(mem_, p & ~1u, 2, kExec); });
@@ -1148,8 +1157,10 @@ void MinimalHle::RegisterCoreDllKern() {
         c.Regs()[0] = code;
         c.ExitThread();
     };
-    reg(543, "RaiseException", [fatal](Cpu &c, U code) {
-        if (code != 0x406d1388u)
+    reg(543, "RaiseException", [this, fatal](Cpu &c, U code) {
+        const U lr = c.Regs()[14];
+        const U pc = (lr & ~1u) - ((lr & 1u) ? 2u : 4u);
+        if (code != 0x406d1388u && !DispatchGuestException(c, loader_, heap_, code, pc, 0, false))
             fatal(c, code);
     });
     reg(1474, "ThreadExceptionExit", [fatal](Cpu &c) { fatal(c, 1); });
