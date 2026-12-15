@@ -2,6 +2,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include "hle_gui_state.h"
+#include "wce_vfs_x64.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -685,26 +686,16 @@ void MinimalHle::RegisterNetSysExt() {
             if (m.empty() || !wcschr(L"rwa", m.front()) ||
                 m.find_first_not_of(L"rwa+btcnNSRTDx ") != std::wstring::npos)
                 return 0u;
-            bool write = m.front() != L'r' || m.find(L'+') != std::wstring::npos;
-            U temp = 0;
-            if (!wide) {
-                auto w = widen(ascii(mem_, name));
-                if (w.empty())
-                    return 0u;
-                U n = U((w.size() + 1) * 2);
-                temp = heap_.Alloc(n);
-                if (!temp)
-                    return 0u;
-                if (!mem_.WriteBytes(temp, w.c_str(), n)) {
-                    heap_.Free(temp);
-                    return 0u;
-                }
-            }
-            auto path = Path(wide ? name : temp, write);
-            if (temp)
-                heap_.Free(temp);
+            std::wstring raw = wide ? ReadWide(mem_, name) : widen(ascii(mem_, name));
+            if (raw.empty())
+                return 0u;
+            auto vr = Vfs().ResolveOpen(raw, WceVfsX64::ModeToOpenOptions(m));
+            if (vr.win32Error != ERROR_SUCCESS || vr.hostPath.empty())
+                return 0u;
+            if (vr.needMaterializeParents && !WceVfsX64::MaterializeParents(vr.hostPath))
+                return 0u;
             FILE* f = nullptr;
-            if (path.empty() || _wfopen_s(&f, path.c_str(), m.c_str()) != 0)
+            if (_wfopen_s(&f, vr.hostPath.c_str(), m.c_str()) != 0)
                 return 0u;
             std::lock_guard lock(files->mutex);
             files->files.emplace(files->next, f);

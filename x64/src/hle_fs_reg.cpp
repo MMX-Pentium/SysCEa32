@@ -1,43 +1,12 @@
 #include "hle_handle.h"
 #include "abi_marshal.h"
-#include "wce_vfs_rules.h"
+#include "wce_vfs_x64.h"
 #include <algorithm>
 #include <cwchar>
 
 namespace wcecl {
 namespace {
 using U = uint32_t;
-struct CeFindData {
-    WIN32_FILE_ATTRIBUTE_DATA data;
-    DWORD oid;
-    wchar_t name[MAX_PATH];
-};
-static_assert(sizeof(WIN32_FILE_ATTRIBUTE_DATA) == 36);
-static_assert(sizeof(CeFindData) == 560 && offsetof(CeFindData, name) == 40);
-
-bool FindResult(GuestCpu& c, HANDLE h, U dst, WIN32_FIND_DATAW* first = nullptr) {
-    WIN32_FIND_DATAW next{};
-    for (;;) {
-        if (!first && !FindNextFileW(h, &next)) {
-            c.SetLastError(GetLastError());
-            return false;
-        }
-        auto& data = first ? *first : next;
-        first = nullptr;
-        if (!wcscmp(data.cFileName, L".") || !wcscmp(data.cFileName, L"..")) continue;
-        CeFindData out{};
-        memcpy(&out.data, &data, sizeof out.data);
-        wcscpy_s(out.name, data.cFileName);
-        bool ok = c.Memory().WriteBytes(dst, &out, sizeof out);
-        c.SetLastError(ok ? 0 : ERROR_NOACCESS);
-        return ok;
-    }
-}
-std::wstring Temp() {
-    wchar_t buf[MAX_PATH + 1]{};
-    auto n = GetTempPathW(MAX_PATH + 1, buf);
-    return n <= MAX_PATH ? buf : L"";
-}
 bool Result(GuestCpu& c, BOOL ok) {
     c.SetLastError(ok ? 0 : GetLastError());
     return ok != 0;
@@ -47,32 +16,12 @@ bool Result(GuestCpu& c, BOOL ok) {
 std::wstring MinimalHle::Path(U addr, bool for_write) {
     auto s = ReadWide(mem_, addr);
     if (s.empty()) return {};
-    // Some CE apps build file:/// + GetModuleFileNameW() and unescape to /C:/... or \C:\...
-    if (s.size() >= 3 && (s[0] == L'\\' || s[0] == L'/') &&
-        ((s[1] >= L'A' && s[1] <= L'Z') || (s[1] >= L'a' && s[1] <= L'z')) &&
-        s[2] == L':' && (s.size() == 3 || s[3] == L'\\' || s[3] == L'/')) {
-        s.erase(0, 1);
-        if (s.size() == 2) s.push_back(L'\\');
+    auto r = Vfs().Resolve(s, for_write ? VfsIntent::Create : VfsIntent::Lookup);
+    if (r.win32Error != ERROR_SUCCESS) return {};
+    if (for_write && r.needMaterializeParents) {
+        WceVfsX64::MaterializeParents(r.hostPath);
     }
-    std::filesystem::path p(s);
-    if (!p.is_absolute() && p.has_root_directory()) {
-        // Some CE callers strip the drive from GetModuleFileNameW.
-        const auto prefix = directory_.root_directory() / directory_.relative_path();
-        const auto& root = prefix.native();
-        if (!root.empty() && !_wcsnicmp(s.c_str(), root.c_str(), root.size()) &&
-            (s.size() == root.size() || s[root.size()] == L'\\'))
-            return (directory_.root_name() / p).wstring();
-    }
-    auto roots = wcecl::vfs::VfsRoots::FromEnvironment(directory_.wstring());
-    auto resolved = wcecl::vfs::ResolvePath(roots, s);
-    if (for_write) {
-        if (resolved.kind == wcecl::vfs::MountKind::Direct ||
-            resolved.kind == wcecl::vfs::MountKind::Overlay) {
-            wcecl::vfs::EnsureDirectoryTree(roots.wcecl_root);
-        }
-        return wcecl::vfs::SelectForWrite(resolved, false);
-    }
-    return wcecl::vfs::SelectForRead(resolved);
+    return r.hostPath;
 }
 
 struct MinimalHle::MappingObj {
@@ -120,17 +69,27 @@ void MinimalHle::RegisterFiles() {
             r[0] = UINT32_MAX;
             return;
         }
-        bool creating = disposition == CREATE_NEW || disposition == CREATE_ALWAYS ||
-                        disposition == OPEN_ALWAYS;
-        auto path = Path(r[0], creating);
+        auto raw = ReadWide(mem_, r[0]);
+        VfsOpenOptions opts{r[1], disposition, flags};
+        auto vr = Vfs().ResolveOpen(raw, opts);
+        if (vr.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(vr.win32Error);
+            r[0] = UINT32_MAX;
+            return;
+        }
+        if (vr.needMaterializeParents && !WceVfsX64::MaterializeParents(vr.hostPath)) {
+            c.SetLastError(GetLastError());
+            r[0] = UINT32_MAX;
+            return;
+        }
         SetLastError(0);
-        auto file = CreateFileW(path.c_str(), r[1], r[2], nullptr, disposition, flags & ~FILE_FLAG_OVERLAPPED,
-                                nullptr);
+        auto file = CreateFileW(vr.hostPath.c_str(), r[1], r[2], nullptr, disposition,
+                                flags & ~FILE_FLAG_OVERLAPPED, nullptr);
         if (file == INVALID_HANDLE_VALUE) {
             c.SetLastError(GetLastError());
             r[0] = UINT32_MAX;
         } else {
-            c.SetLastError(GetLastError());
+            c.SetLastError(vr.setAlreadyExistsOnSuccess ? ERROR_ALREADY_EXISTS : GetLastError());
             r[0] = Insert(std::make_shared<Handle>(file));
         }
     });
@@ -224,88 +183,237 @@ void MinimalHle::RegisterFiles() {
         auto h = file(c, id);
         return h && Result(c, FlushFileBuffers(h->value));
     });
-    reg(160, "CreateDirectoryW",
-        [this](GuestCpu& c, U p) { return Result(c, CreateDirectoryW(Path(p, true).c_str(), nullptr)); });
-    reg(161, "RemoveDirectoryW",
-        [this](GuestCpu& c, U p) { return Result(c, RemoveDirectoryW(Path(p).c_str())); });
-    reg(165, "DeleteFileW",
-        [this](GuestCpu& c, U p) { return Result(c, DeleteFileW(Path(p).c_str())); });
-    reg(163, "MoveFileW",
-        [this](GuestCpu& c, U a, U b) { return Result(c, MoveFileW(Path(a).c_str(), Path(b, true).c_str())); });
-    reg(164, "CopyFileW", [this](GuestCpu& c, U a, U b, U fail) {
-        return Result(c, CopyFileW(Path(a).c_str(), Path(b, true).c_str(), fail != 0));
+    reg(160, "CreateDirectoryW", [this](GuestCpu& c, U p) {
+        auto r = Vfs().Resolve(ReadWide(mem_, p), VfsIntent::Create);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return false;
+        }
+        if (r.isMountPoint || r.existsInUpper || r.existsInLower) {
+            c.SetLastError(ERROR_ALREADY_EXISTS);
+            return false;
+        }
+        if (r.needMaterializeParents && !WceVfsX64::MaterializeParents(r.hostPath)) {
+            c.SetLastError(GetLastError());
+            return false;
+        }
+        return Result(c, CreateDirectoryW(r.hostPath.c_str(), nullptr));
     });
-    reg(166, "GetFileAttributesW", [this](GuestCpu& c, U p) {
-        auto attr = GetFileAttributesW(Path(p).c_str());
+    reg(161, "RemoveDirectoryW", [this](GuestCpu& c, U p) {
+        auto r = Vfs().Resolve(ReadWide(mem_, p), VfsIntent::Delete);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return false;
+        }
+        if (r.mountKind == VfsMountKind::Overlay && !Vfs().IsOverlayDirEmpty(r.normalizedVfsPath)) {
+            c.SetLastError(ERROR_DIR_NOT_EMPTY);
+            return false;
+        }
+        return Result(c, RemoveDirectoryW(r.hostPath.c_str()));
+    });
+    reg(165, "DeleteFileW", [this](GuestCpu& c, U p) {
+        auto r = Vfs().Resolve(ReadWide(mem_, p), VfsIntent::Delete);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return false;
+        }
+        return Result(c, DeleteFileW(r.hostPath.c_str()));
+    });
+    reg(163, "MoveFileW", [this](GuestCpu& c, U a, U b) {
+        auto src = Vfs().Resolve(ReadWide(mem_, a), VfsIntent::Delete);
+        if (src.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(src.win32Error);
+            return false;
+        }
+        if (src.mountKind == VfsMountKind::Overlay && src.existsInUpper && src.upperIsDir &&
+            !src.lowerHostPath.empty()) {
+            c.SetLastError(ERROR_ACCESS_DENIED);
+            return false;
+        }
+        auto dst = Vfs().Resolve(ReadWide(mem_, b), VfsIntent::Create);
+        if (dst.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(dst.win32Error);
+            return false;
+        }
+        if (dst.isMountPoint || dst.existsInUpper || dst.existsInLower) {
+            c.SetLastError(ERROR_ALREADY_EXISTS);
+            return false;
+        }
+        if (dst.needMaterializeParents && !WceVfsX64::MaterializeParents(dst.hostPath)) {
+            c.SetLastError(GetLastError());
+            return false;
+        }
+        return Result(c, MoveFileW(src.hostPath.c_str(), dst.hostPath.c_str()));
+    });
+    reg(164, "CopyFileW", [this](GuestCpu& c, U a, U b, U fail) {
+        auto src = Vfs().Resolve(ReadWide(mem_, a), VfsIntent::Read);
+        if (src.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(src.win32Error);
+            return false;
+        }
+        auto dst = Vfs().Resolve(ReadWide(mem_, b), VfsIntent::Create);
+        if (dst.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(dst.win32Error);
+            return false;
+        }
+        if (dst.isMountPoint || (dst.existsInLower && dst.lowerIsDir && !dst.existsInUpper)) {
+            c.SetLastError(ERROR_ACCESS_DENIED);
+            return false;
+        }
+        if (fail && (dst.existsInUpper || dst.existsInLower)) {
+            c.SetLastError(ERROR_FILE_EXISTS);
+            return false;
+        }
+        if (dst.needMaterializeParents && !WceVfsX64::MaterializeParents(dst.hostPath)) {
+            c.SetLastError(GetLastError());
+            return false;
+        }
+        return Result(c, CopyFileW(src.hostPath.c_str(), dst.hostPath.c_str(), fail != 0));
+    });
+    reg(166, "GetFileAttributesW", [this](GuestCpu& c, U p) -> DWORD {
+        auto r = Vfs().Resolve(ReadWide(mem_, p), VfsIntent::Lookup);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return INVALID_FILE_ATTRIBUTES;
+        }
+        if (r.isSynthetic) {
+            c.SetLastError(0);
+            return r.virtualAttrs ? r.virtualAttrs : FILE_ATTRIBUTE_DIRECTORY;
+        }
+        DWORD attr = GetFileAttributesW(r.hostPath.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES && r.isMountPoint && r.virtualAttrs) {
+            c.SetLastError(0);
+            return r.virtualAttrs;
+        }
+        if (attr != INVALID_FILE_ATTRIBUTES && r.isMountPoint && r.virtualAttrs) {
+            attr |= r.virtualAttrs;
+        }
         Result(c, attr != INVALID_FILE_ATTRIBUTES);
         return attr;
     });
     reg(1237, "GetFileAttributesExW", [this](GuestCpu& c, U p, U level, U dst) {
-        WIN32_FILE_ATTRIBUTE_DATA data{};
-        if (level) {
+        if (level || !dst) {
             c.SetLastError(ERROR_INVALID_PARAMETER);
             return false;
         }
-        return Result(c, GetFileAttributesExW(Path(p).c_str(), GetFileExInfoStandard, &data)) &&
-               mem_.WriteBytes(dst, &data, sizeof data);
+        auto r = Vfs().Resolve(ReadWide(mem_, p), VfsIntent::Lookup);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return false;
+        }
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        if (r.isSynthetic) {
+            data.dwFileAttributes = r.virtualAttrs ? r.virtualAttrs : FILE_ATTRIBUTE_DIRECTORY;
+            c.SetLastError(0);
+            return mem_.WriteBytes(dst, &data, sizeof data);
+        }
+        BOOL ok = GetFileAttributesExW(r.hostPath.c_str(), GetFileExInfoStandard, &data);
+        if (!ok && r.isMountPoint && r.virtualAttrs) {
+            data = {};
+            data.dwFileAttributes = r.virtualAttrs;
+            c.SetLastError(0);
+            return mem_.WriteBytes(dst, &data, sizeof data);
+        }
+        if (ok && r.isMountPoint && r.virtualAttrs) {
+            data.dwFileAttributes |= r.virtualAttrs;
+        }
+        return Result(c, ok) && mem_.WriteBytes(dst, &data, sizeof data);
     });
     reg(162, "GetTempPathW", [this](GuestCpu& c, U cap, U dst) {
-        auto path = Temp();
+        std::wstring path;
+        if (Vfs().UseHostPathOutput()) {
+            path = Vfs().TempDir();
+            if (!path.empty() && path.back() != L'\\') path.push_back(L'\\');
+        } else {
+            path = L"\\Temp\\";
+        }
         U n = U(path.size());
         if (!n) {
-            c.SetLastError(GetLastError());
+            c.SetLastError(ERROR_PATH_NOT_FOUND);
             return 0u;
         }
-        if (cap <= n) return n + 1;
+        if (!dst || cap <= n) return n + 1;
         c.SetLastError(0);
         return mem_.WriteBytes(dst, path.c_str(), 2 * (n + 1)) ? n : 0;
     });
-    reg(1234, "GetTempFileNameW", [this](GuestCpu& c, U dir, U prefix, U unique, U dst) {
-        wchar_t buf[MAX_PATH]{};
-        auto n = GetTempFileNameW(Path(dir).c_str(), ReadWide(mem_, prefix).c_str(), unique, buf);
-        return Result(c, n != 0) && mem_.WriteBytes(dst, buf, 2 * (wcslen(buf) + 1)) ? n : 0;
-    });
-    reg(167, "FindFirstFileW", [this](GuestCpu& c, U p, U dst) {
-        auto raw = ReadWide(mem_, p);
-        auto roots = wcecl::vfs::VfsRoots::FromEnvironment(directory_.wstring());
-        auto resolved = wcecl::vfs::ResolvePath(roots, raw);
-        auto try_open = [&](const std::wstring& pattern) -> uint32_t {
-            if (pattern.empty()) return UINT32_MAX;
-            WIN32_FIND_DATAW data{};
-            auto h = FindFirstFileW(pattern.c_str(), &data);
-            if (h == INVALID_HANDLE_VALUE) return UINT32_MAX;
-            auto ref = std::make_shared<Handle>(h, Handle::Find);
-            if (FindResult(c, h, dst, &data)) return Insert(ref);
-            return UINT32_MAX;
-        };
-        auto primary = Path(p);
-        uint32_t id = try_open(primary);
-        if (id != UINT32_MAX) return id;
-        DWORD err = GetLastError();
-        if (resolved.kind == wcecl::vfs::MountKind::Overlay && !resolved.fallback.empty() &&
-            resolved.fallback != primary) {
-            id = try_open(resolved.fallback);
-            if (id != UINT32_MAX) return id;
+    reg(1234, "GetTempFileNameW", [this](GuestCpu& c, U dir, U prefix, U unique, U dst) -> UINT {
+        if (!dst) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return 0u;
         }
-        c.SetLastError(err == ERROR_FILE_NOT_FOUND ? ERROR_NO_MORE_FILES : err);
-        return UINT32_MAX;
+        auto r = Vfs().Resolve(ReadWide(mem_, dir), VfsIntent::Lookup);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return 0u;
+        }
+        if (r.mountKind == VfsMountKind::Synthetic && r.hostPath.empty()) {
+            c.SetLastError(ERROR_ACCESS_DENIED);
+            return 0u;
+        }
+        std::wstring hostDir = r.hostPath;
+        if (r.mountKind == VfsMountKind::Overlay && r.normalizedVfsPath == L"\\") {
+            hostDir = Vfs().VirtualRootDir();
+            WceVfsX64::MaterializeParents(hostDir + L"\\_");
+        } else if (r.mountKind == VfsMountKind::Overlay && !r.existsInUpper && r.existsInLower && r.lowerIsDir) {
+            hostDir = Vfs().VirtualRootDir() + r.normalizedVfsPath;
+            WceVfsX64::MaterializeParents(hostDir + L"\\_");
+        } else if (r.mountKind == VfsMountKind::Direct && r.isMountPoint && !hostDir.empty()) {
+            WceVfsX64::MaterializeParents(hostDir + L"\\_");
+        }
+        wchar_t hostOut[MAX_PATH]{};
+        UINT n = GetTempFileNameW(hostDir.c_str(), ReadWide(mem_, prefix).c_str(), unique, hostOut);
+        if (!Result(c, n != 0)) return 0u;
+        std::wstring vfsOut = Vfs().HostToVfs(hostOut, false);
+        if (vfsOut.size() >= MAX_PATH) vfsOut.resize(MAX_PATH - 1);
+        return mem_.WriteBytes(dst, vfsOut.c_str(), 2 * (vfsOut.size() + 1)) ? n : 0u;
+    });
+    reg(167, "FindFirstFileW", [this](GuestCpu& c, U p, U dst) -> U {
+        if (!dst) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return UINT32_MAX;
+        }
+        CeFindData32 out{};
+        DWORD err = ERROR_SUCCESS;
+        U id = Vfs().FindFirstFileEx(ReadWide(mem_, p), 0u, out, 0u, err);
+        if (id == UINT32_MAX) {
+            c.SetLastError(err);
+            return UINT32_MAX;
+        }
+        if (!mem_.WriteBytes(dst, &out, sizeof out)) {
+            DWORD closeErr{};
+            Vfs().FindClose(id, closeErr);
+            c.SetLastError(ERROR_NOACCESS);
+            return UINT32_MAX;
+        }
+        c.SetLastError(0);
+        return id;
     });
     reg(181, "FindNextFileW", [this](GuestCpu& c, U id, U dst) {
-        auto h = Lookup(id);
-        if (!h || h->kind != Handle::Find) {
-            c.SetLastError(ERROR_INVALID_HANDLE);
+        if (!dst) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
             return false;
         }
-        return FindResult(c, h->value, dst);
+        CeFindData32 out{};
+        DWORD err = ERROR_SUCCESS;
+        if (!Vfs().FindNextFile(id, out, err)) {
+            c.SetLastError(err);
+            return false;
+        }
+        if (!mem_.WriteBytes(dst, &out, sizeof out)) {
+            c.SetLastError(ERROR_NOACCESS);
+            return false;
+        }
+        c.SetLastError(0);
+        return true;
     });
     reg(180, "FindClose", [this](GuestCpu& c, U id) {
-        auto h = Lookup(id);
-        if (!h || h->kind != Handle::Find) {
-            c.SetLastError(ERROR_INVALID_HANDLE);
+        DWORD err = ERROR_SUCCESS;
+        if (!Vfs().FindClose(id, err)) {
+            c.SetLastError(err);
             return false;
         }
-        std::lock_guard lock(mutex_);
-        return handles_.erase(id) != 0;
+        c.SetLastError(0);
+        return true;
     });
     reg(548, "CreateFileMappingW", [this, file](GuestCpu& c, U id, U, U prot, U high, U size, U name) {
         std::lock_guard lock(map_mutex_);

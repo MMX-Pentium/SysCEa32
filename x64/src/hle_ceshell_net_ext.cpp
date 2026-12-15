@@ -4,6 +4,7 @@
 #include <ws2spi.h>
 #include "hle_gui_state.h"
 #include "hle_handle.h"
+#include "wce_vfs_x64.h"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <objbase.h>
@@ -475,13 +476,14 @@ void MinimalHle::RegisterCeShellNetExt() {
         storeZero(out);
         return int(E_NOTIMPL);
     });
-    reg(10, "SHGetSpecialFolderLocation", [this, sh](GuestCpu& c, U owner, int folder, U out) -> int {
+    reg(10, "SHGetSpecialFolderLocation", [this, sh](GuestCpu& c, U, int folder, U out) -> int {
         if (!out) return int(E_POINTER);
         U zero = 0;
         if (!mem_.WriteBytes(out, &zero, 4)) return int(E_INVALIDARG);
-        WCHAR path[MAX_PATH]{};
-        if (!::SHGetSpecialFolderPathW(Win(owner), path, folder, FALSE)) {
+        std::wstring path;
+        if (!Vfs().GetSpecialFolderPath(folder, false, path)) {
             DWORD err = GetLastError();
+            if (!err) err = ERROR_PATH_NOT_FOUND;
             c.SetLastError(err);
             return int(HRESULT_FROM_WIN32(err));
         }
@@ -826,11 +828,8 @@ void MinimalHle::RegisterCeShellNetExt() {
     reg(74, "SHIsRestrictedProcess", []() { return false; });
     reg(75, "SHGetDocumentsFolder", [this](U, U out) {
         if (!out) return false;
-        WCHAR path[MAX_PATH]{};
-        if (!::SHGetSpecialFolderPathW(nullptr, path, CSIDL_PERSONAL, FALSE)) {
-            path[0] = 0;
-            return false;
-        }
+        std::wstring path;
+        if (!Vfs().GetSpecialFolderPath(CSIDL_PERSONAL, false, path)) return false;
         return WriteGuestWide(mem_, out, 260, path);
     });
     reg(77, "SHGetCEString", [this](U, U out) -> int {

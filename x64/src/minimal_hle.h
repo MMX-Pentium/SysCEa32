@@ -10,6 +10,7 @@
 namespace wcecl {
 
 struct GuiState;
+class WceVfsX64;
 struct SocketTable {
     std::mutex mutex;
     uint32_t next = 0x77000001u;
@@ -22,6 +23,7 @@ public:
     GuestMemory& Memory() { return mem_; }
     GuestHeap& Heap() { return heap_; }
     GuestLoader& Loader() { return loader_; }
+    WceVfsX64& Vfs();
     const wce_cfg::ResolvedConfig& Config() const { return config_; }
     std::wstring DebugLog();
     uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size);
@@ -67,6 +69,7 @@ private:
     void RegisterCoreDllCryptoMedia();
     void RegisterCoreDllCommNlsNet();
     std::unique_ptr<GuiState> gui_;
+    std::unique_ptr<WceVfsX64> vfs_;
     void RegisterFiles();
     void RegisterRegistry();
     void RegisterStrings();
