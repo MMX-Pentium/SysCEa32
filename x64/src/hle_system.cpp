@@ -2,6 +2,7 @@
 #include "abi_marshal.h"
 #include "guest_rsrc.h"
 #include "hle_handle.h"
+#include "wce_vfs_x64.h"
 #include <windows.h>
 #include <algorithm>
 #include <atomic>
@@ -60,8 +61,24 @@ void MinimalHle::RegisterSystem() {
         return 0;
     });
     reg(184, "GetDiskFreeSpaceExW", [this](GuestCpu& c, U path, U a, U b, U d) {
+        std::wstring raw = path ? ReadWide(mem_, path) : std::wstring{};
+        if (raw.empty()) raw = L"\\";
+        auto r = Vfs().Resolve(raw, VfsIntent::Lookup);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return false;
+        }
+        if (r.isSynthetic && r.hostPath.empty()) {
+            c.SetLastError(ERROR_PATH_NOT_FOUND);
+            return false;
+        }
         ULARGE_INTEGER avail{}, total{}, freeBytes{};
-        if (!GetDiskFreeSpaceExW(path ? Path(path).c_str() : nullptr, &avail, &total, &freeBytes)) {
+        BOOL ok = GetDiskFreeSpaceExW(r.hostPath.c_str(), &avail, &total, &freeBytes);
+        if (!ok && r.isMountPoint && r.hostPath.size() >= 2 && r.hostPath[1] == L':') {
+            wchar_t volRoot[4] = {r.hostPath[0], L':', L'\\', L'\0'};
+            ok = GetDiskFreeSpaceExW(volRoot, &avail, &total, &freeBytes);
+        }
+        if (!ok) {
             c.SetLastError(GetLastError());
             return false;
         }

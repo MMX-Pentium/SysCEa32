@@ -2,6 +2,7 @@
 #include "guest_dpa_dsa.h"
 #include "guest_rsrc.h"
 #include "wce_ui_helpers.h"
+#include "wce_vfs_x64.h"
 
 #include <commctrl.h>
 #include <commdlg.h>
@@ -118,22 +119,51 @@ bool WriteWideBuffer(GuestMemory& mem, U va, U max_chars, const wchar_t* src) {
     return mem.WriteBytes(va, buf.data(), buf.size() * sizeof(wchar_t));
 }
 
-bool DoFileDialog(GuestMemory& mem, U p, bool save) {
+bool DoFileDialog(GuestMemory& mem, WceVfsX64& vfs, U p, bool save) {
     if (!p) return false;
     std::array<U, 19> a{};
     if (!mem.ReadBytes(p, a.data(), 76) || a[0] < 76) return false;
 
     auto filter = ReadDoubleNullWide(mem, a[3]);
-    auto init_dir = a[11] ? ReadWide(mem, a[11]) : std::wstring{};
+    std::wstring init_dir;
+    if (a[11]) {
+        auto raw_dir = ReadWide(mem, a[11]);
+        if (!raw_dir.empty()) {
+            auto dir_res = vfs.Resolve(raw_dir, VfsIntent::Lookup);
+            if (dir_res.win32Error == ERROR_SUCCESS && !dir_res.hostPath.empty()) {
+                init_dir = dir_res.hostPath;
+            }
+        }
+    }
     auto title = a[12] ? ReadWide(mem, a[12]) : std::wstring{};
     auto def_ext = a[15] ? ReadWide(mem, a[15]) : std::wstring{};
 
-    U max_file = std::clamp<U>(a[8], 1u, 32768u);
-    std::vector<wchar_t> file_buf(max_file, 0);
+    const U guest_max_file = std::clamp<U>(a[8], 1u, 32768u);
+    DWORD flags =
+        (a[13] & ~DWORD(OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE)) | OFN_NOCHANGEDIR;
+    if (!save && (flags & OFN_ALLOWMULTISELECT) != 0) flags |= OFN_EXPLORER;
+    DWORD host_buf_len = std::max<DWORD>(guest_max_file, 1024u);
+    if (!save && (flags & OFN_ALLOWMULTISELECT) != 0) {
+        host_buf_len = std::max<DWORD>(host_buf_len, 32768u);
+    }
+    std::vector<wchar_t> file_buf(host_buf_len, 0);
     if (a[7] && a[8]) {
         auto initial = ReadWide(mem, a[7]);
-        size_t copy = std::min<size_t>(initial.size(), max_file - 1);
-        if (copy) memcpy(file_buf.data(), initial.data(), copy * sizeof(wchar_t));
+        if (!initial.empty()) {
+            std::wstring host_in;
+            if (initial.find_first_of(L"\\/:") != std::wstring::npos) {
+                auto fr = vfs.Resolve(initial, save ? VfsIntent::Create : VfsIntent::Read);
+                if (fr.win32Error == ERROR_SUCCESS && !fr.isSynthetic && !fr.hostPath.empty()) {
+                    host_in = fr.hostPath;
+                }
+            } else {
+                host_in = initial;
+            }
+            if (!host_in.empty()) {
+                if (host_in.size() + 1 > file_buf.size()) file_buf.resize(host_in.size() + 1, 0);
+                memcpy(file_buf.data(), host_in.data(), host_in.size() * sizeof(wchar_t));
+            }
+        }
     }
 
     U max_title = std::min<U>(a[10], 32768u);
@@ -145,22 +175,70 @@ bool DoFileDialog(GuestMemory& mem, U p, bool save) {
     ofn.lpstrFilter = filter.empty() ? nullptr : filter.data();
     ofn.nFilterIndex = a[6];
     ofn.lpstrFile = a[7] ? file_buf.data() : nullptr;
-    ofn.nMaxFile = a[7] ? max_file : 0;
+    ofn.nMaxFile = a[7] ? DWORD(file_buf.size()) : 0;
     ofn.lpstrFileTitle = (a[9] && max_title) ? title_buf.data() : nullptr;
     ofn.nMaxFileTitle = (a[9] && max_title) ? max_title : 0;
-    ofn.lpstrInitialDir = a[11] ? init_dir.c_str() : nullptr;
+    ofn.lpstrInitialDir = init_dir.empty() ? nullptr : init_dir.c_str();
     ofn.lpstrTitle = a[12] ? title.c_str() : nullptr;
-    ofn.Flags = a[13] & ~DWORD(OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE);
+    ofn.Flags = flags;
     ofn.lpstrDefExt = a[15] ? def_ext.c_str() : nullptr;
 
     BOOL ok = save ? ::GetSaveFileNameW(&ofn) : ::GetOpenFileNameW(&ofn);
     if (!ok) return false;
 
-    if (a[7] && a[8]) WriteWideBuffer(mem, a[7], max_file, file_buf.data());
+    WORD file_offset = ofn.nFileOffset;
+    WORD file_ext = ofn.nFileExtension;
+    if (a[7] && a[8]) {
+        const size_t first_len = wcsnlen(file_buf.data(), file_buf.size());
+        if (!save && (flags & OFN_ALLOWMULTISELECT) != 0 &&
+            first_len + 1 < file_buf.size() && file_buf[first_len + 1] != L'\0') {
+            std::wstring host_dir(file_buf.data(), first_len);
+            std::wstring vfs_dir = vfs.HostToVfs(host_dir, false);
+            if (vfs_dir.empty()) vfs_dir = host_dir;
+            while (vfs_dir.size() > 1 && vfs_dir.back() == L'\\' &&
+                   !(vfs_dir.size() == 3 && vfs_dir[1] == L':')) {
+                vfs_dir.pop_back();
+            }
+            std::vector<wchar_t> out(vfs_dir.begin(), vfs_dir.end());
+            out.push_back(L'\0');
+            size_t pos = first_len + 1;
+            while (pos < file_buf.size() && file_buf[pos] != L'\0') {
+                size_t nlen = wcsnlen(file_buf.data() + pos, file_buf.size() - pos);
+                if (!nlen) break;
+                out.insert(out.end(), file_buf.data() + pos, file_buf.data() + pos + nlen);
+                out.push_back(L'\0');
+                pos += nlen + 1;
+            }
+            out.push_back(L'\0');
+            if (out.size() > guest_max_file) return false;
+            if (!mem.WriteBytes(a[7], out.data(), out.size() * sizeof(wchar_t))) return false;
+            file_offset = (vfs_dir.size() + 1 <= 0xFFFFu) ? WORD(vfs_dir.size() + 1) : WORD(0);
+            file_ext = 0;
+        } else {
+            std::wstring selected_host(file_buf.data(), first_len);
+            std::wstring out_path = vfs.HostToVfs(selected_host, save);
+            if (out_path.empty()) out_path = selected_host;
+            if (out_path.size() + 1 > guest_max_file) return false;
+            if (!WriteWideBuffer(mem, a[7], guest_max_file, out_path.c_str())) return false;
+            if (out_path.size() + 2 <= guest_max_file) {
+                const wchar_t extra_nul = L'\0';
+                if (!mem.WriteBytes(a[7] + U((out_path.size() + 1) * sizeof(wchar_t)), &extra_nul, sizeof(wchar_t)))
+                    return false;
+            }
+            size_t slash = out_path.find_last_of(L"\\/");
+            file_offset = (slash != std::wstring::npos && slash + 1 <= 0xFFFFu) ? WORD(slash + 1) : WORD(0);
+            size_t dot = out_path.find_last_of(L'.');
+            file_ext = (dot != std::wstring::npos &&
+                        (slash == std::wstring::npos || dot > slash) &&
+                        dot + 1 < out_path.size() && dot + 1 <= 0xFFFFu)
+                           ? WORD(dot + 1)
+                           : WORD(0);
+        }
+    }
     if (a[9] && max_title) WriteWideBuffer(mem, a[9], max_title, title_buf.data());
     a[6] = ofn.nFilterIndex;
     a[13] = ofn.Flags;
-    a[14] = U(ofn.nFileOffset) | (U(ofn.nFileExtension) << 16);
+    a[14] = U(file_offset) | (U(file_ext) << 16);
     return mem.WriteBytes(p, a.data(), 76);
 }
 
@@ -760,8 +838,8 @@ void MinimalHle::RegisterShellControls() {
     });
 
     // commdlg.dll + COREDLL.dll file dialogs
-    auto open_dlg = [this](U p) { return DoFileDialog(mem_, p, false) ? 1 : 0; };
-    auto save_dlg = [this](U p) { return DoFileDialog(mem_, p, true) ? 1 : 0; };
+    auto open_dlg = [this](U p) { return DoFileDialog(mem_, Vfs(), p, false) ? 1 : 0; };
+    auto save_dlg = [this](U p) { return DoFileDialog(mem_, Vfs(), p, true) ? 1 : 0; };
     reg_dll(core, 488, "GetOpenFileNameW", open_dlg);
     reg_dll(core, 489, "GetSaveFileNameW", save_dlg);
     reg_dll(commdlg, 0, "GetOpenFileNameW", open_dlg);
@@ -769,11 +847,21 @@ void MinimalHle::RegisterShellControls() {
     reg_dll(commdlg, 3, "CommDlgExtendedError", []() { return ::CommDlgExtendedError(); });
 
     // COREDLL.dll / ceshell.dll shell helpers
-    auto special_folder = [this](U hwnd, U out, int csidl, int create) {
-        if (!out) return 0;
-        wchar_t buf[MAX_PATH]{};
-        if (!::SHGetSpecialFolderPathW(Win(hwnd), buf, csidl, create != 0)) return 0;
-        return WriteWideBuffer(mem_, out, MAX_PATH, buf) ? 1 : 0;
+    auto special_folder = [this](GuestCpu& c, U, U out, int csidl, int create) {
+        if (!out) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return 0;
+        }
+        std::wstring path;
+        if (!Vfs().GetSpecialFolderPath(csidl, create != 0, path)) {
+            c.SetLastError(GetLastError());
+            return 0;
+        }
+        if (path.size() >= MAX_PATH) {
+            c.SetLastError(ERROR_INSUFFICIENT_BUFFER);
+            return 0;
+        }
+        return WriteWideBuffer(mem_, out, MAX_PATH, path.c_str()) ? 1 : 0;
     };
     auto load_di_bitmap = [this](U path_va) -> U {
         auto resolved = Path(path_va);

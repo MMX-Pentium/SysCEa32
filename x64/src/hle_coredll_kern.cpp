@@ -1,4 +1,5 @@
 #include "wce_seh_dispatch.h"
+#include "wce_vfs_x64.h"
 #include "hle_handle.h"
 #include "hle_gui_state.h"
 #include <algorithm>
@@ -436,7 +437,19 @@ void MinimalHle::RegisterCoreDllKern() {
         return U(put(c, out, value) && (!count || put(c, count, 4u)));
     });
     reg(183, "DeleteAndRenameFile", [this](Cpu &c, U dst, U src) {
-        return result(c, MoveFileExW(Path(src).c_str(), Path(dst, true).c_str(), MOVEFILE_REPLACE_EXISTING));
+        auto s = Vfs().Resolve(ReadWide(mem_, src), VfsIntent::Delete);
+        if (s.win32Error != ERROR_SUCCESS)
+            return fail(c, s.win32Error);
+        if (s.mountKind == VfsMountKind::Overlay && s.existsInUpper && s.upperIsDir && !s.lowerHostPath.empty())
+            return fail(c, ERROR_ACCESS_DENIED);
+        auto d = Vfs().Resolve(ReadWide(mem_, dst), VfsIntent::Create);
+        if (d.win32Error != ERROR_SUCCESS)
+            return fail(c, d.win32Error);
+        if (d.isMountPoint || (d.existsInLower && d.lowerIsDir && !d.existsInUpper))
+            return fail(c, ERROR_ACCESS_DENIED);
+        if (d.needMaterializeParents && !WceVfsX64::MaterializeParents(d.hostPath))
+            return fail(c, GetLastError());
+        return result(c, MoveFileExW(s.hostPath.c_str(), d.hostPath.c_str(), MOVEFILE_REPLACE_EXISTING));
     });
     reg(1958, "CopyFileExW", [this](Cpu &c, U src, U dst, U callback, U, U cancel, U flags) {
         BOOL stop{};
@@ -444,15 +457,36 @@ void MinimalHle::RegisterCoreDllKern() {
             return fail(c, ERROR_NOT_SUPPORTED);
         if (cancel && !get(c, cancel, stop))
             return 0u;
+        auto s = Vfs().Resolve(ReadWide(mem_, src), VfsIntent::Read);
+        if (s.win32Error != ERROR_SUCCESS)
+            return fail(c, s.win32Error);
+        auto d = Vfs().Resolve(ReadWide(mem_, dst), VfsIntent::Create);
+        if (d.win32Error != ERROR_SUCCESS)
+            return fail(c, d.win32Error);
+        if (d.isMountPoint || (d.existsInLower && d.lowerIsDir && !d.existsInUpper))
+            return fail(c, ERROR_ACCESS_DENIED);
+        if ((flags & COPY_FILE_FAIL_IF_EXISTS) && (d.existsInUpper || d.existsInLower))
+            return fail(c, ERROR_FILE_EXISTS);
+        if (d.needMaterializeParents && !WceVfsX64::MaterializeParents(d.hostPath))
+            return fail(c, GetLastError());
         return result(
-            c, CopyFileExW(Path(src).c_str(), Path(dst, true).c_str(), nullptr, nullptr, &stop, flags));
+            c, CopyFileExW(s.hostPath.c_str(), d.hostPath.c_str(), nullptr, nullptr, &stop, flags));
     });
-    reg(1235, "FindFirstFileExW", [this](Cpu &c, U path, U level, U dst, U search) {
-        if (level > 1 || search)
-            return fail(c, ERROR_NOT_SUPPORTED, UINT32_MAX);
-        U out = UINT32_MAX;
-        c.CallGuest(loader_.GetProcAddress(GuestLoader::kCore, 167), {path, dst}, &out);
-        return out;
+    reg(1235, "FindFirstFileExW", [this](Cpu &c, U path, U level, U dst, U search) -> U {
+        if (!dst)
+            return fail(c, ERROR_INVALID_PARAMETER, UINT32_MAX);
+        CeFindData32 out{};
+        DWORD err = ERROR_SUCCESS;
+        U id = Vfs().FindFirstFileEx(ReadWide(mem_, path), level, out, search, err);
+        if (id == UINT32_MAX)
+            return fail(c, err, UINT32_MAX);
+        if (!mem_.WriteBytes(dst, &out, sizeof out)) {
+            DWORD closeErr{};
+            Vfs().FindClose(id, closeErr);
+            return fail(c, ERROR_NOACCESS, UINT32_MAX);
+        }
+        c.SetLastError(0);
+        return id;
     });
     auto flush = [this](Cpu &c, U p, U n) {
         std::lock_guard lock(map_mutex_);
@@ -760,8 +794,31 @@ void MinimalHle::RegisterCoreDllKern() {
     });
     reg(1241, "LoadLibraryExW", [this](Cpu &c, U p, U, U flags) {
         U base{};
-        return p && loader_.LoadDll(ReadWide(mem_, p), c, !(flags & 3), base) ? base
-                                                                              : fail(c, ERROR_MOD_NOT_FOUND);
+        if (!p)
+            return fail(c, ERROR_MOD_NOT_FOUND);
+        std::wstring raw = ReadWide(mem_, p);
+        if (raw.empty())
+            return fail(c, ERROR_MOD_NOT_FOUND);
+        std::wstring target = raw;
+        if (raw.find_first_of(L"\\/") != std::wstring::npos) {
+            auto r = Vfs().Resolve(raw, VfsIntent::Read);
+            if (r.win32Error != ERROR_SUCCESS || r.isSynthetic || r.hostPath.empty())
+                return fail(c, ERROR_MOD_NOT_FOUND);
+            target = r.hostPath;
+            if (!r.existsInUpper && !r.existsInLower) {
+                size_t slash = raw.find_last_of(L"\\/");
+                std::wstring_view leaf =
+                    (slash == std::wstring::npos) ? std::wstring_view(raw) : std::wstring_view(raw).substr(slash + 1);
+                if (!leaf.empty() && leaf.find(L'.') == std::wstring_view::npos) {
+                    auto r2 = Vfs().Resolve(raw + L".dll", VfsIntent::Read);
+                    if (r2.win32Error == ERROR_SUCCESS && !r2.isSynthetic && !r2.hostPath.empty() &&
+                        (r2.existsInUpper || r2.existsInLower)) {
+                        target = r2.hostPath;
+                    }
+                }
+            }
+        }
+        return loader_.LoadDll(target, c, !(flags & 3), base) ? base : fail(c, ERROR_MOD_NOT_FOUND);
     });
     reg(1216, "FreeLibraryAndExitThread", [this](Cpu &c, U base, U code) {
         loader_.FreeLibrary(base, c);

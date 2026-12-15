@@ -1,5 +1,6 @@
 #include "hle_gui_state.h"
 #include "wce_ui_helpers.h"
+#include "wce_vfs_x64.h"
 #include <climits>
 #include <cmath>
 #include <float.h>
@@ -839,8 +840,13 @@ void MinimalHle::RegisterCoreDllExt() {
     GraphicsApis(gui, *gui_);
     CryptoApis(reg);
     RuntimeApis(reg, mem_, heap_);
-    reg(169, "SetFileAttributesW", [this](GuestCpu &c, U p, U attributes) {
-        auto ok = SetFileAttributesW(Path(p, true).c_str(), attributes);
+    reg(169, "SetFileAttributesW", [this](GuestCpu &c, U p, U attributes) -> BOOL {
+        auto r = Vfs().Resolve(ReadWide(mem_, p), VfsIntent::Write);
+        if (r.win32Error != ERROR_SUCCESS) {
+            c.SetLastError(r.win32Error);
+            return FALSE;
+        }
+        auto ok = SetFileAttributesW(r.hostPath.c_str(), attributes);
         if (!ok)
             c.SetLastError(GetLastError());
         return ok;

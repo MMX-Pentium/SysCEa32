@@ -1,4 +1,5 @@
 #include "minimal_hle.h"
+#include "wce_vfs_x64.h"
 #include "pe_image.h"
 
 #include <cstdio>
@@ -167,10 +168,13 @@ void TestApis(const fs::path& dir) {
 
     cpu.SetLastError(77);
     auto pathOut = scratch + 0x1000;
+    const auto expectedVfs = hle.Vfs().HostToVfs((dir / "guest.exe").wstring(), false);
+    CHECK(!expectedVfs.empty());
+    if (!hle.Vfs().UseHostPathOutput()) CHECK(expectedVfs.front() == L'\\');
     CHECK(call(api(1177), {0}) == 0x42);
-    CHECK(call(api(537), {0x42, pathOut, 1024}) == (dir / "guest.exe").wstring().size());
-    CHECK(call(api(537), {0, pathOut, 1024}) == (dir / "guest.exe").wstring().size());
-    CHECK(ReadWide(mem, pathOut) == (dir / "guest.exe").wstring() && cpu.LastError() == 77);
+    CHECK(call(api(537), {0x42, pathOut, 1024}) == expectedVfs.size());
+    CHECK(call(api(537), {0, pathOut, 1024}) == expectedVfs.size());
+    CHECK(ReadWide(mem, pathOut) == expectedVfs && cpu.LastError() == 77);
     CHECK(!call(api(537), {0, pathOut, 4}) && cpu.LastError() == ERROR_INVALID_PARAMETER);
     CHECK(!call(api(46), {0, 8, 32}) && cpu.LastError() == ERROR_INVALID_HANDLE);
     CHECK(call(api(48), {call(api(50)), 0, 1}) == UINT32_MAX);

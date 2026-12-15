@@ -7,6 +7,7 @@
 
 #include "minimal_hle.h"
 #include "abi_marshal.h"
+#include "wce_vfs_x64.h"
 #include <windows.h>
 
 #include <algorithm>
@@ -1379,10 +1380,14 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
     reg(1149, "GetStdioPathW", [](U, U, U) -> int32_t { return 0; });
     reg(1150, "SetStdioPathW", [](U, U) -> int32_t { return 0; });
     reg(1201, "_wfreopen", [this, crt_files](U pathVa, U modeVa, U streamHandle) -> U {
-        auto path = GRead<wchar_t>(mem_, pathVa);
+        auto raw = GRead<wchar_t>(mem_, pathVa);
         auto mode = GRead<wchar_t>(mem_, modeVa);
+        if (raw.empty() || mode.empty()) return 0u;
+        auto vr = Vfs().ResolveOpen(raw, WceVfsX64::ModeToOpenOptions(mode));
+        if (vr.win32Error != ERROR_SUCCESS || vr.hostPath.empty()) return 0u;
+        if (vr.needMaterializeParents && !WceVfsX64::MaterializeParents(vr.hostPath)) return 0u;
         FILE* old = crt_files->Lookup(streamHandle);
-        FILE* nf = ::_wfreopen(path.c_str(), mode.c_str(), old);
+        FILE* nf = ::_wfreopen(vr.hostPath.c_str(), mode.c_str(), old);
         if (!nf) return 0u;
         if (streamHandle && old) {
             crt_files->Replace(streamHandle, nf);

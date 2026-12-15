@@ -1,4 +1,5 @@
 #include "wce_seh_dispatch.h"
+#include "wce_vfs_x64.h"
 #include "hle_handle.h"
 #include "hle_gui_state.h"
 #include "abi_marshal.h"
@@ -48,6 +49,7 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
             fault.fault_pc, fault.fault_va, fault.is_write);
     });
     slots_ = 0xF;
+    vfs_ = std::make_unique<WceVfsX64>();
     gui_ = std::make_unique<GuiState>(*this, loader_, mem_);
     RefreshConfig({});
     RegisterApis();
@@ -223,6 +225,8 @@ MinimalHle::~MinimalHle() {
     Join();
 }
 
+WceVfsX64& MinimalHle::Vfs() { return *vfs_; }
+
 uint32_t MinimalHle::Insert(Ref handle) {
     std::lock_guard lock(mutex_);
     auto id = next_handle_++;
@@ -324,6 +328,28 @@ bool MinimalHle::RunExecutable(const std::wstring& path, const std::wstring& cmd
                                uint32_t& exit_code) {
     auto abs_path = std::filesystem::absolute(path);
     directory_ = abs_path.parent_path();
+    vfs_->SetTargetExeDir(directory_.wstring());
+    // ARMNT DLL search order: target exe dir -> WCECL_DLL_PATHS -> <WCECL_ROOT>\Windows
+    loader_.AddSearchPath(directory_);
+    {
+        wchar_t env[4096]{};
+        DWORD len = GetEnvironmentVariableW(L"WCECL_DLL_PATHS", env, DWORD(std::size(env)));
+        if (len > 0 && len < std::size(env)) {
+            std::wstring list(env, len);
+            size_t pos = 0;
+            while (pos < list.size()) {
+                size_t semi = list.find(L';', pos);
+                std::wstring tok = list.substr(pos, semi == std::wstring::npos ? std::wstring::npos : semi - pos);
+                while (!tok.empty() && (tok.front() == L' ' || tok.front() == L'\t' || tok.front() == L'"')) tok.erase(tok.begin());
+                while (!tok.empty() && (tok.back() == L' ' || tok.back() == L'\t' || tok.back() == L'"')) tok.pop_back();
+                if (!tok.empty()) loader_.AddSearchPath(tok);
+                if (semi == std::wstring::npos) break;
+                pos = semi + 1;
+            }
+        }
+        auto win_dir = vfs_->WindowsDir();
+        if (!win_dir.empty()) loader_.AddSearchPath(win_dir);
+    }
     RefreshConfig(abs_path.wstring());
     ApplyProcessDpiAwareness(HighDpiEnabled(), verbose_);
     auto bytes = (cmdline.size() + 1) * sizeof(wchar_t);
@@ -400,7 +426,30 @@ void MinimalHle::RegisterApis() {
     });
     reg(528, "LoadLibraryW", [this](GuestCpu& c) {
         uint32_t base{};
-        loader_.LoadDll(ReadWide(mem_, c.Regs()[0]), c, true, base);
+        std::wstring raw = ReadWide(mem_, c.Regs()[0]);
+        std::wstring target = raw;
+        bool ok = !raw.empty();
+        if (ok && raw.find_first_of(L"\\/") != std::wstring::npos) {
+            auto r = vfs_->Resolve(raw, VfsIntent::Read);
+            if (r.win32Error != ERROR_SUCCESS || r.isSynthetic || r.hostPath.empty()) {
+                ok = false;
+            } else {
+                target = r.hostPath;
+                if (!r.existsInUpper && !r.existsInLower) {
+                    size_t slash = raw.find_last_of(L"\\/");
+                    std::wstring_view leaf =
+                        (slash == std::wstring::npos) ? std::wstring_view(raw) : std::wstring_view(raw).substr(slash + 1);
+                    if (!leaf.empty() && leaf.find(L'.') == std::wstring_view::npos) {
+                        auto r2 = vfs_->Resolve(raw + L".dll", VfsIntent::Read);
+                        if (r2.win32Error == ERROR_SUCCESS && !r2.isSynthetic && !r2.hostPath.empty() &&
+                            (r2.existsInUpper || r2.existsInLower)) {
+                            target = r2.hostPath;
+                        }
+                    }
+                }
+            }
+        }
+        if (ok) loader_.LoadDll(target, c, true, base);
         c.SetLastError(base ? 0 : ERROR_MOD_NOT_FOUND);
         c.Regs()[0] = base;
     });
@@ -417,9 +466,15 @@ void MinimalHle::RegisterApis() {
         return result;
     }));
     reg(537, "GetModuleFileNameW", BindApi([this](GuestCpu& c, uint32_t base, uint32_t dst, uint32_t cap) {
-        auto path = loader_.GetModuleFileName(ModuleBase(base));
+        auto host_path = loader_.GetModuleFileName(ModuleBase(base));
+        if (host_path.empty()) {
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return 0u;
+        }
+        auto path = vfs_->HostToVfs(host_path, false);
+        if (path.empty()) path = host_path;
         // Both CE6 baselines report 0 and error 87 for a short buffer.
-        if (path.empty() || path.size() >= cap) {
+        if (path.size() >= cap) {
             c.SetLastError(ERROR_INVALID_PARAMETER);
             return 0u;
         }

@@ -89,6 +89,7 @@ private:
     GuestCpu::FaultHandler fault_handler_;
     bool trace_{};
     bool trace_calls_{};
+    std::vector<std::string> trace_filters_;
     std::mutex trace_mutex_;
     std::map<std::string, uint64_t> counts_;
     GuestMemory& mem_;

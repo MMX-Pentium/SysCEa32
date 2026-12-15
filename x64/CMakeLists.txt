@@ -70,6 +70,7 @@ add_library(wcecl_x64_core STATIC
     src/guest_memory.cpp
     src/guest_cpu.cpp
     src/minimal_hle.cpp
+    src/wce_vfs_x64.cpp
     src/guest_loader.cpp
     src/wce_seh_dispatch.cpp
     src/guest_heap.cpp
@@ -146,7 +147,7 @@ if(BUILD_TESTING)
     add_test(NAME abi_marshal COMMAND test_abi_marshal)
     set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
 
-    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata seh_dispatch app_compat_fixes launcher_cmd ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math shlwapi shcore_cell iphlp_url wininet ceshell_net_ext ole_com aygshell_ext coredll_ext coredll_kern coredll_shell_dpa coredll_ui_gdi coredll_strsafe_crt coredll_crypto_media coredll_comm_nls_net)
+    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata seh_dispatch app_compat_fixes launcher_cmd ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules vfs_x64 arm_rt_math shlwapi shcore_cell iphlp_url wininet ceshell_net_ext ole_com aygshell_ext coredll_ext coredll_kern coredll_shell_dpa coredll_ui_gdi coredll_strsafe_crt coredll_crypto_media coredll_comm_nls_net)
         add_executable(test_${name} tests/test_${name}.cpp)
         target_include_directories(test_${name} PRIVATE ../common)
         target_link_libraries(test_${name} PRIVATE wcecl_x64_core)
