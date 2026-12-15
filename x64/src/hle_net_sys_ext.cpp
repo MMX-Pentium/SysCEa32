@@ -2,6 +2,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include "hle_gui_state.h"
+#include "hle_crt_files.h"
 #include "wce_vfs_x64.h"
 #include <algorithm>
 #include <cstdio>
@@ -191,20 +192,6 @@ int fault(GuestCpu& c, int error = WSAEFAULT) {
     c.SetLastError(error);
     return SOCKET_ERROR;
 }
-
-struct Streams {
-    std::mutex mutex;
-    U next = 0x73000001;
-    std::map<U, FILE*> files;
-    FILE* get(U id) {
-        auto it = files.find(id);
-        return it == files.end() ? nullptr : it->second;
-    }
-    ~Streams() {
-        for (auto& item : files)
-            fclose(item.second);
-    }
-};
 } // namespace
 
 void MinimalHle::RegisterNetSysExt() {
@@ -679,12 +666,10 @@ void MinimalHle::RegisterNetSysExt() {
     auto reg = [this](uint16_t ord, const char* name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
     };
-    auto files = std::make_shared<Streams>();
     for (bool wide : {false, true}) {
-        reg(wide ? 1145 : 1113, wide ? "_wfopen" : "fopen", [this, files, wide](U name, U mode) {
+        reg(wide ? 1145 : 1113, wide ? "_wfopen" : "fopen", [this, wide](U name, U mode) {
             auto m = wide ? ReadWide(mem_, mode) : widen(ascii(mem_, mode));
-            if (m.empty() || !wcschr(L"rwa", m.front()) ||
-                m.find_first_not_of(L"rwa+btcnNSRTDx ") != std::wstring::npos)
+            if (!IsValidCrtOpenMode(m))
                 return 0u;
             std::wstring raw = wide ? ReadWide(mem_, name) : widen(ascii(mem_, name));
             if (raw.empty())
@@ -695,28 +680,38 @@ void MinimalHle::RegisterNetSysExt() {
             if (vr.needMaterializeParents && !WceVfsX64::MaterializeParents(vr.hostPath))
                 return 0u;
             FILE* f = nullptr;
-            if (_wfopen_s(&f, vr.hostPath.c_str(), m.c_str()) != 0)
+            if (_wfopen_s(&f, vr.hostPath.c_str(), m.c_str()) != 0 || !f)
                 return 0u;
-            std::lock_guard lock(files->mutex);
-            files->files.emplace(files->next, f);
-            return files->next++;
+            return CrtFiles().Insert(f);
         });
     }
-    reg(1118, "fclose", [files](U id) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        if (!f)
+    reg(1118, "fclose", [this](U id) {
+        bool was_std = false;
+        auto [slot, os_id] = CrtFiles().DetachForClose(id, was_std);
+        if (!slot)
             return EOF;
-        files->files.erase(id);
-        return fclose(f);
+        if (was_std) {
+            std::lock_guard io_lock(slot->io_mutex);
+            return slot->file ? fflush(slot->file) : EOF;
+        }
+        ReleaseHandle(os_id);
+        FILE* f = nullptr;
+        {
+            std::lock_guard io_lock(slot->io_mutex);
+            f = std::exchange(slot->file, nullptr);
+        }
+        return f ? fclose(f) : EOF;
     });
     for (bool write : {false, true}) {
         reg(write ? 1121 : 1120, write ? "fwrite" : "fread",
-            [this, files, write](U p, U size, U count, U id) {
+            [this, write](U p, U size, U count, U id) {
                 if (!size || count > invalid / size || size * count > invalid - p)
                     return 0u;
-                std::lock_guard lock(files->mutex);
-                auto f = files->get(id);
+                auto slot = CrtFiles().Lookup(id);
+                if (!slot)
+                    return 0u;
+                std::lock_guard io_lock(slot->io_mutex);
+                FILE* f = slot->file;
                 if (!f)
                     return 0u;
                 char buf[16384];
@@ -735,47 +730,54 @@ void MinimalHle::RegisterNetSysExt() {
                 return done / size;
             });
     }
-    reg(1122, "fflush", [files](U id) {
-        std::lock_guard lock(files->mutex);
+    reg(1122, "fflush", [this](U id) {
+        auto& files = CrtFiles();
         if (id) {
-            auto f = files->get(id);
-            return f ? fflush(f) : EOF;
+            auto slot = files.Lookup(id);
+            if (!slot) return EOF;
+            std::lock_guard io_lock(slot->io_mutex);
+            return slot->file ? fflush(slot->file) : EOF;
         }
-        int rc = 0;
-        for (auto& item : files->files)
-            if (fflush(item.second))
-                rc = EOF;
-        return rc;
+        files.FlushAll();
+        return 0;
     });
-    reg(1125, "feof", [files](U id) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        return f ? feof(f) : 0;
+    reg(1125, "feof", [this](U id) {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot) return 0;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? feof(slot->file) : 0;
     });
-    reg(1126, "ferror", [files](U id) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        return f ? ferror(f) : 1;
+    reg(1126, "ferror", [this](U id) {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot) return 1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? ferror(slot->file) : 1;
     });
-    reg(1130, "fseek", [files](U id, long offset, int whence) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        return f && whence >= 0 && whence <= 2 ? fseek(f, offset, whence) : -1;
+    reg(1130, "fseek", [this](U id, long offset, int whence) {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot || whence < 0 || whence > 2) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? fseek(slot->file, offset, whence) : -1;
     });
-    reg(1131, "ftell", [files](U id) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        return f ? ftell(f) : -1L;
+    reg(1131, "ftell", [this](U id) {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot) return -1L;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? ftell(slot->file) : -1L;
     });
-    reg(1140, "fgetwc", [files](U id) -> U {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        return f ? U(fgetwc(f)) : U(WEOF);
+    reg(1140, "fgetwc", [this](U id) -> U {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot) return U(WEOF);
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? U(fgetwc(slot->file)) : U(WEOF);
     });
-    reg(1109, "fgets", [this, files](U p, int n, U id) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        if (!f || !p || n <= 0 || U(n - 1) > invalid - p)
+    reg(1109, "fgets", [this](U p, int n, U id) {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot || !p || n <= 0 || U(n - 1) > invalid - p)
+            return 0u;
+        std::lock_guard io_lock(slot->io_mutex);
+        FILE* f = slot->file;
+        if (!f)
             return 0u;
         char buf[4096];
         U done = 0, used = 0;
@@ -800,10 +802,13 @@ void MinimalHle::RegisterNetSysExt() {
         buf[used] = 0;
         return mem_.WriteBytes(p + done, buf, used + 1) ? p : 0u;
     });
-    reg(1111, "fputs", [this, files](U p, U id) {
-        std::lock_guard lock(files->mutex);
-        auto f = files->get(id);
-        if (!f || !p)
+    reg(1111, "fputs", [this](U p, U id) {
+        auto slot = CrtFiles().Lookup(id);
+        if (!slot || !p)
+            return EOF;
+        std::lock_guard io_lock(slot->io_mutex);
+        FILE* f = slot->file;
+        if (!f)
             return EOF;
         char buf[4096];
         while (p) {

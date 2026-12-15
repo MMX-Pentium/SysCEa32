@@ -1,7 +1,10 @@
 #include "wce_seh_dispatch.h"
 #include "wce_vfs_x64.h"
+#include "hle_crt_files.h"
 #include "hle_handle.h"
 #include "hle_gui_state.h"
+#include <fcntl.h>
+#include <io.h>
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
@@ -1178,7 +1181,19 @@ void MinimalHle::RegisterCoreDllKern() {
     reg(1623, "_byteswap_ulong", [](U v) { return _byteswap_ulong(v); });
     reg(1624, "_byteswap_ushort", [](U v) { return _byteswap_ushort(WORD(v)); });
     auto modes = std::make_shared<std::map<U, U>>();
-    reg(1187, "_setmode", [this, modes](U fd, U mode) {
+    reg(1187, "_setmode", [this, modes](U fd, U mode) -> U {
+        if (auto slot = CrtFiles().LookupByOsHandle(fd)) {
+            if (mode != _O_TEXT && mode != _O_BINARY)
+                return UINT32_MAX;
+            std::lock_guard io_lock(slot->io_mutex);
+            if (!slot->file)
+                return UINT32_MAX;
+            int host_fd = ::_fileno(slot->file);
+            if (host_fd < 0)
+                return UINT32_MAX;
+            int prev = ::_setmode(host_fd, static_cast<int>(mode));
+            return prev < 0 ? UINT32_MAX : static_cast<U>(prev);
+        }
         std::lock_guard lock(mutex_);
         auto it = modes->try_emplace(fd, 0x4000u).first;
         return std::exchange(it->second, mode);

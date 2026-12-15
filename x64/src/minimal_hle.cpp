@@ -1,5 +1,6 @@
 #include "wce_seh_dispatch.h"
 #include "wce_vfs_x64.h"
+#include "hle_crt_files.h"
 #include "hle_handle.h"
 #include "hle_gui_state.h"
 #include "abi_marshal.h"
@@ -7,6 +8,7 @@
 
 #include <windows.h>
 #undef GetModuleFileName
+#include <io.h>
 #include <algorithm>
 #include <cstdio>
 
@@ -50,6 +52,7 @@ MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     });
     slots_ = 0xF;
     vfs_ = std::make_unique<WceVfsX64>();
+    crt_files_ = std::make_unique<CrtFileTable>();
     gui_ = std::make_unique<GuiState>(*this, loader_, mem_);
     RefreshConfig({});
     RegisterApis();
@@ -223,9 +226,96 @@ void ApplyProcessDpiAwareness(bool enabled, bool verbose) {
 MinimalHle::~MinimalHle() {
     Stop();
     Join();
+    crt_files_.reset();
 }
 
 WceVfsX64& MinimalHle::Vfs() { return *vfs_; }
+CrtFileTable& MinimalHle::CrtFiles() { return *crt_files_; }
+
+void MinimalHle::ReleaseHandle(uint32_t handle_id) {
+    if (!handle_id) return;
+    std::lock_guard lock(mutex_);
+    handles_.erase(handle_id);
+}
+
+uint32_t MinimalHle::CrtStreamToOsHandle(uint32_t stream_id) {
+    constexpr uint32_t kInvalidHandle = UINT32_MAX;
+    std::shared_ptr<CrtStreamSlot> slot;
+    uint32_t cached = 0;
+    {
+        std::lock_guard lock(crt_files_->mutex);
+        auto it = crt_files_->entries.find(stream_id);
+        if (it == crt_files_->entries.end() || !it->second.slot) return kInvalidHandle;
+        slot = it->second.slot;
+        cached = it->second.os_handle_id;
+    }
+    if (cached && Lookup(cached)) return cached;
+
+    HANDLE dup = nullptr;
+    HANDLE raw = INVALID_HANDLE_VALUE;
+    FILE* expected_file = nullptr;
+    bool duplicated = false;
+    {
+        std::lock_guard io_lock(slot->io_mutex);
+        if (!slot->file) return kInvalidHandle;
+        expected_file = slot->file;
+        int fd = ::_fileno(slot->file);
+        if (fd >= 0) {
+            intptr_t osf = ::_get_osfhandle(fd);
+            if (osf != -1 && osf != -2) raw = reinterpret_cast<HANDLE>(osf);
+        }
+        if (raw == INVALID_HANDLE_VALUE || raw == nullptr) {
+            if (stream_id == CrtFileTable::kStdinHandle) raw = ::GetStdHandle(STD_INPUT_HANDLE);
+            else if (stream_id == CrtFileTable::kStdoutHandle) raw = ::GetStdHandle(STD_OUTPUT_HANDLE);
+            else if (stream_id == CrtFileTable::kStderrHandle) raw = ::GetStdHandle(STD_ERROR_HANDLE);
+        }
+        if (raw == INVALID_HANDLE_VALUE || raw == nullptr) return kInvalidHandle;
+        duplicated = ::DuplicateHandle(::GetCurrentProcess(), raw, ::GetCurrentProcess(), &dup, 0, FALSE,
+                                       DUPLICATE_SAME_ACCESS) &&
+                     dup && dup != INVALID_HANDLE_VALUE;
+    }
+
+    Ref ref;
+    if (duplicated) {
+        ref = std::make_shared<Handle>(dup, Handle::File);
+    } else {
+        ref = std::make_shared<Handle>(raw, Handle::File);
+        ref->predefined = true;
+    }
+    const uint32_t new_id = Insert(std::move(ref));
+
+    uint32_t winner = new_id;
+    bool discard_new = false;
+    {
+        std::lock_guard lock(crt_files_->mutex);
+        auto it = crt_files_->entries.find(stream_id);
+        if (it == crt_files_->entries.end() || it->second.slot != slot) {
+            discard_new = true;
+            winner = kInvalidHandle;
+        } else if (it->second.os_handle_id != 0 && it->second.os_handle_id != cached) {
+            discard_new = true;
+            winner = it->second.os_handle_id;
+        } else {
+            if (it->second.os_handle_id) crt_files_->os_handle_to_stream.erase(it->second.os_handle_id);
+            it->second.os_handle_id = new_id;
+            crt_files_->os_handle_to_stream[new_id] = stream_id;
+        }
+    }
+    if (!discard_new) {
+        bool stale = false;
+        {
+            std::lock_guard io_lock(slot->io_mutex);
+            stale = (slot->file != expected_file);
+        }
+        if (stale) {
+            uint32_t revoked = crt_files_->DetachOsHandle(stream_id);
+            ReleaseHandle(revoked ? revoked : new_id);
+            return kInvalidHandle;
+        }
+    }
+    if (discard_new) ReleaseHandle(new_id);
+    return winner;
+}
 
 uint32_t MinimalHle::Insert(Ref handle) {
     std::lock_guard lock(mutex_);

@@ -7,8 +7,12 @@
 
 #include "minimal_hle.h"
 #include "abi_marshal.h"
+#include "hle_crt_files.h"
+#include "hle_handle.h"
 #include "wce_vfs_x64.h"
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 
 #include <algorithm>
 #include <bit>
@@ -267,7 +271,7 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
         U width = 0;
         while (fi < fmt.size() && IsDigitCh(fmt[fi]))
             width = std::min<U>(kLimit, width * 10u + U(fmt[fi++] - T('0')));
-        bool l = false, h = false, ll = false;
+        bool l = false, h = false, hh = false, ll = false;
         if (fi < fmt.size() && fmt[fi] == T('l')) {
             l = true;
             ++fi;
@@ -278,11 +282,42 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
         } else if (fi < fmt.size() && fmt[fi] == T('h')) {
             h = true;
             ++fi;
+            if (fi < fmt.size() && fmt[fi] == T('h')) {
+                hh = true;
+                ++fi;
+            }
+        } else if (fi < fmt.size() && fmt[fi] == T('I')) {
+            ++fi;
+            if (fi + 1 < fmt.size() && fmt[fi] == T('6') && fmt[fi + 1] == T('4')) {
+                ll = true;
+                fi += 2;
+            } else if (fi + 1 < fmt.size() && fmt[fi] == T('3') && fmt[fi + 1] == T('2')) {
+                fi += 2;
+            }
         }
-        (void)h;
         if (fi >= fmt.size()) break;
         const T spec = fmt[fi];
-        if (spec != T('c'))
+        if (spec == T('n')) {
+            if (!suppress) {
+                U dst = args.Word();
+                if (!dst) break;
+                const int64_t pos = static_cast<int64_t>(p);
+                if (ll) {
+                    if (!mem.WriteBytes(dst, &pos, 8)) break;
+                } else if (hh) {
+                    const int8_t v8 = static_cast<int8_t>(pos);
+                    if (!mem.WriteBytes(dst, &v8, 1)) break;
+                } else if (h) {
+                    const int16_t v16 = static_cast<int16_t>(pos);
+                    if (!mem.WriteBytes(dst, &v16, 2)) break;
+                } else {
+                    const int32_t v32 = static_cast<int32_t>(pos);
+                    if (!mem.WriteBytes(dst, &v32, 4)) break;
+                }
+            }
+            continue;
+        }
+        if (spec != T('c') && spec != T('['))
             while (p < input.size() && IsSpaceCh(input[p])) ++p;
         if (p >= input.size()) return count ? count : -1;
         U dst = 0;
@@ -290,7 +325,44 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
             dst = args.Word();
             if (!dst) break;
         }
-        if (spec == T('s') || spec == T('c')) {
+        if (spec == T('[')) {
+            ++fi;
+            bool negate = false;
+            if (fi < fmt.size() && fmt[fi] == T('^')) {
+                negate = true;
+                ++fi;
+            }
+            std::basic_string<T> set;
+            if (fi < fmt.size() && fmt[fi] == T(']')) {
+                set.push_back(fmt[fi++]);
+            }
+            while (fi < fmt.size() && fmt[fi] != T(']')) {
+                if (fmt[fi] == T('-') && !set.empty() && fi + 1 < fmt.size() && fmt[fi + 1] != T(']')) {
+                    using UT = std::make_unsigned_t<T>;
+                    const uint32_t lo = static_cast<UT>(set.back());
+                    const uint32_t hi = static_cast<UT>(fmt[fi + 1]);
+                    for (uint32_t ch = lo + 1; ch <= hi; ++ch)
+                        set.push_back(static_cast<T>(ch));
+                    fi += 2;
+                } else {
+                    set.push_back(fmt[fi++]);
+                }
+            }
+            if (fi >= fmt.size()) break;
+            const size_t start = p;
+            U n = width ? width : kLimit;
+            while (n > 0 && p < input.size()) {
+                const bool in_set = set.find(input[p]) != std::basic_string<T>::npos;
+                if (in_set == negate) break;
+                ++p;
+                --n;
+            }
+            if (p == start) break;
+            if (!suppress) {
+                const auto value = input.substr(start, p - start);
+                if (!mem.WriteBytes(dst, value.c_str(), (value.size() + 1) * sizeof(T))) break;
+            }
+        } else if (spec == T('s') || spec == T('c')) {
             const size_t start = p;
             U n = width ? width : (spec == T('c') ? 1u : kLimit);
             while (n > 0 && p < input.size() &&
@@ -298,7 +370,7 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
                 ++p;
                 --n;
             }
-            if (p == start) return count ? count : -1;
+            if (p == start) break;
             if (!suppress) {
                 const auto value = input.substr(start, p - start);
                 if (!mem.WriteBytes(dst, value.c_str(), (value.size() + (spec == T('s') ? 1 : 0)) * sizeof(T)))
@@ -314,9 +386,10 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
             const auto token = input.substr(start, p - start);
             const std::string fld = narrow(token);
             char* end = nullptr;
-            if (spec == T('f') || spec == T('e') || spec == T('g')) {
+            if (spec == T('f') || spec == T('F') || spec == T('e') || spec == T('E') ||
+                spec == T('g') || spec == T('G')) {
                 const double d = std::strtod(fld.c_str(), &end);
-                if (end == fld.c_str()) return count ? count : -1;
+                if (end == fld.c_str()) break;
                 if (!suppress) {
                     if (l) {
                         if (!mem.WriteBytes(dst, &d, 8)) break;
@@ -326,15 +399,22 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
                     }
                 }
             } else if (spec == T('d') || spec == T('i') || spec == T('u') ||
-                       spec == T('x') || spec == T('X') || spec == T('o')) {
-                const int base = spec == T('x') || spec == T('X') ? 16
-                               : spec == T('o') ? 8 : 10;
+                       spec == T('x') || spec == T('X') || spec == T('o') || spec == T('p')) {
+                const int base = (spec == T('x') || spec == T('X') || spec == T('p')) ? 16
+                               : spec == T('o') ? 8
+                               : spec == T('i') ? 0 : 10;
                 if (spec == T('d') || spec == T('i')) {
                     const long long v = std::strtoll(fld.c_str(), &end, base);
-                    if (end == fld.c_str()) return count ? count : -1;
+                    if (end == fld.c_str()) break;
                     if (!suppress) {
                         if (ll) {
                             if (!mem.WriteBytes(dst, &v, 8)) break;
+                        } else if (hh) {
+                            const int8_t v8 = static_cast<int8_t>(v);
+                            if (!mem.WriteBytes(dst, &v8, 1)) break;
+                        } else if (h) {
+                            const int16_t v16 = static_cast<int16_t>(v);
+                            if (!mem.WriteBytes(dst, &v16, 2)) break;
                         } else {
                             const int32_t v32 = static_cast<int32_t>(v);
                             if (!mem.WriteBytes(dst, &v32, 4)) break;
@@ -342,10 +422,16 @@ int ScanText(GuestMemory& mem, const std::basic_string<T>& input,
                     }
                 } else {
                     const unsigned long long v = std::strtoull(fld.c_str(), &end, base);
-                    if (end == fld.c_str()) return count ? count : -1;
+                    if (end == fld.c_str()) break;
                     if (!suppress) {
                         if (ll) {
                             if (!mem.WriteBytes(dst, &v, 8)) break;
+                        } else if (hh) {
+                            const uint8_t v8 = static_cast<uint8_t>(v);
+                            if (!mem.WriteBytes(dst, &v8, 1)) break;
+                        } else if (h) {
+                            const uint16_t v16 = static_cast<uint16_t>(v);
+                            if (!mem.WriteBytes(dst, &v16, 2)) break;
                         } else {
                             const U v32 = static_cast<U>(v);
                             if (!mem.WriteBytes(dst, &v32, 4)) break;
@@ -509,74 +595,6 @@ U SsPrintfDirect(GuestMemory& mem, GuestCpu& cpu, bool bytes, bool ex) {
 } // namespace
 
 namespace {
-constexpr U kStdinHandle = 0x7E010000u;
-constexpr U kStdoutHandle = 0x7E010001u;
-constexpr U kStderrHandle = 0x7E010002u;
-
-struct CrtFileTable {
-    std::mutex mutex;
-    U next = 0x7E010010u;
-    std::map<U, FILE*> entries{
-        {kStdinHandle, stdin},
-        {kStdoutHandle, stdout},
-        {kStderrHandle, stderr},
-    };
-
-    ~CrtFileTable() { CloseAll(); }
-
-    FILE* Lookup(U h) {
-        std::lock_guard lock(mutex);
-        auto it = entries.find(h);
-        return it == entries.end() ? nullptr : it->second;
-    }
-    U Insert(FILE* f) {
-        std::lock_guard lock(mutex);
-        const U h = next++;
-        entries[h] = f;
-        return h;
-    }
-    void Replace(U h, FILE* f) {
-        std::lock_guard lock(mutex);
-        entries[h] = f;
-    }
-    int CloseAll() {
-        std::vector<FILE*> to_close;
-        {
-            std::lock_guard lock(mutex);
-            for (auto it = entries.begin(); it != entries.end();) {
-                if (it->first == kStdinHandle || it->first == kStdoutHandle ||
-                    it->first == kStderrHandle) {
-                    ++it;
-                    continue;
-                }
-                if (it->second) to_close.push_back(it->second);
-                it = entries.erase(it);
-            }
-        }
-        int count = 0;
-        for (FILE* f : to_close) {
-            std::fclose(f);
-            ++count;
-        }
-        return count;
-    }
-    int FlushAll() {
-        std::vector<FILE*> to_flush;
-        {
-            std::lock_guard lock(mutex);
-            to_flush.reserve(entries.size());
-            for (const auto& kv : entries) {
-                if (kv.second) to_flush.push_back(kv.second);
-            }
-        }
-        int count = 0;
-        for (FILE* f : to_flush) {
-            std::fflush(f);
-            ++count;
-        }
-        return count;
-    }
-};
 template <class T> std::string NarrowText(const std::basic_string<T>& s) {
     if constexpr (std::is_same_v<T, wchar_t>) {
         int n = WideCharToMultiByte(CP_ACP, 0, s.data(), int(s.size()), nullptr, 0,
@@ -1153,7 +1171,6 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
     });
 
     // --- Formatted I/O ---
-    auto crt_files = std::make_shared<CrtFileTable>();
     reg(57, "wvsprintfW", [this](U dst, U fmtVa, U va) -> int32_t {
         std::wstring out;
         if (!FormatViaVa<wchar_t>(mem_, fmtVa, va, out)) return 0;
@@ -1164,11 +1181,12 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
         auto input = GRead<char>(mem_, c.Regs()[0], kLimit);
         c.Regs()[0] = static_cast<U>(ScanDirectFixed<char>(mem_, c, 2, input));
     });
-    reg(721, "vfwprintf", [this, crt_files](U h, U fmtVa, U va) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
+    reg(721, "vfwprintf", [this](U h, U fmtVa, U va) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
         std::wstring out;
-        if (!f || !FormatViaVa<wchar_t>(mem_, fmtVa, va, out)) return -1;
-        return EmitFile<wchar_t>(f, out);
+        if (!slot || !FormatViaVa<wchar_t>(mem_, fmtVa, va, out)) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? EmitFile<wchar_t>(slot->file, out) : -1;
     });
     regRaw(729, "_snprintf", [this, snBounded](GuestCpu& c) {
         AbiSlotReader rd(c);
@@ -1182,27 +1200,31 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
         if (FormatText<char>(mem_, fmt, args, out)) rc = snBounded(buf, count, out);
         c.Regs()[0] = static_cast<U>(rc);
     });
-    regRaw(735, "fwscanf", [this, crt_files](GuestCpu& c) {
-        FILE* f = crt_files->Lookup(c.Regs()[0]);
+    regRaw(735, "fwscanf", [this](GuestCpu& c) {
+        auto slot = CrtFiles().Lookup(c.Regs()[0]);
         std::wstring input;
-        int32_t rc;
-        if (!f || !ReadLineW(f, input))
-            rc = -1;
-        else
-            rc = ScanDirectFixed<wchar_t>(mem_, c, 2, input);
+        bool ok = false;
+        if (slot) {
+            std::lock_guard io_lock(slot->io_mutex);
+            ok = slot->file && ReadLineW(slot->file, input);
+        }
+        const int32_t rc = ok ? ScanDirectFixed<wchar_t>(mem_, c, 2, input) : -1;
         c.Regs()[0] = static_cast<U>(rc);
     });
-    regRaw(867, "fwprintf", [this, crt_files](GuestCpu& c) {
-        FILE* f = crt_files->Lookup(c.Regs()[0]);
+    regRaw(867, "fwprintf", [this](GuestCpu& c) {
+        auto slot = CrtFiles().Lookup(c.Regs()[0]);
         std::wstring out;
         int32_t rc = -1;
-        if (f && FormatDirectFixed<wchar_t>(mem_, c, 2, out)) rc = EmitFile<wchar_t>(f, out);
+        if (slot && FormatDirectFixed<wchar_t>(mem_, c, 2, out)) {
+            std::lock_guard io_lock(slot->io_mutex);
+            if (slot->file) rc = EmitFile<wchar_t>(slot->file, out);
+        }
         c.Regs()[0] = static_cast<U>(rc);
     });
     reg(1100, "_getstdfilex", [](int32_t idx) -> U {
-        if (idx == 0) return kStdinHandle;
-        if (idx == 1) return kStdoutHandle;
-        if (idx == 2) return kStderrHandle;
+        if (idx == 0) return CrtFileTable::kStdinHandle;
+        if (idx == 1) return CrtFileTable::kStdoutHandle;
+        if (idx == 2) return CrtFileTable::kStderrHandle;
         return 0u;
     });
     regRaw(1101, "scanf", [this](GuestCpu& c) {
@@ -1241,70 +1263,131 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
         if (std::fputc('\n', stdout) == EOF) return -1;
         return 0;
     });
-    reg(1108, "fgetc", [crt_files](U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        return f ? std::fgetc(f) : -1;
+    reg(1108, "fgetc", [this](U h) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? std::fgetc(slot->file) : -1;
     });
-    reg(1110, "fputc", [crt_files](int32_t ch, U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        return f ? std::fputc(ch, f) : -1;
+    reg(1110, "fputc", [this](int32_t ch, U h) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? std::fputc(ch, slot->file) : -1;
     });
-    reg(1112, "ungetc", [crt_files](int32_t ch, U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        return f ? std::ungetc(ch, f) : -1;
+    reg(1112, "ungetc", [this](int32_t ch, U h) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? std::ungetc(ch, slot->file) : -1;
     });
-    regRaw(1114, "fscanf", [this, crt_files](GuestCpu& c) {
-        FILE* f = crt_files->Lookup(c.Regs()[0]);
+    regRaw(1114, "fscanf", [this](GuestCpu& c) {
+        auto slot = CrtFiles().Lookup(c.Regs()[0]);
         std::string input;
-        int32_t rc;
-        if (!f || !ReadLineA(f, input))
-            rc = -1;
-        else
-            rc = ScanDirectFixed<char>(mem_, c, 2, input);
+        bool ok = false;
+        if (slot) {
+            std::lock_guard io_lock(slot->io_mutex);
+            ok = slot->file && ReadLineA(slot->file, input);
+        }
+        const int32_t rc = ok ? ScanDirectFixed<char>(mem_, c, 2, input) : -1;
         c.Regs()[0] = static_cast<U>(rc);
     });
-    regRaw(1115, "fprintf", [this, crt_files](GuestCpu& c) {
-        FILE* f = crt_files->Lookup(c.Regs()[0]);
+    regRaw(1115, "fprintf", [this](GuestCpu& c) {
+        auto slot = CrtFiles().Lookup(c.Regs()[0]);
         std::string out;
         int32_t rc = -1;
-        if (f && FormatDirectFixed<char>(mem_, c, 2, out)) rc = EmitFile<char>(f, out);
+        if (slot && FormatDirectFixed<char>(mem_, c, 2, out)) {
+            std::lock_guard io_lock(slot->io_mutex);
+            if (slot->file) rc = EmitFile<char>(slot->file, out);
+        }
         c.Regs()[0] = static_cast<U>(rc);
     });
-    reg(1116, "vfprintf", [this, crt_files](U h, U fmtVa, U va) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
+    reg(1116, "vfprintf", [this](U h, U fmtVa, U va) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
         std::string out;
-        if (!f || !FormatViaVa<char>(mem_, fmtVa, va, out)) return -1;
-        return EmitFile<char>(f, out);
+        if (!slot || !FormatViaVa<char>(mem_, fmtVa, va, out)) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? EmitFile<char>(slot->file, out) : -1;
     });
-    reg(1117, "_wfdopen", [this, crt_files](int32_t fd, U modeVa) -> U {
+    reg(1117, "_wfdopen", [this](U h, U modeVa) -> U {
         auto mode = GRead<wchar_t>(mem_, modeVa);
+        if (!h || !IsValidCrtOpenMode(mode)) return 0u;
+        auto fh = Lookup(h);
+        if (!fh || fh->kind != Handle::File || !fh->value || fh->value == INVALID_HANDLE_VALUE)
+            return 0u;
+        HANDLE dup = nullptr;
+        if (!::DuplicateHandle(::GetCurrentProcess(), fh->value, ::GetCurrentProcess(), &dup, 0, FALSE,
+                               DUPLICATE_SAME_ACCESS) ||
+            !dup || dup == INVALID_HANDLE_VALUE) {
+            return 0u;
+        }
+        size_t p = 0;
+        while (p < mode.size() && mode[p] == L' ') ++p;
+        int flags = 0;
+        if (mode.find(L'+') != std::wstring::npos) flags |= _O_RDWR;
+        else if (p < mode.size() && mode[p] == L'r') flags |= _O_RDONLY;
+        else flags |= _O_WRONLY;
+        if (p < mode.size() && mode[p] == L'a') flags |= _O_APPEND;
+        if (mode.find(L't') != std::wstring::npos) flags |= _O_TEXT;
+        else if (mode.find(L'b') != std::wstring::npos) flags |= _O_BINARY;
+        int fd = ::_open_osfhandle(reinterpret_cast<intptr_t>(dup), flags);
+        if (fd < 0) {
+            ::CloseHandle(dup);
+            return 0u;
+        }
         FILE* f = ::_wfdopen(fd, mode.c_str());
-        return f ? crt_files->Insert(f) : 0u;
+        if (!f) {
+            ::_close(fd);
+            return 0u;
+        }
+        // Associate guest handle h with the new stream so fclose() releases h (WinCE ownership).
+        return CrtFiles().Insert(f, h);
     });
-    reg(1119, "_fcloseall", [crt_files]() -> int32_t { return crt_files->CloseAll(); });
-    reg(1123, "_flushall", [crt_files]() -> int32_t { return crt_files->FlushAll(); });
-    reg(1124, "_fileno", [crt_files](U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        return f ? ::_fileno(f) : -1;
+    reg(1119, "_fcloseall", [this]() -> int32_t {
+        auto [to_close, os_ids] = CrtFiles().DetachAll();
+        for (U id : os_ids) ReleaseHandle(id);
+        int count = 0;
+        for (auto& slot : to_close) {
+            FILE* f = nullptr;
+            {
+                std::lock_guard io_lock(slot->io_mutex);
+                f = std::exchange(slot->file, nullptr);
+            }
+            if (f) {
+                std::fclose(f);
+                ++count;
+            }
+        }
+        return count;
     });
-    reg(1127, "clearerr", [crt_files](U h) {
-        FILE* f = crt_files->Lookup(h);
-        if (f) std::clearerr(f);
+    reg(1123, "_flushall", [this]() -> int32_t { return CrtFiles().FlushAll(); });
+    // WinCE _fileno(FILE*) returns the underlying Win32 HANDLE (void*), not a POSIX int fd.
+    reg(1124, "_fileno", [this](U h) -> U { return CrtStreamToOsHandle(h); });
+    reg(1127, "clearerr", [this](U h) {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return;
+        std::lock_guard io_lock(slot->io_mutex);
+        if (slot->file) std::clearerr(slot->file);
     });
-    reg(1128, "fgetpos", [this, crt_files](U h, U posVa) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        if (!f) return -1;
-        const long p = std::ftell(f);
+    reg(1128, "fgetpos", [this](U h, U posVa) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        long p = -1;
+        {
+            std::lock_guard io_lock(slot->io_mutex);
+            if (slot->file) p = std::ftell(slot->file);
+        }
         if (p < 0) return -1;
         const int32_t v = static_cast<int32_t>(p);
         return mem_.WriteBytes(posVa, &v, 4) ? 0 : -1;
     });
-    reg(1129, "fsetpos", [this, crt_files](U h, U posVa) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        if (!f) return -1;
+    reg(1129, "fsetpos", [this](U h, U posVa) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
         int32_t v = 0;
         if (!mem_.ReadBytes(posVa, &v, 4)) return -1;
-        return std::fseek(f, static_cast<long>(v), SEEK_SET) == 0 ? 0 : -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file && std::fseek(slot->file, static_cast<long>(v), SEEK_SET) == 0 ? 0 : -1;
     });
     regRaw(1133, "wscanf", [this](GuestCpu& c) {
         std::wstring input;
@@ -1342,29 +1425,37 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
         auto s = GRead<wchar_t>(mem_, p);
         return EmitFile<wchar_t>(stdout, s + L"\n") < 0 ? -1 : 0;
     });
-    reg(1141, "fputwc", [crt_files](int32_t ch, U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        return f ? static_cast<int32_t>(std::fputwc(static_cast<wchar_t>(ch), f)) : -1;
+    reg(1141, "fputwc", [this](int32_t ch, U h) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? static_cast<int32_t>(std::fputwc(static_cast<wchar_t>(ch), slot->file)) : -1;
     });
-    reg(1142, "ungetwc", [crt_files](int32_t ch, U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        return f ? static_cast<int32_t>(std::ungetwc(static_cast<wint_t>(ch), f)) : -1;
+    reg(1142, "ungetwc", [this](int32_t ch, U h) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? static_cast<int32_t>(std::ungetwc(static_cast<wint_t>(ch), slot->file)) : -1;
     });
-    reg(1143, "fgetws", [this, crt_files](U buf, int32_t n, U h) -> U {
+    reg(1143, "fgetws", [this](U buf, int32_t n, U h) -> U {
         if (!buf || n <= 0 || n > static_cast<int32_t>(kLimit)) return 0u;
-        FILE* f = crt_files->Lookup(h);
-        if (!f) return 0u;
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return 0u;
         std::vector<wchar_t> tmp(static_cast<size_t>(n));
-        if (!std::fgetws(tmp.data(), n, f)) return 0u;
+        {
+            std::lock_guard io_lock(slot->io_mutex);
+            if (!slot->file || !std::fgetws(tmp.data(), n, slot->file)) return 0u;
+        }
         const size_t len = std::wcslen(tmp.data());
         if (!mem_.WriteBytes(buf, tmp.data(), (len + 1) * 2u)) return 0u;
         return buf;
     });
-    reg(1144, "fputws", [this, crt_files](U p, U h) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        if (!f) return -1;
+    reg(1144, "fputws", [this](U p, U h) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
         auto s = GRead<wchar_t>(mem_, p);
-        return static_cast<int32_t>(std::fputws(s.c_str(), f));
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? static_cast<int32_t>(std::fputws(s.c_str(), slot->file)) : -1;
     });
     reg(1146, "vsprintf", [this](U dst, U fmtVa, U va) -> int32_t {
         std::string out;
@@ -1379,26 +1470,40 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
     });
     reg(1149, "GetStdioPathW", [](U, U, U) -> int32_t { return 0; });
     reg(1150, "SetStdioPathW", [](U, U) -> int32_t { return 0; });
-    reg(1201, "_wfreopen", [this, crt_files](U pathVa, U modeVa, U streamHandle) -> U {
+    reg(1201, "_wfreopen", [this](U pathVa, U modeVa, U streamHandle) -> U {
         auto raw = GRead<wchar_t>(mem_, pathVa);
         auto mode = GRead<wchar_t>(mem_, modeVa);
-        if (raw.empty() || mode.empty()) return 0u;
+        if (raw.empty() || !IsValidCrtOpenMode(mode)) return 0u;
         auto vr = Vfs().ResolveOpen(raw, WceVfsX64::ModeToOpenOptions(mode));
         if (vr.win32Error != ERROR_SUCCESS || vr.hostPath.empty()) return 0u;
         if (vr.needMaterializeParents && !WceVfsX64::MaterializeParents(vr.hostPath)) return 0u;
-        FILE* old = crt_files->Lookup(streamHandle);
-        FILE* nf = ::_wfreopen(vr.hostPath.c_str(), mode.c_str(), old);
-        if (!nf) return 0u;
-        if (streamHandle && old) {
-            crt_files->Replace(streamHandle, nf);
-            return streamHandle;
+        auto slot = CrtFiles().Lookup(streamHandle);
+        if (!slot) return 0u;
+        ReleaseHandle(CrtFiles().DetachOsHandle(streamHandle));
+        bool reopened = false;
+        {
+            std::lock_guard io_lock(slot->io_mutex);
+            if (!slot->file) return 0u;
+            FILE* nf = nullptr;
+            // _wfreopen_s closes slot->file even when opening the new path fails.
+            if (::_wfreopen_s(&nf, vr.hostPath.c_str(), mode.c_str(), slot->file) == 0 && nf) {
+                slot->file = nf;
+                reopened = true;
+            } else {
+                slot->file = nullptr;
+            }
         }
-        return crt_files->Insert(nf);
+        if (!reopened) {
+            CrtFiles().EraseNonStd(streamHandle);
+            return 0u;
+        }
+        return streamHandle;
     });
-    reg(1608, "setvbuf", [crt_files](U h, U, int32_t mode, U size) -> int32_t {
-        FILE* f = crt_files->Lookup(h);
-        if (!f) return -1;
-        return std::setvbuf(f, nullptr, mode, static_cast<size_t>(size));
+    reg(1608, "setvbuf", [this](U h, U, int32_t mode, U size) -> int32_t {
+        auto slot = CrtFiles().Lookup(h);
+        if (!slot) return -1;
+        std::lock_guard io_lock(slot->io_mutex);
+        return slot->file ? std::setvbuf(slot->file, nullptr, mode, static_cast<size_t>(size)) : -1;
     });
 
     // --- Math / FP / bit intrinsics ---

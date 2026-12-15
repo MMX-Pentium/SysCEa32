@@ -143,6 +143,39 @@ int main() {
     CHECK(static_cast<int32_t>(parsed) == 42);
     CHECK(readA(u) == "hello");
 
+    // sscanf %hi / %hd / %hhd must write exact 2-byte / 1-byte widths without smashing adjacent stack bytes.
+    {
+        const U canary_slot = base + 0xE00;
+        const U init_words[2] = {0xAABBCCDDu, 0x0019DC64u};
+        CHECK(mem.WriteBytes(canary_slot, init_words, sizeof(init_words)));
+        putA(t, "2");
+        putA(r, "%hi");
+        CHECK(api(653, {t, r, canary_slot + 2u}) == 1u);
+        U after[2]{};
+        CHECK(mem.ReadBytes(canary_slot, after, sizeof(after)));
+        CHECK((after[0] & 0xFFFFu) == 0xCCDDu);
+        CHECK((after[0] >> 16) == 2u);
+        CHECK(after[1] == 0x0019DC64u); // adjacent saved LR intact!
+
+        // %hhd writes only 1 byte; %i parses hex (0x10 == 16); %n records consumed count.
+        putA(t, "0x10 7");
+        putA(r, "%hi %hhd%n");
+        const U h_out = base + 0xE20;
+        const U hh_out = base + 0xE24;
+        const U n_out = base + 0xE28;
+        const U guard = 0xDEADBEEFu;
+        CHECK(mem.WriteBytes(h_out, &guard, 4));
+        CHECK(mem.WriteBytes(hh_out, &guard, 4));
+        CHECK(api(653, {t, r, h_out, hh_out, n_out}) == 2u);
+        U got_h = 0, got_hh = 0, got_n = 0;
+        CHECK(mem.ReadBytes(h_out, &got_h, 4));
+        CHECK(mem.ReadBytes(hh_out, &got_hh, 4));
+        CHECK(mem.ReadBytes(n_out, &got_n, 4));
+        CHECK((got_h & 0xFFFFu) == 16u && (got_h >> 16) == 0xDEADu);
+        CHECK((got_hh & 0xFFu) == 7u && (got_hh & 0xFFFFFF00u) == 0xDEADBE00u);
+        CHECK(got_n == 6u);
+    }
+
     // Bounded char printf.
     putA(t, "abc");
     putA(r, "%s:%d");
@@ -157,6 +190,69 @@ int main() {
     CHECK(mem.WriteBytes(u + 4u, &arg1, 4));
     CHECK(static_cast<int32_t>(api(57, {p, r, u})) == 3);
     CHECK(ReadWide(mem, p) == L"k=7");
+
+    // Unified CRT FILE* table + WinCE _fileno() -> guest HANDLE -> GetFileInformationByHandle / _setmode / _wfdopen.
+    {
+        const U pathVa = base + 0x900;
+        const U modeVa = base + 0xA00;
+        const U fmtVa = base + 0xB00;
+        const U infoVa = base + 0xC00;
+        const U readVa = base + 0xD00;
+        putW(pathVa, L"\\Temp\\wcecl_crt_fileno_test.txt");
+        putW(modeVa, L"w+b");
+        const U fp = api(1145, {pathVa, modeVa}); // _wfopen
+        CHECK(fp != 0u);
+        putA(fmtVa, "simu=%d");
+        CHECK(static_cast<int32_t>(api(1115, {fp, fmtVa, 124u})) == 8); // fprintf
+        CHECK(api(1122, {fp}) == 0u); // fflush
+        const U hFile = api(1124, {fp}); // _fileno -> guest HANDLE
+        CHECK(hFile != 0u && hFile != UINT32_MAX);
+        CHECK(api(1124, {fp}) == hFile); // cached same handle
+        CHECK(api(174, {hFile, infoVa}) == 1u); // GetFileInformationByHandle
+        DWORD fileSizeLow = 0;
+        CHECK(mem.ReadBytes(infoVa + 36u, &fileSizeLow, 4)); // nFileSizeLow
+        CHECK(fileSizeLow == 8u);
+        CHECK(api(1187, {hFile, 0x8000u}) != UINT32_MAX); // _setmode(_O_BINARY)
+        CHECK(api(1187, {hFile, 0x20000u}) == UINT32_MAX); // reject _O_U16TEXT on narrow CRT stream
+        CHECK(api(1130, {fp, 0u, 0u}) == 0u); // fseek(SEEK_SET)
+        CHECK(static_cast<int32_t>(api(1108, {fp})) == 's'); // fgetc
+        CHECK(api(1118, {fp}) == 0u); // fclose
+        // Handle minted by _fileno is revoked on fclose.
+        CHECK(api(174, {hFile, infoVa}) == 0u);
+
+        // Invalid fopen modes and _wfdopen(NULL) must fail cleanly without UCRT aborts.
+        putW(modeVa, L"rw");
+        CHECK(api(1145, {pathVa, modeVa}) == 0u);
+        putW(modeVa, L"rbt");
+        CHECK(api(1145, {pathVa, modeVa}) == 0u);
+        putW(modeVa, L"rx");
+        CHECK(api(1145, {pathVa, modeVa}) == 0u);
+        putW(modeVa, L"rb");
+        CHECK(api(1117, {0u, modeVa}) == 0u);
+
+        // _wfdopen on a Win32 CreateFileW guest HANDLE (takes WinCE ownership so fclose releases hRaw).
+        const U hRaw = api(168, {pathVa, GENERIC_READ, 0u, 0u, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0u});
+        CHECK(hRaw != 0u && hRaw != UINT32_MAX);
+        putW(modeVa, L"rb");
+        const U fp2 = api(1117, {hRaw, modeVa}); // _wfdopen
+        CHECK(fp2 != 0u);
+        CHECK(api(1124, {fp2}) == hRaw); // _fileno returns linked hRaw
+        CHECK(api(1120, {readVa, 1u, 8u, fp2}) == 8u); // fread
+        char out[9]{};
+        CHECK(mem.ReadBytes(readVa, out, 8));
+        CHECK(std::string(out, 8) == "simu=124");
+        CHECK(api(1118, {fp2}) == 0u); // fclose releases hRaw too
+        CHECK(api(165, {pathVa}) == 1u); // DeleteFileW succeeds without separate CloseHandle(hRaw)
+
+        // sscanf scanset matching failure returns 0 (not EOF) and high-bit range does not loop.
+        putA(t, "abc");
+        putA(r, "%[0-9]");
+        CHECK(static_cast<int32_t>(api(653, {t, r, readVa})) == 0);
+        const char hi_fmt[] = {'%', '[', 'a', '-', '\xff', ']', '\0'};
+        CHECK(mem.WriteBytes(r, hi_fmt, sizeof(hi_fmt)));
+        CHECK(static_cast<int32_t>(api(653, {t, r, readVa})) == 1);
+        CHECK(readA(readVa) == "abc");
+    }
 
     CHECK(loader.UnimplSummary().empty());
     std::printf("PASS\n");

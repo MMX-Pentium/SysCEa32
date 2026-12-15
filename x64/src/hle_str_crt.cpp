@@ -224,43 +224,107 @@ void MinimalHle::RegisterStrings() {
                 continue;
             }
             ++f;
+            bool suppress = (*f == L'*');
+            if (suppress) ++f;
             U width = 0;
             while (iswdigit(*f))
                 width = std::min<U>(limit, width * 10 + U(*f++ - L'0'));
-            bool large = *f == 'l';
-            if (large) ++f;
+            bool large = false, ll = false, half = false, hhalf = false;
+            if (*f == L'l') {
+                large = true;
+                ++f;
+                if (*f == L'l') {
+                    ll = true;
+                    ++f;
+                }
+            } else if (*f == L'h') {
+                half = true;
+                ++f;
+                if (*f == L'h') {
+                    hhalf = true;
+                    ++f;
+                }
+            } else if (*f == L'I') {
+                ++f;
+                if (f[0] == L'6' && f[1] == L'4') {
+                    ll = true;
+                    f += 2;
+                } else if (f[0] == L'3' && f[1] == L'2') {
+                    f += 2;
+                }
+            }
+            if (!*f) break;
             if (*f != 'c')
                 while (iswspace(*p))
                     ++p;
             if (!*p) return count ? count : -1;
-            auto dst = args.Next();
-            if (!args.ok()) break;
+            U dst = 0;
+            if (!suppress) {
+                dst = args.Next();
+                if (!args.ok()) break;
+            }
             if (*f == 's' || *f == 'c') {
                 auto start = p;
                 if (!width) width = *f == 'c' ? 1u : U(limit);
                 while (width-- && *p && (*f == 'c' || !iswspace(*p)))
                     ++p;
                 std::wstring value(start, p);
-                if (!mem_.WriteBytes(dst, value.c_str(), (value.size() + (*f == 's')) * 2)) break;
+                if (!suppress && !mem_.WriteBytes(dst, value.c_str(), (value.size() + (*f == 's')) * 2)) break;
             } else {
                 std::wstring field;
                 if (width) field.assign(p, std::min<size_t>(width, text.c_str() + text.size() - p));
                 auto start = width ? field.c_str() : p;
                 wchar_t* end{};
-                if (*f == 'f') {
+                if (*f == 'f' || *f == 'F' || *f == 'e' || *f == 'E' || *f == 'g' || *f == 'G') {
                     double d = wcstod(start, &end);
                     float single = float(d);
-                    if (end == start ||
-                        !(large ? mem_.WriteBytes(dst, &d, 8) : mem_.WriteBytes(dst, &single, 4)))
+                    if (end == start) break;
+                    if (!suppress && !(large ? mem_.WriteBytes(dst, &d, 8) : mem_.WriteBytes(dst, &single, 4)))
                         break;
-                } else if (*f == 'd' || *f == 'u' || *f == 'x') {
-                    U v = *f == 'd' ? U(wcstol(start, &end, 10)) : wcstoul(start, &end, *f == 'x' ? 16 : 10);
-                    if (end == start || !mem_.WriteBytes(dst, &v, 4)) break;
+                } else if (*f == 'd' || *f == 'i' || *f == 'u' || *f == 'x' || *f == 'X' || *f == 'o' || *f == 'p') {
+                    const int base = (*f == 'x' || *f == 'X' || *f == 'p') ? 16
+                                   : *f == 'o' ? 8
+                                   : *f == 'i' ? 0 : 10;
+                    if (*f == 'd' || *f == 'i') {
+                        long long v = wcstoll(start, &end, base);
+                        if (end == start) break;
+                        if (!suppress) {
+                            if (ll) {
+                                if (!mem_.WriteBytes(dst, &v, 8)) break;
+                            } else if (hhalf) {
+                                int8_t v8 = static_cast<int8_t>(v);
+                                if (!mem_.WriteBytes(dst, &v8, 1)) break;
+                            } else if (half) {
+                                int16_t v16 = static_cast<int16_t>(v);
+                                if (!mem_.WriteBytes(dst, &v16, 2)) break;
+                            } else {
+                                int32_t v32 = static_cast<int32_t>(v);
+                                if (!mem_.WriteBytes(dst, &v32, 4)) break;
+                            }
+                        }
+                    } else {
+                        unsigned long long v = wcstoull(start, &end, base);
+                        if (end == start) break;
+                        if (!suppress) {
+                            if (ll) {
+                                if (!mem_.WriteBytes(dst, &v, 8)) break;
+                            } else if (hhalf) {
+                                uint8_t v8 = static_cast<uint8_t>(v);
+                                if (!mem_.WriteBytes(dst, &v8, 1)) break;
+                            } else if (half) {
+                                uint16_t v16 = static_cast<uint16_t>(v);
+                                if (!mem_.WriteBytes(dst, &v16, 2)) break;
+                            } else {
+                                U v32 = static_cast<U>(v);
+                                if (!mem_.WriteBytes(dst, &v32, 4)) break;
+                            }
+                        }
+                    }
                 } else
                     break;
                 p += end - start;
             }
-            ++count;
+            if (!suppress) ++count;
         }
         return count;
     });
@@ -347,7 +411,6 @@ void MinimalHle::RegisterStrings() {
     reg(194, "towlower", [](U ch) { return towlower(wint_t(ch)); });
     reg(1091, "toupper", [](int ch) { return ch == EOF ? EOF : toupper(uint8_t(ch)); });
     reg(1090, "tolower", [](int ch) { return ch == EOF ? EOF : tolower(uint8_t(ch)); });
-    reg(1122, "fflush", [] { return 0; });
 
     // In-place heapsort keeps every comparator argument inside the guest array.
     reg(1052, "qsort", [this](GuestCpu& c, U base, U n, U size, U cmp) {
