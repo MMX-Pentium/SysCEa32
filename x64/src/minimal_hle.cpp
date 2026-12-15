@@ -116,6 +116,108 @@ void MinimalHle::SetWindowMode(std::optional<bool> force_windowed,
     }
 }
 
+void MinimalHle::SetHighDpi(std::optional<bool> high_dpi) {
+    if (high_dpi.has_value()) cli_high_dpi_ = high_dpi;
+}
+
+bool MinimalHle::HighDpiEnabled() const {
+    return cli_high_dpi_.value_or(config_.high_dpi);
+}
+
+namespace {
+void ApplyProcessDpiAwareness(bool enabled, bool verbose) {
+    const DWORD saved_err = ::GetLastError();
+    if (!enabled) {
+        if (verbose) std::fprintf(stderr, "[wcecl_x64] HighDpi=0 (DPI unaware / OS scaled)\n");
+        ::SetLastError(saved_err);
+        return;
+    }
+
+    // 1. Windows 10 1703+ / Windows 11: user32!SetProcessDpiAwarenessContext
+    HMODULE h_user32 = ::GetModuleHandleW(L"user32.dll");
+    if (h_user32) {
+        using SetProcessDpiAwarenessContextFn = BOOL(WINAPI*)(HANDLE);
+        auto p_set_ctx = reinterpret_cast<SetProcessDpiAwarenessContextFn>(
+            ::GetProcAddress(h_user32, "SetProcessDpiAwarenessContext"));
+        if (p_set_ctx) {
+            // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4, PER_MONITOR_AWARE = -3, SYSTEM_AWARE = -2
+            if (p_set_ctx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)))) {
+                if (verbose) std::fprintf(stderr, "[wcecl_x64] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitorV2)\n");
+                ::SetLastError(saved_err);
+                return;
+            }
+            DWORD err = ::GetLastError();
+            if (err != ERROR_ACCESS_DENIED) {
+                if (p_set_ctx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3)))) {
+                    if (verbose) std::fprintf(stderr, "[wcecl_x64] HighDpi=1 applied via SetProcessDpiAwarenessContext(PerMonitor)\n");
+                    ::SetLastError(saved_err);
+                    return;
+                }
+                err = ::GetLastError();
+                if (err != ERROR_ACCESS_DENIED &&
+                    p_set_ctx(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-2)))) {
+                    if (verbose) std::fprintf(stderr, "[wcecl_x64] HighDpi=1 applied via SetProcessDpiAwarenessContext(System)\n");
+                    ::SetLastError(saved_err);
+                    return;
+                }
+                err = ::GetLastError();
+            }
+            if (verbose) {
+                std::fprintf(stderr, "[wcecl_x64] HighDpi=1 SetProcessDpiAwarenessContext failed (gle=%u)\n",
+                             static_cast<unsigned>(err));
+            }
+            ::SetLastError(saved_err);
+            return;
+        }
+    }
+
+    // 2. Windows 8.1: System32 shcore.dll!SetProcessDpiAwareness
+    if (HMODULE h_shcore = ::LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        using SetProcessDpiAwarenessFn = HRESULT(WINAPI*)(int);
+        auto p_set_awareness = reinterpret_cast<SetProcessDpiAwarenessFn>(
+            ::GetProcAddress(h_shcore, "SetProcessDpiAwareness"));
+        if (p_set_awareness) {
+            HRESULT hr = p_set_awareness(2); // PROCESS_PER_MONITOR_DPI_AWARE
+            const char* mode = "PerMonitor";
+            if (FAILED(hr) && hr != E_ACCESSDENIED) {
+                hr = p_set_awareness(1); // PROCESS_SYSTEM_DPI_AWARE
+                mode = "System";
+            }
+            ::FreeLibrary(h_shcore);
+            if (verbose) {
+                if (SUCCEEDED(hr)) {
+                    std::fprintf(stderr, "[wcecl_x64] HighDpi=1 applied via shcore!SetProcessDpiAwareness(%s)\n", mode);
+                } else {
+                    std::fprintf(stderr, "[wcecl_x64] HighDpi=1 shcore!SetProcessDpiAwareness failed (hr=0x%08X)\n",
+                                 static_cast<unsigned>(hr));
+                }
+            }
+            ::SetLastError(saved_err);
+            return;
+        }
+        ::FreeLibrary(h_shcore);
+    }
+
+    // 3. Legacy fallback
+    if (h_user32) {
+        using SetProcessDPIAwareFn = BOOL(WINAPI*)();
+        auto p_set_aware = reinterpret_cast<SetProcessDPIAwareFn>(
+            ::GetProcAddress(h_user32, "SetProcessDPIAware"));
+        if (p_set_aware && p_set_aware()) {
+            if (verbose) std::fprintf(stderr, "[wcecl_x64] HighDpi=1 applied via user32!SetProcessDPIAware()\n");
+            ::SetLastError(saved_err);
+            return;
+        }
+    }
+
+    if (verbose) {
+        std::fprintf(stderr, "[wcecl_x64] HighDpi=1 requested but no host DPI API succeeded (gle=%u)\n",
+                     static_cast<unsigned>(::GetLastError()));
+    }
+    ::SetLastError(saved_err);
+}
+} // namespace
+
 MinimalHle::~MinimalHle() {
     Stop();
     Join();
@@ -223,6 +325,7 @@ bool MinimalHle::RunExecutable(const std::wstring& path, const std::wstring& cmd
     auto abs_path = std::filesystem::absolute(path);
     directory_ = abs_path.parent_path();
     RefreshConfig(abs_path.wstring());
+    ApplyProcessDpiAwareness(HighDpiEnabled(), verbose_);
     auto bytes = (cmdline.size() + 1) * sizeof(wchar_t);
     command_line_ = mem_.Allocate(bytes, rw, 0x40000000, 0x6EFFFFFF);
     if (!command_line_ || !mem_.WriteBytes(command_line_, cmdline.c_str(), bytes)) return false;

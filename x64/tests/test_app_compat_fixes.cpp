@@ -185,7 +185,96 @@ int main() {
         CHECK(api(868, {tb, TB_ADDBUTTONSA, 1u, tb_btn}) != 0u);
         CHECK(api(868, {tb, TB_BUTTONCOUNT, 0u, 0u}) == 1u);
 
+        // 6. GuiState HTREEITEM unique token table (TVM_INSERTITEMW / TVM_GETNEXTITEM / TVM_DELETEITEM).
+        const U tv_cls = slot0_base + 0x900u;
+        const U tv_ins = slot0_base + 0x980u;
+        const U tv_txt1 = slot0_base + 0xA00u;
+        const U tv_txt2 = slot0_base + 0xA40u;
+        write(tv_cls, WC_TREEVIEWW);
+        write(tv_txt1, L"RootItem");
+        write(tv_txt2, L"SecondItem");
+        const U tv = api(246, {0, tv_cls, 0, WS_CHILD | WS_VISIBLE, 0, 32, 120, 48, hwnd, 102, 1, 0});
+        CHECK(tv);
+        struct CeTvInsert {
+            U parent, after;
+            U mask, handle, state, stateMask, text, count, image, selected, children, param;
+        };
+        static_assert(sizeof(CeTvInsert) == 48);
+        CeTvInsert ins1{0xFFFF0000u /*TVI_ROOT*/, 0xFFFF0002u /*TVI_LAST*/,
+                        TVIF_TEXT, 0, 0, 0, tv_txt1, 0, 0, 0, 0, 11};
+        write(tv_ins, ins1);
+        const U h1 = api(868, {tv, TVM_INSERTITEMW, 0, tv_ins});
+        CHECK(h1 >= 0x72000001u && h1 < 0xFFFF0000u);
+        CeTvInsert ins2{0xFFFF0000u, 0xFFFF0002u, TVIF_TEXT, 0, 0, 0, tv_txt2, 0, 0, 0, 0, 22};
+        write(tv_ins, ins2);
+        const U h2 = api(868, {tv, TVM_INSERTITEMW, 0, tv_ins});
+        CHECK(h2 >= 0x72000001u && h2 < 0xFFFF0000u && h2 != h1);
+        CHECK(api(868, {tv, TVM_GETNEXTITEM, TVGN_ROOT, 0}) == h1);
+        CHECK(api(868, {tv, TVM_GETNEXTITEM, TVGN_NEXT, h1}) == h2);
+        CHECK(api(868, {tv, TVM_DELETEITEM, 0, h2}) != 0u);
+        CHECK(api(868, {tv, TVM_GETNEXTITEM, TVGN_NEXT, h1}) == 0u);
+
         CHECK(api(265, {hwnd}));
+    }
+
+    // 7. Direct alias VA (no CallGuest SP-alignment corruption on 4-byte-aligned SP).
+    {
+        const U va_cf = loader.GetProcAddress(GuestLoader::kCore, 168);
+        const U va_cfm = loader.GetProcAddress(GuestLoader::kCore, 1167);
+        CHECK(va_cf && va_cf == va_cfm);
+
+        // Call CreateFileForMappingW via raw ARM code with SP % 8 == 4 (4-byte aligned).
+        const U path_va = slot0_base + 0xB00u;
+        wchar_t tmp_dir[MAX_PATH]{};
+        CHECK(GetTempPathW(MAX_PATH, tmp_dir) > 0);
+        std::wstring test_file = std::wstring(tmp_dir) + L"syscea32_alias_sp4_test.tmp";
+        DeleteFileW(test_file.c_str());
+        CHECK(mem.WriteBytes(path_va, test_file.c_str(), (test_file.size() + 1) * 2));
+
+        // Put args 4..6 (CREATE_ALWAYS=2, FILE_ATTRIBUTE_NORMAL=0x80, hTemplate=0) at sp0..sp8 where sp % 8 == 4.
+        const U sp_misaligned = (stack_base + 0xE000u) - 12u; // ...FF4 -> sp % 8 == 4!
+        CHECK((sp_misaligned & 7u) == 4u);
+        const U stack_args[3] = {CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0u};
+        write(sp_misaligned, stack_args);
+
+        auto saved = cpu.Regs();
+        auto& r = cpu.Regs();
+        r[0] = path_va;
+        r[1] = GENERIC_READ | GENERIC_WRITE;
+        r[2] = FILE_SHARE_READ | FILE_SHARE_WRITE;
+        r[3] = 0u;
+        r[13] = sp_misaligned;
+        r[14] = kReturnSentinel;
+        cpu.Branch(va_cfm);
+        CHECK(cpu.RunUntilStop() == StopReason::ReturnSentinel);
+        const U fh = r[0];
+        r = saved;
+        CHECK(fh && fh != UINT32_MAX);
+        CHECK(api(553, {fh}) != 0u);
+        DeleteFileW(test_file.c_str());
+    }
+
+    // 8. Thread-isolated strtok (per-GuestCpu strtok_next).
+    {
+        GuestCpu cpu2(mem);
+        loader.Bind(cpu2);
+        cpu2.SetTlsBase(stack_base + 0x2000u);
+        cpu2.Regs()[13] = stack_base + 0x8000u;
+
+        const U s1 = slot0_base + 0xD00u;
+        const U s2 = slot0_base + 0xD40u;
+        const U del = slot0_base + 0xD80u;
+        write(s1, "aa,bb");
+        write(s2, "xx,yy");
+        write(del, ",");
+
+        const U strtok_va = loader.GetProcAddress(GuestLoader::kCore, 1073);
+        CHECK(strtok_va);
+        U t1a{}, t2a{}, t1b{}, t2b{};
+        CHECK(cpu.CallGuest(strtok_va, {s1, del}, &t1a) == StopReason::ReturnSentinel && t1a == s1);
+        CHECK(cpu2.CallGuest(strtok_va, {s2, del}, &t2a) == StopReason::ReturnSentinel && t2a == s2);
+        CHECK(cpu.CallGuest(strtok_va, {0u, del}, &t1b) == StopReason::ReturnSentinel && t1b == s1 + 3);
+        CHECK(cpu2.CallGuest(strtok_va, {0u, del}, &t2b) == StopReason::ReturnSentinel && t2b == s2 + 3);
     }
 
     return 0;

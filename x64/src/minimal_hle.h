@@ -27,6 +27,8 @@ public:
     uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size);
     void SetWindowMode(std::optional<bool> force_windowed,
                        std::optional<std::pair<int, int>> screen_size);
+    void SetHighDpi(std::optional<bool> high_dpi);
+    bool HighDpiEnabled() const;
     bool RunExecutable(const std::wstring& path, const std::wstring& cmdline, uint32_t& exit_code);
 
 private:
@@ -83,6 +85,7 @@ private:
     wce_cfg::ResolvedConfig config_;
     std::optional<bool> cli_force_windowed_;
     std::optional<std::pair<int, int>> cli_screen_size_;
+    std::optional<bool> cli_high_dpi_;
     std::atomic<uint32_t> battery_idle_timeout_{0};
     std::atomic<uint32_t> external_idle_timeout_{0};
     std::atomic<uint32_t> wakeup_idle_timeout_{0};

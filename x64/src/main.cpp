@@ -9,6 +9,7 @@
 int wmain(int argc, wchar_t** argv) try {
     bool verbose = false, trace = false;
     std::optional<bool> windowed;
+    std::optional<bool> high_dpi;
     std::optional<std::pair<int32_t, int32_t>> screen_size;
 
     int first = 1;
@@ -35,6 +36,16 @@ int wmain(int argc, wchar_t** argv) try {
         }
         if (opt == L"--no-windowed") {
             windowed = false;
+            ++first;
+            continue;
+        }
+        if (opt == L"--high-dpi") {
+            high_dpi = true;
+            ++first;
+            continue;
+        }
+        if (opt == L"--no-high-dpi") {
+            high_dpi = false;
             ++first;
             continue;
         }
@@ -65,7 +76,8 @@ int wmain(int argc, wchar_t** argv) try {
     if (argc <= first) {
         std::fprintf(
             stderr,
-            "Usage: wcecl_x64.exe [--verbose] [--trace-unimpl] [--windowed|--no-windowed] [--screen-size WxH] <guest.exe> [args...]\n");
+            "SysCEa32 (WCECL x64 Runtime)\n"
+            "Usage: wcecl_x64.exe [--verbose] [--trace-unimpl] [--windowed|--no-windowed] [--screen-size WxH] [--high-dpi|--no-high-dpi] <guest.exe> [args...]\n");
         return 1;
     }
 
@@ -99,6 +111,7 @@ int wmain(int argc, wchar_t** argv) try {
         if (screen_size.has_value()) sz = {int(screen_size->first), int(screen_size->second)};
         process.SetWindowMode(windowed, sz);
     }
+    if (high_dpi.has_value()) process.SetHighDpi(high_dpi);
 
     uint32_t code{};
     if (process.RunExecutable(argv[first], line, code)) return int(code);

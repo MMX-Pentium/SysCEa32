@@ -70,32 +70,30 @@ static_assert(sizeof(TCHITTESTINFO) == 12 && sizeof(HDHITTESTINFO) == 16);
 static_assert(offsetof(NMLVKEYDOWN, flags) - sizeof(NMHDR) == 2);
 static_assert(offsetof(LVHITTESTINFO, iSubItem) == 16);
 
-// Tree items and image lists can be heap pointers on x64. Preserve their upper
-// bits for round trips on the GUI thread, including through notifications.
-template <class T> auto& ControlHandles() {
-    static thread_local std::map<U, T> handles;
-    return handles;
-}
-template <class T> U Remember(T value) {
-    U key = ToGuestHandle(value);
-    if (value && value != ToHostHandle<T>(key))
-        ControlHandles<T>()[key] = value;
-    return key;
-}
-template <class T> T Restore(U key) {
-    auto& handles = ControlHandles<T>();
-    auto it = handles.find(key);
-    return it == handles.end() ? ToHostHandle<T>(key) : it->second;
+// Tree items are 64-bit heap pointers on x64. Map them to unique 32-bit tokens
+// in GuiState (while passing reserved TVI_* values >= 0xFFFF0000 straight through).
+U SaveTree(HTREEITEM item) {
+    if (!item)
+        return 0;
+    if (auto* ctx = ThreadGuiContext::current)
+        return ctx->gui.SaveTreeItem(item);
+    return ToGuestHandle(item);
 }
 HTREEITEM TreeHandle(U key) {
-    return key >= 0xffff0000u ? ToHostHandle<HTREEITEM>(key) : Restore<HTREEITEM>(key);
+    if (!key)
+        return nullptr;
+    if (key >= 0xffff0000u)
+        return ToHostHandle<HTREEITEM>(key);
+    if (auto* ctx = ThreadGuiContext::current)
+        return static_cast<HTREEITEM>(ctx->gui.GetTreeItem(key));
+    return ToHostHandle<HTREEITEM>(key);
 }
 CeList Pack(const LVITEMW& a, U text) {
     return {a.mask, a.iItem,      a.iSubItem, a.state,     a.stateMask,
             text,   a.cchTextMax, a.iImage,   U(a.lParam), a.iIndent};
 }
 CeTree Pack(const TVITEMW& a, U text) {
-    return {a.mask,       Remember(a.hItem), a.state,          a.stateMask, text,
+    return {a.mask,       SaveTree(a.hItem), a.state,          a.stateMask, text,
             a.cchTextMax, a.iImage,          a.iSelectedImage, a.cChildren, U(a.lParam)};
 }
 CeHeader Pack(const HDITEMW& a, U text) {
@@ -1046,10 +1044,10 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
         return result;
     };
     auto saveImg = [ctx](HIMAGELIST h) -> U {
-        return ctx ? ctx->gui.SaveImageList(h) : Remember(h);
+        return ctx ? ctx->gui.SaveImageList(h) : ToGuestHandle(h);
     };
     auto getImg = [ctx](U id) -> HIMAGELIST {
-        return ctx ? static_cast<HIMAGELIST>(ctx->gui.GetImageList(id)) : Restore<HIMAGELIST>(id);
+        return ctx ? static_cast<HIMAGELIST>(ctx->gui.GetImageList(id)) : ToHostHandle<HIMAGELIST>(id);
     };
     auto imageList = [&](bool set) -> U {
         return saveImg(
@@ -1299,10 +1297,16 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
             case TVM_GETIMAGELIST:
                 return imageList(m == TVM_SETIMAGELIST);
             case TVM_GETNEXTITEM:
-                return Remember(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(TreeHandle(l)))));
+                return SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(TreeHandle(l)))));
+            case TVM_DELETEITEM: {
+                auto item = TreeHandle(l);
+                auto res = send(w, LPARAM(item));
+                if (res && ctx && item && l < 0xffff0000u)
+                    ctx->gui.ForgetTreeItem(item);
+                return res;
+            }
             case TVM_SELECTITEM:
             case TVM_EXPAND:
-            case TVM_DELETEITEM:
             case TVM_ENSUREVISIBLE:
             case TVM_SORTCHILDREN:
             case TVM_EDITLABELW:
@@ -1329,7 +1333,7 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                     native.hParent = TreeHandle(data.parent);
                     native.hInsertAfter = TreeHandle(data.after);
                     native.item = item;
-                    return Remember(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&native))));
+                    return SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&native))));
                 }
                 U result = send(w, LPARAM(&item));
                 if (get && result) {
@@ -1360,9 +1364,9 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (!mem.ReadBytes(l, &a, sizeof a))
                     return 0;
                 TVHITTESTINFO hit{a.pt, a.flags, TreeHandle(a.item)};
-                U result = Remember(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&hit))));
+                U result = SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&hit))));
                 a.flags = hit.flags;
-                a.item = Remember(hit.hItem);
+                a.item = SaveTree(hit.hItem);
                 mem.WriteBytes(l, &a, sizeof a);
                 return result;
             }

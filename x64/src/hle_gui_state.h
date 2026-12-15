@@ -89,6 +89,40 @@ struct GuiState {
         std::lock_guard lock(imagelist_mutex);
         std::erase_if(imagelists, [list](const auto& e) { return e.second == list; });
     }
+    std::mutex tree_mutex;
+    std::map<U, void*> tree_items;
+    std::map<void*, U> tree_reverse;
+    U next_tree_item = 0x72000000;
+    U SaveTreeItem(void* item) {
+        if (!item) return 0;
+        const auto raw = reinterpret_cast<uintptr_t>(item);
+        if (raw >= 0xFFFF0000u && (raw <= 0xFFFFFFFFu || raw >= UINTPTR_MAX - 0xFFFFu))
+            return static_cast<U>(raw);
+        std::lock_guard lock(tree_mutex);
+        if (auto it = tree_reverse.find(item); it != tree_reverse.end())
+            return it->second;
+        U id = ++next_tree_item;
+        if (id >= 0xFFFF0000u || id == 0) id = next_tree_item = 0x72000001u;
+        tree_items[id] = item;
+        tree_reverse[item] = id;
+        return id;
+    }
+    void* GetTreeItem(U id) {
+        if (!id) return nullptr;
+        if (id >= 0xFFFF0000u)
+            return reinterpret_cast<void*>(static_cast<intptr_t>(static_cast<int32_t>(id)));
+        std::lock_guard lock(tree_mutex);
+        auto it = tree_items.find(id);
+        return it == tree_items.end() ? nullptr : it->second;
+    }
+    void ForgetTreeItem(void* item) {
+        if (!item) return;
+        std::lock_guard lock(tree_mutex);
+        if (auto it = tree_reverse.find(item); it != tree_reverse.end()) {
+            tree_items.erase(it->second);
+            tree_reverse.erase(it);
+        }
+    }
     struct CommandBarState {
         bool has_menubar{};
         bool has_buttons{};
