@@ -28,7 +28,7 @@ struct WinInetHandleTable {
     std::unordered_map<U, Entry> entries;
     U next_id = 0x00010000u;
 
-    ~WinInetHandleTable() = default;
+    ~WinInetHandleTable() { CloseAll(); }
 
     void CloseAll() {
         std::unordered_map<U, Entry> copy;
@@ -95,9 +95,18 @@ struct WinInetHandleTable {
     }
 };
 
+thread_local WinInetHandleTable* g_active_wininet_table = nullptr;
+
+struct WinInetTableScope {
+    WinInetHandleTable* prev;
+    explicit WinInetTableScope(WinInetHandleTable& t) : prev(g_active_wininet_table) {
+        g_active_wininet_table = &t;
+    }
+    ~WinInetTableScope() { g_active_wininet_table = prev; }
+};
+
 WinInetHandleTable& Handles() {
-    static WinInetHandleTable table;
-    return table;
+    return *g_active_wininet_table;
 }
 
 template <class T>
@@ -1259,17 +1268,17 @@ void RegisterExportAuto(GuestLoader& loader, U module, U ordinal, const char* na
 void MinimalHle::RegisterWinInet() {
     const U mod = loader_.FindModule(L"wininet.dll");
     if (!mod) return;
-    struct CleanupGuard {
-        ~CleanupGuard() { Handles().CloseAll(); }
-    };
-    auto guard = std::make_shared<CleanupGuard>();
-    auto reg = [&](U ord, const char* name, GuestLoader::Handler h) {
-        RegisterExportAuto(loader_, mod, ord, name, std::move(h));
+    auto table = std::make_shared<WinInetHandleTable>();
+    auto reg = [this, mod, table](U ord, const char* name, GuestLoader::Handler h) {
+        RegisterExportAuto(loader_, mod, ord, name, [table, h = std::move(h)](GuestCpu& cpu) {
+            WinInetTableScope scope(*table);
+            h(cpu);
+        });
     };
     auto stub = [](GuestCpu& cpu) -> U { return StubFail(cpu); };
 #define REG(ord, name, ...) reg(ord, #name, BindApi(__VA_ARGS__))
 
-    REG(112, IsProfilesEnabled, [guard]() -> U { return 0; });
+    REG(112, IsProfilesEnabled, []() -> U { return 0; });
     REG(113, CommitUrlCacheEntryA, [](GuestCpu& cpu, GuestMemory& mem, U url, U local, uint64_t exp,
                                       uint64_t last, U type, U hdr, U hdrSize, U ext, U orig) -> U {
         return CommitUrlCacheEntryImpl<char>(cpu, mem, url, local, exp, last, type, hdr, hdrSize, ext, orig);

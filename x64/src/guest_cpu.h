@@ -33,6 +33,7 @@ public:
     ~GuestCpu();
 
     uint32_t wcstok_next{};
+    uint32_t strtok_next{};
     auto& Regs() { return jit_->Regs(); }
     uint32_t Cpsr() const { return jit_->Cpsr(); }
     void SetCpsr(uint32_t value) { jit_->SetCpsr(value); }

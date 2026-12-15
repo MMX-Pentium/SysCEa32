@@ -5,7 +5,7 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERS
     set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 endif()
 
-project(wcecl_x64 LANGUAGES C CXX)
+project(SysCEa32 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -110,9 +110,18 @@ add_executable(wcecl_x64
 )
 target_include_directories(wcecl_x64 PRIVATE ../common)
 target_link_libraries(wcecl_x64 PRIVATE wcecl_x64_core)
+
+add_executable(SysCEa32 WIN32
+    src/gui_launcher.cpp
+)
+target_include_directories(SysCEa32 PRIVATE src ../common)
+target_compile_definitions(SysCEa32 PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(SysCEa32 PRIVATE user32 gdi32 comdlg32 shell32 comctl32 ole32)
+
 if(MSVC)
     target_compile_options(wcecl_x64_core PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(wcecl_x64 PRIVATE /W4 /permissive- /EHsc /DNOMINMAX /DWIN32_LEAN_AND_MEAN)
+    target_compile_options(SysCEa32 PRIVATE /W4 /permissive- /EHsc)
 endif()
 
 if(BUILD_TESTING)
@@ -137,7 +146,7 @@ if(BUILD_TESTING)
     add_test(NAME abi_marshal COMMAND test_abi_marshal)
     set_tests_properties(abi_marshal PROPERTIES TIMEOUT 60)
 
-    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata seh_dispatch app_compat_fixes ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math shlwapi shcore_cell iphlp_url wininet ceshell_net_ext ole_com aygshell_ext coredll_ext coredll_kern coredll_shell_dpa coredll_ui_gdi coredll_strsafe_crt coredll_crypto_media coredll_comm_nls_net)
+    foreach(name m4_wave1 m4_wave2 commctrl_ext wave3_media_net seh_pdata seh_dispatch app_compat_fixes launcher_cmd ini_config gui_reentry gdi_ce_compat guest_dpa_dsa guest_heap guest_rsrc vfs_rules arm_rt_math shlwapi shcore_cell iphlp_url wininet ceshell_net_ext ole_com aygshell_ext coredll_ext coredll_kern coredll_shell_dpa coredll_ui_gdi coredll_strsafe_crt coredll_crypto_media coredll_comm_nls_net)
         add_executable(test_${name} tests/test_${name}.cpp)
         target_include_directories(test_${name} PRIVATE ../common)
         target_link_libraries(test_${name} PRIVATE wcecl_x64_core)

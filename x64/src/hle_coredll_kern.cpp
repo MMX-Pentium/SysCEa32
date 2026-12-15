@@ -161,17 +161,11 @@ void MinimalHle::RegisterCoreDllKern() {
     auto reg = [this](uint16_t ord, const char *name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
     };
-    // Forward unchanged argument slots through the existing ARM thunk. The original
-    // stack arguments remain in place when CallGuest receives no new arguments.
-    auto alias = [this, &reg](uint16_t ord, const char *name, U target) {
-        reg(ord, name, [this, target](Cpu &c) {
-            U out{};
-            auto addr = loader_.GetProcAddress(GuestLoader::kCore, target);
-            if (!addr)
-                return fail(c, ERROR_PROC_NOT_FOUND);
-            c.CallGuest(addr, {}, &out);
-            return out;
-        });
+    // Publish aliases directly to the target stub VA so caller register and
+    // 4-byte-aligned stack arguments pass through unchanged without JIT re-entry.
+    auto alias = [this](uint16_t ord, const char *name, U target) {
+        if (auto va = loader_.GetProcAddress(GuestLoader::kCore, target))
+            loader_.RegisterAlias(ord, name, va);
     };
     alias(17, "GetVersionEx", 717);
     alias(531, "FindResource", 532);

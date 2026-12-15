@@ -403,16 +403,28 @@ struct WNetEnumTable {
     std::mutex mutex;
     U next{0x78000001u};
     std::map<U, HANDLE> handles;
-};
 
-WNetEnumTable& EnumTable() {
-    static WNetEnumTable table;
-    return table;
-}
+    ~WNetEnumTable() {
+        std::vector<HANDLE> remaining;
+        {
+            std::lock_guard lock(mutex);
+            remaining.reserve(handles.size());
+            for (const auto& [_, h] : handles)
+                if (h) remaining.push_back(h);
+            handles.clear();
+        }
+        if (!remaining.empty()) {
+            if (const auto closeFn = Mpr().closeEnum) {
+                for (HANDLE h : remaining) closeFn(h);
+            }
+        }
+    }
+};
 
 } // namespace
 
 void MinimalHle::RegisterCoreDllCommNlsNet() {
+    auto enumTable = std::make_shared<WNetEnumTable>();
     auto reg = [this](uint16_t ord, const char* name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
     };
@@ -932,7 +944,7 @@ void MinimalHle::RegisterCoreDllCommNlsNet() {
         cpu.SetLastError(result);
         return result;
     });
-    reg(452, "WNetOpenEnumW", [this](GuestCpu& cpu, U scope, U type, U usage, U resourceVa, U outVa) -> U {
+    reg(452, "WNetOpenEnumW", [this, enumTable](GuestCpu& cpu, U scope, U type, U usage, U resourceVa, U outVa) -> U {
         if (!outVa)
             return FailCode(cpu, ERROR_INVALID_PARAMETER);
         NETRESOURCEW resource{};
@@ -949,7 +961,7 @@ void MinimalHle::RegisterCoreDllCommNlsNet() {
             cpu.SetLastError(result);
             return result;
         }
-        WNetEnumTable& table = EnumTable();
+        WNetEnumTable& table = *enumTable;
         U id = 0;
         {
             std::lock_guard lock(table.mutex);
@@ -969,8 +981,8 @@ void MinimalHle::RegisterCoreDllCommNlsNet() {
         cpu.SetLastError(ERROR_SUCCESS);
         return ERROR_SUCCESS;
     });
-    reg(453, "WNetCloseEnum", [](GuestCpu& cpu, U id) -> U {
-        WNetEnumTable& table = EnumTable();
+    reg(453, "WNetCloseEnum", [enumTable](GuestCpu& cpu, U id) -> U {
+        WNetEnumTable& table = *enumTable;
         HANDLE native = nullptr;
         {
             std::lock_guard lock(table.mutex);
@@ -987,7 +999,7 @@ void MinimalHle::RegisterCoreDllCommNlsNet() {
         cpu.SetLastError(result);
         return result;
     });
-    reg(454, "WNetEnumResourceW", [this](GuestCpu& cpu, U id, U countVa, U bufferVa, U sizeVa) -> U {
+    reg(454, "WNetEnumResourceW", [this, enumTable](GuestCpu& cpu, U id, U countVa, U bufferVa, U sizeVa) -> U {
         if (!countVa || !sizeVa)
             return FailCode(cpu, ERROR_INVALID_PARAMETER);
         U count = 0;
@@ -999,7 +1011,7 @@ void MinimalHle::RegisterCoreDllCommNlsNet() {
         if (guestSize > kMaxBytes)
             return FailCode(cpu, ERROR_INVALID_PARAMETER);
 
-        WNetEnumTable& table = EnumTable();
+        WNetEnumTable& table = *enumTable;
         HANDLE native = nullptr;
         {
             std::lock_guard lock(table.mutex);
