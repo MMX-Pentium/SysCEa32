@@ -47,6 +47,13 @@ bool Result(GuestCpu& c, BOOL ok) {
 std::wstring MinimalHle::Path(U addr, bool for_write) {
     auto s = ReadWide(mem_, addr);
     if (s.empty()) return {};
+    // Some CE apps build file:/// + GetModuleFileNameW() and unescape to /C:/... or \C:\...
+    if (s.size() >= 3 && (s[0] == L'\\' || s[0] == L'/') &&
+        ((s[1] >= L'A' && s[1] <= L'Z') || (s[1] >= L'a' && s[1] <= L'z')) &&
+        s[2] == L':' && (s.size() == 3 || s[3] == L'\\' || s[3] == L'/')) {
+        s.erase(0, 1);
+        if (s.size() == 2) s.push_back(L'\\');
+    }
     std::filesystem::path p(s);
     if (!p.is_absolute() && p.has_root_directory()) {
         // Some CE callers strip the drive from GetModuleFileNameW.

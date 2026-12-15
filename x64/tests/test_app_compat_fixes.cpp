@@ -277,5 +277,78 @@ int main() {
         CHECK(cpu2.CallGuest(strtok_va, {0u, del}, &t2b) == StopReason::ReturnSentinel && t2b == s2 + 3);
     }
 
+    // 9. Opera Mini network fix: WSACreateEvent and CreateEventW share MinimalHle handle table
+    //    so WSAWaitForMultipleEvents accepts mixed CreateEventW + WSACreateEvent handles.
+    {
+        const U ws2 = loader.FindModule(L"ws2.dll");
+        CHECK(ws2);
+        auto wsApi = [&](uint16_t ord, std::initializer_list<U> args) {
+            const U va = loader.GetProcAddress(ws2, ord);
+            CHECK(va);
+            U out{};
+            CHECK(cpu.CallGuest(va, args, &out) == StopReason::ReturnSentinel);
+            return out;
+        };
+        const U wsa_buf = slot0_base + 0xE00u;
+        CHECK(wsApi(38, {0x0101u, wsa_buf}) == 0u); // WSAStartup
+
+        const U ce_ev = api(495, {0u, 1u, 0u, 0u}); // CreateEventW(manual=TRUE, initial=FALSE)
+        const U wsa_ev = wsApi(12, {});             // WSACreateEvent()
+        CHECK(ce_ev && wsa_ev && ce_ev != wsa_ev);
+
+        const U ev_arr = slot0_base + 0xFC0u;
+        const U pair[2] = {ce_ev, wsa_ev};
+        write(ev_arr, pair);
+        // Neither signaled -> WSA_WAIT_TIMEOUT (258), NOT WSA_WAIT_FAILED!
+        CHECK(wsApi(40, {2u, ev_arr, 0u, 0u, 0u}) == 258u);
+
+        // Signal CreateEventW handle (EventModify func=3 EVENT_SET) -> index 0
+        CHECK(api(494, {ce_ev, 3u}) != 0u);
+        CHECK(wsApi(40, {2u, ev_arr, 0u, 1000u, 0u}) == 0u);
+
+        // Reset CreateEventW handle (func=2 EVENT_RESET), signal WSACreateEvent -> index 1
+        CHECK(api(494, {ce_ev, 2u}) != 0u);
+        CHECK(wsApi(34, {wsa_ev}) != 0u); // WSASetEvent
+        CHECK(wsApi(40, {2u, ev_arr, 0u, 1000u, 0u}) == 1u);
+
+        // WSACreateEvent handle is also valid for coredll WaitForSingleObject
+        CHECK(api(497, {wsa_ev, 0u}) == 0u); // WAIT_OBJECT_0
+
+        CHECK(wsApi(9, {wsa_ev}) != 0u);     // WSACloseEvent succeeds once
+        CHECK(wsApi(9, {wsa_ev}) == 0u);     // double-close fails cleanly
+        CHECK(api(553, {ce_ev}) != 0u);      // CloseHandle
+        CHECK(wsApi(8, {}) == 0u);           // WSACleanup
+    }
+
+    // 10. NetSurf file:// fix: leading '\' or '/' before Windows drive letter (e.g. \C:\... or /C:/...).
+    {
+        wchar_t tmp_dir[MAX_PATH]{};
+        CHECK(GetTempPathW(MAX_PATH, tmp_dir) > 0);
+        std::wstring host_file = std::wstring(tmp_dir) + L"syscea32_netsurf_path_test.css";
+        HANDLE hf = CreateFileW(host_file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                FILE_ATTRIBUTE_NORMAL, nullptr);
+        CHECK(hf != INVALID_HANDLE_VALUE);
+        const char body[] = "body { color: black; }";
+        DWORD wrote = 0;
+        CHECK(WriteFile(hf, body, DWORD(sizeof(body) - 1), &wrote, nullptr));
+        CloseHandle(hf);
+
+        std::wstring lead_bs = L"\\" + host_file;
+        std::wstring lead_fs = L"/" + host_file;
+        for (auto& ch : lead_fs) if (ch == L'\\') ch = L'/';
+
+        const U path_va = slot0_base + 0x1000u;
+        const U attr_va = slot0_base + 0x1400u;
+        for (const auto& candidate : {lead_bs, lead_fs}) {
+            CHECK(mem.WriteBytes(path_va, candidate.c_str(), (candidate.size() + 1) * 2));
+            WIN32_FILE_ATTRIBUTE_DATA data{};
+            write(attr_va, data);
+            CHECK(api(1237, {path_va, 0u, attr_va}) != 0u); // GetFileAttributesExW
+            CHECK(mem.ReadBytes(attr_va, &data, sizeof(data)));
+            CHECK(data.nFileSizeLow == DWORD(sizeof(body) - 1));
+        }
+        DeleteFileW(host_file.c_str());
+    }
+
     return 0;
 }

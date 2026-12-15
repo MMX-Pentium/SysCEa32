@@ -105,7 +105,27 @@ GuestLoader::~GuestLoader() {
 GuestLoader::GuestLoader(GuestMemory& mem) : mem_(mem) {
     wchar_t env[2]{};
     trace_ = GetEnvironmentVariableW(L"WCECL_TRACE_UNIMPL", env, 2) == 1 && env[0] == L'1';
-    trace_calls_ = GetEnvironmentVariableW(L"WCECL_TRACE_CALLS", env, 2) == 1 && env[0] == L'1';
+    wchar_t cenv[512]{};
+    DWORD clen = GetEnvironmentVariableW(L"WCECL_TRACE_CALLS", cenv, DWORD(std::size(cenv)));
+    if (clen > 0 && clen < std::size(cenv)) {
+        std::wstring ws(cenv, clen);
+        if (ws == L"1") {
+            trace_calls_ = true;
+        } else if (ws != L"0") {
+            std::string s;
+            s.reserve(ws.size());
+            for (wchar_t ch : ws) s.push_back(ch < 128 ? static_cast<char>(ch) : '?');
+            size_t pos = 0;
+            while (pos < s.size()) {
+                size_t comma = s.find(',', pos);
+                std::string tok = s.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                if (!tok.empty()) trace_filters_.push_back(std::move(tok));
+                if (comma == std::string::npos) break;
+                pos = comma + 1;
+            }
+            trace_calls_ = !trace_filters_.empty();
+        }
+    }
     static_assert(generated::kVirtualDlls[0].base_va == kCore);
     for (const auto& dll : generated::kVirtualDlls) {
         auto& mod = modules_[dll.base_va];
@@ -183,7 +203,19 @@ void GuestLoader::Bind(GuestCpu& cpu) {
             std::lock_guard lock(mutex_);
             if (id < handlers_.size()) {
                 h = handlers_[id];
-                if (trace_calls_ && id < handler_names_.size()) label = handler_names_[id];
+                if (trace_calls_ && id < handler_names_.size()) {
+                    const auto& cand = handler_names_[id];
+                    if (trace_filters_.empty()) {
+                        label = cand;
+                    } else {
+                        for (const auto& f : trace_filters_) {
+                            if (cand.find(f) != std::string::npos) {
+                                label = cand;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
         }
         if (h) {

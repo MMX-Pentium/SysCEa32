@@ -3,6 +3,7 @@
 #include <ws2tcpip.h>
 #include <ws2spi.h>
 #include "hle_gui_state.h"
+#include "hle_handle.h"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <objbase.h>
@@ -992,8 +993,11 @@ void MinimalHle::RegisterCeShellNetExt() {
         out = sockaddr_storage{};
         return mem_.ReadBytes(p, &out, size_t(len));
     };
-    auto toHostEvent = [](U ev) -> HANDLE {
-        return ev ? ToHostHandle<HANDLE>(ev) : nullptr;
+    auto lookupEvent = [this](U ev) -> Ref {
+        if (!ev) return {};
+        auto h = Lookup(ev);
+        if (!h || h->kind >= Handle::Find) return {};
+        return h;
     };
 
     regws(2, "WSAAccept", [this, net, errc](GuestCpu& c, U h, U addr, U lenPtr, U, U) -> U {
@@ -1034,22 +1038,48 @@ void MinimalHle::RegisterCeShellNetExt() {
                                  nullptr, nullptr, nullptr, nullptr, DWORD(flags));
         return addSock(c, s);
     });
-    regws(12, "WSACreateEvent", []() -> U {
-        return ToGuestHandle(::WSACreateEvent());
+    regws(12, "WSACreateEvent", [this](GuestCpu& c) -> U {
+        WSAEVENT ev = ::WSACreateEvent();
+        if (ev == WSA_INVALID_EVENT) {
+            c.SetLastError(U(::WSAGetLastError()));
+            return 0;
+        }
+        return Insert(std::make_shared<Handle>(ev, Handle::Event));
     });
-    regws(9, "WSACloseEvent", [toHostEvent](U ev) {
-        return ::WSACloseEvent(toHostEvent(ev)) != FALSE;
+    regws(9, "WSACloseEvent", [this](GuestCpu& c, U ev) {
+        std::lock_guard lock(mutex_);
+        auto it = handles_.find(ev);
+        if (it == handles_.end() || it->second->kind != Handle::Event) {
+            c.SetLastError(WSA_INVALID_HANDLE);
+            return false;
+        }
+        handles_.erase(it);
+        return true;
     });
-    regws(31, "WSAResetEvent", [toHostEvent](U ev) {
-        return ::WSAResetEvent(toHostEvent(ev)) != FALSE;
+    regws(31, "WSAResetEvent", [lookupEvent](GuestCpu& c, U ev) {
+        auto h = lookupEvent(ev);
+        if (!h || h->kind != Handle::Event) {
+            c.SetLastError(WSA_INVALID_HANDLE);
+            return false;
+        }
+        BOOL ok = ::WSAResetEvent(h->value);
+        if (!ok) c.SetLastError(U(::WSAGetLastError()));
+        return ok != FALSE;
     });
-    regws(34, "WSASetEvent", [toHostEvent](U ev) {
-        return ::WSASetEvent(toHostEvent(ev)) != FALSE;
+    regws(34, "WSASetEvent", [lookupEvent](GuestCpu& c, U ev) {
+        auto h = lookupEvent(ev);
+        if (!h || h->kind != Handle::Event) {
+            c.SetLastError(WSA_INVALID_HANDLE);
+            return false;
+        }
+        BOOL ok = ::WSASetEvent(h->value);
+        if (!ok) c.SetLastError(U(::WSAGetLastError()));
+        return ok != FALSE;
     });
-    regws(40, "WSAWaitForMultipleEvents", [this, toHostEvent](GuestCpu& c, U count, U evVa,
+    regws(40, "WSAWaitForMultipleEvents", [this, lookupEvent](GuestCpu& c, U count, U evVa,
                                                               U waitAll, U timeout, U alertable) -> U {
-        if (!count || count > 64 || !evVa) {
-            c.SetLastError(WSAEINVAL);
+        if (!count || count > WSA_MAXIMUM_WAIT_EVENTS || !evVa) {
+            c.SetLastError(WSA_INVALID_PARAMETER);
             return U(WSA_WAIT_FAILED);
         }
         std::vector<U> raw(count);
@@ -1057,20 +1087,61 @@ void MinimalHle::RegisterCeShellNetExt() {
             c.SetLastError(WSAEFAULT);
             return U(WSA_WAIT_FAILED);
         }
+        std::vector<Ref> refs(count);
         std::vector<HANDLE> events(count);
-        for (U i = 0; i < count; ++i) events[i] = toHostEvent(raw[i]);
-        DWORD rc = ::WSAWaitForMultipleEvents(count, events.data(), waitAll != 0, timeout,
-                                              alertable != 0);
-        if (rc == WSA_WAIT_FAILED) c.SetLastError(U(::WSAGetLastError()));
-        return U(rc);
+        for (U i = 0; i < count; ++i) {
+            refs[i] = lookupEvent(raw[i]);
+            if (!refs[i]) {
+                c.SetLastError(WSA_INVALID_HANDLE);
+                return U(WSA_WAIT_FAILED);
+            }
+            events[i] = refs[i]->value;
+        }
+        const bool append = !waitAll && count < WSA_MAXIMUM_WAIT_EVENTS;
+        if (append) events.push_back(stop_->value);
+        const ULONGLONG start = GetTickCount64();
+        DWORD left = timeout;
+        for (;;) {
+            if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) {
+                c.SetLastError(WSAEINTR);
+                return U(WSA_WAIT_FAILED);
+            }
+            DWORD slice = append ? left : std::min<DWORD>(left, 10u);
+            DWORD rc = ::WSAWaitForMultipleEvents(
+                DWORD(events.size()), events.data(), waitAll != 0, slice, alertable != 0);
+            if (rc == WSA_WAIT_FAILED) {
+                c.SetLastError(U(::WSAGetLastError()));
+                return U(rc);
+            }
+            if (append && rc == WSA_WAIT_EVENT_0 + count) {
+                c.SetLastError(WSAEINTR);
+                return U(WSA_WAIT_FAILED);
+            }
+            if (rc != WSA_WAIT_TIMEOUT || append) return U(rc);
+            if (timeout != WSA_INFINITE) {
+                const ULONGLONG elapsed = GetTickCount64() - start;
+                if (elapsed >= timeout) return U(WSA_WAIT_TIMEOUT);
+                left = timeout - DWORD(elapsed);
+            }
+        }
     });
-    regws(16, "WSAEventSelect", [net, toHostEvent, result](GuestCpu& c, U h, U ev, U mask) {
-        return result(c, ::WSAEventSelect(net->get(h), toHostEvent(ev), long(mask)));
+    regws(16, "WSAEventSelect", [net, lookupEvent, errc, result](GuestCpu& c, U h, U ev, U mask) {
+        Ref evRef;
+        if (mask && ev) {
+            evRef = lookupEvent(ev);
+            if (!evRef || evRef->kind != Handle::Event) return errc(c, WSAEINVAL);
+        }
+        return result(c, ::WSAEventSelect(net->get(h), evRef ? evRef->value : nullptr, long(mask)));
     });
-    regws(14, "WSAEnumNetworkEvents", [this, net, toHostEvent, errc, result](GuestCpu& c, U h, U ev, U out) {
+    regws(14, "WSAEnumNetworkEvents", [this, net, lookupEvent, errc, result](GuestCpu& c, U h, U ev, U out) {
         if (!out) return errc(c, WSAEFAULT);
+        Ref evRef;
+        if (ev) {
+            evRef = lookupEvent(ev);
+            if (!evRef || evRef->kind != Handle::Event) return errc(c, WSA_INVALID_HANDLE);
+        }
         WSANETWORKEVENTS ne{};
-        int rc = result(c, ::WSAEnumNetworkEvents(net->get(h), toHostEvent(ev), &ne));
+        int rc = result(c, ::WSAEnumNetworkEvents(net->get(h), evRef ? evRef->value : nullptr, &ne));
         if (rc == 0 && !mem_.WriteBytes(out, &ne, sizeof ne)) return errc(c, WSAEFAULT);
         return rc;
     });
