@@ -1,4 +1,5 @@
 #include "minimal_hle.h"
+#include "wce_ui_helpers.h"
 
 #include <windows.h>
 #include <commctrl.h>
@@ -440,6 +441,74 @@ int main() {
             CHECK(api(265, {dlg}) && !IsWindow(child));
             CHECK(!GetIconInfo(icon, &info));
         }
+    }
+
+    // 12. WinCE non-client frame & emulated-menu size compensation (calc.exe / 1-Calc / ResInfo).
+    {
+        const U cls_va = slot0_base + 0x1500u;
+        const U title_va = slot0_base + 0x1540u;
+        const U rc_va = slot0_base + 0x1580u;
+        write(cls_va, L"STATIC");
+        write(title_va, L"CalcLayoutTest");
+
+        // Fixed-size WinCE captioned window (calc.exe: 480x240, WS_CAPTION|WS_SYSMENU).
+        U hwnd_g = api(246, {0u, cls_va, title_va, WS_CAPTION | WS_SYSMENU,
+                             100u, 100u, 480u, 240u, 0u, 0u, 0u, 0u});
+        CHECK(hwnd_g);
+        HWND hwnd = reinterpret_cast<HWND>(intptr_t(int32_t(hwnd_g)));
+        RECT cli0{}, guest_wr0{};
+        CHECK(GetClientRect(hwnd, &cli0));
+        CHECK(cli0.right >= 478 && cli0.bottom >= 214);
+        CHECK(api(248, {hwnd_g, rc_va}) != 0u);
+        CHECK(mem.ReadBytes(rc_va, &guest_wr0, sizeof(guest_wr0)));
+        CHECK(guest_wr0.right - guest_wr0.left == 480);
+        CHECK(guest_wr0.bottom - guest_wr0.top == 240);
+
+        // Attaching an emulated menu bar preserves client height and never double-grows.
+        HMENU m1 = CreateMenu();
+        CHECK(m1 && AppendMenuW(m1, MF_STRING, 1, L"File"));
+        CHECK(WceAttachMenuPreservingClientHeight(hwnd, m1));
+        RECT cli1{}, win1{};
+        CHECK(GetClientRect(hwnd, &cli1) && GetWindowRect(hwnd, &win1));
+        CHECK(cli1.bottom == cli0.bottom);
+        CHECK(SetMenu(hwnd, nullptr));
+        DestroyMenu(m1);
+        HMENU m2 = CreateMenu();
+        CHECK(m2 && AppendMenuW(m2, MF_STRING, 1, L"File"));
+        CHECK(WceAttachMenuPreservingClientHeight(hwnd, m2));
+        RECT win2{};
+        CHECK(GetWindowRect(hwnd, &win2));
+        CHECK((win2.bottom - win2.top) == (win1.bottom - win1.top));
+
+        // GetWindowRect -> MoveWindow round-trip must preserve exact host outer dimensions.
+        RECT guest_wr1{};
+        CHECK(api(248, {hwnd_g, rc_va}) != 0u);
+        CHECK(mem.ReadBytes(rc_va, &guest_wr1, sizeof(guest_wr1)));
+        CHECK(api(272, {hwnd_g, U(guest_wr1.left), U(guest_wr1.top),
+                        U(guest_wr1.right - guest_wr1.left),
+                        U(guest_wr1.bottom - guest_wr1.top), 1u}) != 0u);
+        RECT win3{};
+        CHECK(GetWindowRect(hwnd, &win3));
+        CHECK((win3.right - win3.left) == (win2.right - win2.left));
+        CHECK((win3.bottom - win3.top) == (win2.bottom - win2.top));
+
+        CHECK(api(265, {hwnd_g}) != 0u); // DestroyWindow (also destroys m2)
+
+        // Apps that already called AdjustWindowRectEx must not be double-expanded.
+        RECT adj{0, 0, 320, 240};
+        write(rc_va, adj);
+        CHECK(api(887, {rc_va, WS_OVERLAPPEDWINDOW, 0u, 0u}) != 0u);
+        CHECK(mem.ReadBytes(rc_va, &adj, sizeof(adj)));
+        U adj_hwnd_g = api(246, {0u, cls_va, title_va, WS_OVERLAPPEDWINDOW,
+                                 50u, 50u, U(adj.right - adj.left), U(adj.bottom - adj.top),
+                                 0u, 0u, 0u, 0u});
+        CHECK(adj_hwnd_g);
+        RECT adj_cli{};
+        CHECK(GetClientRect(reinterpret_cast<HWND>(intptr_t(int32_t(adj_hwnd_g))), &adj_cli));
+        CHECK(adj_cli.right == 320 && adj_cli.bottom == 240);
+        CHECK(api(265, {adj_hwnd_g}) != 0u);
+
+        CHECK((WceCommandBarToolbarStyle(false) & WCECL_TBSTYLE_LIST) != 0u);
     }
 
     return 0;

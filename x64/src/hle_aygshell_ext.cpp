@@ -77,10 +77,12 @@ bool Done(U handle, U state) {
         if (own)
             m = CreateMenu();
         if (m && GetMenuState(m, IDOK, MF_BYCOMMAND) == UINT_MAX &&
-            AppendMenuW(m, own ? MF_STRING : MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK") && (!own || SetMenu(h, m))) {
+            AppendMenuW(m, own ? MF_STRING : MF_STRING | MF_RIGHTJUSTIFY, IDOK, L"OK") &&
+            (!own || WceAttachMenuPreservingClientHeight(h, m))) {
             SetPropW(h, WCECL_PROP_CAPTION_OK_MENU,
                      ToHostHandle<HANDLE>(own ? WCECL_CAPTION_OK_OWNED_MENU : WCECL_CAPTION_OK_APPENDED_ITEM));
-            DrawMenuBar(h);
+            if (!own)
+                DrawMenuBar(h);
         } else if (own && m)
             DestroyMenu(m);
     }
@@ -342,8 +344,7 @@ bool CreateBar(GuiState& g, U p, U exe) {
         PopulateBar(bar, m, mem, base, rc, images);
         if (!(a.flags & hidden)) {
             RemoveOk(parent);
-            if (SetMenu(parent, m))
-                DrawMenuBar(parent);
+            WceAttachMenuPreservingClientHeight(parent, m);
         }
     }
     SendMessageW(bar, TB_AUTOSIZE, 0, 0);

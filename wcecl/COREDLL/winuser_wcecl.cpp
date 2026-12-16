@@ -263,37 +263,17 @@ VOID CreateWindowCaptionOKButton(HINSTANCE hInstance, HWND hwnd)
 	HMENU hMenu = ::GetMenu(hwnd);
 	if (hMenu == NULL)
 	{
-		RECT clientRect = {}, windowRect = {};
-		if (!::GetClientRect(hwnd, &clientRect) || !::GetWindowRect(hwnd, &windowRect))
-			return;
 		hMenu = ::CreateMenu();
 		if (!hMenu)
 			return;
-		if (!::AppendMenuW(hMenu, MF_STRING, IDOK, L"OK") || !::SetMenu(hwnd, hMenu))
+		if (!::AppendMenuW(hMenu, MF_STRING, IDOK, L"OK") ||
+			!WceAttachMenuPreservingClientHeight(hwnd, hMenu))
 		{
 			::DestroyMenu(hMenu);
 			return;
 		}
 		::SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
 			reinterpret_cast<HANDLE>(static_cast<uintptr_t>(WCECL_CAPTION_OK_OWNED_MENU)));
-		const int menuH = ::GetSystemMetrics(SM_CYMENU);
-		const int winW = windowRect.right - windowRect.left;
-		const int winH = windowRect.bottom - windowRect.top;
-		::SetWindowPos(hwnd, NULL, 0, 0, winW, winH + menuH,
-			SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-		::DrawMenuBar(hwnd);
-		// Reconcile the actual menu height after non-client layout (e.g. DPI).
-		RECT newClientRect = {}, newWindowRect = {};
-		if (::GetClientRect(hwnd, &newClientRect) && ::GetWindowRect(hwnd, &newWindowRect))
-		{
-			const int heightLoss = (clientRect.bottom - clientRect.top) -
-				(newClientRect.bottom - newClientRect.top);
-			if (heightLoss != 0)
-				::SetWindowPos(hwnd, NULL, 0, 0,
-					newWindowRect.right - newWindowRect.left,
-					newWindowRect.bottom - newWindowRect.top + heightLoss,
-					SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-		}
 	}
 	else if (::GetMenuState(hMenu, IDOK, MF_BYCOMMAND) == (UINT)-1)
 	{
@@ -560,6 +540,7 @@ HWND WINAPI CreateWindowExW_WCECL(
 
 	DWORD ex = CeWsExToWin(dwExStyle);
 	DWORD style = CeWsToWin(dwStyle);
+	bool frameAlreadyAdjusted = false;
 	const bool forceWindowed = WceIsForceWindowedEnabled() && !(style & WS_CHILD);
 	if (forceWindowed)
 	{
@@ -586,6 +567,7 @@ HWND WINAPI CreateWindowExW_WCECL(
 			{
 				nWidth = frame.right - frame.left;
 				nHeight = frame.bottom - frame.top;
+				frameAlreadyAdjusted = true;
 			}
 		}
 	}
@@ -607,21 +589,17 @@ HWND WINAPI CreateWindowExW_WCECL(
 	{
 		style |= WS_OVERLAPPEDWINDOW;
 		ex &= ~WS_EX_CONTEXTHELP;
-		// CE's borderless dimensions describe the client area. Compensate for
-		// the injected desktop frame, leaving default/unspecified axes alone.
-		const bool explicitWidth = nWidth != CW_USEDEFAULT && nWidth > 0;
-		const bool explicitHeight = nHeight != CW_USEDEFAULT && nHeight > 0;
-		if (explicitWidth || explicitHeight)
-		{
-			RECT adj = { 0, 0, explicitWidth ? nWidth : 0, explicitHeight ? nHeight : 0 };
-			if (::AdjustWindowRectEx(&adj, style, hMenu != NULL, ex))
-			{
-				if (explicitWidth)
-					nWidth = adj.right - adj.left;
-				if (explicitHeight)
-					nHeight = adj.bottom - adj.top;
-			}
-		}
+	}
+
+	// Desktop Windows non-client borders/captions are thicker than Windows CE
+	// (e.g. 16x39 vs 0x22 for WS_CAPTION|WS_SYSMENU). Expand explicit outer
+	// dimensions by the excess so fixed-size WinCE apps (e.g. calc.exe) do not
+	// clip their right/bottom content.
+	int addedFrameW = 0, addedFrameH = 0;
+	if (!frameAlreadyAdjusted && (style & WS_CHILD) == 0)
+	{
+		WceCompensateTopLevelCreateSize(dwStyle, dwExStyle, style, ex,
+			hMenu != NULL, &nWidth, &nHeight, &addedFrameW, &addedFrameH);
 	}
 
 	// WinCE GWES has no cascading window manager: a top-level window created with a
@@ -686,25 +664,30 @@ HWND WINAPI CreateWindowExW_WCECL(
 	g_pendingCeExStyleBits = dwExStyle & static_cast<DWORD>(WCE_CE_EXSTYLE_BITS);
 	g_hasPendingCeExStyleBits = true;
 
-	auto result = ::CreateWindowExW(
-		ex,
-		lpClassName,
-		lpWindowName,
-		style,
-		X,
-		Y,
-		nWidth,
-		nHeight,
-		hWndParent,
-		hMenu,
-		hInstance,
-		lpParam);
+	HWND result = NULL;
+	{
+		WcePendingCreateExcessScope pendingExcess(dwStyle, dwExStyle, addedFrameW, addedFrameH);
+		result = ::CreateWindowExW(
+			ex,
+			lpClassName,
+			lpWindowName,
+			style,
+			X,
+			Y,
+			nWidth,
+			nHeight,
+			hWndParent,
+			hMenu,
+			hInstance,
+			lpParam);
+	}
 
 	g_pendingCeExStyleBits = prevPendingBits;
 	g_hasPendingCeExStyleBits = prevHasPending;
 
 	if (result != NULL)
 	{
+		WceRecordCeWindowStyles(result, dwStyle, dwExStyle, addedFrameW, addedFrameH);
 		CheckWsEx(hInstance, result, dwExStyle);
 	}
 	else
@@ -1052,6 +1035,8 @@ BOOL WINAPI GetWindowRect_WCECL(
 	LPRECT prc)
 {
 	auto result = GetWindowRect(hwnd, prc);
+	if (result)
+		WceAdjustGuestWindowRect(hwnd, prc);
 	return result;
 }
 
@@ -1347,6 +1332,8 @@ BOOL WINAPI SetWindowPos_WCECL(
 	int dy,
 	UINT fuFlags)
 {
+	if (!(fuFlags & SWP_NOSIZE))
+		WceCompensateTopLevelResize(hwnd, &dx, &dy);
 	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD))
 	{
 		WcePreserveLastError preserveError;
@@ -1598,7 +1585,10 @@ BOOL WINAPI AdjustWindowRectEx_WCECL(
 	BOOL bMenu,
 	DWORD dwExStyle)
 {
-	return AdjustWindowRectEx(lpRect, dwStyle, bMenu, dwExStyle);
+	BOOL ok = AdjustWindowRectEx(lpRect, dwStyle, bMenu, dwExStyle);
+	if (ok && lpRect != NULL)
+		WceRecordHostAdjustedSize(lpRect->right - lpRect->left, lpRect->bottom - lpRect->top);
+	return ok;
 }
 
 BOOL WINAPI AppendMenuW_WCECL(
@@ -2012,6 +2002,7 @@ int WINAPI MoveWindow_WCECL(
 	int nHeight,
 	BOOL bRepaint)
 {
+	WceCompensateTopLevelResize(hWnd, &nWidth, &nHeight);
 	if (WceIsForceWindowedEnabled() && !(::GetWindowLongW(hWnd, GWL_STYLE) & WS_CHILD))
 	{
 		WcePreserveLastError preserveError;

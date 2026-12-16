@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 3.24)
 
+# Link the MSVC CRT statically (/MT, /MTd in Debug) across this project and
+# FetchContent dependencies so SysCEa32.exe / wcecl_x64.exe run standalone
+# without requiring the Visual C++ Redistributable.
+cmake_policy(SET CMP0091 NEW)
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+if(NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 # Allow bundled dynarmic externals with older cmake_minimum_required() under CMake 4.x.
 if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERSION_LESS 3.10)
     set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
