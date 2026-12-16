@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstring>
 #include <cwchar>
+#include <exception>
 #include <type_traits>
 #include <windows.h>
 #include <intrin.h>
@@ -26,7 +27,8 @@ bool Special(size_t addr) {
 }  // namespace
 
 GuestMemory::GuestMemory() {
-    base_ = static_cast<uint8_t*>(VirtualAlloc(nullptr, kSpace, MEM_RESERVE, PAGE_NOACCESS));
+    // Leave the trailing page reserved to catch unaligned fastmem accesses past 4 GiB.
+    base_ = static_cast<uint8_t*>(VirtualAlloc(nullptr, kSpace + kPage, MEM_RESERVE, PAGE_NOACCESS));
     if (!base_) throw std::bad_alloc();
 }
 
@@ -34,18 +36,43 @@ GuestMemory::~GuestMemory() {
     VirtualFree(base_, 0, MEM_RELEASE);
 }
 
+DWORD GuestMemory::HostProt(const Page& p, size_t addr) {
+    if (!p.committed || Special(addr) || !(p.prot & kRead)) return PAGE_NOACCESS;
+    return (p.prot & kWrite) && !p.executed ? PAGE_READWRITE : PAGE_READONLY;
+}
+
+void GuestMemory::SyncProtection(size_t first, size_t end, bool was_writable) {
+    while (first < end) {
+        const DWORD prot = HostProt(pages_[first], first * kPage);
+        size_t next = first + 1;
+        while (next < end && HostProt(pages_[next], next * kPage) == prot) ++next;
+        DWORD old;
+        // Continuing with stale permissions could bypass guest access checks.
+        if ((!was_writable || prot != PAGE_READWRITE) &&
+            !VirtualProtect(base_ + first * kPage, (next - first) * kPage, prot, &old))
+            std::terminate();
+        first = next;
+    }
+}
+
 void GuestMemory::Refresh(size_t i) {
-    const auto& p = pages_[i];
     const size_t addr = i * kPage;
-    const bool fast = p.committed && (p.prot & kRW) == kRW && !p.executed && !Special(addr);
+    const bool fast = HostProt(pages_[i], addr) == PAGE_READWRITE;
     (*table_)[i] = fast ? base_ + addr : nullptr;
 }
 
-bool GuestMemory::Check(size_t addr, size_t size, uint8_t prot, bool* executed) {
+bool GuestMemory::Check(size_t addr, size_t size, uint8_t prot, bool* executed,
+                        bool* needs_write_access) {
     if (!size || size > kSpace - addr) return false;
     for (size_t i = addr / kPage; i < RoundUp(addr + size) / kPage; ++i) {
         const auto& p = pages_[i];
         if (!p.committed || (p.prot & prot) != prot) return false;
+        if (needs_write_access) {
+            if (HostProt(p, i * kPage) != PAGE_READWRITE) *needs_write_access = true;
+        } else if ((prot & kRead) && Special(i * kPage)) {
+            // Special reads require CPU-specific handling (e.g. per-thread KData).
+            return false;
+        }
         if (executed && p.executed) *executed = true;
     }
     return true;
@@ -80,6 +107,7 @@ bool GuestMemory::Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bo
         if (!p.committed) p = {prot, true, false};
         Refresh(a / kPage);
     }
+    SyncProtection(addr / kPage, (addr + size) / kPage, true);
     return true;
 }
 
@@ -189,6 +217,7 @@ bool GuestMemory::Protect(uint32_t addr, size_t size, uint8_t prot) {
         pages_[i].prot = prot;
         Refresh(i);
     }
+    SyncProtection(first, end);
     lock.unlock();
     if (changed) InvalidateCodeRange(static_cast<uint32_t>(first * kPage), (end - first) * kPage);
     return true;
@@ -214,6 +243,7 @@ void GuestMemory::MarkExecuted(size_t i) {
     if (pages_[i].committed && !pages_[i].executed) {
         pages_[i].executed = true;
         Refresh(i);
+        SyncProtection(i, i + 1);
     }
 }
 
@@ -260,13 +290,28 @@ bool GuestMemory::ReadCode(uint32_t addr, uint32_t& out, uint8_t req) {
 }
 
 template<class F>
-bool GuestMemory::Modify(uint32_t addr, size_t size, uint8_t prot, F modify) {
-    bool executed = false;
+bool GuestMemory::Modify(uint32_t addr, size_t size, uint8_t prot, F modify, const uint32_t* src) {
+    bool executed, needs_write_access;
+    auto validate = [&] {
+        executed = needs_write_access = false;
+        return (!src || Check(*src, size, kRead)) &&
+               Check(addr, size, prot, &executed, &needs_write_access);
+    };
     {
         std::shared_lock lock(mutex_);
-        if (!Check(addr, size, prot, &executed)) return false;
-        modify(base_ + addr);
+        if (!validate()) return false;
+        if (!needs_write_access) {
+            modify(base_ + addr);
+            return true;
+        }
     }
+    std::unique_lock lock(mutex_);
+    if (!validate()) return false;
+    DWORD old;
+    if (needs_write_access && !VirtualProtect(base_ + addr, size, PAGE_READWRITE, &old)) return false;
+    modify(base_ + addr);
+    if (needs_write_access) SyncProtection(addr / kPage, RoundUp(addr + size) / kPage, true);
+    lock.unlock();
     if (executed) InvalidateCodeRange(addr, size);
     return true;
 }
@@ -280,15 +325,9 @@ bool GuestMemory::FillBytes(uint32_t addr, uint8_t value, size_t size) {
 }
 
 bool GuestMemory::MoveBytes(uint32_t dst, uint32_t src, size_t size) {
-    if (!size) return true;
-    bool executed = false;
-    {
-        std::shared_lock lock(mutex_);
-        if (!Check(src, size, kRead) || !Check(dst, size, kWrite, &executed)) return false;
-        std::memmove(base_ + dst, base_ + src, size);
-    }
-    if (executed) InvalidateCodeRange(dst, size);
-    return true;
+    return !size || Modify(dst, size, kWrite, [&](auto* p) {
+        std::memmove(p, base_ + src, size);
+    }, &src);
 }
 
 bool GuestMemory::CompareBytes(uint32_t a, uint32_t b, size_t size, int& out) {
@@ -326,7 +365,7 @@ struct GuestMemory::StringCursor {
         if (pos < checked_end) return true;
         if (pos >= kSpace) return false;
         const auto& page = mem.pages_[pos / kPage];
-        if (!page.committed || !(page.prot & kRead)) return false;
+        if (HostProt(page, pos / kPage * kPage) == PAGE_NOACCESS) return false;
         checked_end = (pos / kPage + 1) * kPage;
         return true;
     }

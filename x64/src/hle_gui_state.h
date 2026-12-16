@@ -2,6 +2,7 @@
 #include "minimal_hle.h"
 #include "abi_marshal.h"
 #include <algorithm>
+#include <atomic>
 #include <vector>
 #include <windows.h>
 #undef GetModuleFileName
@@ -69,8 +70,9 @@ struct GuiState {
     U Long(HWND, int, bool, U);
     std::mutex gdi_mutex;
     std::map<HGDIOBJ, DibShadow> shadows;
+    std::atomic<uint32_t> shadow_count_{0};
     std::map<HDC, HGDIOBJ> selected;
-    void SyncDcToHost(HDC);
+    void SyncDcToHost(HDC, int y = 0, int h = -1);
     void SyncDcToGuest(HDC);
     std::mutex imagelist_mutex;
     std::map<U, void*> imagelists;

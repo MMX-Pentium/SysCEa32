@@ -22,6 +22,7 @@ class GuestMemory {
 public:
     GuestMemory();
     ~GuestMemory();
+    uint8_t* Base() const { return base_; }
     auto& PageTable() { return *table_; }
 
     bool AllocateAt(uint32_t addr, size_t size, uint8_t prot);
@@ -89,9 +90,13 @@ private:
     bool Unmap(uint32_t addr, size_t size, bool release);
     uint32_t AllocateRange(size_t size, uint8_t prot, uint32_t low, uint32_t high, bool commit);
     void Refresh(size_t page);
-    bool Check(size_t addr, size_t size, uint8_t prot, bool* executed = nullptr);
+    static unsigned long HostProt(const Page& page, size_t addr);
+    void SyncProtection(size_t first, size_t end, bool was_writable = false);
+    bool Check(size_t addr, size_t size, uint8_t prot, bool* executed = nullptr,
+               bool* needs_write_access = nullptr);
     void MarkExecuted(size_t page);
-    template<class F> bool Modify(uint32_t addr, size_t size, uint8_t prot, F modify);
+    template<class F> bool Modify(uint32_t addr, size_t size, uint8_t prot, F modify,
+                                  const uint32_t* src = nullptr);
 };
 
 }  // namespace wcecl

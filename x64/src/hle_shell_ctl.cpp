@@ -268,7 +268,8 @@ bool RegisterGuestDibShadow(GuiState& g, HGDIOBJ bmp) {
     }
     DibShadow shadow{ds.dsBm.bmBits, va, U(size), hdr.biWidth, hdr.biHeight, bpp, stride, true};
     std::lock_guard lock(g.gdi_mutex);
-    g.shadows[bmp] = shadow;
+    if (g.shadows.insert_or_assign(bmp, shadow).second)
+        g.shadow_count_.fetch_add(1, std::memory_order_relaxed);
     return true;
 }
 

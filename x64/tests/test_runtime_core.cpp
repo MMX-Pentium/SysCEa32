@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
+#include <windows.h>
 
 namespace {
 using namespace wcecl;
@@ -136,6 +137,59 @@ void Access(GuestMemory& mem) {
     CHECK(f.fault_pc == 0x1A00 && f.fault_va == 0x5010 && f.is_write);
 }
 
+void FastmemSafety(GuestMemory& mem) {
+    GuestCpu cpu(mem);
+    auto protection = [&](size_t addr) {
+        MEMORY_BASIC_INFORMATION info{};
+        CHECK(VirtualQuery(mem.Base() + addr, &info, sizeof(info)) == sizeof(info));
+        return info.Protect;
+    };
+    Code(mem, 0x1000, {0xE59F0000, bx_lr, 0x12345678}); // ldr r0,[pc]
+    // Separate sites so a prior fault cannot force the next test onto the page table.
+    for (auto pc : {0x1010u, 0x1020u, 0x1030u, 0x1040u})
+        Code(mem, pc, {0xE5900000, bx_lr}); // ldr r0,[r0]
+    Code(mem, 0x1050, {0xE5801000, bx_lr}); // str r1,[r0]
+    Code(mem, 0x1060, {0xE5801000, bx_lr});
+    Code(mem, 0x2000, {0xE3A00007, bx_lr});
+    Code(mem, 0x4FFE, {0x11223344});
+    Code(mem, 0x5010, {0x87654321});
+    CHECK(mem.Protect(0x1000, 4096, kRead | kExec));
+    CHECK(mem.Protect(0x5000, 4096, kRead));
+    CHECK(protection(0x1000) == PAGE_READONLY && protection(0x5000) == PAGE_READONLY);
+    CHECK(Call(cpu, 0x1000) == 0x12345678);
+    CHECK(Call(cpu, 0x1010, {0x5010}) == 0x87654321);
+    CHECK(Call(cpu, 0x1020, {0x4FFE}) == 0x11223344);
+    const auto& fault = cpu.Fault();
+    CHECK(cpu.CallGuest(0x1020, {0x8FFE}) == StopReason::MemoryFault);
+    CHECK(fault.fault_pc == 0x1020 && fault.fault_va == 0x8FFE && !fault.is_write);
+    CHECK(mem.AllocateAt(0xFFFFF000, 4096, rw));
+    CHECK(cpu.CallGuest(0x1030, {0xFFFFFFFD}) == StopReason::MemoryFault);
+    CHECK(fault.fault_pc == 0x1030 && fault.fault_va == 0xFFFFFFFD && !fault.is_write);
+    CHECK(mem.Free(0xFFFFF000));
+    CHECK(cpu.CallGuest(0x1050, {0x5010, 0}) == StopReason::MemoryFault);
+    CHECK(fault.fault_pc == 0x1050 && fault.fault_va == 0x5010 && fault.is_write);
+    CHECK(Call(cpu, 0x1010, {0x5010}) == 0x87654321);
+
+    CHECK(protection(0x2000) == PAGE_READWRITE);
+    CHECK(Call(cpu, 0x2000) == 7 && protection(0x2000) == PAGE_READONLY);
+    Call(cpu, 0x1060, {0x2000, 0xE3A0002A});
+    CHECK(Call(cpu, 0x2000) == 42 && protection(0x2000) == PAGE_READONLY);
+    Code(mem, 0x4000, {0xE3A00009});
+    CHECK(mem.MoveBytes(0x2000, 0x4000, 4));
+    CHECK(Call(cpu, 0x2000) == 9 && protection(0x2000) == PAGE_READONLY);
+
+    CHECK(mem.AllocateAt(kKDataPageBase, 4096, rw));
+    Code(mem, kKDataBase, {0xDEADBEEF});
+    CHECK(protection(kKDataBase) == PAGE_NOACCESS);
+    for (auto tls : {0x11223344u, 0x88776655u, 0x12345678u}) {
+        cpu.SetTlsBase(tls);
+        CHECK(Call(cpu, 0x1040, {kKDataBase}) == tls);
+    }
+    CHECK(mem.Free(kKDataPageBase));
+    CHECK(mem.Protect(0x1000, 4096, rw | kExec));
+    CHECK(mem.Protect(0x5000, 4096, rw));
+}
+
 void SelfModify(GuestMemory& mem) {
     GuestCpu a(mem), b(mem);
     Code(mem, 0x1600, {0xE5801000, bx_lr});
@@ -162,7 +216,7 @@ void KData(GuestMemory& mem) {
         cpu.SetTlsBase(tls);
         start.arrive_and_wait();
         const std::vector<uint32_t> args{0, ~0u, kKDataBase};
-        CHECK(Call(cpu, 0x1700, args) == tls);
+        for (int i = 0; i < 4; ++i) CHECK(Call(cpu, 0x1700, args) == tls);
         CHECK(Call(cpu, 0x1708, args) == (tls & 0xffff));
         CHECK(Call(cpu, 0x1710, args) == (tls & 0xff));
         uint32_t high{};
@@ -280,6 +334,7 @@ int main() {
     Allocation(mem);
     CHECK(mem.AllocateAt(0x1000, 0x2000, rw | kExec));
     CHECK(mem.AllocateAt(0x4000, 0x5000, rw));
+    FastmemSafety(mem);
     Nested(mem);
     ArmV4ReturnsAndFaults(mem);
     Contention(mem, false);

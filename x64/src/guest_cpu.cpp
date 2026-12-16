@@ -91,7 +91,9 @@ GuestCpu::GuestCpu(GuestMemory& mem) : mem_(mem) {
     Dynarmic::A32::UserConfig cfg{};
     cfg.callbacks = this;
     cfg.arch_version = Dynarmic::A32::ArchVersion::v4T;
-    cfg.code_cache_size = 16 * 1024 * 1024;
+    cfg.code_cache_size = 32 * 1024 * 1024;
+    cfg.fastmem_pointer = reinterpret_cast<uintptr_t>(mem_.Base());
+    cfg.recompile_on_fastmem_failure = true;
     cfg.processor_id = next_id++;
     cfg.page_table = &mem_.PageTable();
     cfg.detect_misaligned_access_via_page_table = 16 | 32 | 64;

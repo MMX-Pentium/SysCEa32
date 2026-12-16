@@ -187,16 +187,17 @@ int CALLBACK EnumGuestFont(const LOGFONTW* font, const TEXTMETRICW* metrics, DWO
 struct Drawing {
     GuiState& g;
     HDC dc;
-    Drawing(GuiState& state, U dest, U src = 0) : g(state), dc(Dc(dest)) {
+    Drawing(GuiState& state, U dest, U src = 0, int sy = 0, int sh = -1) : g(state), dc(Dc(dest)) {
         if (src && src != dest)
-            g.SyncDcToHost(Dc(src));
+            g.SyncDcToHost(Dc(src), sy, sh);
         g.SyncDcToHost(dc);
     }
     ~Drawing() { g.SyncDcToGuest(dc); }
 };
 } // namespace
-void GuiState::SyncDcToHost(HDC dc) {
-    GdiFlush();
+void GuiState::SyncDcToHost(HDC dc, int y, int h) {
+    if (!dc || shadow_count_.load(std::memory_order_relaxed) == 0)
+        return;
     std::lock_guard lock(gdi_mutex);
     auto it = selected.find(dc);
     if (it == selected.end())
@@ -204,10 +205,27 @@ void GuiState::SyncDcToHost(HDC dc) {
     auto obj = shadows.find(it->second);
     if (obj == shadows.end())
         return;
-    Transfer(mem, obj->second, true);
+    GdiFlush();
+    auto& s = obj->second;
+    if (h >= 0 && s.owns_va && s.bpp != 2) {
+        const int abs_h = std::abs(s.height);
+        const int y0 = std::clamp(y, 0, abs_h);
+        const int y1 = int(std::clamp<int64_t>(int64_t(y) + h, 0, abs_h));
+        if (y0 >= y1)
+            return;
+        const size_t offset = s.height < 0 ? size_t(y0) * size_t(s.stride)
+                                           : size_t(abs_h - y1) * size_t(s.stride);
+        const size_t count = size_t(y1 - y0) * size_t(s.stride);
+        if (offset + count > size_t(s.size))
+            return;
+        mem.ReadBytes(s.va + U(offset), static_cast<BYTE*>(s.bits) + offset, count);
+        return;
+    }
+    Transfer(mem, s, true);
 }
 void GuiState::SyncDcToGuest(HDC dc) {
-    GdiFlush();
+    if (!dc || shadow_count_.load(std::memory_order_relaxed) == 0)
+        return;
     std::lock_guard lock(gdi_mutex);
     auto it = selected.find(dc);
     if (it == selected.end())
@@ -215,6 +233,7 @@ void GuiState::SyncDcToGuest(HDC dc) {
     auto obj = shadows.find(it->second);
     if (obj == shadows.end())
         return;
+    GdiFlush();
     Transfer(mem, obj->second, false);
 }
 void MinimalHle::RegisterGdi() {
@@ -330,7 +349,9 @@ void MinimalHle::RegisterGdi() {
             return 0u;
         }
         std::lock_guard lock(g.gdi_mutex);
-        g.shadows[bmp] = s;
+        const bool inserted = g.shadows.insert_or_assign(bmp, s).second;
+        if (inserted)
+            g.shadow_count_.fetch_add(1, std::memory_order_relaxed);
         return ToGuestHandle(bmp);
     });
     reg(946, "CreateBitmapFromPointer", [&g](U p, int stride, U va) {
@@ -363,7 +384,9 @@ void MinimalHle::RegisterGdi() {
             return 0u;
         }
         std::lock_guard lock(g.gdi_mutex);
-        g.shadows[bmp] = s;
+        const bool inserted = g.shadows.insert_or_assign(bmp, s).second;
+        if (inserted)
+            g.shadow_count_.fetch_add(1, std::memory_order_relaxed);
         return ToGuestHandle(bmp);
     });
     reg(925, "CreatePatternBrush", [&g](U h) {
@@ -592,6 +615,7 @@ void MinimalHle::RegisterGdi() {
                 if (it->second.owns_va)
                     owned = it->second.va;
                 g.shadows.erase(it);
+                g.shadow_count_.fetch_sub(1, std::memory_order_relaxed);
             }
         }
         if (owned)
@@ -706,13 +730,13 @@ void MinimalHle::RegisterGdi() {
         return ToGuestHandle(CreateBitmap(w, h, planes, bpp, p ? bits.data() : nullptr));
     });
     reg(903, "BitBlt", [&g](U d, int x, int y, int w, int h, U src, int sx, int sy, U op) {
-        Drawing draw(g, d, src);
+        Drawing draw(g, d, src, sy, (w > 0 && h > 0) ? h : -1);
         return BitBlt(draw.dc, x, y, w, h, Dc(src), sx, sy, op);
     });
     for (bool transparent : {false, true}) {
         reg(transparent ? 906 : 905, transparent ? "TransparentBlt" : "StretchBlt",
             [&g, transparent](U d, int x, int y, int w, int h, U src, int sx, int sy, int sw, int sh, U op) {
-                Drawing draw(g, d, src);
+                Drawing draw(g, d, src, sy, sh > 0 ? sh : -1);
                 if (transparent)
                     op = WceResolveTransparentColorCommon(
                         draw.dc, Dc(src), op, [&g](HDC dc, UINT start, UINT count, RGBQUAD* colors) {
