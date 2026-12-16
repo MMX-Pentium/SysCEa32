@@ -350,5 +350,97 @@ int main() {
         DeleteFileW(host_file.c_str());
     }
 
+    // About dialogs resolve static images against the guest PE before WM_INITDIALOG.
+    {
+        const U base = mem.Allocate(0x3000, kRead | kWrite);
+        CHECK(base);
+        IMAGE_DOS_HEADER dos{};
+        dos.e_magic = IMAGE_DOS_SIGNATURE;
+        dos.e_lfanew = 0x80;
+        write(base, dos);
+        IMAGE_NT_HEADERS32 nt{};
+        nt.Signature = IMAGE_NT_SIGNATURE;
+        nt.OptionalHeader.Magic = IMAGE_NT_OPTIONAL_HDR32_MAGIC;
+        nt.OptionalHeader.SizeOfImage = 0x3000;
+        nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE] = {0x1000, 0x1000};
+        write(base + 0x80, nt);
+
+        const U root = base + 0x1000;
+        IMAGE_RESOURCE_DIRECTORY dir{};
+        dir.NumberOfIdEntries = 3;
+        write(root, dir);
+        dir.NumberOfIdEntries = 1;
+        auto resource = [&](U index, U type, U id, U offset, U size) {
+            const U node = 0x40 + 0x40 * index;
+            const U entry[] = {type, 0x80000000u | node};
+            const U name[] = {id, 0x80000000u | (node + 24)};
+            const U lang[] = {0, node + 48};
+            write(root + 16 + index * 8, entry);
+            write(root + node, dir);
+            write(root + node + 16, name);
+            write(root + node + 24, dir);
+            write(root + node + 40, lang);
+            write(root + node + 48, IMAGE_RESOURCE_DATA_ENTRY{0x1000 + offset, size, 0, 0});
+        };
+        constexpr WORD icon_size = 40 + 16 * 16 * 4 + 16 * 4;
+        const WORD group[] = {0, 1, 1, 0x1010, 0, 1, 32, icon_size, 0, 7};
+        resource(0, 2, 102, 0x800, 40 + 16 * 16 * 4);
+        resource(1, 3, 7, 0x200, icon_size);
+        resource(2, 14, 101, 0x100, sizeof group);
+        write(root + 0x100, group);
+        BITMAPINFOHEADER dib{sizeof dib, 16, 32, 1, 32};
+        write(root + 0x200, dib);
+        U pixels[16 * 16];
+        for (auto& pixel : pixels) pixel = 0xff336699;
+        write(root + 0x200 + sizeof dib, pixels);
+        dib.biHeight = 16;
+        write(root + 0x800, dib);
+        write(root + 0x800 + sizeof dib, pixels);
+
+        const WORD standard[] = {
+            0, 0x8000, 0, 0, 2, 0, 0, 80, 40, 0, 0, 0,
+            SS_LEFT, 0x5000, 0, 0, 0, 0, 16, 16, 0xffff, 0xffff, 0x82, 0, 0, 0,
+            SS_ICON, 0x5000, 0, 0, 20, 0, 16, 16, 0xffff, 0xffff, 0x82, 0xffff, 101, 0};
+        const WORD extended[] = {
+            1, 0xffff, 0, 0, 0, 0, 0, 0x8000, 1, 0, 0, 80, 40, 0, 0, 0,
+            0, 0, 0, 0, SS_ICON | SS_REALSIZEIMAGE, 0x5000, 0, 0, 16, 16, 0xffff, 0xffff,
+            'S', 't', 'a', 't', 'i', 'c', 0, '#', '1', '0', '1', 0, 0};
+        HICON icon{};
+        HWND child{};
+        auto proc = loader.RegisterFunction(0, "", [&](GuestCpu& c) {
+            auto& r = c.Regs();
+            if (r[1] == WM_INITDIALOG) {
+                child = GetWindow(reinterpret_cast<HWND>(intptr_t(int32_t(r[0]))), GW_CHILD);
+                child = GetWindow(child, GW_HWNDLAST);
+                icon = reinterpret_cast<HICON>(SendMessageW(child, STM_GETICON, 0, 0));
+                CHECK(icon && icon != LoadIcon(nullptr, IDI_APPLICATION));
+            }
+            r[0] = 0;
+        });
+        for (bool ex : {false, true}) {
+            icon = nullptr;
+            if (ex) write(base + 0x400, extended);
+            else write(base + 0x400, standard);
+            U dlg = api(688, {base, base + 0x400, 0, proc, 0});
+            CHECK(dlg && icon);
+            CHECK(api(868, {U(uintptr_t(child)), STM_GETICON, 0, 0}) == U(uintptr_t(icon)));
+            ICONINFO info{};
+            CHECK(GetIconInfo(icon, &info));
+            BITMAP bm{};
+            CHECK(GetObjectW(info.hbmColor, sizeof bm, &bm));
+            if (ex) CHECK(bm.bmWidth == 16 && bm.bmHeight == 16);
+            DeleteObject(info.hbmColor);
+            DeleteObject(info.hbmMask);
+
+            write(base + 0x600, L"STATIC");
+            write(base + 0x620, L"#102");
+            U ctrl = api(246, {0, base + 0x600, base + 0x620, WS_CHILD | SS_BITMAP,
+                               0, 0, 16, 16, dlg, 42, base, 0});
+            CHECK(ctrl && api(868, {ctrl, STM_GETIMAGE, IMAGE_BITMAP, 0}));
+            CHECK(api(265, {dlg}) && !IsWindow(child));
+            CHECK(!GetIconInfo(icon, &info));
+        }
+    }
+
     return 0;
 }

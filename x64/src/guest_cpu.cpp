@@ -141,6 +141,17 @@ std::optional<uint32_t> GuestCpu::MemoryReadCode(uint32_t addr) {
     uint32_t insn;
     if ((addr & ~3u) == kReturnSentinel || IsTrap(addr) || !mem_.TryReadWinCeCode32(addr, insn))
         return std::nullopt;
+    // Legacy ARM returns request an SPSR restore even in User mode. Translate
+    // them as ordinary writes to PC, preserving the predicate and guest bytes.
+    if (!translating_thumb_ && (insn >> 28) != 0xFu) {
+        if ((insn & 0x0C10F000u) == 0x0010F000u && // data processing, S, Rd = PC
+            (insn & 0x01800000u) != 0x01000000u && // exclude tests and compares
+            ((insn & (1u << 25)) || (insn & 0x90u) != 0x90u)) { // immediate or valid shift
+            insn &= ~(1u << 20);
+        } else if ((insn & 0x0E508000u) == 0x08508000u) { // LDM with S and PC
+            insn &= ~(1u << 22);
+        }
+    }
     // A coprocessor callback only halts at a block boundary. Instructions
     // after a WMMX probe (even BX LR) could otherwise overwrite the fault.
     // Translate unconditional ARM CP0/CP1 probes as UDF so
@@ -243,6 +254,17 @@ StopReason GuestCpu::RunUntilStop() {
             if (!fault_.is_exec) fault_.fault_pc = Regs()[15];
             [[fallthrough]];
         case StopReason::UndefinedInstruction: {
+            // ARMv4 checks the predicate even for undefined A32 encodings.
+            uint32_t insn;
+            if (pending_stop_ == StopReason::UndefinedInstruction && !(Cpsr() & kThumb) &&
+                mem_.TryReadWinCeCode32(fault_.fault_pc, insn)) {
+                const uint32_t cond = insn >> 28;
+                if (cond < 0xEu && !ConditionPassed(cond, Cpsr())) {
+                    Regs()[15] = fault_.fault_pc + 4;
+                    pending_stop_ = StopReason::None;
+                    break;
+                }
+            }
             // A guest filter can run a nested CallGuest and change the stop state.
             const auto reason = pending_stop_;
             const auto original = fault_;

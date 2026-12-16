@@ -33,6 +33,9 @@ struct CreatingWindowCtx {
     WindowInfo info;
     U param{}, name{}, title{};
     HWND bound{};
+    U module_base{};
+    const std::vector<BYTE>* tmpl_bytes{};
+    bool images_applied{};
 };
 struct DibShadow {
     void* bits;
@@ -170,6 +173,12 @@ struct GuiState {
     std::mutex cmdbar_mutex;
     std::map<HWND, CommandBarState> cmdbars;
     std::map<HWND, std::vector<HBITMAP>> toolbar_bitmaps;
+    std::map<HWND, std::vector<HICON>> dialog_icons;
+    void RetainDialogIcon(HWND h, HICON ico) {
+        if (!h || !ico) return;
+        std::lock_guard lock(cmdbar_mutex);
+        dialog_icons[h].push_back(ico);
+    }
     void RetainToolbarBitmap(HWND h, HBITMAP bmp) {
         if (!h || !bmp) return;
         std::lock_guard lock(cmdbar_mutex);
@@ -177,34 +186,33 @@ struct GuiState {
     }
     void ReleaseToolbarResources(HWND h) {
         std::vector<HBITMAP> bmps;
+        std::vector<HICON> icons;
         {
             std::lock_guard lock(cmdbar_mutex);
-            cmdbars.erase(h);
-            auto it = toolbar_bitmaps.find(h);
-            if (it != toolbar_bitmaps.end()) {
-                bmps.insert(bmps.end(), it->second.begin(), it->second.end());
-                toolbar_bitmaps.erase(it);
-            }
-            for (auto cit = cmdbars.begin(); cit != cmdbars.end();) {
-                if (!IsWindow(cit->first)) cit = cmdbars.erase(cit);
-                else ++cit;
-            }
-            for (auto bit = toolbar_bitmaps.begin(); bit != toolbar_bitmaps.end();) {
-                if (!IsWindow(bit->first)) {
-                    bmps.insert(bmps.end(), bit->second.begin(), bit->second.end());
-                    bit = toolbar_bitmaps.erase(bit);
-                } else {
-                    ++bit;
-                }
-            }
+            auto dead = [h](HWND owner) { return owner == h || !IsWindow(owner); };
+            std::erase_if(cmdbars, [&](const auto& entry) { return dead(entry.first); });
+            auto collect = [&](auto& resources, auto& out) {
+                std::erase_if(resources, [&](const auto& entry) {
+                    if (!dead(entry.first)) return false;
+                    out.insert(out.end(), entry.second.begin(), entry.second.end());
+                    return true;
+                });
+            };
+            collect(toolbar_bitmaps, bmps);
+            collect(dialog_icons, icons);
         }
         for (HBITMAP b : bmps) DeleteObject(b);
+        for (HICON ico : icons) DestroyIcon(ico);
     }
     ~GuiState() {
+        for (auto& [_, icons] : dialog_icons)
+            for (HICON ico : icons) DestroyIcon(ico);
         for (auto& [_, bmps] : toolbar_bitmaps)
             for (HBITMAP b : bmps) DeleteObject(b);
     }
 };
+std::vector<BYTE> DialogBytes(GuestMemory& mem, U va, U limit);
+void ApplyDialogTemplateImages(GuiState& g, HWND dlg, U module_base, const std::vector<BYTE>& tmpl_bytes);
 HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors = false);
 HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx = 0, int cy = 0,
                             UINT flags = 0);

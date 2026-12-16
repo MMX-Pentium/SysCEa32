@@ -126,12 +126,27 @@ int main() {
     // Integer math.
     CHECK(api(988, {static_cast<U>(-5)}) == 5u);
     {
-        const auto va = loader.GetProcAddress(GuestLoader::kCore, 1007);
-        U q_out{}, r_out{};
-        CHECK(va != 0 && cpu.CallGuest(va, std::vector<U>{7u, 3u}, &q_out, &r_out) ==
-                             StopReason::ReturnSentinel);
-        CHECK(q_out == 2u);
-        CHECK(r_out == 1u);
+        const U out_va = base + 0xE40;
+        int32_t pair[2]{};
+        const auto call_div = [&](U ordinal, U numer, U denom) {
+            CHECK(api(ordinal, {out_va, numer, denom}) == out_va);
+            CHECK(mem.ReadBytes(out_va, pair, sizeof(pair)));
+        };
+
+        call_div(1007, 7u, 3u);
+        CHECK(pair[0] == 2 && pair[1] == 1);
+
+        call_div(1007, static_cast<U>(-7), 3u);
+        CHECK(pair[0] == -2 && pair[1] == -1);
+
+        call_div(1032, 322u, 19u);
+        CHECK(pair[0] == 16 && pair[1] == 18);
+
+        call_div(1007, 0x80000000u, 0xFFFFFFFFu);
+        CHECK(pair[0] == static_cast<int32_t>(0x80000000u) && pair[1] == 0);
+
+        call_div(1007, 7u, 0u);
+        CHECK(pair[0] == 0 && pair[1] == 0);
     }
 
     // sscanf reads through the guest argument slots.

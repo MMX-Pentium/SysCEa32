@@ -534,6 +534,20 @@ int main() {
     CHECK(sehRecord[5] == 0x19930520u && sehRecord[6] == sehObject && sehRecord[7] == sehThrowInfo);
     for (U i = 8; i < 20; ++i) CHECK(sehRecord[i] == 0u);
 
+    // coredll new/delete and malloc/free must zero-initialize recycled blocks.
+    constexpr U kObjSize = 0xB8u;
+    for (U ordAlloc : {1095u, 1041u}) {
+        const U ordFree = ordAlloc == 1095u ? 1094u : 1018u;
+        U obj = api(ordAlloc, {kObjSize});
+        CHECK(obj);
+        for (U off = 0; off < kObjSize; off += 4) write(obj + off, 0x0061006Du);
+        api(ordFree, {obj});
+        U recycled = api(ordAlloc, {kObjSize});
+        CHECK(recycled);
+        for (U off = 0; off < kObjSize; off += 4) CHECK(read(recycled + off) == 0);
+        api(ordFree, {recycled});
+    }
+
     CHECK(loader.UnimplSummary().empty());
     return 0;
 }

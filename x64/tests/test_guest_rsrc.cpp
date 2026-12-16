@@ -242,6 +242,13 @@ void TestFindResource(GuestMemory& mem, uint32_t base) {
     ReadResource(mem, *rcdata, bytes);
     CHECK(bytes == Bytes("WCE_DIFF_RCDATA!"));
 
+    const auto hash = FindGuestResource(mem, base, std::wstring_view(L"#101"), kRtRcdata);
+    CHECK(hash && hash->data_va == rcdata->data_va);
+    CHECK(FindGuestResource(mem, base, WriteGuestName(mem, L"#101"), kRtRcdata));
+    CHECK(FindGuestResource(mem, base, std::wstring_view(L"Custom_Res"), kRtRcdata));
+    CHECK(!FindGuestResource(mem, base, L"#65637", kRtRcdata));
+    CHECK(!FindGuestResource(mem, base, L"#101x", kRtRcdata));
+
     const auto french = FindGuestResource(mem, base, 101, kRtRcdata, 0x040C);
     CHECK(french.has_value());
     ReadResource(mem, *french, bytes);

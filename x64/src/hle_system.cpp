@@ -238,15 +238,15 @@ void MinimalHle::RegisterSystem() {
         return n == UINT32_MAX ? 0 : n;
     });
     reg(36, "LocalFree", [this](U p) { return heap_.Free(p) ? 0 : p; });
-    reg(1041, "malloc", [this](U n) { return heap_.Alloc(n); });
+    reg(1041, "malloc", [this](U n) { return heap_.Alloc(n, true); });
     reg(1054, "realloc", [this](U p, U n) {
-        if (!p) return heap_.Alloc(n);
-        if (n) return heap_.ReAlloc(p, n);
+        if (!p) return heap_.Alloc(n, true);
+        if (n) return heap_.ReAlloc(p, n, true);
         heap_.Free(p);
         return 0u;
     });
     auto release = [this](U p) { heap_.Free(p); };
-    auto alloc_new = [this](U n) { return heap_.Alloc(n ? n : 1u); };
+    auto alloc_new = [this](U n) { return heap_.Alloc(n ? n : 1u, true); };
     reg(1018, "free", release);
     reg(1094, "delete", release);
     reg(1095, "new", alloc_new);

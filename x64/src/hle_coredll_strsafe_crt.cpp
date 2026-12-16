@@ -1533,13 +1533,17 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
     reg(1030, "labs", [](int32_t v) -> int32_t {
         return v < 0 ? static_cast<int32_t>(0u - static_cast<U>(v)) : v;
     });
-    auto divOp = [](GuestCpu& c) {
-        const int64_t a = static_cast<int32_t>(c.Regs()[0]);
-        const int64_t b = static_cast<int32_t>(c.Regs()[1]);
+    auto divOp = [this](GuestCpu& c) {
+        const U out = c.Regs()[0];
+        const int64_t a = static_cast<int32_t>(c.Regs()[1]);
+        const int64_t b = static_cast<int32_t>(c.Regs()[2]);
         const int32_t q = b ? static_cast<int32_t>(a / b) : 0;
         const int32_t r = b ? static_cast<int32_t>(a % b) : 0;
-        c.Regs()[0] = static_cast<U>(q);
-        c.Regs()[1] = static_cast<U>(r);
+        if (out != 0) {
+            const int32_t pair[2] = {q, r};
+            mem_.WriteBytes(out, pair, sizeof(pair));
+        }
+        c.Regs()[0] = out;
     };
     regRaw(1007, "div", divOp);
     regRaw(1032, "ldiv", divOp);

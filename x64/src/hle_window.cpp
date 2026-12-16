@@ -868,7 +868,8 @@ void MapDib3DColors(RGBQUAD* colors, size_t count) {
 }
 } // namespace
 
-HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors) {
+template <class Name>
+HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, Name name, bool map_3d_colors) {
     auto resource = FindGuestResource(mem, base, name, 2 /*RT_BITMAP*/);
     if (!resource || resource->size < sizeof(BITMAPCOREHEADER) || resource->size > 64u * 1024 * 1024)
         return nullptr;
@@ -985,7 +986,12 @@ HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_color
     return bitmap;
 }
 
-HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx, int cy, UINT flags) {
+HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors) {
+    return LoadGuestDibResource<U>(mem, base, name, map_3d_colors);
+}
+
+template <class Name>
+HICON LoadGuestIconResource(GuestMemory& mem, U base, Name name, bool is_icon, int cx, int cy, UINT flags) {
     auto group = FindGuestResource(mem, base, name, is_icon ? 14 : 12);
     if (!group || group->size < 20 || group->size > 6 + 14 * 65535) return nullptr;
     std::vector<BYTE> dir(group->size);
@@ -999,6 +1005,10 @@ HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int 
     std::vector<BYTE> data(image->size);
     if (!mem.ReadBytes(image->data_va, data.data(), data.size())) return nullptr;
     return CreateIconFromResourceEx(data.data(), image->size, is_icon, 0x30000, cx, cy, lookup_flags);
+}
+
+HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx, int cy, UINT flags) {
+    return LoadGuestIconResource<U>(mem, base, name, is_icon, cx, cy, flags);
 }
 
 namespace {
@@ -1186,6 +1196,11 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
         return send(WPARAM(ToHostHandle<HFONT>(w)), l);
     if (m == WM_SETICON)
         return send(w, LPARAM(ToHostHandle<HICON>(l)));
+    if (m == STM_SETICON || m == STM_GETICON || m == STM_SETIMAGE || m == STM_GETIMAGE) {
+        WPARAM wp = m == STM_SETICON ? WPARAM(ToHostHandle<HICON>(w)) : WPARAM(w);
+        LPARAM lp = m == STM_SETIMAGE ? LPARAM(ToHostHandle<HANDLE>(l)) : LPARAM(l);
+        return ToGuestHandle(reinterpret_cast<HANDLE>(sendNative(wp, lp)));
+    }
     if (m == WM_COPYDATA) {
         if (post)
             return reject();
@@ -2331,6 +2346,11 @@ LRESULT Dispatch(HWND h, U m, WPARAM w, LPARAM l, bool dialog) {
             ctx->frame = &frame;
             CreatingWindowCtx* matched_create = (create && create->bound == h) ? create : nullptr;
             frame.Convert(false, matched_create);
+            if (dialog && m == WM_INITDIALOG && matched_create && matched_create->tmpl_bytes &&
+                !matched_create->images_applied) {
+                matched_create->images_applied = true;
+                ApplyDialogTemplateImages(g, h, matched_create->module_base, *matched_create->tmpl_bytes);
+            }
             auto result = Invoke(ctx->cpu, proc, ToGuestHandle(h), m, frame.w, frame.l);
             if (m == WM_NCDESTROY) {
                 {
@@ -2488,46 +2508,134 @@ bool StoreMsg(GuiState& g, U p, const MSG& msg) {
     }
     return g.mem.WriteBytes(p, &a, sizeof a);
 }
-// Walk standard (CE) variable-length templates, including ordinal names and alignment.
-std::vector<BYTE> Template(GuestMemory& mem, U p) {
-    auto head = ReadGui<DLGTEMPLATE>(mem, p);
-    size_t off = sizeof head;
+struct DialogImage {
+    U index{}, style{}, id{};
+    U ordinal{};
+    std::wstring name;
+};
+
+// Use the same layout for sizing guest templates and inspecting the validated copy.
+template <class Read>
+size_t WalkDialog(size_t limit, Read read, std::vector<DialogImage>* images = nullptr) {
+    size_t pos = 0;
     bool valid = true;
     auto word = [&]() {
-        WORD x{};
-        if (off > 0x100000 || p + off + 2 > 0x100000000ULL || !mem.ReadBytes(U(p + off), &x, 2))
-            valid = false;
-        off += 2;
-        return x;
+        WORD value{};
+        if (!valid || pos > limit || limit - pos < 2 || !read(pos, value)) valid = false;
+        pos += 2;
+        return value;
     };
-    auto field = [&]() {
-        auto x = word();
-        if (x == 0xffff)
-            word();
-        else
-            while (x && valid)
-                x = word();
+    auto dword = [&]() {
+        U low = word();
+        return low | (U(word()) << 16);
     };
+    auto field = [&](std::wstring* text = nullptr) -> U {
+        WORD value = word();
+        if (value == 0xffff) return word();
+        while (valid && value) {
+            if (text) text->push_back(wchar_t(value));
+            value = word();
+        }
+        return UINT32_MAX; // String field, including an empty string.
+    };
+    U style = dword();
+    const bool extended = HIWORD(style) == 0xffff;
+    pos = extended ? 12 : 8;
+    if (extended) style = dword();
+    const WORD count = word();
+    pos += 8;
     field();
     field();
     field();
-    if (head.style & DS_SETFONT) {
-        word();
+    if (style & DS_SETFONT) {
+        pos += extended ? 6 : 2;
         field();
     }
-    for (U i = 0; i < head.cdit && valid; i++) {
-        off = ((off + 3) & ~size_t(3)) + sizeof(DLGITEMTEMPLATE);
-        field();
-        field();
-        auto extra = word();
-        if (extra >= 2)
-            off += extra - 2;
+    for (U i = 0; valid && i < count; ++i) {
+        pos = (pos + 3) & ~size_t(3);
+        if (extended) pos += 8;
+        DialogImage item{};
+        item.index = i;
+        item.style = dword();
+        pos += extended ? 8 : 12;
+        item.id = extended ? dword() : word();
+        const U type = item.style & SS_TYPEMASK;
+        const bool image = images && (type == SS_ICON || type == SS_BITMAP);
+        std::wstring cls;
+        U atom = field(image ? &cls : nullptr);
+        const bool target = image && (atom == 0x82 || !_wcsicmp(cls.c_str(), L"STATIC"));
+        item.ordinal = field(target ? &item.name : nullptr);
+        // Only the standard format includes the count word in the byte count.
+        const WORD extra = word();
+        if (!extended && extra == 1) return 0;
+        if (extra) pos += extended ? extra : extra - 2;
+        if (target && (item.ordinal != UINT32_MAX || !item.name.empty())) images->push_back(std::move(item));
     }
-    std::vector<BYTE> bytes(valid ? off : 0);
-    if (!valid || !mem.ReadBytes(p, bytes.data(), off))
-        return {};
+    return valid && pos <= limit ? pos : 0;
+}
+
+template <class Name>
+void SetStaticImage(GuiState& g, HWND owner, HWND child, U base, U style, Name name) {
+    if ((style & SS_TYPEMASK) == SS_ICON) {
+        UINT flags = style & SS_REALSIZEIMAGE ? 0 : LR_DEFAULTSIZE;
+        if (auto ico = LoadGuestIconResource(g.mem, base, name, true, 0, 0, flags)) {
+            SendMessageW(child, STM_SETICON, WPARAM(ico), 0);
+            g.RetainDialogIcon(owner, ico);
+        }
+    } else if ((style & SS_TYPEMASK) == SS_BITMAP) {
+        if (auto bmp = LoadGuestDibResource(g.mem, base, name, false)) {
+            SendMessageW(child, STM_SETIMAGE, IMAGE_BITMAP, LPARAM(bmp));
+            g.RetainToolbarBitmap(owner, bmp);
+        }
+    }
+}
+} // namespace
+
+std::vector<BYTE> DialogBytes(GuestMemory& mem, U va, U limit) {
+    if (!va) return {};
+    limit = std::min({limit, 16u << 20, U(0 - va)});
+    size_t size = WalkDialog(limit, [&](size_t pos, WORD& value) {
+        return mem.ReadBytes(va + U(pos), &value, sizeof value);
+    });
+    std::vector<BYTE> bytes(size);
+    if (size && !mem.ReadBytes(va, bytes.data(), size)) return {};
     return bytes;
 }
+
+void ApplyDialogTemplateImages(GuiState& g, HWND dlg, U module_base, const std::vector<BYTE>& tmpl_bytes) {
+    std::vector<DialogImage> images;
+    auto read = [&](size_t pos, WORD& value) {
+        std::memcpy(&value, tmpl_bytes.data() + pos, sizeof value);
+        return true;
+    };
+    if (!dlg || !WalkDialog(tmpl_bytes.size(), read, &images) || images.empty()) return;
+
+    std::vector<HWND> children;
+    EnumChildWindows(dlg, [](HWND child, LPARAM param) -> BOOL {
+        reinterpret_cast<std::vector<HWND>*>(param)->push_back(child);
+        return TRUE;
+    }, LPARAM(&children));
+    std::erase_if(children, [dlg](HWND child) { return GetParent(child) != dlg; });
+    for (const auto& item : images) {
+        auto matches = [&](HWND child) {
+            wchar_t cls[32]{};
+            return child && GetClassNameW(child, cls, 32) && !_wcsicmp(cls, L"Static") &&
+                   (U(GetWindowLongW(child, GWL_STYLE)) & SS_TYPEMASK) == (item.style & SS_TYPEMASK);
+        };
+        HWND child = item.index < children.size() ? children[item.index] : nullptr;
+        if (!matches(child)) {
+            if (item.id == 0xffff || item.id == UINT32_MAX) continue;
+            child = GetDlgItem(dlg, int(item.id));
+            if (!matches(child)) continue;
+        }
+        if (item.name.empty())
+            SetStaticImage(g, dlg, child, module_base, item.style, item.ordinal);
+        else
+            SetStaticImage(g, dlg, child, module_base, item.style, std::wstring_view(item.name));
+    }
+}
+
+namespace {
 template <class F> int TextOutBuffer(GuestMemory& mem, U p, U n, F fn) {
     if (!n || n > 0x100000)
         return 0;
@@ -2777,7 +2885,7 @@ void MinimalHle::RegisterWindow() {
         return g.mem.WriteBytes(out, &a, sizeof a);
     });
     reg(246, "CreateWindowExW",
-        [&g](U ex, U cls, U title, U style, int x, int y, int cx, int cy, U parent, U menu, U inst, U param) {
+        [this, &g](U ex, U cls, U title, U style, int x, int y, int cx, int cy, U parent, U menu, U inst, U param) {
             ResourceName name(g.mem, cls);
             if (!_wcsicmp(name.text.c_str(), L"DIALOG"))
                 name.text = L"#32770";
@@ -2875,6 +2983,8 @@ void MinimalHle::RegisterWindow() {
             auto h = CreateWindowExW(host_ex, name, title ? text.c_str() : nullptr,
                                      host_style, host_x, host_y, host_cx, host_cy, Win(parent),
                                      Menu(menu), Instance(), ToHostHandle<void*>(param));
+            if (h && inst && title && !_wcsicmp(name.text.c_str(), L"STATIC"))
+                SetStaticImage(g, h, h, ModuleBase(inst), style, title);
             if (h && !a[1]) {
                 std::lock_guard lock(g.gui_mutex);
                 g.windows[h] = {0, inst, ex};
@@ -3158,20 +3268,31 @@ void MinimalHle::RegisterWindow() {
     for (bool modal : {true, false}) {
         reg(modal ? 690 : 688, modal ? "DialogBoxIndirectParamW" : "CreateDialogIndirectParamW",
             [this, modal](U inst, U p, U parent, U proc, U param) {
-                auto bytes = Template(mem_, p);
+                auto bytes = DialogBytes(mem_, p, 1u << 20);
                 if (bytes.size() < sizeof(DLGTEMPLATE))
                     return modal ? UINT32_MAX : 0u;
                 auto t = reinterpret_cast<DLGTEMPLATE*>(bytes.data());
-                U orig_ex = t->dwExtendedStyle;
-                t->dwExtendedStyle &= ~kCeExStyleMask;
-                if (!parent && !(t->style & WS_CHILD) && (t->style & WS_CAPTION) == WS_CAPTION &&
-                    !(t->dwExtendedStyle & WS_EX_TOOLWINDOW)) {
-                    t->style |= WS_SYSMENU;
-                    if (!(t->style & DS_MODALFRAME) && !(t->dwExtendedStyle & WS_EX_DLGMODALFRAME))
-                        t->style |= WS_MINIMIZEBOX;
-                    t->dwExtendedStyle &= ~DWORD(WS_EX_CONTEXTHELP);
+                WORD signature{};
+                std::memcpy(&signature, bytes.data() + 2, sizeof signature);
+                const bool extended = signature == 0xffff;
+                BYTE* ex_ptr = bytes.data() + (extended ? 8 : 4);
+                BYTE* style_ptr = bytes.data() + (extended ? 12 : 0);
+                U orig_ex{}, style{};
+                std::memcpy(&orig_ex, ex_ptr, sizeof orig_ex);
+                std::memcpy(&style, style_ptr, sizeof style);
+                U ex = orig_ex & ~kCeExStyleMask;
+                if (!parent && !(style & WS_CHILD) && (style & WS_CAPTION) == WS_CAPTION &&
+                    !(ex & WS_EX_TOOLWINDOW)) {
+                    style |= WS_SYSMENU;
+                    if (!(style & DS_MODALFRAME) && !(ex & WS_EX_DLGMODALFRAME))
+                        style |= WS_MINIMIZEBOX;
+                    ex &= ~DWORD(WS_EX_CONTEXTHELP);
                 }
+                std::memcpy(ex_ptr, &ex, sizeof ex);
+                std::memcpy(style_ptr, &style, sizeof style);
                 Creating scope(*ThreadGuiContext::current, {{0, inst, orig_ex, proc}, param});
+                scope.data.module_base = ModuleBase(inst);
+                scope.data.tmpl_bytes = &bytes;
                 if (modal)
                     return U(
                         DialogBoxIndirectParamW(Instance(), t, Win(parent), WceHostDlgProc, int32_t(param)));

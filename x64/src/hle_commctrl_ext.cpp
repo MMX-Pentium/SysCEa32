@@ -69,53 +69,6 @@ BOOL Gradient(HDC hdc, const RECT* prc, COLORREF crStart,
 
 
 
-// Walk both standard and extended variable-length dialog templates.
-std::vector<BYTE> DialogBytes(GuestMemory& mem, U va, U limit) {
-    limit = std::min(limit, 16u << 20);
-    size_t pos = 0;
-    bool valid = va != 0;
-    auto word = [&]() {
-        WORD v{};
-        if (pos + 2 > limit || va + pos + 2 > 0x100000000ULL ||
-            !mem.ReadBytes(U(va + pos), &v, 2)) valid = false;
-        pos += 2;
-        return v;
-    };
-    auto field = [&]() {
-        WORD v = word();
-        if (v == 0xffff) word();
-        else while (v && valid) v = word();
-    };
-    U style = word();
-    style |= U(word()) << 16;
-    bool extended = style == 0xffff0001;
-    if (extended) {
-        pos = 12;
-        style = word();
-        word();
-    } else pos = 8;
-    U count = word();
-    pos += 8;
-    field();
-    field();
-    field();
-    if (style & DS_SETFONT) {
-        pos += extended ? 6 : 2;
-        field();
-    }
-    for (U i = 0; valid && i < count; ++i) {
-        pos = ((pos + 3) & ~size_t(3)) + (extended ? 24 : 18);
-        field();
-        field();
-        U extra = word();
-        if (extra) pos += extended ? extra : extra - 2;
-    }
-    if (!valid || pos > limit || va + pos > 0x100000000ULL) return {};
-    std::vector<BYTE> data(pos);
-    if (!mem.ReadBytes(va, data.data(), pos)) return {};
-    return data;
-}
-
 size_t HostReadableBytes(const BYTE* bytes, size_t cap) {
     if (!bytes) return 0;
     constexpr DWORD kReadable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
@@ -222,6 +175,7 @@ static_assert(sizeof(Page32) == 40 && sizeof(Sheet32) == 40);
 
 struct PageData {
     Page32 page{};
+    U module_base{};
     U va{};
     std::vector<BYTE> bytes;
     std::wstring title;
@@ -254,11 +208,12 @@ INT_PTR CALLBACK PageDialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     if (!ctx) return FALSE;
     auto& g = ctx->gui;
     U proc{}, param = U(l);
+    PageData* data{};
     {
         std::lock_guard lock(g.gui_mutex);
         if (msg == WM_INITDIALOG) {
             auto host = reinterpret_cast<const PROPSHEETPAGEW*>(l);
-            auto data = reinterpret_cast<PageData*>(host->lParam);
+            data = reinterpret_cast<PageData*>(host->lParam);
             auto& info = g.windows[hwnd];
             info.dialog = data->page.proc;
             info.instance = data->page.instance;
@@ -281,9 +236,11 @@ INT_PTR CALLBACK PageDialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         param = scratch;
     }
     U result{};
+    if (data) ApplyDialogTemplateImages(g, hwnd, data->module_base, data->bytes);
     if (proc) ctx->cpu.CallGuest(proc, {ToGuestHandle(hwnd), msg, U(w), param}, &result);
     if (scratch) g.hle.Heap().Free(scratch);
     if (msg == WM_NCDESTROY) {
+        g.ReleaseToolbarResources(hwnd);
         std::lock_guard lock(g.gui_mutex);
         g.windows.erase(hwnd);
     }
@@ -510,6 +467,7 @@ void MinimalHle::RegisterCommCtrlExt() {
         size = p.size;
         data->va = va;
         U base = ModuleBase(p.instance);
+        data->module_base = base;
         if (p.flags & PSP_DLGINDIRECT) {
             data->bytes = DialogBytes(mem_, p.resource, UINT32_MAX);
         } else {
