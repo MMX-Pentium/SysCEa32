@@ -13,7 +13,7 @@
 
 | 観点 | Windows x64 バックエンド — `SysCEa32` (`x64/`) | ARMNT ネイティブバックエンド — `WCECL-and-PELauncher-for-ARMNT` (`pelauncher/` + `wcecl/`) |
 |---|---|---|
-| **対象ホスト OS** | 一般的な **Windows 10/11 x64 (AMD64)** | Windows 10/11 on ARM64 (SysArm32)、ネイティブ ARM32 Windows（RT 8.1 / IoT / Mobile） |
+| **対象ホスト OS** | 一般的な **Windows 10/11 x64 (AMD64)** | Windows 10/11 on ARM64 (SysArm32)、ネイティブ ARM32 Windows（RT 8.1 ） |
 | **実行方式** | ユーザーモード ARMv4T JIT（`azahar-emu/dynarmic` + `fastmem`）+ `.pdata` SEH 巻戻し | ハードウェアネイティブ実行（RunPE + PE パッチ + A32 veneer + VEH） |
 | **出力バイナリ** | **`SysCEa32.exe`**（GUI ランチャー）+ **`wcecl_x64.exe`**（18 仮想 DLL 内蔵の単一 CLI ランタイム） | `pelauncher.exe`、`pelauncher_cli.exe`、`pelauncher_stub.exe` + **18 個のネイティブ ARMNT DLL**（`COREDLL.dll` + 17 シム） |
 | **ビルド環境** | Visual Studio 2022/2026 (MSVC x64 C++20、静的 CRT `/MT`) + CMake 3.24+ + Ninja + Python 3 + Git | `llvm-mingw` (`armv7-w64-mingw32`, `-static`) + GNU Make + Python 3 |
