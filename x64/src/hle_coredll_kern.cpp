@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <condition_variable>
 #include <deque>
@@ -863,13 +864,16 @@ void MinimalHle::RegisterCoreDllKern() {
         c.ExitThread();
         return code;
     });
-    auto suspend = [thread](Cpu &c, U id, bool pause) -> U {
+    auto suspend = [this, thread](Cpu &c, U id, bool pause) -> U {
         Ref ref;
         auto h = thread(id, ref);
         if (!h)
             return fail(c, ERROR_INVALID_HANDLE, UINT32_MAX);
         if (GetThreadId(h) == GetCurrentThreadId())
             return fail(c, ERROR_NOT_SUPPORTED, UINT32_MAX);
+        U previous{};
+        if (AdjustGuestThreadSuspend(ref, pause, previous))
+            return previous;
         auto v = pause ? SuspendThread(h) : ResumeThread(h);
         if (v == UINT32_MAX)
             c.SetLastError(GetLastError());
@@ -1096,7 +1100,8 @@ void MinimalHle::RegisterCoreDllKern() {
             put(c, size, n);
             return fail(c, error);
         }
-        return mem_.WriteBytes(dst, buf.c_str(), (size_t(n) + 1) * 2) && put(c, size, n);
+        return n > 0 && mem_.WriteBytes(dst, buf.c_str(), size_t(n) * sizeof(wchar_t)) &&
+               put(c, size, n);
     });
     reg(1957, "CeGetCanonicalPathNameW", [this](Cpu &c, U p, U dst, U cap) {
         if (!p)
@@ -1223,15 +1228,26 @@ void MinimalHle::RegisterCoreDllKern() {
         c.Regs()[0] = code;
         c.ExitThread();
     };
-    reg(543, "RaiseException", [this, fatal](Cpu &c, U code) {
+    reg(543, "RaiseException", [this, fatal](Cpu &c, U code, U flags, U n_args, U args_ptr) {
         const U lr = c.Regs()[14];
         const U pc = (lr & ~1u) - ((lr & 1u) ? 2u : 4u);
-        if (code != 0x406d1388u && !DispatchGuestException(c, loader_, heap_, code, pc, 0, false))
+        std::array<U, 15> args{};
+        const U count = args_ptr ? std::min<U>(n_args, U(args.size())) : 0u;
+        if (args_ptr && count) mem_.ReadBytes(args_ptr, args.data(), count * sizeof(U));
+        if (code != 0x406d1388u &&
+            !DispatchGuestException(c, loader_, heap_, code, pc, 0, false, flags, count, args.data()))
             fatal(c, code);
     });
     reg(1474, "ThreadExceptionExit", [fatal](Cpu &c) { fatal(c, 1); });
     reg(1092, "_purecall", [fatal](Cpu &c) { fatal(c, 0xc0000025u); });
-    reg(1551, "_CxxThrowException", [fatal](Cpu &c) { fatal(c, 0xe06d7363u); });
+    reg(1551, "_CxxThrowException", [this, fatal](Cpu &c, U object, U throw_info) {
+        const U lr = c.Regs()[14];
+        const U pc = (lr & ~1u) - ((lr & 1u) ? 2u : 4u);
+        const std::array<U, 3> args{0x19930520u, object, throw_info};
+        if (!DispatchGuestException(c, loader_, heap_, 0xE06D7363u, pc, 0, false, 1, U(args.size()),
+                                    args.data()))
+            fatal(c, 0xE06D7363u);
+    });
     reg(1876, "__report_gsfailure", [fatal](Cpu &c) { fatal(c, 0xc0000409u); });
     reg(87, "_except_handler4_common", [] { return U(ExceptionContinueSearch); });
     reg(1645, "_XcptFilter", [] { return EXCEPTION_CONTINUE_SEARCH; });

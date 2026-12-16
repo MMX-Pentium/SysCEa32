@@ -30,7 +30,8 @@ public:
     void ReleaseHandle(uint32_t handle_id);
     const wce_cfg::ResolvedConfig& Config() const { return config_; }
     std::wstring DebugLog();
-    uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size);
+    uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size,
+                               uint32_t creation_flags = 0);
     void SetWindowMode(std::optional<bool> force_windowed,
                        std::optional<std::pair<int, int>> screen_size);
     void SetHighDpi(std::optional<bool> high_dpi);
@@ -42,10 +43,12 @@ private:
     uint32_t ModuleBase(uint32_t h);
     struct HostCS;
     struct Handle;
+    struct ThreadGate;
     uint32_t CreateSync(GuestCpu& cpu, bool event, bool manual, bool initial, uint32_t name, int count = 0, int maximum = 0);
-    uint32_t Wait(GuestCpu& cpu, std::span<const uint32_t> ids, uint32_t timeout);
+    uint32_t Wait(GuestCpu& cpu, std::span<const uint32_t> ids, uint32_t timeout, bool wait_all = false);
     void RegisterSync();
     using Ref = std::shared_ptr<Handle>;
+    bool AdjustGuestThreadSuspend(const Ref& handle, bool suspend, uint32_t& previous);
     uint32_t Insert(Ref handle);
     Ref Lookup(uint32_t id);
     void RegisterApis();
@@ -105,6 +108,8 @@ private:
     std::map<std::wstring, std::weak_ptr<MappingObj>> mappings_;
     std::map<uint32_t, std::pair<std::shared_ptr<MappingObj>, unsigned>> views_;
     std::map<std::pair<uint32_t, uint32_t>, uint32_t> resources_;
+    std::mutex thread_gates_mutex_;
+    std::map<const Handle*, std::shared_ptr<ThreadGate>> thread_gates_;
     std::mutex mutex_;
     std::wstring debug_;
     std::bitset<64> slots_;

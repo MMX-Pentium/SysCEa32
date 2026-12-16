@@ -5,6 +5,8 @@
 #include <commctrl.h>
 #include <prsht.h>
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
 #include <numeric>
 
 namespace wcecl {
@@ -114,6 +116,102 @@ std::vector<BYTE> DialogBytes(GuestMemory& mem, U va, U limit) {
     return data;
 }
 
+size_t HostReadableBytes(const BYTE* bytes, size_t cap) {
+    if (!bytes) return 0;
+    constexpr DWORD kReadable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+                                PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE |
+                                PAGE_EXECUTE_WRITECOPY;
+    size_t total = 0;
+    uintptr_t address = reinterpret_cast<uintptr_t>(bytes);
+    while (total < cap) {
+        MEMORY_BASIC_INFORMATION info{};
+        if (VirtualQuery(reinterpret_cast<LPCVOID>(address), &info, sizeof info) != sizeof info ||
+            info.State != MEM_COMMIT || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0 ||
+            (info.Protect & kReadable) == 0)
+            break;
+        const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
+        if (regionEnd <= address) break;
+        const uintptr_t chunk = std::min<uintptr_t>(
+            regionEnd - address, static_cast<uintptr_t>(cap - total));
+        if (!chunk || address > UINTPTR_MAX - chunk) break;
+        total += static_cast<size_t>(chunk);
+        address += chunk;
+    }
+    return total;
+}
+
+size_t HostDialogTemplateSize(const BYTE* bytes) {
+    if (!bytes) return 0;
+    const size_t limit = HostReadableBytes(bytes, 16u << 20);
+    if (limit < 4) return 0;
+    WORD signature{};
+    std::memcpy(&signature, bytes + 2, sizeof signature);
+    const bool extended = signature == 0xFFFF;
+    const size_t header = extended ? 26 : 18;
+    if (limit < header) return 0;
+
+    size_t pos = header;
+    bool valid = true;
+    auto word = [&]() -> WORD {
+        WORD value{};
+        if (!valid || pos > limit || limit - pos < sizeof value) {
+            valid = false;
+            return value;
+        }
+        std::memcpy(&value, bytes + pos, sizeof value);
+        pos += sizeof value;
+        return value;
+    };
+    auto field = [&]() {
+        WORD value = word();
+        if (!valid) return;
+        if (value == 0xFFFF) {
+            (void)word();
+            return;
+        }
+        while (value) {
+            value = word();
+            if (!valid) return;
+        }
+    };
+
+    DWORD style{};
+    WORD count{};
+    if (extended) {
+        std::memcpy(&style, bytes + 12, sizeof style);
+        std::memcpy(&count, bytes + 16, sizeof count);
+    } else {
+        std::memcpy(&style, bytes, sizeof style);
+        std::memcpy(&count, bytes + 8, sizeof count);
+    }
+
+    field();
+    field();
+    field();
+    if (style & DS_SETFONT) {
+        const size_t skip = extended ? 6 : 2;
+        if (!valid || pos > limit || skip > limit - pos) return header;
+        pos += skip;
+        field();
+    }
+    for (U i = 0; valid && i < count; ++i) {
+        if (pos > limit) return header;
+        pos = (pos + 3) & ~size_t(3);
+        const size_t item = extended ? 24 : 18;
+        if (pos > limit || item > limit - pos) return header;
+        pos += item;
+        field();
+        field();
+        const WORD extra = word();
+        if (!valid) return header;
+        if (!extended && extra != 0 && extra < 2) return header;
+        const size_t skip = extended ? size_t(extra) : size_t(extra ? extra - 2 : 0);
+        if (skip > limit - pos) return header;
+        pos += skip;
+    }
+    return valid && pos >= header && pos <= limit ? pos : header;
+}
+
 struct Page32 {
     U size, flags, instance, resource, icon, title, proc, param, callback, refParent;
 };
@@ -196,9 +294,32 @@ thread_local U sheetCallback{};
 int CALLBACK SheetEvent(HWND hwnd, UINT event, LPARAM param) {
     auto ctx = ThreadGuiContext::current;
     U result{};
-    if (ctx && sheetCallback)
-        ctx->cpu.CallGuest(sheetCallback, {ToGuestHandle(hwnd), event,
-                           event == PSCB_PRECREATE ? 0u : U(param)}, &result);
+    if (!ctx || !sheetCallback) return int(result);
+
+    U guestParam = event == PSCB_PRECREATE ? 0u : U(param);
+    U scratch{};
+    BYTE* hostTemplate{};
+    size_t templateSize{};
+    if (event == PSCB_PRECREATE && param) {
+        hostTemplate = reinterpret_cast<BYTE*>(param);
+        templateSize = HostDialogTemplateSize(hostTemplate);
+        if (templateSize) {
+            scratch = ctx->gui.hle.Heap().Alloc(U(templateSize), false);
+            if (scratch && ctx->gui.mem.WriteBytes(scratch, hostTemplate, templateSize))
+                guestParam = scratch;
+            else if (scratch) {
+                ctx->gui.hle.Heap().Free(scratch);
+                scratch = 0;
+            }
+        }
+    }
+
+    ctx->cpu.CallGuest(sheetCallback, {ToGuestHandle(hwnd), event, guestParam}, &result);
+
+    if (scratch) {
+        ctx->gui.mem.ReadBytes(scratch, hostTemplate, templateSize);
+        ctx->gui.hle.Heap().Free(scratch);
+    }
     return int(result);
 }
 

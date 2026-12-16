@@ -7,6 +7,7 @@
 #include "minimal_hle.h"
 #include "abi_marshal.h"
 #include "hle_handle.h"
+#include "wce_vfs_x64.h"
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -215,22 +216,75 @@ U TrimImpl(GuestMemory& mem, U va, U trimVa) {
     return 1;
 }
 
+template <class Ch, class ParsedHost>
+U ParseUrlImpl(GuestMemory& mem, U url, U parsed,
+               HRESULT(WINAPI* fn)(const Ch*, ParsedHost*)) {
+    constexpr U kParsedUrlBytes = 24;
+    if (!url || !parsed) return kE_INVALIDARG;
+    U cbSize = 0;
+    if (!mem.ReadBytes(parsed, &cbSize, 4)) return kE_INVALIDARG;
+    if (cbSize != 0 && cbSize < kParsedUrlBytes) return kE_INVALIDARG;
+    auto s = ReadGuest<Ch>(mem, url);
+    if (s.empty()) return kE_INVALIDARG;
+    ParsedHost host{};
+    host.cbSize = static_cast<DWORD>(sizeof(host));
+    const HRESULT hr = fn(s.c_str(), &host);
+    if (FAILED(hr)) return U(hr);
+    size_t suffixOffset = s.size();
+    const Ch* base = s.c_str();
+    if (host.pszSuffix && host.pszSuffix >= base && host.pszSuffix <= base + s.size())
+        suffixOffset = size_t(host.pszSuffix - base);
+    const U fields[5] = {
+        url,
+        U(host.cchProtocol),
+        url + U(suffixOffset * sizeof(Ch)),
+        U(host.cchSuffix),
+        U(host.nScheme),
+    };
+    for (size_t i = 0; i < 5; ++i) {
+        if (!mem.WriteBytes(parsed + 4 + U(i * 4), &fields[i], 4)) return kE_FAIL;
+    }
+    return U(hr);
+}
+
 U StrRetToBufImpl(GuestMemory& mem, U strRet, U pidl, U buf, U cchBuf) {
-    (void)pidl;
-    if (!strRet || !buf || !cchBuf) return kE_INVALIDARG;
+    if (!strRet || !buf) return kE_INVALIDARG;
     U type = 0;
     if (!mem.ReadBytes(strRet, &type, 4)) return kE_FAIL;
+    std::wstring result;
     if (type == 0) {
         U wstr = 0;
         if (!mem.ReadBytes(strRet + 4, &wstr, 4) || !wstr) return kE_FAIL;
-        auto s = ReadGuest<wchar_t>(mem, wstr);
-        return WriteGuest<wchar_t>(mem, buf, s, cchBuf) ? kS_OK : kE_FAIL;
-    }
-    if (type == 2) {
+        result = ReadGuest<wchar_t>(mem, wstr);
+    } else if (type == 1) {
+        if (!pidl) return kE_FAIL;
+        uint16_t cb = 0;
+        U uOffset = 0;
+        if (!mem.ReadBytes(pidl, &cb, sizeof(cb)) || !mem.ReadBytes(strRet + 4, &uOffset, 4) ||
+            cb < sizeof(cb) || uOffset >= cb)
+            return kE_FAIL;
+        std::string narrow;
+        const U start = pidl + uOffset;
+        if (start < pidl) return kE_FAIL;
+        const U remaining = U(cb) - uOffset;
+        for (U i = 0; i < remaining; ++i) {
+            char ch{};
+            if (!mem.ReadBytes(start + i, &ch, 1)) return kE_FAIL;
+            if (!ch) break;
+            narrow.push_back(ch);
+        }
+        result = Widen(narrow, CP_ACP);
+    } else if (type == 2) {
         auto s = ReadGuest<char>(mem, strRet + 4, 260);
-        return WriteGuest<wchar_t>(mem, buf, Widen(s), cchBuf) ? kS_OK : kE_FAIL;
+        result = Widen(s, CP_ACP);
+    } else {
+        return kE_FAIL;
     }
-    return kE_FAIL;
+    if (result.size() + 1 > size_t(cchBuf)) {
+        if (cchBuf > 0 && !WriteGuest<wchar_t>(mem, buf, result, cchBuf)) return kE_FAIL;
+        return U(HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER));
+    }
+    return WriteGuest<wchar_t>(mem, buf, result, cchBuf) ? kS_OK : kE_FAIL;
 }
 
 struct GuestVarArgs {
@@ -375,7 +429,8 @@ int FormatGuestArgs(GuestMemory& mem, U outVa, int cap, U fmtVa, GuestVarArgs ar
         }
         Ch conv = spec;
         if (conv == Ch('p')) {
-            isLarge = true;
+            isLarge = false;
+            if (precision < 0) precision = 8;
             conv = Ch('X');
         }
         std::string pattern = "%" + flags;
@@ -742,12 +797,16 @@ void MinimalHle::RegisterShlwapi() {
         if (hr == S_OK && path && cap > 0) WriteGuest<wchar_t>(mem, path, std::wstring(buf.data()), cap);
         return U(hr);
     });
-    reg(9, "PathFileExistsA", [](GuestMemory& mem, U path) {
+    reg(9, "PathFileExistsA", [this](GuestMemory& mem, U path) {
         if (!path) return 0u;
         auto s = ReadGuest<char>(mem, path);
         if (s.empty()) return 0u;
         auto w = Widen(s);
-        return BoolValue(::GetFileAttributesW(w.c_str()) != INVALID_FILE_ATTRIBUTES);
+        if (w.empty()) return 0u;
+        auto resolved = Vfs().Resolve(w, VfsIntent::Lookup);
+        auto host = resolved.win32Error == ERROR_SUCCESS ? resolved.hostPath : std::wstring{};
+        if (host.empty()) host = w;
+        return BoolValue(::GetFileAttributesW(host.c_str()) != INVALID_FILE_ATTRIBUTES);
     });
     reg(10, "PathFileExistsW", [this](GuestMemory& mem, U path) {
         if (!path) return 0u;
@@ -826,36 +885,10 @@ void MinimalHle::RegisterShlwapi() {
         mutateVoidW(mem, path, [](LPWSTR p) { ::PathUnquoteSpacesW(p); });
     });
     reg(1, "ParseURLA", [](GuestMemory& mem, U url, U parsed) {
-        if (!parsed) return kE_INVALIDARG;
-        auto s = ReadGuest<char>(mem, url);
-        size_t colon = s.find(':');
-        if (colon == std::string::npos || colon > 31) return U(kE_INVALIDARG);
-        for (size_t i = 0; i < colon; ++i) {
-            const unsigned char c = static_cast<unsigned char>(s[i]);
-            if (!(isalnum(c) || c == '+' || c == '-' || c == '.')) return U(kE_INVALIDARG);
-        }
-        const U protocolLen = U(colon + 1);
-        const U suffixLen = U(s.size() - protocolLen);
-        const U suffixVa = url + protocolLen;
-        const U fields[5] = {0u, url, protocolLen, suffixVa, suffixLen};
-        for (size_t i = 0; i < 5; ++i) mem.WriteBytes(parsed + 4 + U(i * 4), &fields[i], 4);
-        return kS_OK;
+        return ParseUrlImpl<char>(mem, url, parsed, &::ParseURLA);
     });
     reg(2, "ParseURLW", [](GuestMemory& mem, U url, U parsed) {
-        if (!parsed) return kE_INVALIDARG;
-        auto s = ReadGuest<wchar_t>(mem, url);
-        const size_t colon = s.find(L':');
-        if (colon == std::wstring::npos || colon > 31) return U(kE_INVALIDARG);
-        for (size_t i = 0; i < colon; ++i) {
-            const wint_t c = static_cast<wint_t>(s[i]);
-            if (!(iswalnum(c) || c == L'+' || c == L'-' || c == L'.')) return U(kE_INVALIDARG);
-        }
-        const U protocolLen = U(colon + 1);
-        const U suffixLen = U(s.size() - protocolLen);
-        const U suffixVa = url + protocolLen * U(sizeof(wchar_t));
-        const U fields[5] = {0u, url, protocolLen, suffixVa, suffixLen};
-        for (size_t i = 0; i < 5; ++i) mem.WriteBytes(parsed + 4 + U(i * 4), &fields[i], 4);
-        return kS_OK;
+        return ParseUrlImpl<wchar_t>(mem, url, parsed, &::ParseURLW);
     });
 
     reg(90, "UrlApplySchemeW", [](GuestMemory& mem, U in, U out, U pcch, U flags) {
@@ -1060,15 +1093,19 @@ void MinimalHle::RegisterShlwapi() {
                 reinterpret_cast<HANDLE>(static_cast<intptr_t>(static_cast<int32_t>(id))), Handle::Key);
             h->predefined = true;
             h->is_hklm = id == 0x80000002u;
-            if (h->is_hklm)
-                ::RegOpenKeyExW(HKEY_CURRENT_USER, store.c_str(), 0, KEY_READ | KEY_WRITE, &h->overlay);
+            if (h->is_hklm &&
+                ::RegOpenKeyExW(HKEY_CURRENT_USER, store.c_str(), 0, KEY_READ | KEY_WRITE,
+                                &h->overlay) == ERROR_ACCESS_DENIED)
+                ::RegOpenKeyExW(HKEY_CURRENT_USER, store.c_str(), 0, KEY_READ, &h->overlay);
             return h;
         }
         auto h = Lookup(id);
         if (!h || h->kind != Handle::Key) return {};
         if (h->is_hklm && !h->overlay) {
             auto path = JoinRegKey(store, h->hklm_subkey);
-            ::RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, h->rights, &h->overlay);
+            if (::RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, h->rights, &h->overlay) ==
+                ERROR_ACCESS_DENIED)
+                ::RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_READ, &h->overlay);
         }
         return h;
     };
@@ -1139,7 +1176,9 @@ void MinimalHle::RegisterShlwapi() {
             h->rights = rights;
             if (isHklm) {
                 const auto path = JoinRegKey(store, fullSub);
-                ::RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, rights, &h->overlay);
+                if (::RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, rights, &h->overlay) ==
+                    ERROR_ACCESS_DENIED)
+                    ::RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_READ, &h->overlay);
             }
             const U gid = Insert(h);
             if (dispVa) mem_.WriteBytes(dispVa, &disp, 4);
@@ -1153,11 +1192,15 @@ void MinimalHle::RegisterShlwapi() {
                 if (rc == ERROR_SUCCESS)
                     ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, KEY_READ, &native);
             } else {
-                rc = ::RegOpenKeyExW(HKEY_CURRENT_USER, over.c_str(), 0, rights, &overlay);
-                if (rc)
-                    rc = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, rights, &native);
-                if (rc == ERROR_ACCESS_DENIED)
-                    rc = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, KEY_READ, &native);
+                LSTATUS overlayRc = ::RegOpenKeyExW(HKEY_CURRENT_USER, over.c_str(), 0, rights, &overlay);
+                if (overlayRc == ERROR_ACCESS_DENIED)
+                    overlayRc = ::RegOpenKeyExW(HKEY_CURRENT_USER, over.c_str(), 0, KEY_READ, &overlay);
+                if (overlayRc) overlay = nullptr;
+                LSTATUS nativeRc = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, rights, &native);
+                if (nativeRc == ERROR_ACCESS_DENIED)
+                    nativeRc = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, KEY_READ, &native);
+                if (nativeRc) native = nullptr;
+                rc = overlayRc && nativeRc ? nativeRc : ERROR_SUCCESS;
             }
         } else {
             HKEY root = parent->Native();
@@ -1184,87 +1227,219 @@ void MinimalHle::RegisterShlwapi() {
         return {gid, ERROR_SUCCESS};
     };
 
-    auto queryW = [this, openSubHost](U keyId, const std::wstring& sub, const std::wstring& name, U typeVa,
-                                      U dataVa, U sizeVa) -> LSTATUS {
-        HKEY hk = nullptr;
-        bool close = false;
-        LSTATUS rc = openSubHost(keyId, sub, KEY_READ, false, &hk, &close);
+    auto openReadLayers = [keyRef, store](U keyId, const std::wstring& sub, REGSAM rights,
+                                          HKEY& overlayOut, bool& closeOverlay, HKEY& nativeOut,
+                                          bool& closeNative) -> LSTATUS {
+        overlayOut = nullptr;
+        closeOverlay = false;
+        nativeOut = nullptr;
+        closeNative = false;
+        auto h = keyRef(keyId);
+        if (!h) return ERROR_INVALID_HANDLE;
+        if (!h->is_hklm) {
+            HKEY root = h->Native();
+            if (!root) return ERROR_INVALID_HANDLE;
+            if (sub.empty()) {
+                nativeOut = root;
+                return ERROR_SUCCESS;
+            }
+            HKEY child = nullptr;
+            LSTATUS rc = ::RegOpenKeyExW(root, sub.c_str(), 0, rights, &child);
+            if (rc == ERROR_ACCESS_DENIED && rights != KEY_READ)
+                rc = ::RegOpenKeyExW(root, sub.c_str(), 0, KEY_READ, &child);
+            if (rc) return rc;
+            nativeOut = child;
+            closeNative = true;
+            return ERROR_SUCCESS;
+        }
+        const std::wstring fullSub = JoinRegKey(h->hklm_subkey, sub);
+        const std::wstring overPath = JoinRegKey(store, fullSub);
+        HKEY overlay = h->overlay;
+        HKEY native = h->Native();
+        bool ownOverlay = false;
+        bool ownNative = false;
+        LSTATUS overlayRc = ERROR_SUCCESS;
+        LSTATUS nativeRc = ERROR_SUCCESS;
+        if (overlay) {
+            if (!sub.empty()) {
+                HKEY child = nullptr;
+                LSTATUS rc = ::RegOpenKeyExW(overlay, sub.c_str(), 0, rights, &child);
+                if (rc == ERROR_ACCESS_DENIED && rights != KEY_READ)
+                    rc = ::RegOpenKeyExW(overlay, sub.c_str(), 0, KEY_READ, &child);
+                if (rc == ERROR_SUCCESS) {
+                    overlay = child;
+                    ownOverlay = true;
+                } else {
+                    overlay = nullptr;
+                    overlayRc = rc;
+                }
+            }
+        } else {
+            LSTATUS rc = ::RegOpenKeyExW(HKEY_CURRENT_USER, overPath.c_str(), 0, rights, &overlay);
+            if (rc == ERROR_ACCESS_DENIED && rights != KEY_READ)
+                rc = ::RegOpenKeyExW(HKEY_CURRENT_USER, overPath.c_str(), 0, KEY_READ, &overlay);
+            if (rc == ERROR_SUCCESS) {
+                ownOverlay = true;
+            } else {
+                overlay = nullptr;
+                overlayRc = rc;
+            }
+        }
+        if (native) {
+            if (!sub.empty()) {
+                HKEY child = nullptr;
+                LSTATUS rc = ::RegOpenKeyExW(native, sub.c_str(), 0, rights, &child);
+                if (rc == ERROR_ACCESS_DENIED && rights != KEY_READ)
+                    rc = ::RegOpenKeyExW(native, sub.c_str(), 0, KEY_READ, &child);
+                if (rc == ERROR_SUCCESS) {
+                    native = child;
+                    ownNative = true;
+                } else {
+                    native = nullptr;
+                    nativeRc = rc;
+                }
+            }
+        } else {
+            LSTATUS rc = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, rights, &native);
+            if (rc == ERROR_ACCESS_DENIED && rights != KEY_READ)
+                rc = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, fullSub.c_str(), 0, KEY_READ, &native);
+            if (rc == ERROR_SUCCESS) {
+                ownNative = true;
+            } else {
+                native = nullptr;
+                nativeRc = rc;
+            }
+        }
+        if (!overlay && !native) {
+            if (nativeRc && nativeRc != ERROR_FILE_NOT_FOUND && nativeRc != ERROR_PATH_NOT_FOUND)
+                return nativeRc;
+            if (overlayRc && overlayRc != ERROR_FILE_NOT_FOUND && overlayRc != ERROR_PATH_NOT_FOUND)
+                return overlayRc;
+            return nativeRc ? nativeRc : (overlayRc ? overlayRc : ERROR_FILE_NOT_FOUND);
+        }
+        overlayOut = overlay;
+        closeOverlay = ownOverlay;
+        nativeOut = native;
+        closeNative = ownNative;
+        return ERROR_SUCCESS;
+    };
+
+    auto closeReadLayers = [](HKEY overlay, bool closeOverlay, HKEY native, bool closeNative) {
+        if (closeOverlay && overlay) ::RegCloseKey(overlay);
+        if (closeNative && native) ::RegCloseKey(native);
+    };
+
+    auto queryW = [this, openReadLayers, closeReadLayers](
+                      U keyId, const std::wstring& sub, const std::wstring& name, U typeVa,
+                      U dataVa, U sizeVa) -> LSTATUS {
+        HKEY overlay = nullptr;
+        HKEY native = nullptr;
+        bool closeOverlay = false;
+        bool closeNative = false;
+        LSTATUS rc = openReadLayers(keyId, sub, KEY_READ, overlay, closeOverlay, native, closeNative);
         if (rc) return rc;
         DWORD cap = 0;
         bool haveCap = false;
         if (sizeVa) {
             if (!mem_.ReadBytes(sizeVa, &cap, 4)) {
-                if (close) ::RegCloseKey(hk);
+                closeReadLayers(overlay, closeOverlay, native, closeNative);
                 return ERROR_NOACCESS;
             }
             haveCap = true;
         }
+        const wchar_t* valueName = name.empty() ? nullptr : name.c_str();
         DWORD type = 0;
         DWORD bytes = 0;
-        rc = ::RegQueryValueExW(hk, name.empty() ? nullptr : name.c_str(), nullptr, &type, nullptr, &bytes);
-        if (rc) {
-            if (close) ::RegCloseKey(hk);
+        HKEY selected = nullptr;
+        rc = ERROR_FILE_NOT_FOUND;
+        if (overlay) {
+            rc = ::RegQueryValueExW(overlay, valueName, nullptr, &type, nullptr, &bytes);
+            if (rc == ERROR_SUCCESS) selected = overlay;
+        }
+        if (!selected && native && (!overlay || rc == ERROR_FILE_NOT_FOUND)) {
+            type = 0;
+            bytes = 0;
+            rc = ::RegQueryValueExW(native, valueName, nullptr, &type, nullptr, &bytes);
+            if (rc == ERROR_SUCCESS) selected = native;
+        }
+        if (!selected) {
+            closeReadLayers(overlay, closeOverlay, native, closeNative);
             return rc;
         }
         if (typeVa) mem_.WriteBytes(typeVa, &type, 4);
         if (!dataVa || !haveCap || cap == 0) {
             if (sizeVa) mem_.WriteBytes(sizeVa, &bytes, 4);
-            if (close) ::RegCloseKey(hk);
+            closeReadLayers(overlay, closeOverlay, native, closeNative);
             return (dataVa && haveCap && cap < bytes) ? ERROR_MORE_DATA : ERROR_SUCCESS;
         }
         if (bytes > cap) {
             if (sizeVa) mem_.WriteBytes(sizeVa, &bytes, 4);
-            if (close) ::RegCloseKey(hk);
+            closeReadLayers(overlay, closeOverlay, native, closeNative);
             return ERROR_MORE_DATA;
         }
         std::vector<BYTE> data(bytes ? bytes : 1);
         DWORD got = bytes;
-        rc = ::RegQueryValueExW(hk, name.empty() ? nullptr : name.c_str(), nullptr, &type, data.data(), &got);
+        rc = ::RegQueryValueExW(selected, valueName, nullptr, &type, data.data(), &got);
         if (sizeVa) mem_.WriteBytes(sizeVa, &got, 4);
         if (rc == ERROR_SUCCESS && got && !mem_.WriteBytes(dataVa, data.data(), got)) rc = ERROR_NOACCESS;
-        if (close) ::RegCloseKey(hk);
+        closeReadLayers(overlay, closeOverlay, native, closeNative);
         return rc;
     };
 
-    auto queryA = [this, openSubHost](U keyId, const std::wstring& sub, const std::string& name, U typeVa,
-                                      U dataVa, U sizeVa) -> LSTATUS {
-        HKEY hk = nullptr;
-        bool close = false;
-        LSTATUS rc = openSubHost(keyId, sub, KEY_READ, false, &hk, &close);
+    auto queryA = [this, openReadLayers, closeReadLayers](
+                      U keyId, const std::wstring& sub, const std::string& name, U typeVa,
+                      U dataVa, U sizeVa) -> LSTATUS {
+        HKEY overlay = nullptr;
+        HKEY native = nullptr;
+        bool closeOverlay = false;
+        bool closeNative = false;
+        LSTATUS rc = openReadLayers(keyId, sub, KEY_READ, overlay, closeOverlay, native, closeNative);
         if (rc) return rc;
         DWORD cap = 0;
         bool haveCap = false;
         if (sizeVa) {
             if (!mem_.ReadBytes(sizeVa, &cap, 4)) {
-                if (close) ::RegCloseKey(hk);
+                closeReadLayers(overlay, closeOverlay, native, closeNative);
                 return ERROR_NOACCESS;
             }
             haveCap = true;
         }
+        const char* valueName = name.empty() ? nullptr : name.c_str();
         DWORD type = 0;
         DWORD bytes = 0;
-        rc = ::RegQueryValueExA(hk, name.empty() ? nullptr : name.c_str(), nullptr, &type, nullptr, &bytes);
-        if (rc) {
-            if (close) ::RegCloseKey(hk);
+        HKEY selected = nullptr;
+        rc = ERROR_FILE_NOT_FOUND;
+        if (overlay) {
+            rc = ::RegQueryValueExA(overlay, valueName, nullptr, &type, nullptr, &bytes);
+            if (rc == ERROR_SUCCESS) selected = overlay;
+        }
+        if (!selected && native && (!overlay || rc == ERROR_FILE_NOT_FOUND)) {
+            type = 0;
+            bytes = 0;
+            rc = ::RegQueryValueExA(native, valueName, nullptr, &type, nullptr, &bytes);
+            if (rc == ERROR_SUCCESS) selected = native;
+        }
+        if (!selected) {
+            closeReadLayers(overlay, closeOverlay, native, closeNative);
             return rc;
         }
         if (typeVa) mem_.WriteBytes(typeVa, &type, 4);
         if (!dataVa || !haveCap || cap == 0) {
             if (sizeVa) mem_.WriteBytes(sizeVa, &bytes, 4);
-            if (close) ::RegCloseKey(hk);
+            closeReadLayers(overlay, closeOverlay, native, closeNative);
             return (dataVa && haveCap && cap < bytes) ? ERROR_MORE_DATA : ERROR_SUCCESS;
         }
         if (bytes > cap) {
             if (sizeVa) mem_.WriteBytes(sizeVa, &bytes, 4);
-            if (close) ::RegCloseKey(hk);
+            closeReadLayers(overlay, closeOverlay, native, closeNative);
             return ERROR_MORE_DATA;
         }
         std::vector<BYTE> data(bytes ? bytes : 1);
         DWORD got = bytes;
-        rc = ::RegQueryValueExA(hk, name.empty() ? nullptr : name.c_str(), nullptr, &type, data.data(), &got);
+        rc = ::RegQueryValueExA(selected, valueName, nullptr, &type, data.data(), &got);
         if (sizeVa) mem_.WriteBytes(sizeVa, &got, 4);
         if (rc == ERROR_SUCCESS && got && !mem_.WriteBytes(dataVa, data.data(), got)) rc = ERROR_NOACCESS;
-        if (close) ::RegCloseKey(hk);
+        closeReadLayers(overlay, closeOverlay, native, closeNative);
         return rc;
     };
 
@@ -1345,99 +1520,178 @@ void MinimalHle::RegisterShlwapi() {
         if (h->Native()) rc = ::RegDeleteValueW(h->Native(), name.empty() ? nullptr : name.c_str());
         return rc;
     });
-    reg(39, "RegEnumKeyA", [keyRef](GuestMemory& mem, U id, U index, U nameVa, U cchName) -> LSTATUS {
-        auto h = keyRef(id);
-        if (!h) return ERROR_INVALID_HANDLE;
-        HKEY hk = h->overlay ? h->overlay : h->Native();
-        if (!hk) return ERROR_INVALID_HANDLE;
-        if (cchName == 0) return ERROR_MORE_DATA;
-        std::vector<wchar_t> wbuf(size_t(std::max<U>(cchName, 256u)) + 2, L'\0');
-        DWORD len = DWORD(wbuf.size());
-        const LSTATUS rc = ::RegEnumKeyExW(hk, index, wbuf.data(), &len, nullptr, nullptr, nullptr, nullptr);
-        if (rc) return rc;
-        auto a = Narrow(std::wstring(wbuf.data(), len));
-        if (!nameVa || a.size() + 1 > cchName) return ERROR_MORE_DATA;
-        return WriteGuest<char>(mem, nameVa, a, cchName) ? ERROR_SUCCESS : ERROR_NOACCESS;
-    });
-    reg(40, "RegEnumKeyExA", [keyRef](GuestMemory& mem, U id, U index, U nameVa, U lpcch, U, U, U, U) -> LSTATUS {
-        auto h = keyRef(id);
-        if (!h) return ERROR_INVALID_HANDLE;
-        HKEY hk = h->overlay ? h->overlay : h->Native();
-        if (!hk) return ERROR_INVALID_HANDLE;
-        DWORD cap = 0;
-        if (lpcch && !mem.ReadBytes(lpcch, &cap, 4)) return ERROR_NOACCESS;
-        const U size = std::max<U>(cap, 256u);
-        std::vector<wchar_t> wbuf(size_t(size) + 2, L'\0');
-        DWORD len = DWORD(wbuf.size());
-        const LSTATUS rc = ::RegEnumKeyExW(hk, index, wbuf.data(), &len, nullptr, nullptr, nullptr, nullptr);
-        if (rc) return rc;
-        auto a = Narrow(std::wstring(wbuf.data(), len));
-        if (lpcch) {
-            const DWORD needed = DWORD(a.size() + 1);
-            mem.WriteBytes(lpcch, &needed, 4);
-        }
-        if (!nameVa || a.size() + 1 > cap) return ERROR_MORE_DATA;
-        return WriteGuest<char>(mem, nameVa, a, cap) ? ERROR_SUCCESS : ERROR_NOACCESS;
-    });
-    reg(41, "RegEnumKeyW", [keyRef](GuestMemory& mem, U id, U index, U nameVa, U cchName) -> LSTATUS {
-        auto h = keyRef(id);
-        if (!h) return ERROR_INVALID_HANDLE;
-        HKEY hk = h->overlay ? h->overlay : h->Native();
-        if (!hk) return ERROR_INVALID_HANDLE;
-        if (cchName == 0) return ERROR_MORE_DATA;
-        std::vector<wchar_t> wbuf(size_t(std::max<U>(cchName, 256u)) + 2, L'\0');
-        DWORD len = DWORD(wbuf.size());
-        const LSTATUS rc = ::RegEnumKeyExW(hk, index, wbuf.data(), &len, nullptr, nullptr, nullptr, nullptr);
-        if (rc) return rc;
-        const std::wstring s(wbuf.data(), len);
-        if (!nameVa || s.size() + 1 > cchName) return ERROR_MORE_DATA;
-        return WriteGuest<wchar_t>(mem, nameVa, s, cchName) ? ERROR_SUCCESS : ERROR_NOACCESS;
-    });
-    reg(42, "RegEnumValueA",
-        [keyRef](GuestMemory& mem, U id, U index, U nameVa, U lpcchName, U, U typeVa, U dataVa,
-                 U lpcbData) -> LSTATUS {
+    auto collectMergedNames = [](HKEY overlay, HKEY native, bool values,
+                                 std::vector<std::wstring>& out) -> LSTATUS {
+        auto collectLayer = [values, &out](HKEY key) -> LSTATUS {
+            if (!key) return ERROR_SUCCESS;
+            std::vector<wchar_t> buf(260);
+            for (DWORD index = 0;; ++index) {
+                DWORD len = 0;
+                LSTATUS rc = ERROR_MORE_DATA;
+                for (int attempt = 0; attempt < 8; ++attempt) {
+                    len = DWORD(buf.size());
+                    rc = values
+                        ? ::RegEnumValueW(key, index, buf.data(), &len, nullptr, nullptr, nullptr,
+                                          nullptr)
+                        : ::RegEnumKeyExW(key, index, buf.data(), &len, nullptr, nullptr, nullptr,
+                                          nullptr);
+                    if (rc != ERROR_MORE_DATA || buf.size() >= 65536u) break;
+                    buf.resize(buf.size() * 2u);
+                }
+                if (rc == ERROR_NO_MORE_ITEMS) return ERROR_SUCCESS;
+                if (rc) return rc;
+                std::wstring name(buf.data(), len);
+                bool duplicate = false;
+                for (const auto& existing : out) {
+                    if (_wcsicmp(existing.c_str(), name.c_str()) == 0) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) out.push_back(std::move(name));
+            }
+        };
+        LSTATUS rc = collectLayer(overlay);
+        if (!rc) rc = collectLayer(native);
+        return rc;
+    };
+
+    reg(39, "RegEnumKeyA",
+        [keyRef, collectMergedNames](GuestMemory& mem, U id, U index, U nameVa, U cchName) -> LSTATUS {
             auto h = keyRef(id);
             if (!h) return ERROR_INVALID_HANDLE;
-            HKEY hk = h->overlay ? h->overlay : h->Native();
-            if (!hk) return ERROR_INVALID_HANDLE;
+            const HKEY overlay = h->overlay;
+            const HKEY native = h->Native();
+            if (!overlay && !native) return ERROR_INVALID_HANDLE;
+            if (cchName == 0) return ERROR_MORE_DATA;
+            std::vector<std::wstring> names;
+            LSTATUS rc = collectMergedNames(overlay, native, false, names);
+            if (rc) return rc;
+            if (index >= names.size()) return ERROR_NO_MORE_ITEMS;
+            auto a = Narrow(names[index]);
+            if (!nameVa || a.size() + 1 > cchName) return ERROR_MORE_DATA;
+            return WriteGuest<char>(mem, nameVa, a, cchName) ? ERROR_SUCCESS : ERROR_NOACCESS;
+        });
+    reg(40, "RegEnumKeyExA",
+        [keyRef, collectMergedNames](GuestMemory& mem, U id, U index, U nameVa, U lpcch, U, U, U,
+                                     U) -> LSTATUS {
+            auto h = keyRef(id);
+            if (!h) return ERROR_INVALID_HANDLE;
+            const HKEY overlay = h->overlay;
+            const HKEY native = h->Native();
+            if (!overlay && !native) return ERROR_INVALID_HANDLE;
+            DWORD cap = 0;
+            if (lpcch && !mem.ReadBytes(lpcch, &cap, 4)) return ERROR_NOACCESS;
+            std::vector<std::wstring> names;
+            LSTATUS rc = collectMergedNames(overlay, native, false, names);
+            if (rc) return rc;
+            if (index >= names.size()) return ERROR_NO_MORE_ITEMS;
+            auto a = Narrow(names[index]);
+            if (lpcch) {
+                const DWORD needed = DWORD(a.size() + 1);
+                mem.WriteBytes(lpcch, &needed, 4);
+            }
+            if (!nameVa || a.size() + 1 > cap) return ERROR_MORE_DATA;
+            return WriteGuest<char>(mem, nameVa, a, cap) ? ERROR_SUCCESS : ERROR_NOACCESS;
+        });
+    reg(41, "RegEnumKeyW",
+        [keyRef, collectMergedNames](GuestMemory& mem, U id, U index, U nameVa, U cchName) -> LSTATUS {
+            auto h = keyRef(id);
+            if (!h) return ERROR_INVALID_HANDLE;
+            const HKEY overlay = h->overlay;
+            const HKEY native = h->Native();
+            if (!overlay && !native) return ERROR_INVALID_HANDLE;
+            if (cchName == 0) return ERROR_MORE_DATA;
+            std::vector<std::wstring> names;
+            LSTATUS rc = collectMergedNames(overlay, native, false, names);
+            if (rc) return rc;
+            if (index >= names.size()) return ERROR_NO_MORE_ITEMS;
+            const std::wstring& s = names[index];
+            if (!nameVa || s.size() + 1 > cchName) return ERROR_MORE_DATA;
+            return WriteGuest<wchar_t>(mem, nameVa, s, cchName) ? ERROR_SUCCESS : ERROR_NOACCESS;
+        });
+    reg(42, "RegEnumValueA",
+        [keyRef, collectMergedNames](GuestMemory& mem, U id, U index, U nameVa, U lpcchName, U,
+                                     U typeVa, U dataVa, U lpcbData) -> LSTATUS {
+            auto h = keyRef(id);
+            if (!h) return ERROR_INVALID_HANDLE;
+            const HKEY overlay = h->overlay;
+            const HKEY native = h->Native();
+            if (!overlay && !native) return ERROR_INVALID_HANDLE;
             DWORD capName = 0;
             if (lpcchName && !mem.ReadBytes(lpcchName, &capName, 4)) return ERROR_NOACCESS;
             DWORD capData = 0;
             if (lpcbData && !mem.ReadBytes(lpcbData, &capData, 4)) return ERROR_NOACCESS;
-            std::vector<wchar_t> wname(size_t(std::max<U>(capName, 256u)) + 2, L'\0');
-            DWORD wlen = DWORD(wname.size());
-            std::vector<BYTE> data(size_t(capData) + 2, 0);
-            DWORD dlen = capData;
+            std::vector<std::wstring> names;
+            LSTATUS rc = collectMergedNames(overlay, native, true, names);
+            if (rc) return rc;
+            if (index >= names.size()) return ERROR_NO_MORE_ITEMS;
+            const std::wstring& wname = names[index];
+            const wchar_t* valueName = wname.empty() ? nullptr : wname.c_str();
             DWORD type = 0;
-            LSTATUS rc = ::RegEnumValueW(hk, index, wname.data(), &wlen, nullptr, &type,
-                                         (dataVa && capData) ? data.data() : nullptr,
-                                         (dataVa && lpcbData) ? &dlen : nullptr);
-            if (rc && rc != ERROR_MORE_DATA) return rc;
+            DWORD need = 0;
+            HKEY selected = nullptr;
+            rc = ERROR_FILE_NOT_FOUND;
+            if (overlay) {
+                rc = ::RegQueryValueExW(overlay, valueName, nullptr, &type, nullptr, &need);
+                if (rc == ERROR_SUCCESS) selected = overlay;
+            }
+            if (!selected && native && (!overlay || rc == ERROR_FILE_NOT_FOUND)) {
+                type = 0;
+                need = 0;
+                rc = ::RegQueryValueExW(native, valueName, nullptr, &type, nullptr, &need);
+                if (rc == ERROR_SUCCESS) selected = native;
+            }
+            if (!selected) return rc;
+            DWORD outBytes = need;
+            std::vector<BYTE> raw;
+            std::vector<BYTE> outData;
+            const BYTE* outPtr = nullptr;
+            if (lpcbData) {
+                raw.assign(need ? need : 1, 0);
+                DWORD got = need;
+                if (need) {
+                    rc = ::RegQueryValueExW(selected, valueName, nullptr, &type, raw.data(), &got);
+                    if (rc == ERROR_MORE_DATA) {
+                        raw.assign(got ? got : 1, 0);
+                        DWORD retry = got;
+                        rc = ::RegQueryValueExW(selected, valueName, nullptr, &type, raw.data(), &retry);
+                        got = retry;
+                    }
+                    if (rc) return rc;
+                    raw.resize(got);
+                } else {
+                    raw.clear();
+                    got = 0;
+                }
+                outBytes = got;
+                outPtr = raw.data();
+                if ((type == REG_SZ || type == REG_EXPAND_SZ) && got >= 2) {
+                    std::wstring ws(reinterpret_cast<const wchar_t*>(raw.data()), size_t(got) / 2);
+                    while (!ws.empty() && ws.back() == L'\0') ws.pop_back();
+                    auto a = Narrow(ws);
+                    outData.assign(a.begin(), a.end());
+                    outData.push_back(0);
+                    outPtr = outData.data();
+                    outBytes = DWORD(outData.size());
+                }
+            }
+            std::string aname = Narrow(wname);
             if (typeVa) mem.WriteBytes(typeVa, &type, 4);
-            std::string aname = Narrow(std::wstring(wname.data(), wlen));
             if (lpcchName) {
                 const DWORD needed = DWORD(aname.size());
                 mem.WriteBytes(lpcchName, &needed, 4);
             }
             if (nameVa && capName > 0) WriteGuest<char>(mem, nameVa, aname, capName);
-            DWORD outBytes = dlen;
-            std::vector<BYTE> outData;
-            const BYTE* outPtr = data.data();
-            if ((type == REG_SZ || type == REG_EXPAND_SZ) && dlen >= 2 && data.size() >= size_t(dlen)) {
-                std::wstring ws(reinterpret_cast<const wchar_t*>(data.data()), size_t(dlen) / 2);
-                while (!ws.empty() && ws.back() == L'\0') ws.pop_back();
-                auto a = Narrow(ws);
-                outData.assign(a.begin(), a.end());
-                outData.push_back(0);
-                outPtr = outData.data();
-                outBytes = DWORD(outData.size());
+            if (lpcbData) {
+                mem.WriteBytes(lpcbData, &outBytes, 4);
+                if (dataVa) {
+                    if (capData >= outBytes && outBytes) mem.WriteBytes(dataVa, outPtr, outBytes);
+                    if (capData < outBytes) return ERROR_MORE_DATA;
+                }
             }
-            if (lpcbData) mem.WriteBytes(lpcbData, &outBytes, 4);
-            if (rc == ERROR_SUCCESS && dataVa && capData >= outBytes && outBytes)
-                mem.WriteBytes(dataVa, outPtr, outBytes);
             if (nameVa && capName > 0 && aname.size() + 1 > capName) return ERROR_MORE_DATA;
-            if (rc == ERROR_SUCCESS && dataVa && capData < outBytes) return ERROR_MORE_DATA;
-            return rc;
+            return ERROR_SUCCESS;
         });
     reg(43, "RegOpenKeyExA", [this, openGuestKey](GuestMemory& mem, U id, U subA, U, U access, U phk) -> LSTATUS {
         auto sub = Widen(ReadGuest<char>(mem, subA));
@@ -1495,39 +1749,48 @@ void MinimalHle::RegisterShlwapi() {
                        U defaultData, U defaultBytes) -> LSTATUS {
             auto sub = ReadGuest<wchar_t>(mem, subVa);
             auto value = ReadGuest<wchar_t>(mem, valueVa);
-            const U root = ignoreHkcu ? 0x80000002u : 0x80000001u;
-            LSTATUS rc = queryW(root, sub, value, type, data, size);
-            if (rc != ERROR_SUCCESS && defaultData && defaultBytes) {
-                DWORD cap = 0;
-                if (!size || !data || !mem.ReadBytes(size, &cap, 4)) return rc;
+            LSTATUS rc;
+            if (ignoreHkcu) {
+                rc = queryW(0x80000002u, sub, value, type, data, size);
+            } else {
+                rc = queryW(0x80000001u, sub, value, type, data, size);
+                if (rc == ERROR_FILE_NOT_FOUND || rc == ERROR_PATH_NOT_FOUND)
+                    rc = queryW(0x80000002u, sub, value, type, data, size);
+            }
+            if ((rc == ERROR_FILE_NOT_FOUND || rc == ERROR_PATH_NOT_FOUND) && defaultData &&
+                defaultBytes) {
                 std::vector<BYTE> tmp(static_cast<size_t>(defaultBytes));
-                if (!mem.ReadBytes(defaultData, tmp.data(), defaultBytes)) return rc;
-                const DWORD copy = std::min<DWORD>(cap, defaultBytes);
-                if (copy) mem.WriteBytes(data, tmp.data(), copy);
-                mem.WriteBytes(size, &defaultBytes, 4);
+                if (!mem.ReadBytes(defaultData, tmp.data(), defaultBytes)) return ERROR_NOACCESS;
+                if (!data) {
+                    if (size && !mem.WriteBytes(size, &defaultBytes, 4)) return ERROR_NOACCESS;
+                    return ERROR_SUCCESS;
+                }
+                DWORD cap = 0;
+                if (!size || !mem.ReadBytes(size, &cap, 4)) return rc;
+                if (cap < defaultBytes) {
+                    if (!mem.WriteBytes(size, &defaultBytes, 4)) return ERROR_NOACCESS;
+                    return ERROR_MORE_DATA;
+                }
+                if (defaultBytes && !mem.WriteBytes(data, tmp.data(), defaultBytes))
+                    return ERROR_NOACCESS;
+                if (!mem.WriteBytes(size, &defaultBytes, 4)) return ERROR_NOACCESS;
                 return ERROR_SUCCESS;
             }
             return rc;
         });
     reg(54, "SHRegOpenUSKeyW",
-        [this, openSubHost](GuestMemory& mem, U pathVa, U access, U relative, U phNew, U ignoreHkcu) -> LSTATUS {
+        [openGuestKey](GuestMemory& mem, U pathVa, U access, U relative, U phNew, U ignoreHkcu) -> LSTATUS {
             if (!phNew) return ERROR_INVALID_PARAMETER;
             const U keyId = relative ? relative : (ignoreHkcu ? 0x80000002u : 0x80000001u);
             auto path = ReadGuest<wchar_t>(mem, pathVa);
-            HKEY hk = nullptr;
-            bool close = false;
             const REGSAM rights = access ? access : (KEY_READ | KEY_WRITE);
-            const LSTATUS rc = openSubHost(keyId, path, rights, false, &hk, &close);
-            if (rc) {
+            auto result = openGuestKey(keyId, path, rights, false, 0);
+            if (result.second) {
                 const U zero = 0;
                 mem.WriteBytes(phNew, &zero, 4);
-                return rc;
+                return result.second;
             }
-            auto h = std::make_shared<Handle>(hk, Handle::Key);
-            h->rights = rights;
-            h->predefined = !close;
-            const U gid = Insert(h);
-            return mem.WriteBytes(phNew, &gid, 4) ? ERROR_SUCCESS : ERROR_NOACCESS;
+            return mem.WriteBytes(phNew, &result.first, 4) ? ERROR_SUCCESS : ERROR_NOACCESS;
         });
     reg(55, "SHSetValueA",
         [this, setA](GuestMemory& mem, U id, U subA, U valueA, U type, U data, U bytes) -> LSTATUS {

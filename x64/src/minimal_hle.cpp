@@ -40,6 +40,16 @@ struct MinimalHle::HostCS {
     ~HostCS() { DeleteCriticalSection(&native); }
 };
 
+struct MinimalHle::ThreadGate {
+    HANDLE resume;
+    uint32_t suspend_count;
+    std::mutex mutex;
+    ThreadGate(HANDLE event, uint32_t count) : resume(event), suspend_count(count) {}
+    ~ThreadGate() {
+        if (resume) CloseHandle(resume);
+    }
+};
+
 MinimalHle::MinimalHle(bool verbose) : verbose_(verbose),
     stop_(std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr))) {
     if (!stop_->value) throw std::runtime_error("cannot create shutdown event");
@@ -388,20 +398,50 @@ StopReason MinimalHle::RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& c
     return reason;
 }
 
-uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size) {
-    auto thread = std::make_shared<Handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr), Handle::Thread);
-    if (!thread->value) return 0;
+uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size,
+                                       uint32_t creation_flags) {
+    HANDLE completion = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!completion) return 0;
+    std::shared_ptr<Handle> thread(new Handle(completion, Handle::Thread), [this](Handle* handle) {
+        {
+            std::lock_guard gate_lock(thread_gates_mutex_);
+            thread_gates_.erase(handle);
+        }
+        delete handle;
+    });
+    std::shared_ptr<ThreadGate> gate;
+    if (creation_flags & CREATE_SUSPENDED) {
+        HANDLE resume = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!resume) return 0;
+        gate = std::make_shared<ThreadGate>(resume, 1);
+    }
     std::lock_guard lock(mutex_);
     if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) return 0;
     auto id = next_handle_++;
     handles_[id] = thread;
+    if (gate) {
+        std::lock_guard gate_lock(thread_gates_mutex_);
+        thread_gates_[thread.get()] = gate;
+    }
     try {
-        workers_.emplace_back([this, thread, entry, param, stack_size] {
-            {
+        workers_.emplace_back([this, thread, gate, entry, param, stack_size] {
+            bool run = true;
+            if (gate) {
+                if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) {
+                    run = false;
+                } else {
+                    HANDLE waits[]{gate->resume, stop_->value};
+                    run = WaitForMultipleObjects(2, waits, FALSE, INFINITE) == WAIT_OBJECT_0 &&
+                          WaitForSingleObject(stop_->value, 0) != WAIT_OBJECT_0;
+                }
+            }
+            if (run) {
                 GuestCpu cpu(mem_);
                 RunThread(cpu, stack_size, thread->code, [&] {
                     return cpu.CallGuest(entry, {param}, &thread->code);
                 });
+            } else {
+                thread->code = 0;
             }
             SetEvent(thread->value);
         });
@@ -412,6 +452,26 @@ uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t 
         return 0;
     }
     return id;
+}
+
+bool MinimalHle::AdjustGuestThreadSuspend(const Ref& handle, bool suspend, uint32_t& previous) {
+    if (!handle) return false;
+    std::shared_ptr<ThreadGate> gate;
+    {
+        std::lock_guard lock(thread_gates_mutex_);
+        auto it = thread_gates_.find(handle.get());
+        if (it == thread_gates_.end()) return false;
+        gate = it->second;
+    }
+    std::lock_guard lock(gate->mutex);
+    if (gate->suspend_count == 0) return false;
+    previous = gate->suspend_count;
+    if (suspend) {
+        ++gate->suspend_count;
+        return true;
+    }
+    if (--gate->suspend_count == 0) SetEvent(gate->resume);
+    return true;
 }
 
 bool MinimalHle::RunExecutable(const std::wstring& path, const std::wstring& cmdline,
@@ -595,7 +655,7 @@ void MinimalHle::RegisterApis() {
     reg(492, "CreateThread", [this](GuestCpu& c) {
         auto& r = c.Regs();
         AbiSlotReader args(c, 4);
-        args.Next(); // creation flags
+        auto flags = args.Next();
         auto tid = args.Next();
         const uint32_t zero{};
         if (!args.ok() || (tid && !mem_.WriteBytes(tid, &zero, 4))) {
@@ -603,7 +663,7 @@ void MinimalHle::RegisterApis() {
             r[0] = 0;
             return;
         }
-        r[0] = CreateGuestThread(r[2], r[3], r[1]);
+        r[0] = CreateGuestThread(r[2], r[3], r[1], flags);
         // Keep the live thread handle if the guest unmapped tid during creation.
         if (tid && !mem_.WriteBytes(tid, &r[0], 4)) c.SetLastError(ERROR_NOACCESS);
     });
@@ -705,7 +765,8 @@ uint32_t MinimalHle::CreateSync(GuestCpu& c, bool event, bool manual, bool initi
     return id;
 }
 
-uint32_t MinimalHle::Wait(GuestCpu& c, std::span<const uint32_t> ids, uint32_t timeout) {
+uint32_t MinimalHle::Wait(GuestCpu& c, std::span<const uint32_t> ids, uint32_t timeout,
+                          bool wait_all) {
     std::array<Ref, MAXIMUM_WAIT_OBJECTS> refs;
     HANDLE objects[MAXIMUM_WAIT_OBJECTS]{};
     DWORD count = DWORD(ids.size());
@@ -716,6 +777,25 @@ uint32_t MinimalHle::Wait(GuestCpu& c, std::span<const uint32_t> ids, uint32_t t
             return WAIT_FAILED;
         }
         objects[i] = refs[i]->value;
+    }
+    if (wait_all) {
+        const auto start = GetTickCount64();
+        DWORD left = timeout;
+        for (;;) {
+            if (WaitForSingleObject(stop_->value, 0) == WAIT_OBJECT_0) return WAIT_FAILED;
+            const DWORD slice = timeout == INFINITE ? 25u : std::min<DWORD>(left, 25u);
+            const DWORD status = WaitForMultipleObjects(count, objects, TRUE, slice);
+            if (status != WAIT_TIMEOUT) {
+                if (status == WAIT_FAILED) c.SetLastError(GetLastError());
+                return status;
+            }
+            if (timeout == 0) return WAIT_TIMEOUT;
+            if (timeout != INFINITE) {
+                const auto elapsed = GetTickCount64() - start;
+                if (elapsed >= timeout) return WAIT_TIMEOUT;
+                left = timeout - DWORD(elapsed);
+            }
+        }
     }
     // A stop handle cannot participate in a full 64-handle set.
     const bool append = count < MAXIMUM_WAIT_OBJECTS;
@@ -822,9 +902,9 @@ void MinimalHle::RegisterSync() {
     reg(498, "WaitForMultipleObjects", [this](GuestCpu& c, uint32_t count, uint32_t addr,
                                               uint32_t all, uint32_t timeout) -> uint32_t {
         uint32_t ids[MAXIMUM_WAIT_OBJECTS];
-        if (all || !count || count > MAXIMUM_WAIT_OBJECTS) c.SetLastError(ERROR_INVALID_PARAMETER);
+        if (!count || count > MAXIMUM_WAIT_OBJECTS) c.SetLastError(ERROR_INVALID_PARAMETER);
         else if (!mem_.ReadBytes(addr, ids, count * 4)) c.SetLastError(ERROR_NOACCESS);
-        else return Wait(c, {ids, count}, timeout);
+        else return Wait(c, {ids, count}, timeout, all != 0);
         return WAIT_FAILED;
     });
     reg(518, "GetExitCodeThread", [this](GuestCpu& c, uint32_t id, uint32_t dst) {

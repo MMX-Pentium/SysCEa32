@@ -176,6 +176,49 @@ int main() {
         CHECK(got_n == 6u);
     }
 
+    // swscanf: %hs/%S narrow output, scansets, and %n at end-of-input.
+    {
+        U sw_n{};
+        putW(t, L"hello");
+        putW(r, L"%hs%n");
+        putA(u, "xxxxxxxxxxxxxxxx");
+        CHECK(static_cast<int32_t>(api(1098, {t, r, u, v})) == 1);
+        CHECK(readA(u) == "hello");
+        CHECK(mem.ReadBytes(v, &sw_n, 4) && sw_n == 5u);
+
+        putW(t, L"world");
+        putW(r, L"%S");
+        putA(u, "xxxxxxxxxxxxxxxx");
+        CHECK(static_cast<int32_t>(api(1098, {t, r, u})) == 1);
+        CHECK(readA(u) == "world");
+
+        putW(t, L"abc123");
+        putW(r, L"%[a-z]%n");
+        putW(u, L"zzzzzz");
+        CHECK(static_cast<int32_t>(api(1098, {t, r, u, v})) == 1);
+        CHECK(ReadWide(mem, u) == L"abc");
+        CHECK(mem.ReadBytes(v, &sw_n, 4) && sw_n == 3u);
+
+        putW(t, L"ab,cd");
+        putW(r, L"%[^,]%n");
+        putW(u, L"zzzzzz");
+        CHECK(static_cast<int32_t>(api(1098, {t, r, u, v})) == 1);
+        CHECK(ReadWide(mem, u) == L"ab");
+        CHECK(mem.ReadBytes(v, &sw_n, 4) && sw_n == 2u);
+
+        putW(t, L" ab");
+        putW(r, L"%[a-z]");
+        putW(u, L"zzzzzz");
+        CHECK(static_cast<int32_t>(api(1098, {t, r, u})) == 0);
+        CHECK(ReadWide(mem, u) == L"zzzzzz");
+
+        putW(t, L"xyz,123");
+        putW(r, L"%h[^,]");
+        putA(u, "xxxxxxxxxxxxxxxx");
+        CHECK(static_cast<int32_t>(api(1098, {t, r, u})) == 1);
+        CHECK(readA(u) == "xyz");
+    }
+
     // Bounded char printf.
     putA(t, "abc");
     putA(r, "%s:%d");
@@ -190,6 +233,25 @@ int main() {
     CHECK(mem.WriteBytes(u + 4u, &arg1, 4));
     CHECK(static_cast<int32_t>(api(57, {p, r, u})) == 3);
     CHECK(ReadWide(mem, p) == L"k=7");
+
+    // %h / %hh integer modifiers truncate 32-bit guest args with high garbage bits set.
+    {
+        const U a0 = 0xDEAD8001u, a1 = 0xDEAD8001u, a2 = 0xDEADABCDu;
+        const U a3 = 0xDEAD8081u, a4 = 0xDEAD80FFu, a5 = 0xDEADBEEFu;
+        putW(r, L"%hd|%hu|%hx|%hhd|%hhu|%hhx");
+        CHECK(api(1096, {p, 64u, r, a0, a1, a2, a3, a4, a5}) == 29u);
+        CHECK(ReadWide(mem, p) == L"-32767|32769|abcd|-127|255|ef");
+        CHECK(api(1699, {q, 64u, r, a0, a1, a2, a3, a4, a5}) == 0u);
+        CHECK(ReadWide(mem, q) == L"-32767|32769|abcd|-127|255|ef");
+        putA(r, "%hd|%hu|%hx|%hhd|%hhu|%hhx");
+        CHECK(api(719, {u, r, a0, a1, a2, a3, a4, a5}) == 29u);
+        CHECK(readA(u) == "-32767|32769|abcd|-127|255|ef");
+    }
+
+    // CompareStringW accepts explicit zero character counts for non-null pointers.
+    putW(p, L"left");
+    putW(q, L"right");
+    CHECK(static_cast<int32_t>(api(198, {0x409u, 0u, p, 0u, q, 0u})) == CSTR_EQUAL);
 
     // Unified CRT FILE* table + WinCE _fileno() -> guest HANDLE -> GetFileInformationByHandle / _setmode / _wfdopen.
     {
@@ -252,6 +314,18 @@ int main() {
         CHECK(mem.WriteBytes(r, hi_fmt, sizeof(hi_fmt)));
         CHECK(static_cast<int32_t>(api(653, {t, r, readVa})) == 1);
         CHECK(readA(readVa) == "abc");
+    }
+
+    // CreateFileMappingW on a zero-byte file reports ERROR_FILE_INVALID.
+    {
+        putW(p, L"\\Temp\\wcecl_zero_file_map_test.txt");
+        const U hZero = api(168, {p, GENERIC_READ | GENERIC_WRITE, 0u, 0u, CREATE_ALWAYS,
+                                  FILE_ATTRIBUTE_NORMAL, 0u});
+        CHECK(hZero != 0u && hZero != UINT32_MAX);
+        CHECK(api(548, {hZero, 0u, PAGE_READWRITE, 0u, 0u, 0u}) == 0u);
+        CHECK(cpu.LastError() == ERROR_FILE_INVALID);
+        CHECK(api(553, {hZero}) == 1u);
+        CHECK(api(165, {p}) == 1u);
     }
 
     CHECK(loader.UnimplSummary().empty());

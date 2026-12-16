@@ -1,6 +1,7 @@
 #include "hle_gui_state.h"
 #include "guest_rsrc.h"
 #include "wce_ui_helpers.h"
+#include "wce_dib_conv.h"
 #include <commctrl.h>
 #include <shlwapi.h>
 #include <wincodec.h>
@@ -351,6 +352,35 @@ bool CreateBar(GuiState& g, U p, U exe) {
     return true;
 }
 
+bool RegisterGuestDibShadow(GuiState& g, HGDIOBJ bmp) {
+    if (!bmp)
+        return false;
+    DIBSECTION ds{};
+    if (GetObjectW(bmp, int(sizeof ds), &ds) != int(sizeof ds) || !ds.dsBm.bmBits)
+        return false;
+    const BITMAPINFOHEADER& hdr = ds.dsBmih;
+    const int height = WceValidDibHeight(hdr);
+    const int bpp = hdr.biBitCount;
+    if (!height || (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32))
+        return false;
+    const int stride = WceDibStride(hdr.biWidth, bpp);
+    const uint64_t size = uint64_t(stride) * uint64_t(height);
+    if (!size || size > UINT32_MAX)
+        return false;
+    GdiFlush();
+    U va = g.mem.Allocate(size_t(size), kRead | kWrite);
+    if (!va)
+        return false;
+    if (!g.mem.WriteBytes(va, ds.dsBm.bmBits, size_t(size))) {
+        g.mem.Free(va);
+        return false;
+    }
+    DibShadow shadow{ds.dsBm.bmBits, va, U(size), hdr.biWidth, hdr.biHeight, bpp, stride, true};
+    std::lock_guard lock(g.gdi_mutex);
+    g.shadows[bmp] = shadow;
+    return true;
+}
+
 HBITMAP Decode(const wchar_t* path, std::vector<BYTE>* bytes) {
     using Microsoft::WRL::ComPtr;
     struct Apartment {
@@ -392,17 +422,20 @@ HBITMAP Decode(const wchar_t* path, std::vector<BYTE>* bytes) {
     return bmp;
 }
 
-bool Underline(U dc, int x, int y, int width, U color) {
+bool Underline(GuiState& g, U dc, int x, int y, int width, U color) {
     if (!dc || width <= 0)
         return false;
     auto pen = CreatePen(PS_SOLID, 1, color);
     if (!pen)
         return false;
-    auto old = SelectObject(Dc(dc), pen);
-    MoveToEx(Dc(dc), x, y, nullptr);
-    BOOL ok = LineTo(Dc(dc), int(U(x) + U(width)), y);
-    SelectObject(Dc(dc), old);
+    HDC hdc = Dc(dc);
+    g.SyncDcToHost(hdc);
+    auto old = SelectObject(hdc, pen);
+    MoveToEx(hdc, x, y, nullptr);
+    BOOL ok = LineTo(hdc, int(U(x) + U(width)), y);
+    SelectObject(hdc, old);
     DeleteObject(pen);
+    g.SyncDcToGuest(hdc);
     return ok != FALSE;
 }
 
@@ -768,11 +801,29 @@ void MinimalHle::RegisterAygShellExt() {
             if (!mask || mask == UINT_MAX)
                 old = std::move(data);
             else {
-                constexpr U offsets[] = {8, 12, 16, 44, 48, 20};
-                for (U i = 0; i < 6; ++i) {
-                    U off = offsets[i];
-                    if ((mask & (1u << i)) && off + 4 <= std::min(old.size(), data.size()))
-                        memcpy(old.data() + off, data.data() + off, 4);
+                enum : U {
+                    SHNUM_PRIORITY = 0x0001,
+                    SHNUM_DURATION = 0x0002,
+                    SHNUM_ICON = 0x0004,
+                    SHNUM_HTML = 0x0008,
+                    SHNUM_TITLE = 0x0010,
+                    SHNUM_SOFTKEYS = 0x0020,
+                    SHNUM_TODAYKEY = 0x0040,
+                    SHNUM_TODAYEXEC = 0x0080,
+                    SHNUM_SOFTKEYCMDS = 0x0100,
+                    SHNUM_FLAGS = 0x0200,
+                };
+                struct Field {
+                    U flag, offset;
+                };
+                constexpr Field fields[] = {
+                    {SHNUM_PRIORITY, 8},  {SHNUM_DURATION, 12}, {SHNUM_ICON, 16},
+                    {SHNUM_HTML, 44},     {SHNUM_TITLE, 48},    {SHNUM_FLAGS, 20},
+                };
+                for (const auto& field : fields) {
+                    if ((mask & field.flag) &&
+                        field.offset + 4 <= std::min(old.size(), data.size()))
+                        memcpy(old.data() + field.offset, data.data() + field.offset, 4);
                 }
             }
         }
@@ -794,10 +845,16 @@ void MinimalHle::RegisterAygShellExt() {
         else {
             if (!out)
                 return ERROR_INVALID_PARAMETER;
-            U cb = ReadGui<U>(mem_, out);
-            if (cb && cb < it->second.size())
+            U cb{};
+            if (!mem_.ReadBytes(out, &cb, sizeof cb))
+                return ERROR_INVALID_PARAMETER;
+            const U needed = U(it->second.size());
+            if (cb < needed) {
+                if (cb >= U(sizeof cb) && !mem_.WriteBytes(out, &needed, sizeof needed))
+                    return ERROR_INVALID_PARAMETER;
                 return ERROR_INSUFFICIENT_BUFFER;
-            if (!mem_.WriteBytes(out, it->second.data(), it->second.size()))
+            }
+            if (!mem_.WriteBytes(out, it->second.data(), needed))
                 return ERROR_INVALID_PARAMETER;
         }
         return ERROR_SUCCESS;
@@ -810,7 +867,12 @@ void MinimalHle::RegisterAygShellExt() {
             return 0u;
         auto path = Path(p);
         auto bmp = LoadImageW(nullptr, path.c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
-        return ToGuestHandle(bmp ? bmp : Decode(path.c_str(), nullptr));
+        if (!bmp)
+            bmp = Decode(path.c_str(), nullptr);
+        if (!bmp)
+            return 0u;
+        RegisterGuestDibShadow(*gui_, bmp);
+        return ToGuestHandle(bmp);
     };
     reg(75, "SHLoadImageFile", file);
     reg(89, "SHLoadFormattedImageFile", file);
@@ -835,8 +897,10 @@ void MinimalHle::RegisterAygShellExt() {
                     continue;
                 std::vector<BYTE> data(res->size);
                 if (mem_.ReadBytes(res->data_va, data.data(), data.size()))
-                    if (auto bmp = Decode(nullptr, &data))
+                    if (auto bmp = Decode(nullptr, &data)) {
+                        RegisterGuestDibShadow(*gui_, bmp);
                         return ToGuestHandle(bmp);
+                    }
             }
             if (base == exe)
                 return 0u;
@@ -912,8 +976,11 @@ void MinimalHle::RegisterAygShellExt() {
         HBRUSH brush = CreateSolidBrush(color);
         if (!brush)
             return false;
-        bool ok = FillRect(Dc(dc), &r, brush) != 0;
+        HDC hdc = Dc(dc);
+        gui_->SyncDcToHost(hdc);
+        bool ok = FillRect(hdc, &r, brush) != 0;
         DeleteObject(brush);
+        gui_->SyncDcToGuest(hdc);
         return ok;
     });
     reg(55, "SHColorDisplay", [] {
@@ -922,17 +989,20 @@ void MinimalHle::RegisterAygShellExt() {
         ReleaseDC(nullptr, dc);
         return bits > 1;
     });
-    reg(136, "SHDrawUnderlineColor", Underline);
-    reg(58, "SHDrawUnderline",
-        [](U dc, int x, int y, int width) { return Underline(dc, x, y, width, GetSysColor(COLOR_WINDOWTEXT)); });
-    reg(76, "SHHdrGrpSepLineDraw", [](U dlg, U ctrl, U dc, U) {
+    reg(136, "SHDrawUnderlineColor",
+        [this](U dc, int x, int y, int width, U color) { return Underline(*gui_, dc, x, y, width, color); });
+    reg(58, "SHDrawUnderline", [this](U dc, int x, int y, int width) {
+        return Underline(*gui_, dc, x, y, width, GetSysColor(COLOR_WINDOWTEXT));
+    });
+    reg(76, "SHHdrGrpSepLineDraw", [this](U dlg, U ctrl, U dc, U) {
         RECT r{};
         if (IsWindow(Win(dlg)) && GetWindowRect(Win(ctrl), &r))
             MapWindowPoints(nullptr, Win(dlg), reinterpret_cast<POINT*>(&r), 2);
         else if (!GetClientRect(Win(ctrl), &r) && !GetClientRect(Win(dlg), &r))
             return false;
         return r.bottom > r.top &&
-               Underline(dc, r.left, (r.top + r.bottom) / 2, r.right - r.left, GetSysColor(COLOR_BTNSHADOW));
+               Underline(*gui_, dc, r.left, (r.top + r.bottom) / 2, r.right - r.left,
+                         GetSysColor(COLOR_BTNSHADOW));
     });
 
     auto write = [this](U p, const std::wstring& s) {

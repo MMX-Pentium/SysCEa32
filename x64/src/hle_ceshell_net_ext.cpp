@@ -22,6 +22,7 @@
 #include <string>
 #include <type_traits>
 #include <vector>
+#include <cstdint>
 
 namespace wcecl {
 namespace {
@@ -335,13 +336,8 @@ bool ReadShortcutFile(const std::wstring& hostPath, std::wstring& target) {
 
 LONG RegQuerySz(GuestMemory& mem, U root, U subkeyVa, U valueVa, U out, U bytesVa) {
     DWORD capacity = 0;
-    if (!bytesVa || !mem.ReadBytes(bytesVa, &capacity, 4) ||
-        (capacity && (capacity < sizeof(wchar_t) || capacity % sizeof(wchar_t))))
+    if (!bytesVa || !mem.ReadBytes(bytesVa, &capacity, 4))
         return ERROR_INVALID_PARAMETER;
-    if (out) {
-        wchar_t zero = 0;
-        mem.WriteBytes(out, &zero, 2);
-    }
     HKEY key = nullptr;
     std::wstring subkey = ReadGuestWide(mem, subkeyVa);
     std::wstring value = ReadGuestWide(mem, valueVa);
@@ -350,26 +346,252 @@ LONG RegQuerySz(GuestMemory& mem, U root, U subkeyVa, U valueVa, U out, U bytesV
     if (rc != ERROR_SUCCESS) return LONG(rc);
     DWORD type = 0;
     DWORD bytes = capacity;
-    std::vector<BYTE> buf(capacity ? capacity : 2, 0);
+    std::vector<BYTE> buf(capacity ? capacity : 1, 0);
     rc = RegQueryValueExW(key, valueVa ? value.c_str() : nullptr, nullptr, &type,
                           buf.data(), &bytes);
     RegCloseKey(key);
-    if (rc == ERROR_SUCCESS && type != REG_SZ && type != REG_EXPAND_SZ) rc = ERROR_INVALID_DATATYPE;
-    if (rc == ERROR_SUCCESS) {
-        if (out && capacity && !mem.WriteBytes(out, buf.data(), std::min<DWORD>(bytes, capacity)))
+    if (rc == ERROR_SUCCESS && type != REG_SZ && type != REG_EXPAND_SZ)
+        rc = ERROR_INVALID_DATATYPE;
+    if (rc == ERROR_SUCCESS && out && capacity) {
+        if (!mem.WriteBytes(out, buf.data(), std::min<DWORD>(bytes, capacity)))
             return ERROR_NOACCESS;
-        if (!mem.WriteBytes(bytesVa, &bytes, 4)) return ERROR_NOACCESS;
-        if (out) {
+    }
+    if (!mem.WriteBytes(bytesVa, &bytes, 4)) return ERROR_NOACCESS;
+    if (rc == ERROR_SUCCESS && out && size_t(capacity) >= sizeof(wchar_t)) {
+        const DWORD copyBytes = std::min<DWORD>(bytes, capacity);
+        const size_t chars = size_t(copyBytes) / sizeof(wchar_t);
+        if (chars > 0) {
             wchar_t zero = 0;
-            U end = out + U((std::min<DWORD>(bytes, capacity) / sizeof(wchar_t) ?
-                             std::min<DWORD>(bytes, capacity) / sizeof(wchar_t) - 1 : 0) * 2);
-            mem.WriteBytes(end, &zero, 2);
+            const U end = out + static_cast<U>((chars - 1) * sizeof(wchar_t));
+            if (!mem.WriteBytes(end, &zero, sizeof(wchar_t))) return ERROR_NOACCESS;
         }
-    } else {
-        bytes = 0;
-        mem.WriteBytes(bytesVa, &bytes, 4);
     }
     return rc;
+}
+
+bool PathExistsHostW(const std::wstring& path) {
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+std::wstring JoinPathW(const std::wstring& dir, const std::wstring& name) {
+    if (dir.empty()) return name;
+    std::wstring out = dir;
+    if (!IsSep(out.back())) out.push_back(L'\\');
+    out += name;
+    return out;
+}
+
+std::wstring BaseNameW(const std::wstring& path) {
+    size_t end = path.size();
+    while (end > 0 && IsSep(path[end - 1])) --end;
+    size_t p = end;
+    while (p > 0 && !IsSep(path[p - 1])) --p;
+    return path.substr(p, end - p);
+}
+
+std::wstring ParentPathW(const std::wstring& path) {
+    size_t end = path.size();
+    while (end > 0 && IsSep(path[end - 1])) --end;
+    size_t p = end;
+    while (p > 0 && !IsSep(path[p - 1])) --p;
+    if (p == 0) return {};
+    size_t parentEnd = p - 1;
+    if (parentEnd == 0) return std::wstring(1, L'\\');
+    if (parentEnd == 2 && path[1] == L':') return path.substr(0, 3);
+    while (parentEnd > 1 && IsSep(path[parentEnd - 1])) --parentEnd;
+    return path.substr(0, parentEnd);
+}
+
+std::wstring UniqueCollisionPathW(const std::wstring& path) {
+    if (!PathExistsHostW(path)) return path;
+    const std::wstring parent = ParentPathW(path);
+    const std::wstring name = BaseNameW(path);
+    const size_t dot = name.find_last_of(L'.');
+    const bool hasExt = dot != std::wstring::npos && dot > 0;
+    const std::wstring stem = hasExt ? name.substr(0, dot) : name;
+    const std::wstring ext = hasExt ? name.substr(dot) : std::wstring();
+    for (unsigned n = 1; n < 10000; ++n) {
+        const std::wstring candidate =
+            JoinPathW(parent, stem + L" (" + std::to_wstring(n) + L")" + ext);
+        if (!PathExistsHostW(candidate)) return candidate;
+    }
+    return {};
+}
+
+bool SamePathHostW(const std::wstring& a, const std::wstring& b) {
+    return _wcsicmp(a.c_str(), b.c_str()) == 0;
+}
+
+bool PathStartsWithHostW(const std::wstring& path, const std::wstring& prefix) {
+    size_t plen = prefix.size();
+    while (plen > 1 && IsSep(prefix[plen - 1])) --plen;
+    if (plen == 0) return true;
+    if (path.size() < plen) return false;
+    if (CompareStringOrdinal(path.c_str(), int(plen), prefix.c_str(), int(plen), TRUE) != CSTR_EQUAL)
+        return false;
+    return path.size() == plen || IsSep(path[plen]);
+}
+
+bool DeletePathRecursiveW(const std::wstring& path, DWORD& err) {
+    const DWORD attr = GetFileAttributesW(path.c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES) {
+        err = GetLastError();
+        if (!err) err = ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    if (attr & DWORD(FILE_ATTRIBUTE_READONLY))
+        SetFileAttributesW(path.c_str(), attr & ~DWORD(FILE_ATTRIBUTE_READONLY));
+    if (!(attr & DWORD(FILE_ATTRIBUTE_DIRECTORY))) {
+        if (!DeleteFileW(path.c_str())) {
+            err = GetLastError();
+            if (!err) err = 1;
+            return false;
+        }
+        return true;
+    }
+    const std::wstring pattern = JoinPathW(path, L"*");
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        bool ok = true;
+        do {
+            if (std::wcscmp(fd.cFileName, L".") == 0 || std::wcscmp(fd.cFileName, L"..") == 0)
+                continue;
+            if (!DeletePathRecursiveW(JoinPathW(path, fd.cFileName), err)) {
+                ok = false;
+                break;
+            }
+        } while (FindNextFileW(h, &fd));
+        if (ok) {
+            const DWORD findErr = GetLastError();
+            if (findErr != ERROR_NO_MORE_FILES && findErr != ERROR_SUCCESS) {
+                ok = false;
+                err = findErr;
+            }
+        }
+        FindClose(h);
+        if (!ok) return false;
+    } else {
+        const DWORD findErr = GetLastError();
+        if (findErr != ERROR_FILE_NOT_FOUND && findErr != ERROR_NO_MORE_FILES) {
+            err = findErr;
+            return false;
+        }
+    }
+    if (!RemoveDirectoryW(path.c_str())) {
+        err = GetLastError();
+        if (!err) err = 1;
+        return false;
+    }
+    return true;
+}
+
+bool CopyPathRecursiveW(const std::wstring& src, const std::wstring& dst, DWORD& err) {
+    const DWORD srcAttr = GetFileAttributesW(src.c_str());
+    if (srcAttr == INVALID_FILE_ATTRIBUTES) {
+        err = GetLastError();
+        if (!err) err = ERROR_FILE_NOT_FOUND;
+        return false;
+    }
+    DWORD dstAttr = GetFileAttributesW(dst.c_str());
+    if (!(srcAttr & DWORD(FILE_ATTRIBUTE_DIRECTORY))) {
+        if (dstAttr != INVALID_FILE_ATTRIBUTES) {
+            if (dstAttr & DWORD(FILE_ATTRIBUTE_DIRECTORY)) {
+                err = ERROR_ACCESS_DENIED;
+                return false;
+            }
+            if (dstAttr & DWORD(FILE_ATTRIBUTE_READONLY)) {
+                SetFileAttributesW(dst.c_str(), dstAttr & ~DWORD(FILE_ATTRIBUTE_READONLY));
+            }
+        }
+        if (!CopyFileW(src.c_str(), dst.c_str(), FALSE)) {
+            err = GetLastError();
+            if (!err) err = 1;
+            return false;
+        }
+        return true;
+    }
+    if (PathStartsWithHostW(dst, src)) {
+        err = ERROR_ACCESS_DENIED;
+        return false;
+    }
+    if (dstAttr != INVALID_FILE_ATTRIBUTES) {
+        if (!(dstAttr & DWORD(FILE_ATTRIBUTE_DIRECTORY))) {
+            err = ERROR_ALREADY_EXISTS;
+            return false;
+        }
+    } else if (!CreateDirectoryW(dst.c_str(), nullptr)) {
+        const DWORD createErr = GetLastError();
+        if (createErr != ERROR_ALREADY_EXISTS) {
+            err = createErr;
+            if (!err) err = 1;
+            return false;
+        }
+    }
+    const std::wstring pattern = JoinPathW(src, L"*");
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        const DWORD findErr = GetLastError();
+        if (findErr == ERROR_FILE_NOT_FOUND || findErr == ERROR_NO_MORE_FILES) return true;
+        err = findErr;
+        if (!err) err = 1;
+        return false;
+    }
+    bool ok = true;
+    do {
+        if (std::wcscmp(fd.cFileName, L".") == 0 || std::wcscmp(fd.cFileName, L"..") == 0)
+            continue;
+        if (!CopyPathRecursiveW(JoinPathW(src, fd.cFileName), JoinPathW(dst, fd.cFileName), err)) {
+            ok = false;
+            break;
+        }
+    } while (FindNextFileW(h, &fd));
+    if (ok) {
+        const DWORD findErr = GetLastError();
+        if (findErr != ERROR_NO_MORE_FILES && findErr != ERROR_SUCCESS) {
+            ok = false;
+            err = findErr;
+        }
+    }
+    FindClose(h);
+    return ok;
+}
+
+bool MovePathW(const std::wstring& src, const std::wstring& dst, DWORD& err) {
+    const DWORD srcAttr = GetFileAttributesW(src.c_str());
+    if (srcAttr == INVALID_FILE_ATTRIBUTES) {
+        err = GetLastError();
+        if (!err) err = ERROR_FILE_NOT_FOUND;
+        return false;
+    }
+    const DWORD dstAttr = GetFileAttributesW(dst.c_str());
+    if (!(srcAttr & DWORD(FILE_ATTRIBUTE_DIRECTORY))) {
+        if (dstAttr != INVALID_FILE_ATTRIBUTES) {
+            if (dstAttr & DWORD(FILE_ATTRIBUTE_DIRECTORY)) {
+                err = ERROR_ACCESS_DENIED;
+                return false;
+            }
+            if (dstAttr & DWORD(FILE_ATTRIBUTE_READONLY))
+                SetFileAttributesW(dst.c_str(), dstAttr & ~DWORD(FILE_ATTRIBUTE_READONLY));
+        }
+        if (!MoveFileExW(src.c_str(), dst.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) {
+            err = GetLastError();
+            if (!err) err = 1;
+            return false;
+        }
+        return true;
+    }
+    if (dstAttr == INVALID_FILE_ATTRIBUTES) {
+        if (MoveFileExW(src.c_str(), dst.c_str(), MOVEFILE_COPY_ALLOWED)) return true;
+    } else if (!(dstAttr & DWORD(FILE_ATTRIBUTE_DIRECTORY))) {
+        err = ERROR_ALREADY_EXISTS;
+        return false;
+    }
+    if (!CopyPathRecursiveW(src, dst, err)) return false;
+    if (!DeletePathRecursiveW(src, err)) return false;
+    return true;
 }
 
 int ShellFileOp(GuestMemory& mem, U opVa, const std::function<std::wstring(const std::wstring&, bool)>& resolve) {
@@ -383,55 +605,84 @@ int ShellFileOp(GuestMemory& mem, U opVa, const std::function<std::wstring(const
     if (!opVa) return ERROR_INVALID_PARAMETER;
     ShFileOp32 op{};
     if (!mem.ReadBytes(opVa, &op, sizeof op)) return ERROR_INVALID_PARAMETER;
+    auto finish = [&](int code) {
+        int aborted = code ? 1 : 0;
+        mem.WriteBytes(opVa + U(offsetof(ShFileOp32, aborted)), &aborted, 4);
+        return code;
+    };
     auto from = ReadDoubleNullWide(mem, op.pFrom);
     auto to = ReadDoubleNullWide(mem, op.pTo);
     std::vector<std::wstring> src, dst;
     for (const auto& s : from) src.push_back(resolve(s, false));
     for (const auto& s : to) dst.push_back(resolve(s, true));
-    int rc = 0;
-    auto fail = [&]() {
-        DWORD e = GetLastError();
-        rc = e ? int(e) : 1;
-    };
+    const WORD flags = op.flags;
+    const bool multiDest = (flags & WORD(FOF_MULTIDESTFILES)) != 0;
+    const bool renameOnCollision = (flags & WORD(FOF_RENAMEONCOLLISION)) != 0;
     if (op.wFunc == static_cast<U>(FO_COPY) || op.wFunc == static_cast<U>(FO_MOVE)) {
-        if (src.empty() || dst.empty()) return ERROR_INVALID_PARAMETER;
-        bool destIsDir = (op.flags & 0x0002) != 0 || dst.size() > 1;
-        for (size_t i = 0; i < src.size() && !rc; ++i) {
-            std::wstring target = dst[0];
-            if (destIsDir || (i > 0 && dst.size() == 1)) {
-                size_t p = src[i].find_last_of(L"\\/");
-                std::wstring name = p == std::wstring::npos ? src[i] : src[i].substr(p + 1);
-                if (!target.empty() && !IsSep(target.back())) target.push_back(L'\\');
-                target += name;
-            }
-            if (op.wFunc == static_cast<U>(FO_COPY)) {
-                if (!CopyFileW(src[i].c_str(), target.c_str(), (op.flags & 0x0008) != 0)) fail();
-            } else {
-                if (!MoveFileExW(src[i].c_str(), target.c_str(), 0)) fail();
+        if (src.empty() || dst.empty()) return finish(ERROR_INVALID_PARAMETER);
+        if (multiDest && src.size() != dst.size()) return finish(ERROR_INVALID_PARAMETER);
+        for (const auto& s : src) if (s.empty()) return finish(ERROR_PATH_NOT_FOUND);
+        for (const auto& d : dst) if (d.empty()) return finish(ERROR_PATH_NOT_FOUND);
+        bool destIsDir = false;
+        if (!multiDest) {
+            const DWORD attr = GetFileAttributesW(dst[0].c_str());
+            destIsDir = attr != INVALID_FILE_ATTRIBUTES &&
+                        (attr & DWORD(FILE_ATTRIBUTE_DIRECTORY)) != 0;
+            if (!to.empty() && !to[0].empty() && IsSep(to[0].back())) destIsDir = true;
+            if (!dst[0].empty() && IsSep(dst[0].back())) destIsDir = true;
+            if (src.size() > 1) destIsDir = true;
+            if (destIsDir && !PathExistsHostW(dst[0])) {
+                if (!CreateDirectoryW(dst[0].c_str(), nullptr)) {
+                    const DWORD e = GetLastError();
+                    if (e != ERROR_ALREADY_EXISTS)
+                        return finish(int(e ? e : ERROR_PATH_NOT_FOUND));
+                }
             }
         }
-    } else if (op.wFunc == static_cast<U>(FO_DELETE)) {
-        for (const auto& s : src) {
-            DWORD attr = GetFileAttributesW(s.c_str());
-            if (attr == INVALID_FILE_ATTRIBUTES) {
-                if (!(op.flags & 0x0010)) fail();
+        for (size_t i = 0; i < src.size(); ++i) {
+            std::wstring target;
+            if (multiDest) {
+                target = dst[i];
+            } else if (destIsDir) {
+                const std::wstring name = BaseNameW(src[i]);
+                if (name.empty()) return finish(ERROR_INVALID_PARAMETER);
+                target = JoinPathW(dst[0], name);
+            } else {
+                target = dst[0];
+            }
+            if (renameOnCollision) {
+                target = UniqueCollisionPathW(target);
+                if (target.empty()) return finish(ERROR_FILE_EXISTS);
+            }
+            if (SamePathHostW(src[i], target)) {
+                if (op.wFunc == static_cast<U>(FO_COPY)) return finish(ERROR_ACCESS_DENIED);
                 continue;
             }
-            if (attr & FILE_ATTRIBUTE_DIRECTORY) {
-                if (!RemoveDirectoryW(s.c_str())) fail();
-            } else {
-                if (!DeleteFileW(s.c_str())) fail();
-            }
+            DWORD err = 0;
+            const bool ok = op.wFunc == static_cast<U>(FO_COPY)
+                                ? CopyPathRecursiveW(src[i], target, err)
+                                : MovePathW(src[i], target, err);
+            if (!ok) return finish(int(err ? err : 1));
+        }
+    } else if (op.wFunc == static_cast<U>(FO_DELETE)) {
+        if (src.empty()) return finish(ERROR_INVALID_PARAMETER);
+        for (const auto& s : src) {
+            if (s.empty()) return finish(ERROR_PATH_NOT_FOUND);
+            DWORD err = 0;
+            if (!DeletePathRecursiveW(s, err)) return finish(int(err ? err : 1));
         }
     } else if (op.wFunc == static_cast<U>(FO_RENAME)) {
-        if (src.empty() || dst.empty()) return ERROR_INVALID_PARAMETER;
-        if (!MoveFileExW(src[0].c_str(), dst[0].c_str(), 0)) fail();
+        if (src.empty() || dst.empty()) return finish(ERROR_INVALID_PARAMETER);
+        if (src[0].empty() || dst[0].empty()) return finish(ERROR_PATH_NOT_FOUND);
+        if (!SamePathHostW(src[0], dst[0]) &&
+            !MoveFileExW(src[0].c_str(), dst[0].c_str(), 0)) {
+            const DWORD e = GetLastError();
+            return finish(int(e ? e : 1));
+        }
     } else {
-        rc = ERROR_INVALID_FUNCTION;
+        return finish(ERROR_INVALID_FUNCTION);
     }
-    int aborted = rc ? 1 : 0;
-    mem.WriteBytes(opVa + U(offsetof(ShFileOp32, aborted)), &aborted, 4);
-    return rc;
+    return finish(0);
 }
 
 } // namespace
@@ -1450,37 +1701,110 @@ void MinimalHle::RegisterCeShellNetExt() {
             c.SetLastError(WSAEFAULT);
             return SOCKET_ERROR;
         }
-        std::vector<BYTE> hostBuf(65536, 0);
-        DWORD hostLen = DWORD(hostBuf.size());
-        INT count = ::WSAEnumNameSpaceProvidersW(
-            &hostLen, reinterpret_cast<LPWSANAMESPACE_INFOW>(hostBuf.data()));
+        constexpr DWORD kMaxHostBuf = 1024u * 1024u;
+        DWORD hostLen = 65536u;
+        std::vector<BYTE> hostBuf;
+        INT count = SOCKET_ERROR;
+        int hostErr = 0;
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            if (hostLen > kMaxHostBuf) hostLen = kMaxHostBuf;
+            hostBuf.assign(size_t(hostLen), 0);
+            DWORD gotLen = hostLen;
+            count = ::WSAEnumNameSpaceProvidersW(
+                &gotLen, reinterpret_cast<LPWSANAMESPACE_INFOW>(hostBuf.data()));
+            if (count >= 0) break;
+            hostErr = ::WSAGetLastError();
+            if (hostErr != WSAENOBUFS && hostErr != WSAEFAULT &&
+                hostErr != int(ERROR_INSUFFICIENT_BUFFER))
+                break;
+            if (gotLen <= hostLen || gotLen > kMaxHostBuf) break;
+            hostLen = gotLen;
+        }
         if (count < 0) {
-            c.SetLastError(U(::WSAGetLastError()));
+            c.SetLastError(U(hostErr ? hostErr : WSAENOBUFS));
             return SOCKET_ERROR;
         }
-        U need = U(count) * 32u;
-        if (!mem_.WriteBytes(lenPtr, &need, 4)) {
-            c.SetLastError(WSAEFAULT);
-            return SOCKET_ERROR;
-        }
-        if (!bufVa || guestLen < need) {
+        const size_t entryStride = sizeof(WSANAMESPACE_INFOW);
+        if (size_t(count) > hostBuf.size() / entryStride) {
             c.SetLastError(WSAENOBUFS);
             return SOCKET_ERROR;
         }
+        struct ProviderEntry {
+            BYTE raw[32]{};
+            std::wstring id;
+            bool hasId = false;
+        };
+        std::vector<ProviderEntry> entries(static_cast<size_t>(count));
+        const uintptr_t hostBase = reinterpret_cast<uintptr_t>(hostBuf.data());
+        const uintptr_t hostEnd = hostBase + hostBuf.size();
         for (INT i = 0; i < count; ++i) {
-            auto* src = reinterpret_cast<const WSANAMESPACE_INFOW*>(hostBuf.data()) + size_t(i);
-            BYTE entry[32]{};
-            std::memcpy(entry, &src->NSProviderId, sizeof(GUID));
-            DWORD ns = src->dwNameSpace;
-            BOOL active = src->fActive;
-            DWORD ver = src->dwVersion;
-            std::memcpy(entry + 16, &ns, 4);
-            std::memcpy(entry + 20, &active, 4);
-            std::memcpy(entry + 24, &ver, 4);
-            if (!mem_.WriteBytes(bufVa + U(i) * 32u, entry, sizeof entry)) {
-                c.SetLastError(WSAEFAULT);
-                return SOCKET_ERROR;
+            const auto* src =
+                reinterpret_cast<const WSANAMESPACE_INFOW*>(hostBuf.data()) + size_t(i);
+            ProviderEntry& e = entries[size_t(i)];
+            std::memcpy(e.raw, &src->NSProviderId, sizeof(GUID));
+            const DWORD ns = src->dwNameSpace;
+            const BOOL active = src->fActive;
+            const DWORD ver = src->dwVersion;
+            std::memcpy(e.raw + 16, &ns, 4);
+            std::memcpy(e.raw + 20, &active, 4);
+            std::memcpy(e.raw + 24, &ver, 4);
+            const wchar_t* idPtr = src->lpszIdentifier;
+            if (!idPtr) continue;
+            e.hasId = true;
+            const uintptr_t ptr = reinterpret_cast<uintptr_t>(idPtr);
+            if (ptr >= hostBase && ptr < hostEnd) {
+                const size_t maxChars = (hostEnd - ptr) / sizeof(wchar_t);
+                for (size_t j = 0; j < maxChars; ++j) {
+                    wchar_t ch = 0;
+                    std::memcpy(&ch, idPtr + j, sizeof(wchar_t));
+                    if (!ch) break;
+                    e.id.push_back(ch);
+                }
+            } else {
+                for (size_t j = 0; j < 1024; ++j) {
+                    const wchar_t ch = idPtr[j];
+                    if (!ch) break;
+                    e.id.push_back(ch);
+                }
             }
+        }
+        size_t need = size_t(count) * 32u;
+        for (const ProviderEntry& e : entries) {
+            if (e.hasId) need += (e.id.size() + 1) * sizeof(wchar_t);
+        }
+        if (need > size_t(0xFFFFFFFFu)) {
+            c.SetLastError(WSAENOBUFS);
+            return SOCKET_ERROR;
+        }
+        const DWORD need32 = DWORD(need);
+        if (!mem_.WriteBytes(lenPtr, &need32, 4)) {
+            c.SetLastError(WSAEFAULT);
+            return SOCKET_ERROR;
+        }
+        if (count == 0) return 0;
+        if (!bufVa || guestLen < need32) {
+            c.SetLastError(WSAENOBUFS);
+            return SOCKET_ERROR;
+        }
+        std::vector<BYTE> outBuf(need, 0);
+        size_t strOff = size_t(count) * 32u;
+        for (size_t i = 0; i < entries.size(); ++i) {
+            const ProviderEntry& e = entries[i];
+            BYTE* dst = outBuf.data() + i * 32u;
+            std::memcpy(dst, e.raw, 32);
+            if (e.hasId) {
+                const U va = bufVa + U(strOff);
+                std::memcpy(dst + 28, &va, 4);
+                if (!e.id.empty()) {
+                    std::memcpy(outBuf.data() + strOff, e.id.data(),
+                                e.id.size() * sizeof(wchar_t));
+                }
+                strOff += (e.id.size() + 1) * sizeof(wchar_t);
+            }
+        }
+        if (!mem_.WriteBytes(bufVa, outBuf.data(), need32)) {
+            c.SetLastError(WSAEFAULT);
+            return SOCKET_ERROR;
         }
         return count;
     });

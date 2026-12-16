@@ -1,6 +1,8 @@
 #pragma once
 #include "minimal_hle.h"
 #include "abi_marshal.h"
+#include <algorithm>
+#include <vector>
 #include <windows.h>
 #undef GetModuleFileName
 
@@ -92,19 +94,23 @@ struct GuiState {
     std::mutex tree_mutex;
     std::map<U, void*> tree_items;
     std::map<void*, U> tree_reverse;
+    std::map<U, HWND> tree_owners;
     U next_tree_item = 0x72000000;
-    U SaveTreeItem(void* item) {
+    U SaveTreeItem(void* item, HWND owner = nullptr) {
         if (!item) return 0;
         const auto raw = reinterpret_cast<uintptr_t>(item);
         if (raw >= 0xFFFF0000u && (raw <= 0xFFFFFFFFu || raw >= UINTPTR_MAX - 0xFFFFu))
             return static_cast<U>(raw);
         std::lock_guard lock(tree_mutex);
-        if (auto it = tree_reverse.find(item); it != tree_reverse.end())
+        if (auto it = tree_reverse.find(item); it != tree_reverse.end()) {
+            if (owner) tree_owners[it->second] = owner;
             return it->second;
+        }
         U id = ++next_tree_item;
         if (id >= 0xFFFF0000u || id == 0) id = next_tree_item = 0x72000001u;
         tree_items[id] = item;
         tree_reverse[item] = id;
+        if (owner) tree_owners[id] = owner;
         return id;
     }
     void* GetTreeItem(U id) {
@@ -120,7 +126,39 @@ struct GuiState {
         std::lock_guard lock(tree_mutex);
         if (auto it = tree_reverse.find(item); it != tree_reverse.end()) {
             tree_items.erase(it->second);
+            tree_owners.erase(it->second);
             tree_reverse.erase(it);
+        }
+    }
+    void ForgetTreeItems(HWND owner) {
+        if (!owner) return;
+        std::lock_guard lock(tree_mutex);
+        for (auto it = tree_owners.begin(); it != tree_owners.end();) {
+            if (it->second != owner) {
+                ++it;
+                continue;
+            }
+            const U id = it->first;
+            if (auto item = tree_items.find(id); item != tree_items.end()) {
+                tree_reverse.erase(item->second);
+                tree_items.erase(item);
+            }
+            it = tree_owners.erase(it);
+        }
+    }
+    void ForgetTreeItemsForDeadWindows() {
+        std::vector<HWND> owners;
+        {
+            std::lock_guard lock(tree_mutex);
+            owners.reserve(tree_owners.size());
+            for (const auto& entry : tree_owners) {
+                if (entry.second && std::find(owners.begin(), owners.end(), entry.second) == owners.end())
+                    owners.push_back(entry.second);
+            }
+        }
+        for (HWND owner : owners) {
+            if (!IsWindow(owner))
+                ForgetTreeItems(owner);
         }
     }
     struct CommandBarState {

@@ -137,35 +137,32 @@ std::optional<uint32_t> FindLanguageEntry(const ResourceReader& reader, uint32_t
     IMAGE_RESOURCE_DIRECTORY dir{};
     if (!reader.ReadDirectory(dir_rel, dir)) return std::nullopt;
     const uint32_t count = uint32_t(dir.NumberOfNamedEntries) + dir.NumberOfIdEntries;
-    bool have_first = false;
-    bool have_exact = false;
-    bool have_primary = false;
-    uint32_t first = 0;
-    uint32_t exact = 0;
-    uint32_t primary = 0;
+    const uint16_t preferred = lang == 0 ? uint16_t(::GetUserDefaultLangID()) : lang;
+    bool have_chosen = false;
+    int chosen_rank = 4;
+    uint32_t chosen = 0;
     for (uint32_t i = 0; i < count; ++i) {
         IMAGE_RESOURCE_DIRECTORY_ENTRY entry{};
         if (!reader.ReadEntry(dir_rel, i, entry)) return std::nullopt;
-        const uint32_t rel = entry.OffsetToData & kOffsetMask;
-        if (!have_first) {
-            first = rel;
-            have_first = true;
+        if ((entry.Name & kDirectoryBit) != 0 || entry.DataIsDirectory) continue;
+        const uint16_t entry_lang = uint16_t(entry.Name & 0xFFFFu);
+        int rank = 3;
+        if (entry_lang == preferred) {
+            rank = 0;
+        } else if (uint16_t(entry_lang & kPrimaryLangMask) ==
+                   uint16_t(preferred & kPrimaryLangMask)) {
+            rank = 1;
+        } else if (entry_lang == 0) {
+            rank = 2;
         }
-        if ((entry.Name & kDirectoryBit) != 0 || lang == 0) continue;
-        if (entry.Name == lang) {
-            exact = rel;
-            have_exact = true;
-            break;
-        }
-        if (!have_primary &&
-            uint16_t(entry.Name & kPrimaryLangMask) == uint16_t(lang & kPrimaryLangMask)) {
-            primary = rel;
-            have_primary = true;
+        if (rank < chosen_rank) {
+            chosen_rank = rank;
+            chosen = entry.OffsetToData & kOffsetMask;
+            have_chosen = true;
+            if (rank == 0) break;
         }
     }
-    if (have_exact) return exact;
-    if (have_primary) return primary;
-    if (have_first) return first;
+    if (have_chosen) return chosen;
     return std::nullopt;
 }
 

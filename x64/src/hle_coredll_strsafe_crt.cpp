@@ -129,7 +129,7 @@ template <class T> bool FormatText(GuestMemory& mem, const std::basic_string<T>&
             precision = number();
         }
         if (precision > static_cast<int>(kLimit)) return false;
-        bool large = false, l = false, h = false, ll = false;
+        bool large = false, l = false, h = false, hhalf = false, ll = false;
         if (i < fmt.size() && fmt[i] == T('l')) {
             l = true;
             ++i;
@@ -141,6 +141,10 @@ template <class T> bool FormatText(GuestMemory& mem, const std::basic_string<T>&
         } else if (i < fmt.size() && fmt[i] == T('h')) {
             h = true;
             ++i;
+            if (i < fmt.size() && fmt[i] == T('h')) {
+                hhalf = true;
+                ++i;
+            }
         } else if (i + 2 < fmt.size() && fmt[i] == T('I') && fmt[i + 1] == T('6') &&
                    fmt[i + 2] == T('4')) {
             large = true;
@@ -217,11 +221,27 @@ template <class T> bool FormatText(GuestMemory& mem, const std::basic_string<T>&
         if (floating) {
             if (!emit(std::bit_cast<double>(args.Pair()))) return false;
         } else if (spec == 'd' || spec == 'i') {
-            if (!emit(large ? static_cast<int64_t>(args.Pair())
-                            : static_cast<int64_t>(static_cast<int32_t>(args.Word()))))
-                return false;
+            int64_t value{};
+            if (hhalf)
+                value = static_cast<int64_t>(static_cast<int8_t>(args.Word()));
+            else if (h)
+                value = static_cast<int64_t>(static_cast<int16_t>(args.Word()));
+            else if (large)
+                value = static_cast<int64_t>(args.Pair());
+            else
+                value = static_cast<int64_t>(static_cast<int32_t>(args.Word()));
+            if (!emit(value)) return false;
         } else {
-            if (!emit(large ? args.Pair() : static_cast<uint64_t>(args.Word()))) return false;
+            uint64_t value{};
+            if (hhalf)
+                value = static_cast<uint64_t>(static_cast<uint8_t>(args.Word()));
+            else if (h)
+                value = static_cast<uint64_t>(static_cast<uint16_t>(args.Word()));
+            else if (large)
+                value = args.Pair();
+            else
+                value = static_cast<uint64_t>(args.Word());
+            if (!emit(value)) return false;
         }
     }
     return args.ok() && out.size() < kLimit;

@@ -434,7 +434,7 @@ void MinimalHle::RegisterFiles() {
                 }
             }
             if (high || !size || size > 0x60000000 || (prot != PAGE_READWRITE && prot != PAGE_READONLY)) {
-                c.SetLastError(ERROR_INVALID_PARAMETER);
+                c.SetLastError(id != UINT32_MAX && !size && !high ? ERROR_FILE_INVALID : ERROR_INVALID_PARAMETER);
                 return 0u;
             }
             obj->size = size;
@@ -491,17 +491,18 @@ void MinimalHle::RegisterFiles() {
             return false;
         }
         auto obj = it->second.first;
+        bool write_failed = false;
         // Only the last pagefile view needs a snapshot for subsequent maps.
         if (obj->dirty && (obj->file || obj->refs == 1) && !obj->Transfer(mem_, true)) {
+            write_failed = true;
             c.SetLastError(ERROR_WRITE_FAULT);
-            return false;
         }
         if (!--it->second.second) views_.erase(it);
         if (!--obj->refs) {
             mem_.Free(obj->base);
             obj->dirty = false;
         }
-        return true;
+        return !write_failed;
     });
 }
 

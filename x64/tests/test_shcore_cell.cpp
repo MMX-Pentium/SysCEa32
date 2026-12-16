@@ -1,4 +1,5 @@
 #include "minimal_hle.h"
+#include "wce_vfs_x64.h"
 
 #include <windows.h>
 #include <commctrl.h>
@@ -6,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -255,6 +257,12 @@ int main() {
     CHECK(sh(22, {buf, base + 0x2040, 0, 0, out, 64}) == 1);
 
     // doclist.dll DocList_Create.
+    const std::wstring docListHostPath =
+        hle.Vfs().TempDir() + L"\\wcecl_shcore_doclist_9381.dat";
+    HANDLE docListFile = ::CreateFileW(docListHostPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(docListFile != INVALID_HANDLE_VALUE);
+    ::CloseHandle(docListFile);
     HWND parent = CreateWindowExW(0, L"STATIC", L"ShcoreCellTest", WS_POPUP, 0, 0, 200, 200,
                                   nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     CHECK(parent);
@@ -270,9 +278,19 @@ int main() {
     CHECK(child != 0);
     HWND childHwnd = reinterpret_cast<HWND>(static_cast<intptr_t>(static_cast<int32_t>(child)));
     CHECK(IsWindow(childHwnd));
-    CHECK(SendMessageW(childHwnd, WM_USER + 0x26D, 0, 0) >= 0);
+    CHECK(SendMessageW(childHwnd, WM_USER + 0x26D, 0, 0) >= 1);
+    wput(base + 0x3080, L"\\Temp");
+    CHECK(SendMessageW(childHwnd, WM_USER + 0x264, 0,
+                       static_cast<LPARAM>(static_cast<INT_PTR>(base + 0x3080))) != 0);
+    wput(base + 0x30C0, L"\\Temp\\wcecl_shcore_doclist_9381.dat");
+    CHECK(SendMessageW(childHwnd, WM_USER + 0x25F, 1,
+                       static_cast<LPARAM>(static_cast<INT_PTR>(base + 0x30C0))) != 0);
+    CHECK(SendMessageW(childHwnd, WM_USER + 0x25E, 260,
+                       static_cast<LPARAM>(static_cast<INT_PTR>(out))) != 0);
+    CHECK(ReadWide(mem, out) == L"\\Temp\\wcecl_shcore_doclist_9381.dat");
     DestroyWindow(childHwnd);
     DestroyWindow(parent);
+    ::DeleteFileW(docListHostPath.c_str());
 
     // cellcore.dll stubs and Connection Manager.
     constexpr U kNotImpl = 0x80004001u;

@@ -691,7 +691,8 @@ void EnsureDocListClassRegistered() {
 }
 
 HWND CreateDocListHost(HWND parent, const WceDocListCreate32& dlc, const std::wstring& folder,
-                       const std::function<std::wstring(const std::wstring&)>& resolve) {
+                       const std::function<std::wstring(const std::wstring&)>& resolve,
+                       GuestMemory* mem) {
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&icc);
     EnsureDocListClassRegistered();
@@ -714,6 +715,7 @@ HWND CreateDocListHost(HWND parent, const WceDocListCreate32& dlc, const std::ws
     st->filterIndex = dlc.wFilterIndex;
     st->flags = dlc.dwFlags;
     st->resolve = resolve;
+    st->mem = mem;
     st->hwndList = CreateWindowExW(
         0, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SHOWSELALWAYS, 0, 0, width,
@@ -1200,7 +1202,7 @@ void MinimalHle::RegisterShcoreCell() {
                 const std::function<std::wstring(const std::wstring&)> resolver = resolveString;
                 HWND child = nullptr;
                 WithGuiContext(*gui_, cpu, [&](GuestCpu&) {
-                    child = CreateDocListHost(parent, dlc, folder, resolver);
+                    child = CreateDocListHost(parent, dlc, folder, resolver, &mem_);
                 });
                 if (!child) {
                     const DWORD err = GetLastError();
