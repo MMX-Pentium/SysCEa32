@@ -8,6 +8,7 @@ Windows 10/11 on ARM (**SysArm32 / ARMNT**) および**ネイティブ ARM32 Win
 
 | ドキュメント | 内容 |
 |---|---|
+| [Windows RT 8.1 導入ガイド](WINDOWS_RT81_SETUP.md) | Windows RT 8.1（ネイティブ ARM32）向けの前提条件、UCRT 導入用更新プログラム適用順序、およびデバッグ有効状態での Canchan 適用手順をまとめています。 |
 | [Windows CE PE 読み込み・ネイティブ実行の基本原理](pe_loading_principles.md) | ARMv4 (`0x01C0`) / ARMv4I (`0x01C2`) / ARMNT (`0x01C4`) の違い、RunPE プロセスホロウイング、インメモリ・再帰 DLL PE パッチ、`.wce_tr` `DllMain` トランポリン、20 バイト整列 / 12 バイト直接 A32 インターワーキング veneer、VEH 命令エミュレーションの原理を詳解します。 |
 | [全体設計アーキテクチャ](architecture.md) | 全体構成、`dist/` 配下の 18 個のネイティブ ARMNT DLL（`COREDLL.dll` + 17 シム、`commdlg.dll` / `doclist.dll` を含む）+ 3 つのローダー実行ファイル、ABI／セマンティクス変換ブリッジ、仮想ファイルシステム（VFS）、`HKLM` VirtualStore レジストリオーバーレイ、DLL 探索・7 つのシステム DLL 衝突回避・2 層永続 DLL キャッシュ、デバイス情報・OS バージョン・High-DPI 設定（`wcecl.ini` / 環境変数）、ホストプロファイル（`WCECL_HOST_PROFILE` / `WCECL_HOST_QUIRKS_ADD` / `WCECL_HOST_QUIRKS_CLEAR`）、ビルド・静的検証パイプラインを解説します。 |
 | [API 互換性レポート (自動生成)](API_COMPATIBILITY.md) | `wcecl/*/*.def` と [`compatibility/api_status.json`](../compatibility/api_status.json) から自動生成された対応状態・実装方式・差分検証状況・スタブ・延期一覧です。 |

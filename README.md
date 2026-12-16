@@ -1,5 +1,7 @@
 # WCECL-and-PELauncher-for-ARMNT
 
+**English** | [日本語](README.ja.md)
+
 A Windows CE ARM (`ARMv4` `0x01C0` / `ARMv4I` `0x01C2`) compatibility layer and launcher suite for modern Windows, providing **two backends** in a single repository:
 
 1. **ARMNT Native Backend** (`pelauncher/` + `wcecl/`) — Runs unmodified WinCE ARM binaries **natively without CPU emulation** on Windows 10/11 on ARM64 (**SysArm32**) and **Native ARM32 Windows** (e.g. Windows RT 8.1 with an A32 kernel enabler such as Canchan).
@@ -60,7 +62,7 @@ or from the console:
 pelauncher_cli.exe "C:\path\to\WinCEApp.exe"
 ```
 
-See [`docs/README.md`](docs/README.md) for ARMNT PE loading principles, persistent DLL cache, host platform profiles (`WCECL_HOST_PROFILE`), BYOD real WinCE DLLs, and detailed ARMNT architecture.
+See [`docs/README.md`](docs/README.md) for ARMNT PE loading principles, persistent DLL cache, host platform profiles (`WCECL_HOST_PROFILE`), BYOD real WinCE DLLs, and detailed ARMNT architecture, and [`docs/WINDOWS_RT81_SETUP.md`](docs/WINDOWS_RT81_SETUP.md) for Windows RT 8.1 setup instructions.
 
 ---
 
@@ -77,16 +79,6 @@ Both ARMNT and x64 backends support a unified configuration model via [`wcecl.in
   - WinCE apps assume fixed pixel layouts, so DPI awareness is off by default (`--high-dpi` / `--no-high-dpi`, GUI checkbox, `WCECL_HIGH_DPI=1/0`, or `HighDpi=1/0`).
 - **Forced Windowed Mode & Virtual Screen Size (Default: OFF)**:
   - Keeps desktop window chrome and prevents fullscreen/topmost takeovers (`--windowed` / `--no-windowed`, `--screen-size 800x480` / presets like `qvga`/`vga`/`wvga`, `WCECL_FORCE_WINDOWED`, `WCECL_SCREEN_SIZE`).
-
----
-
-## Verified WinCE Applications
-
-Representative unmodified WinCE ARMv4 / ARMv4I applications confirmed running:
-
-- **Utilities & Editors**: `notepad.exe` (UPX-packed), `calc.exe`, `QRCodeMaker.exe`, `PWORD` (Pocket Word), `Clock.exe`, `Life.exe`, `Mem.exe`, `PRuler.exe`, `PLamp.exe`, `ce_sysinfo.exe`
-- **Games & Graphics**: `tetris-wce-armv4-jp.exe` ([OUCC/tetris](https://github.com/OUCC/tetris) v1.3, PCM audio), `Bubblets.exe`, GAPI / 2bpp / palette-indexed GDI apps
-- **Web & Media**: `Opera Mini 5` (UPX-packed ARMv4I, live DNS/TCP browsing), `NetSurf CE`, `TCPMP` (multi-DLL WinCE media player, ARMNT)
 
 ---
 
@@ -111,6 +103,7 @@ Representative unmodified WinCE ARMv4 / ARMv4I applications confirmed running:
 
 ### ARMNT Native Backend (`docs/`)
 - [ARMNT Documentation Index (Japanese)](docs/README.md)
+- [Windows RT 8.1 Setup Guide (Japanese)](docs/WINDOWS_RT81_SETUP.md)
 - [Windows CE ARM PE Loading & Native Execution Principles](docs/pe_loading_principles.md)
 - [ARMNT Design & Architecture](docs/architecture.md)
 - [API Compatibility Report (Auto-Generated)](docs/API_COMPATIBILITY.md)
