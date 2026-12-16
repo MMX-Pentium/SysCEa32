@@ -44,11 +44,17 @@ static_assert(sizeof(wchar_t) == 2, "guest wide chars are UTF-16");
 
 template <class T> std::basic_string<T> GRead(GuestMemory& mem, U va, U max = kLimit) {
     std::basic_string<T> s;
-    T ch{};
     const U cap = std::min<U>(max, kLimit);
-    while (s.size() < cap && mem.ReadBytes(va, &ch, sizeof ch) && ch != T(0)) {
-        s += ch;
-        va += U(sizeof ch);
+    if constexpr (std::is_same_v<T, char>) {
+        mem.ReadStringA(va, s, cap);
+    } else if constexpr (std::is_same_v<T, wchar_t>) {
+        mem.ReadStringW(va, s, cap);
+    } else {
+        T ch{};
+        while (s.size() < cap && mem.ReadBytes(va, &ch, sizeof ch) && ch != T(0)) {
+            s += ch;
+            va += U(sizeof ch);
+        }
     }
     return s;
 }
@@ -1461,13 +1467,19 @@ void MinimalHle::RegisterCoreDllStrSafeCrt() {
         if (!buf || n <= 0 || n > static_cast<int32_t>(kLimit)) return 0u;
         auto slot = CrtFiles().Lookup(h);
         if (!slot) return 0u;
-        std::vector<wchar_t> tmp(static_cast<size_t>(n));
+        wchar_t stack_buf[1024];
+        std::vector<wchar_t> heap_buf;
+        wchar_t* tmp = stack_buf;
+        if (n > 1024) {
+            heap_buf.resize(static_cast<size_t>(n));
+            tmp = heap_buf.data();
+        }
         {
             std::lock_guard io_lock(slot->io_mutex);
-            if (!slot->file || !std::fgetws(tmp.data(), n, slot->file)) return 0u;
+            if (!slot->file || !std::fgetws(tmp, n, slot->file)) return 0u;
         }
-        const size_t len = std::wcslen(tmp.data());
-        if (!mem_.WriteBytes(buf, tmp.data(), (len + 1) * 2u)) return 0u;
+        const size_t len = std::wcslen(tmp);
+        if (!mem_.WriteBytes(buf, tmp, (len + 1) * 2u)) return 0u;
         return buf;
     });
     reg(1144, "fputws", [this](U p, U h) -> int32_t {

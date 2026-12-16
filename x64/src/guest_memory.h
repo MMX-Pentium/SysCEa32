@@ -6,6 +6,8 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <shared_mutex>
+#include <string>
 
 namespace Dynarmic::A32 { class Jit; }
 
@@ -41,12 +43,32 @@ public:
 
     bool ReadBytes(uint32_t vaddr, void* dst, size_t size);
     bool WriteBytes(uint32_t vaddr, const void* src, size_t size);
+    // Empty bulk operations succeed without inspecting either address.
+    bool FillBytes(uint32_t vaddr, uint8_t value, size_t size);
+    bool MoveBytes(uint32_t dst, uint32_t src, size_t size);
+    bool CompareBytes(uint32_t a, uint32_t b, size_t size, int& out);
+
+    bool ReadStringA(uint32_t vaddr, std::string& out, size_t max_chars = 16u << 20);
+    bool ReadStringW(uint32_t vaddr, std::wstring& out, size_t max_chars = 32768);
+    size_t StrLenA(uint32_t vaddr, size_t max_chars = 16u << 20);
+    size_t StrLenW(uint32_t vaddr, size_t max_chars = 32768);
+    int StrCmpA(uint32_t a, uint32_t b, size_t max_chars = 16u << 20);
+    int StrCmpW(uint32_t a, uint32_t b, size_t max_chars = 32768);
+    uint32_t StrChrA(uint32_t vaddr, char ch, bool last, size_t max_chars = 16u << 20);
+    uint32_t StrChrW(uint32_t vaddr, wchar_t ch, bool last, size_t max_chars = 32768);
+
     bool TryReadCode32(uint32_t vaddr, uint32_t& out);
     bool TryReadWinCeCode32(uint32_t vaddr, uint32_t& out);
     bool AtomicSwap32(uint32_t vaddr, uint32_t new_val, uint32_t& old_val);
     bool AtomicSwap8(uint32_t vaddr, uint8_t new_val, uint8_t& old_val);
 
 private:
+    template<class C> struct StringCursor;
+    template<class C> bool ScanString(uint32_t addr, size_t limit, size_t& length,
+                                      std::basic_string<C>* out = nullptr);
+    template<class C> int CompareStrings(uint32_t a, uint32_t b, size_t limit);
+    template<class C> uint32_t FindChar(uint32_t addr, C ch, bool last, size_t limit);
+    bool ReadCode(uint32_t addr, uint32_t& out, uint8_t prot);
     struct Page {
         uint8_t prot{};
         bool committed{};
@@ -56,7 +78,7 @@ private:
     std::unique_ptr<Table> table_ = std::make_unique<Table>();
     std::unique_ptr<Page[]> pages_ = std::make_unique<Page[]>(1 << 20);
     uint8_t* base_;
-    std::mutex mutex_;
+    std::shared_mutex mutex_;
     std::map<uint32_t, size_t> regions_;
     std::map<uint32_t, uint8_t> original_;
     std::mutex jit_mutex_;

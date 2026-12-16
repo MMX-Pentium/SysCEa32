@@ -2,6 +2,7 @@
 
 #include "guest_memory.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -44,6 +45,11 @@ private:
     uint32_t SizeLocked(uint32_t va) const;
     bool FreeLocked(uint32_t va);
     bool Extend(Block* block, uint32_t need);
+    static uint32_t BinIndex(uint32_t size);
+    void InsertFree(Block* block);
+    void UnlinkFree(Block* block);
+    Block* FindFree(uint32_t need) const;
+    void SplitTail(Block* block, uint32_t need);
     void MergeNext(Block* block);
     void ZeroRangeLocked(uint32_t va, uint32_t size);
     void CopyRangeLocked(uint32_t dst, uint32_t src, uint32_t size);
@@ -53,6 +59,10 @@ private:
     uint32_t min_addr_;
     uint32_t max_addr_;
     std::mutex mutex_;
+    // One bit per aligned request size, one summary bit per group of 64.
+    std::array<Block*, 4096> free_bins_{};
+    std::array<uint64_t, 64> free_masks_{};
+    uint64_t free_groups_{};
     std::vector<std::unique_ptr<Slab>> slabs_;
     std::unordered_map<uint32_t, Block*> blocks_;
     std::unordered_map<uint32_t, Large> larges_;

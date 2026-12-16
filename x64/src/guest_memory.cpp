@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
+#include <cwchar>
+#include <type_traits>
 #include <windows.h>
 #include <intrin.h>
 #include <dynarmic/interface/A32/a32.h>
@@ -158,7 +160,7 @@ bool GuestMemory::Unmap(uint32_t addr, size_t size, bool release) {
 }
 
 GuestMemory::Region GuestMemory::Query(uint32_t addr) {
-    std::lock_guard lock(mutex_);
+    std::shared_lock lock(mutex_);
     const auto base = addr & ~4095u;
     auto next = regions_.upper_bound(addr);
     if (!Contains(addr, 1)) {
@@ -216,32 +218,40 @@ void GuestMemory::MarkExecuted(size_t i) {
 }
 
 void GuestMemory::MarkExecutedPage(uint32_t addr) {
-    std::lock_guard lock(mutex_);
+    std::unique_lock lock(mutex_);
     MarkExecuted(addr / kPage);
 }
 
 bool GuestMemory::ReadBytes(uint32_t addr, void* dst, size_t size) {
-    std::lock_guard lock(mutex_);
+    std::shared_lock lock(mutex_);
     if (!Check(addr, size, kRead)) return false;
     std::memcpy(dst, base_ + addr, size);
     return true;
 }
 
 bool GuestMemory::TryReadCode32(uint32_t addr, uint32_t& out) {
-    std::lock_guard lock(mutex_);
-    if (!Check(addr, sizeof(out), kRead | kExec)) return false;
-    MarkExecuted(addr / kPage);
-    MarkExecuted((size_t(addr) + 3) / kPage);
-    std::memcpy(&out, base_ + addr, sizeof(out));
-    return true;
+    return ReadCode(addr, out, kRead | kExec);
 }
 
 bool GuestMemory::TryReadWinCeCode32(uint32_t addr, uint32_t& out) {
-    std::lock_guard lock(mutex_);
     // WinCE ARMv4/ARMv5 has no hardware NX bit: ATL/WTL CWndProcThunk executes
     // ARM trampolines from committed readable heap/.data pages. Keep virtual
     // data exports (0x6F000000..0x6FFFFFFF) non-executable.
     const uint8_t req = (addr >= 0x6F000000u && addr <= 0x6FFFFFFFu) ? (kRead | kExec) : kRead;
+    return ReadCode(addr, out, req);
+}
+
+bool GuestMemory::ReadCode(uint32_t addr, uint32_t& out, uint8_t req) {
+    {
+        std::shared_lock lock(mutex_);
+        if (!Check(addr, sizeof(out), req)) return false;
+        if (pages_[addr / kPage].executed && pages_[(size_t(addr) + 3) / kPage].executed) {
+            std::memcpy(&out, base_ + addr, sizeof(out));
+            return true;
+        }
+    }
+    // Mappings may have changed while switching locks.
+    std::unique_lock lock(mutex_);
     if (!Check(addr, sizeof(out), req)) return false;
     MarkExecuted(addr / kPage);
     MarkExecuted((size_t(addr) + 3) / kPage);
@@ -253,7 +263,7 @@ template<class F>
 bool GuestMemory::Modify(uint32_t addr, size_t size, uint8_t prot, F modify) {
     bool executed = false;
     {
-        std::lock_guard lock(mutex_);
+        std::shared_lock lock(mutex_);
         if (!Check(addr, size, prot, &executed)) return false;
         modify(base_ + addr);
     }
@@ -263,6 +273,187 @@ bool GuestMemory::Modify(uint32_t addr, size_t size, uint8_t prot, F modify) {
 
 bool GuestMemory::WriteBytes(uint32_t addr, const void* src, size_t size) {
     return Modify(addr, size, kWrite, [&](auto* p) { std::memcpy(p, src, size); });
+}
+
+bool GuestMemory::FillBytes(uint32_t addr, uint8_t value, size_t size) {
+    return !size || Modify(addr, size, kWrite, [&](auto* p) { std::memset(p, value, size); });
+}
+
+bool GuestMemory::MoveBytes(uint32_t dst, uint32_t src, size_t size) {
+    if (!size) return true;
+    bool executed = false;
+    {
+        std::shared_lock lock(mutex_);
+        if (!Check(src, size, kRead) || !Check(dst, size, kWrite, &executed)) return false;
+        std::memmove(base_ + dst, base_ + src, size);
+    }
+    if (executed) InvalidateCodeRange(dst, size);
+    return true;
+}
+
+bool GuestMemory::CompareBytes(uint32_t a, uint32_t b, size_t size, int& out) {
+    if (!size) {
+        out = 0;
+        return true;
+    }
+    std::shared_lock lock(mutex_);
+    if (!Check(a, size, kRead) || !Check(b, size, kRead)) return false;
+    out = std::memcmp(base_ + a, base_ + b, size);
+    return true;
+}
+
+namespace {
+template<class C>
+const C* FindUnit(const C* data, C ch, size_t count) {
+    if constexpr (sizeof(C) == 1)
+        return static_cast<const C*>(std::memchr(data, ch, count));
+    else
+        return std::wmemchr(data, ch, count);
+}
+}  // namespace
+
+// Caller holds a shared mapping lock. Keep the address wide to stop at 4 GiB.
+template<class C>
+struct GuestMemory::StringCursor {
+    GuestMemory& mem;
+    size_t addr;
+    size_t checked_end = 0;
+    C scratch[sizeof(C) == 1 ? 1 : kPage / sizeof(C)];
+
+    StringCursor(GuestMemory& memory, uint32_t start) : mem(memory), addr(start) {}
+
+    bool Readable(size_t pos) {
+        if (pos < checked_end) return true;
+        if (pos >= kSpace) return false;
+        const auto& page = mem.pages_[pos / kPage];
+        if (!page.committed || !(page.prot & kRead)) return false;
+        checked_end = (pos / kPage + 1) * kPage;
+        return true;
+    }
+
+    const C* Chunk(size_t& count) {
+        if (!Readable(addr)) return nullptr;
+        auto* bytes = mem.base_ + addr;
+        const size_t whole = (checked_end - addr) / sizeof(C);
+        if constexpr (sizeof(C) > 1) {
+            if (addr % alignof(C)) {
+                // Only touch the next page when the split character is needed.
+                if (!whole && !Readable(checked_end)) return nullptr;
+                count = std::min(count, whole ? whole : size_t{1});
+                std::memcpy(scratch, bytes, count * sizeof(C));
+                return scratch;
+            }
+        }
+        count = std::min(count, whole);
+        return reinterpret_cast<const C*>(bytes);
+    }
+};
+
+template<class C>
+bool GuestMemory::ScanString(uint32_t addr, size_t limit, size_t& length,
+                             std::basic_string<C>* out) {
+    std::shared_lock lock(mutex_);
+    if (out) out->clear();
+    length = 0;
+    StringCursor<C> cursor(*this, addr);
+    while (length < limit) {
+        size_t count = limit - length;
+        const C* data = cursor.Chunk(count);
+        if (!data) return false;
+        const C* end = FindUnit(data, C{}, count);
+        if (end) count = end - data;
+        if (out) out->append(data, count);
+        length += count;
+        if (end) return true;
+        cursor.addr += count * sizeof(C);
+    }
+    return sizeof(C) == 1;
+}
+
+bool GuestMemory::ReadStringA(uint32_t addr, std::string& out, size_t limit) {
+    size_t length;
+    return ScanString(addr, limit, length, &out);
+}
+
+bool GuestMemory::ReadStringW(uint32_t addr, std::wstring& out, size_t limit) {
+    size_t length;
+    return ScanString(addr, limit, length, &out);
+}
+
+size_t GuestMemory::StrLenA(uint32_t addr, size_t limit) {
+    size_t length;
+    ScanString<char>(addr, limit, length);
+    return length;
+}
+
+size_t GuestMemory::StrLenW(uint32_t addr, size_t limit) {
+    size_t length;
+    return ScanString<wchar_t>(addr, limit, length) ? length : 0;
+}
+
+template<class C>
+int GuestMemory::CompareStrings(uint32_t a, uint32_t b, size_t limit) {
+    std::shared_lock lock(mutex_);
+    StringCursor<C> left(*this, a), right(*this, b);
+    using Unit = std::make_unsigned_t<C>;
+    while (limit) {
+        size_t count = limit;
+        const C* x = left.Chunk(count);
+        const C* y = right.Chunk(count);
+        // A fault ends the readable prefix.
+        if (!x || !y) return int(x && *x) - int(y && *y);
+        for (size_t i = 0; i < count; ++i) {
+            const int diff = int(Unit(x[i])) - int(Unit(y[i]));
+            if (diff || !x[i]) return diff;
+        }
+        left.addr += count * sizeof(C);
+        right.addr += count * sizeof(C);
+        limit -= count;
+    }
+    return 0;
+}
+
+int GuestMemory::StrCmpA(uint32_t a, uint32_t b, size_t limit) {
+    return CompareStrings<char>(a, b, limit);
+}
+
+int GuestMemory::StrCmpW(uint32_t a, uint32_t b, size_t limit) {
+    return CompareStrings<wchar_t>(a, b, limit);
+}
+
+template<class C>
+uint32_t GuestMemory::FindChar(uint32_t addr, C ch, bool last, size_t limit) {
+    std::shared_lock lock(mutex_);
+    StringCursor<C> cursor(*this, addr);
+    uint32_t result = 0;
+    while (limit) {
+        size_t count = limit;
+        const C* data = cursor.Chunk(count);
+        if (!data) break;
+        const C* end = FindUnit(data, C{}, count);
+        if (end) count = end - data + 1;
+        if (const C* hit = FindUnit(data, ch, count)) {
+            if (last && ch) {
+                const C* back = data + count;
+                while (*--back != ch) {}
+                hit = back;
+            }
+            result = uint32_t(cursor.addr + (hit - data) * sizeof(C));
+            if (!last) return result;
+        }
+        if (end) break;
+        cursor.addr += count * sizeof(C);
+        limit -= count;
+    }
+    return result;
+}
+
+uint32_t GuestMemory::StrChrA(uint32_t addr, char ch, bool last, size_t limit) {
+    return FindChar(addr, ch, last, limit);
+}
+
+uint32_t GuestMemory::StrChrW(uint32_t addr, wchar_t ch, bool last, size_t limit) {
+    return FindChar(addr, ch, last, limit);
 }
 
 bool GuestMemory::Atomic32(uint32_t addr, AtomicOp op, uint32_t value, uint32_t compare,

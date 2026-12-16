@@ -14,11 +14,11 @@ static_assert(sizeof(SYSTEMTIME) == 16 && sizeof(FILETIME) == 8 && sizeof(TIME_Z
 
 template <class T> std::basic_string<T> Read(GuestMemory& mem, U va, U max = limit) {
     std::basic_string<T> s;
-    T ch{};
-    while (s.size() < std::min<U>(max, limit) && mem.ReadBytes(va, &ch, sizeof ch) && ch) {
-        s += ch;
-        va += U(sizeof ch);
-    }
+    const U cap = std::min<U>(max, limit);
+    if constexpr (std::is_same_v<T, char>)
+        (void)mem.ReadStringA(va, s, cap);
+    else
+        (void)mem.ReadStringW(va, s, cap);
     return s;
 }
 template <class T> bool Input(GuestMemory& mem, U addr, int n, std::basic_string<T>& out) {
@@ -492,9 +492,7 @@ void MinimalHle::RegisterStrings() {
     });
     for (bool last : {true, false}) {
         reg(last ? 1407 : 1064, last ? "strrchr" : "strchr", [this, last](U p, U ch) {
-            auto s = Read<char>(mem_, p);
-            auto pos = !char(ch) ? s.size() : last ? s.rfind(char(ch)) : s.find(char(ch));
-            return pos == s.npos ? 0 : p + U(pos);
+            return mem_.StrChrA(p, char(ch), last);
         });
     }
     reg(1072, "strstr", [this](U p, U q) {
@@ -673,7 +671,7 @@ void MinimalHle::RegisterStrings() {
         return mem_.ReadBytes(p, &ch, 2) && ch ? p + 2 : p;
     });
     reg(193, "iswctype", [](U ch, U mask) { return iswctype(wint_t(ch), wctype_t(mask)); });
-    auto cmp = [this](U a, U b) { return wcscmp(ReadWide(mem_, a).c_str(), ReadWide(mem_, b).c_str()); };
+    auto cmp = [this](U a, U b) { return mem_.StrCmpW(a, b); };
     auto icmp = [this](U a, U b) { return _wcsicmp(ReadWide(mem_, a).c_str(), ReadWide(mem_, b).c_str()); };
     reg(227, "lstrcmpW", cmp);
     reg(228, "lstrcmpiW", icmp);
@@ -696,9 +694,7 @@ void MinimalHle::RegisterStrings() {
         [this](U dst, U src) { return Copy(mem_, dst, ReadWide(mem_, dst) + ReadWide(mem_, src)); });
     for (bool last : {true, false}) {
         reg(last ? 69 : 59, last ? "wcsrchr" : "wcschr", [this, last](U p, U ch) {
-            auto s = ReadWide(mem_, p);
-            auto pos = !wchar_t(ch) ? s.size() : last ? s.rfind(wchar_t(ch)) : s.find(wchar_t(ch));
-            return pos == s.npos ? 0 : p + 2 * U(pos);
+            return mem_.StrChrW(p, wchar_t(ch), last);
         });
     }
     reg(73, "wcsstr", [this](U p, U q) {
@@ -711,21 +707,12 @@ void MinimalHle::RegisterStrings() {
         return Copy(mem_, dst, std::wstring(buf));
     });
     reg(78, "_wtol", [this](U p) { return _wtol(ReadWide(mem_, p).c_str()); });
-    reg(1065, "strcmp",
-        [this](U a, U b) { return strcmp(Read<char>(mem_, a).c_str(), Read<char>(mem_, b).c_str()); });
+    reg(1065, "strcmp", [this](U a, U b) { return mem_.StrCmpA(a, b); });
     reg(1066, "strcpy", [this](U dst, U src) { return Copy(mem_, dst, Read<char>(mem_, src)); });
-    reg(1068, "strlen", [this](U p) { return U(Read<char>(mem_, p).size()); });
+    reg(1068, "strlen", [this](U p) { return U(mem_.StrLenA(p)); });
     reg(1043, "memcmp", [this](U a, U b, U n) {
-        BYTE x[4096], y[4096];
-        while (n) {
-            U part = std::min<U>(n, sizeof x);
-            if (!mem_.ReadBytes(a, x, part) || !mem_.ReadBytes(b, y, part)) return 0;
-            if (auto result = memcmp(x, y, part)) return result;
-            a += part;
-            b += part;
-            n -= part;
-        }
-        return 0;
+        int out = 0;
+        return mem_.CompareBytes(a, b, n, out) ? out : 0;
     });
 }
 } // namespace wcecl

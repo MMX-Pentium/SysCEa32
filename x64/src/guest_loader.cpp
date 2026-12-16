@@ -68,12 +68,7 @@ struct Image {
 
 std::wstring ReadWide(GuestMemory& mem, uint32_t va) {
     std::wstring s;
-    wchar_t ch;
-    for (size_t i = 0; i < 32768 && mem.ReadBytes(va, &ch, 2); ++i, va += 2) {
-        if (!ch) return s;
-        s += ch;
-    }
-    return {};
+    return mem.ReadStringW(va, s, 32768) ? s : std::wstring{};
 }
 
 void GuestLoader::RecordUnimpl(const std::string& symbol) {
@@ -197,39 +192,41 @@ std::optional<GuestLoader::RuntimeFunctionMatch> GuestLoader::LookupRuntimeFunct
 void GuestLoader::Bind(GuestCpu& cpu) {
     if (fault_handler_) cpu.SetFaultHandler(fault_handler_);
     cpu.SetSvcHandler([this](GuestCpu& c, uint32_t id) {
-        Handler h;
-        std::string label;
-        {
-            std::lock_guard lock(mutex_);
-            if (id < handlers_.size()) {
-                h = handlers_[id];
-                if (trace_calls_ && id < handler_names_.size()) {
-                    const auto& cand = handler_names_[id];
-                    if (trace_filters_.empty()) {
-                        label = cand;
-                    } else {
-                        for (const auto& f : trace_filters_) {
-                            if (cand.find(f) != std::string::npos) {
-                                label = cand;
-                                break;
-                            }
-                        }
+        const size_t count = handler_count_.load(std::memory_order_acquire);
+        if (id >= count) {
+            c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
+            return;
+        }
+        HandlerChunk* chunk =
+            handler_chunks_[id >> kHandlerChunkShift].load(std::memory_order_acquire);
+        if (!chunk) {
+            c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
+            return;
+        }
+        const size_t slot = id & (kHandlerChunkSize - 1);
+        const Handler& h = chunk->handlers[slot];
+        if (trace_calls_) {
+            const std::string& cand = chunk->names[slot];
+            bool log_call = !cand.empty();
+            if (log_call && !trace_filters_.empty()) {
+                log_call = false;
+                for (const auto& f : trace_filters_) {
+                    if (cand.find(f) != std::string::npos) {
+                        log_call = true;
+                        break;
                     }
                 }
             }
-        }
-        if (h) {
-            if (!label.empty()) {
+            if (log_call && h) {
                 const uint32_t r0 = c.Regs()[0], r1 = c.Regs()[1], r2 = c.Regs()[2], r3 = c.Regs()[3];
                 h(c);
                 std::fprintf(stderr, "[call] %s(%08X,%08X,%08X,%08X) -> %08X (err=%u)\n",
-                             label.c_str(), r0, r1, r2, r3, c.Regs()[0], c.LastError());
-            } else {
-                h(c);
+                             cand.c_str(), r0, r1, r2, r3, c.Regs()[0], c.LastError());
+                return;
             }
-        } else {
-            c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
         }
+        if (h) h(c);
+        else c.StopWith(StopReason::UndefinedInstruction, c.Regs()[15]);
     });
 }
 
@@ -266,13 +263,27 @@ uint32_t GuestLoader::RegisterFunction(uint32_t base, uint16_t ordinal, std::str
             }
         };
     }
-    const auto id = uint32_t(handlers_.size());
+    const size_t count = handler_count_.load(std::memory_order_relaxed);
+    if (count >= kMaxHandlerChunks * kHandlerChunkSize) return 0;
+    const auto id = uint32_t(count);
     const auto va = 0xFE000000u + id * 8;
     const uint32_t code[]{0xEF000000u | id, 0xE12FFF1E};
     if (va > 0xFEFFFBF8 || (!(va % 4096) && !mem_.AllocateAt(va, 4096, rw | kExec)) ||
         !mem_.WriteBytes(va, code, sizeof(code))) return 0;
-    handlers_.push_back(std::move(handler));
-    handler_names_.push_back(fs::path(it->second.name).string() + "!" + (name.empty() ? Ord(ordinal) : name));
+    const std::string handler_name =
+        fs::path(it->second.name).string() + "!" + (name.empty() ? Ord(ordinal) : name);
+    const size_t chunk_index = id >> kHandlerChunkShift;
+    const size_t slot = id & (kHandlerChunkSize - 1);
+    if (slot == 0) {
+        auto owned = std::make_unique<HandlerChunk>();
+        HandlerChunk* chunk = owned.get();
+        owned_handler_chunks_.push_back(std::move(owned));
+        handler_chunks_[chunk_index].store(chunk, std::memory_order_release);
+    }
+    HandlerChunk* chunk = handler_chunks_[chunk_index].load(std::memory_order_relaxed);
+    chunk->handlers[slot] = std::move(handler);
+    chunk->names[slot] = handler_name;
+    handler_count_.store(count + 1, std::memory_order_release);
     it->second.Publish(ordinal, name, va);
     return va;
 }

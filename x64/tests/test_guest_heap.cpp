@@ -223,6 +223,106 @@ void TestConcurrent() {
     CHECK(failures.load() == 0);
 }
 
+void TestBulkMemoryAndStrings() {
+    GuestMemory mem;
+    constexpr uint32_t base = 0x10000000;
+    constexpr uint32_t page = base + 4096;
+    constexpr uint32_t end = page + 4096;
+    CHECK(mem.AllocateAt(base, 8192, kRw));
+    int cmp = 42;
+    CHECK(mem.FillBytes(end, 1, 0));
+    CHECK(mem.MoveBytes(end, end, 0));
+    CHECK(mem.CompareBytes(end, end, 0, cmp) && cmp == 0);
+    CHECK(!mem.FillBytes(UINT32_MAX, 1, 2));
+    CHECK(mem.FillBytes(page - 8, 0x77, 16));
+    CHECK(mem.CompareBytes(page - 8, page, 8, cmp) && cmp == 0);
+    CHECK(mem.CompareBytes(page, base, 1, cmp) && cmp > 0);
+    Fill(mem, page - 8, 16, 7);
+    CHECK(mem.MoveBytes(page - 4, page - 8, 16));
+    Verify(mem, page - 4, 16, 7);
+    CHECK(mem.MoveBytes(page - 8, page - 4, 16));
+    Verify(mem, page - 8, 16, 7);
+    CHECK(!mem.MoveBytes(page - 8, end - 1, 2));
+    Verify(mem, page - 8, 16, 7);
+    CHECK(!mem.CompareBytes(base, end, 1, cmp));
+
+    std::string text = "old";
+    const uint32_t a = page - 2;
+    CHECK(mem.WriteBytes(a, "abac", 5));
+    CHECK(mem.WriteBytes(base, "abad", 5));
+    CHECK(mem.ReadStringA(a, text) && text == "abac");
+    CHECK(mem.ReadStringA(a, text, 2) && text == "ab");
+    CHECK(mem.StrLenA(a) == 4 && mem.StrLenA(a, 3) == 3);
+    CHECK(mem.StrCmpA(a, base) < 0 && mem.StrCmpA(a, base, 3) == 0);
+    CHECK(mem.StrChrA(a, 'a', false) == a);
+    CHECK(mem.StrChrA(a, 'a', true) == page);
+    CHECK(mem.StrChrA(a, 0, true) == a + 4);
+    CHECK(mem.StrChrA(a, 'z', false) == 0);
+    CHECK(mem.FillBytes(base, 0xff, 1) && mem.StrCmpA(base, a) > 0);
+
+    std::wstring wide = L"old";
+    constexpr wchar_t sample[] = L"abac";
+    CHECK(mem.WriteBytes(base, sample, sizeof(sample)));
+    for (uint32_t w : {page - 4, page - 3, page - 1}) {
+        CHECK(mem.WriteBytes(w, sample, sizeof(sample)));
+        CHECK(mem.ReadStringW(w, wide) && wide == sample);
+        CHECK(!mem.ReadStringW(w, wide, 4));
+        CHECK(mem.StrLenW(w) == 4 && mem.StrLenW(w, 4) == 0);
+        CHECK(mem.StrCmpW(w, base) == 0);
+        CHECK(mem.StrChrW(w, L'a', false) == w);
+        CHECK(mem.StrChrW(w, L'a', true) == w + 4);
+        CHECK(mem.StrChrW(w, 0, false) == w + 8);
+        CHECK(mem.StrChrW(w, L'z', true) == 0);
+        CHECK(mem.FillBytes(w + 6, 0xff, 2));
+        CHECK(mem.StrCmpW(w, base) > 0 && mem.StrCmpW(w, base, 3) == 0);
+    }
+
+    CHECK(mem.FillBytes(page - 4, 'x', 4));
+    CHECK(mem.Protect(page, 4096, 0));
+    CHECK(!mem.FillBytes(page - 1, 0, 2));
+    CHECK(!mem.MoveBytes(page - 1, base, 2));
+    CHECK(!mem.ReadStringA(page - 4, text) && text == "xxxx");
+    CHECK(mem.StrLenA(page - 4) == 4);
+    CHECK(!mem.ReadStringW(page - 3, wide) && mem.StrLenW(page - 3) == 0);
+    CHECK(mem.StrChrW(page - 1, 0, false) == 0);
+    CHECK(mem.FillBytes(page - 3, 0, 2));
+    CHECK(mem.ReadStringW(page - 3, wide) && wide.empty());
+}
+
+void TestLargeScalePerf() {
+    GuestMemory mem;
+    GuestHeap heap(mem);
+    constexpr uint32_t count = 24000;
+    std::vector<uint32_t> addresses(count);
+    auto size = [](uint32_t i) { return 1 + (i * 137u) % 1024; };
+    for (uint32_t pass = 0; pass < 2; ++pass) {
+        for (uint32_t i = 0; i < count; ++i) {
+            const auto va = heap.Alloc(size(i), pass != 0);
+            CHECK(va && va % 8 == 0);
+            if (pass) CheckZero(mem, va, size(i));
+            Fill(mem, va, size(i), uint8_t(i + pass));
+            addresses[i] = va;
+        }
+        for (uint32_t i = 1; i < count; i += 2) {
+            Verify(mem, addresses[i], size(i), uint8_t(i + pass));
+            CHECK(heap.Free(addresses[i]));
+        }
+        // Refill fragmented holes while every even block remains live.
+        for (uint32_t i = 1; i < count; i += 2) {
+            addresses[i] = heap.Alloc(size(i));
+            CHECK(addresses[i]);
+            Fill(mem, addresses[i], size(i), uint8_t(i + pass));
+        }
+        for (uint32_t parity : {0u, 1u}) {
+            for (uint32_t i = parity; i < count; i += 2) {
+                CHECK(heap.Size(addresses[i]) == size(i));
+                Verify(mem, addresses[i], size(i), uint8_t(i + pass));
+                CHECK(heap.Free(addresses[i]));
+            }
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -231,5 +331,7 @@ int main() {
     TestReAlloc();
     TestLarge();
     TestConcurrent();
+    TestBulkMemoryAndStrings();
+    TestLargeScalePerf();
     std::puts("Guest heap passed");
 }
