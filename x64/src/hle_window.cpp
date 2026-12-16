@@ -1150,7 +1150,7 @@ void MinimalHle::RegisterWindow() {
                 if (host_cy == CW_USEDEFAULT) host_cy = 0;
             }
             const bool is_top_level = !(host_style & WS_CHILD) && !parent;
-            bool frame_injected = false;
+            bool vscreen_adjusted = false;
             if (is_top_level) {
                 const bool small_tool = (host_ex & WS_EX_TOOLWINDOW) && (style & WS_POPUP) &&
                                         cx > 0 && cx <= 128 && cy > 0 && cy <= 128;
@@ -1160,18 +1160,15 @@ void MinimalHle::RegisterWindow() {
                     if ((style & WS_POPUP) && !(style & WS_CAPTION) && !small_tool) {
                         host_style = (host_style & ~U(WS_POPUP)) | WS_OVERLAPPEDWINDOW;
                         host_ex &= ~U(WS_EX_CONTEXTHELP);
-                        frame_injected = true;
                     }
                 }
                 if (!(host_style & WS_POPUP)) {
                     if (!(host_ex & (WS_EX_TOOLWINDOW | WS_EX_DLGMODALFRAME)) &&
                         _wcsicmp(name.text.c_str(), L"#32770") != 0) {
-                        const bool had_caption = (host_style & WS_CAPTION) == WS_CAPTION;
                         // WinCE top-level windows often omit WS_CAPTION/WS_SYSMENU/WS_MINIMIZEBOX/
                         // WS_MAXIMIZEBOX/WS_THICKFRAME (or pass only WS_BORDER like Solitaire).
                         host_style |= WS_OVERLAPPEDWINDOW;
                         host_ex &= ~U(WS_EX_CONTEXTHELP);
-                        if (!had_caption) frame_injected = true;
                     }
                 } else if ((host_style & WS_CAPTION) == WS_CAPTION && !(host_ex & WS_EX_TOOLWINDOW)) {
                     host_style |= WS_SYSMENU;
@@ -1188,17 +1185,16 @@ void MinimalHle::RegisterWindow() {
                         host_cx = r.right - r.left;
                         host_cy = r.bottom - r.top;
                     }
-                } else if (frame_injected) {
-                    const bool exp_w = host_cx != CW_USEDEFAULT && host_cx > 0;
-                    const bool exp_h = host_cy != CW_USEDEFAULT && host_cy > 0;
-                    if (exp_w || exp_h) {
-                        RECT r{0, 0, exp_w ? host_cx : 0, exp_h ? host_cy : 0};
-                        if (AdjustWindowRectEx(&r, host_style, menu != 0, host_ex)) {
-                            if (exp_w) host_cx = r.right - r.left;
-                            if (exp_h) host_cy = r.bottom - r.top;
-                        }
-                    }
+                    vscreen_adjusted = true;
                 }
+            }
+            int added_frame_w = 0, added_frame_h = 0;
+            if (!vscreen_adjusted && !(host_style & WS_CHILD)) {
+                WceCompensateTopLevelCreateSize(style, ex, host_style, host_ex,
+                                                menu != 0, &host_cx, &host_cy,
+                                                &added_frame_w, &added_frame_h);
+            }
+            if (is_top_level) {
                 if (host_x == CW_USEDEFAULT || host_y == CW_USEDEFAULT) {
                     RECT wa{};
                     if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0)) {
@@ -1218,9 +1214,14 @@ void MinimalHle::RegisterWindow() {
                     }
                 }
             }
-            auto h = CreateWindowExW(host_ex, name, title ? text.c_str() : nullptr,
-                                     host_style, host_x, host_y, host_cx, host_cy, Win(parent),
-                                     Menu(menu), Instance(), ToHostHandle<void*>(param));
+            HWND h{};
+            {
+                WcePendingCreateExcessScope pending_excess(style, ex, added_frame_w, added_frame_h);
+                h = CreateWindowExW(host_ex, name, title ? text.c_str() : nullptr,
+                                    host_style, host_x, host_y, host_cx, host_cy, Win(parent),
+                                    Menu(menu), Instance(), ToHostHandle<void*>(param));
+            }
+            if (h) WceRecordCeWindowStyles(h, style, ex, added_frame_w, added_frame_h);
             if (h && inst && title && !_wcsicmp(name.text.c_str(), L"STATIC"))
                 SetStaticImage(g, h, h, ModuleBase(inst), style, title);
             if (h && !a[1]) {
@@ -1416,10 +1417,15 @@ void MinimalHle::RegisterWindow() {
     });
     reg(267, "UpdateWindow", [](U h) { return UpdateWindow(Win(h)); });
     reg(272, "MoveWindow", [](U h, int x, int y, int width, int height, int repaint) {
-        return MoveWindow(Win(h), x, y, width, height, repaint);
+        HWND hwnd = Win(h);
+        WceCompensateTopLevelResize(hwnd, &width, &height);
+        return MoveWindow(hwnd, x, y, width, height, repaint);
     });
     reg(247, "SetWindowPos", [](U h, U after, int x, int y, int width, int height, U flags) {
-        return SetWindowPos(Win(h), Win(after), x, y, width, height, flags);
+        HWND hwnd = Win(h);
+        if (!(flags & SWP_NOSIZE))
+            WceCompensateTopLevelResize(hwnd, &width, &height);
+        return SetWindowPos(hwnd, Win(after), x, y, width, height, flags);
     });
     reg(287, "EnableWindow", [](U h, int enable) { return EnableWindow(Win(h), enable); });
     reg(271, "IsWindow", [](U h) { return IsWindow(Win(h)); });
@@ -1496,7 +1502,10 @@ void MinimalHle::RegisterWindow() {
         [](U h, int id, U value, int sign) { return SetDlgItemInt(Win(h), id, value, sign); });
     reg(248, "GetWindowRect", [this](U h, U p) {
         auto v = ReadGui<RECT>(mem_, p);
-        return GetWindowRect(Win(h), &v) && mem_.WriteBytes(p, &v, sizeof v);
+        HWND hwnd = Win(h);
+        if (!GetWindowRect(hwnd, &v)) return false;
+        WceAdjustGuestWindowRect(hwnd, &v);
+        return mem_.WriteBytes(p, &v, sizeof v);
     });
     reg(249, "GetClientRect", [this](U h, U p) {
         auto v = ReadGui<RECT>(mem_, p);
@@ -1624,6 +1633,7 @@ void MinimalHle::RegisterWindow() {
         if (!p) return FALSE;
         auto r = ReadGui<RECT>(mem_, p);
         if (!AdjustWindowRectEx(&r, style, menu != 0, ex & 0x7fffffff)) return FALSE;
+        WceRecordHostAdjustedSize(r.right - r.left, r.bottom - r.top);
         return mem_.WriteBytes(p, &r, sizeof r) ? TRUE : FALSE;
     });
     reg(100, "IsRectEmpty", [this](U p) {

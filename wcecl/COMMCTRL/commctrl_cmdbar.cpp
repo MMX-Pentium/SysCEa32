@@ -524,10 +524,9 @@ extern "C" HWND WINAPI CommandBar_Create_WCE(HINSTANCE hInst, HWND hwndParent, i
         0,
         TOOLBARCLASSNAMEW,
         NULL,
-        // WS_CLIPCHILDREN: inserted controls (e.g. the zoom combo box) are
-        // children of the toolbar; without it the toolbar's background
-        // erase paints over them, as CE GWES clipping never did.
-        WS_CHILD | WS_CLIPCHILDREN | TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | CCS_TOP,
+        // WS_CLIPCHILDREN keeps inserted controls visible; TBSTYLE_LIST keeps
+        // button labels inline with icons (~24-26 px single row) like WinCE.
+        WceCommandBarToolbarStyle(false),
         0, 0, 0, 0,
         hwndParent,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(idCmdBar)),
@@ -1092,8 +1091,7 @@ static BOOL AttachMenuToParent(HWND hwndCB, HMENU hMenu, WORD iButton)
     }
     if (hwndParent)
     {
-        SetMenu(hwndParent, hMenu);
-        DrawMenuBar(hwndParent);
+        WceAttachMenuPreservingClientHeight(hwndParent, hMenu);
     }
     return TRUE;
 }

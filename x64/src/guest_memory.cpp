@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <exception>
@@ -54,8 +55,16 @@ void GuestMemory::SyncProtection(size_t first, size_t end, bool was_writable) {
         DWORD old;
         // Continuing with stale permissions could bypass guest access checks.
         if ((!was_writable || prot != PAGE_READWRITE) &&
-            !VirtualProtect(base_ + first * kPage, (next - first) * kPage, prot, &old))
+            !VirtualProtect(base_ + first * kPage, (next - first) * kPage, prot, &old)) {
+            std::fprintf(stderr,
+                         "[wcecl_x64] GuestMemory::SyncProtection VirtualProtect failed: "
+                         "addr=0x%08zX size=0x%zX prot=0x%lX gle=%lu\n",
+                         first * kPage, (next - first) * kPage,
+                         static_cast<unsigned long>(prot),
+                         static_cast<unsigned long>(GetLastError()));
+            std::fflush(stderr);
             std::terminate();
+        }
         first = next;
     }
 }

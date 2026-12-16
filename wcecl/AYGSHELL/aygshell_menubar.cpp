@@ -545,8 +545,7 @@ static LRESULT CALLBACK WceMenuBarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
     case WM_SHOWWINDOW:
         if (wParam && st && st->hMenu && st->hwndParent && GetMenu(st->hwndParent) == NULL)
         {
-            SetMenu(st->hwndParent, st->hMenu);
-            DrawMenuBar(st->hwndParent);
+            WceAttachMenuPreservingClientHeight(st->hwndParent, st->hMenu);
         }
         break;
 
@@ -679,8 +678,7 @@ BOOL WINAPI SHCreateMenuBar_WCE(WCE_SHMENUBARINFO* pmbi)
                     pmbi->hwndParent, WCECL_PROP_CAPTION_OK_MENU)) ==
                 WCECL_CAPTION_OK_OWNED_MENU)
                 RemoveSyntheticCaptionOk(pmbi->hwndParent);
-            SetMenu(pmbi->hwndParent, st->hMenu);
-            DrawMenuBar(pmbi->hwndParent);
+            WceAttachMenuPreservingClientHeight(pmbi->hwndParent, st->hMenu);
         }
     }
 

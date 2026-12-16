@@ -534,7 +534,7 @@ void MinimalHle::RegisterShellControls() {
     reg_dll(commctrl, 3, "CommandBar_Create", [&g, ensure_bar_class](U, U parent, int id) {
         ensure_bar_class();
         HWND h = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
-                                 WS_CHILD | WS_VISIBLE | CCS_TOP, 0, 0, 0, 0,
+                                 WceCommandBarToolbarStyle(true), 0, 0, 0, 0,
                                  Win(parent), reinterpret_cast<HMENU>(intptr_t(id)), Instance(), nullptr);
         if (h) {
             SendMessageW(h, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
@@ -692,7 +692,8 @@ void MinimalHle::RegisterShellControls() {
             bool create = !b.hwndChild;
             if (create) {
                 b.hwndChild = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
-                    WS_CHILD | WS_VISIBLE | CCS_NORESIZE | CCS_NOPARENTALIGN | CCS_NODIVIDER,
+                    WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | TBSTYLE_FLAT | TBSTYLE_LIST |
+                        CCS_NORESIZE | CCS_NOPARENTALIGN | CCS_NODIVIDER,
                     0, 0, 0, 26, rb, Menu(b.wID), Instance(), nullptr);
                 if (!b.hwndChild) return false;
                 SendMessageW(b.hwndChild, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
@@ -770,11 +771,10 @@ void MinimalHle::RegisterShellControls() {
             menu = LoadMenuIndirectW(data.data());
             if (!menu) return false;
         }
-        if (!SetMenu(parent, menu)) {
+        if (!WceAttachMenuPreservingClientHeight(parent, menu)) {
             if (!borrowed) DestroyMenu(menu);
             return false;
         }
-        DrawMenuBar(parent);
         bool maybe_hide = false;
         {
             std::lock_guard lock(g.cmdbar_mutex);

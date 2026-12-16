@@ -52,13 +52,14 @@ static void AddSyntheticCaptionOk(HWND hwnd, LONG style)
             DestroyMenu(hMenu);
             return;
         }
-        if (!SetMenu(hwnd, hMenu))
+        if (!WceAttachMenuPreservingClientHeight(hwnd, hMenu))
         {
             DestroyMenu(hMenu);
             return;
         }
         SetPropW(hwnd, WCECL_PROP_CAPTION_OK_MENU,
                  reinterpret_cast<HANDLE>(WCECL_CAPTION_OK_OWNED_MENU));
+        return;
     }
     else
     {
