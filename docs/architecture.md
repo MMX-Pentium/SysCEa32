@@ -190,7 +190,7 @@ Desktop Windows (`C:\Windows\SysArm32\`) には WinCE と同名のシステム D
 | `WCECL_DLL_CACHE_DIR` / `WCECL_DLL_STORE_DIR` | ランチャーから子プロセスへステージング済みディレクトリ／ストアパスを伝播 |
 
 ### 4.4 デバイス情報・OS バージョンエミュレーション設定（Issue #57 / #62 / [wce_device_config.cpp](../wcecl/COREDLL/wce_device_config.cpp)）
-`SystemParametersInfoW` の WinCE 固有デバイス識別文字列（`257`/`258`/`260`/`262`）、Idle Timeout（`251`〜`256`）、および `GetVersionExW` の報告 OS バージョン（既定 **Windows CE 6.0.0**, `dwPlatformId = 3`）は、環境変数および `wcecl.ini` によりプロセス単位・アプリ単位で柔軟に上書きできます（レジストリ設定は不使用）。
+`SystemParametersInfoW` の WinCE 固有デバイス識別文字列（`257`/`258`/`260`/`262`）、Idle Timeout（`251`〜`256`）、および `GetVersionExW` の報告 OS バージョン（既定 **Windows CE 6.0.0**, `dwPlatformId = 3`）は、環境変数および `wcecl.ini` によりプロセス単位・アプリ単位で柔軟に上書きできます。
 
 - **設定優先順位（キー単位フォールバック）**:
   1. ランタイム更新値（同一プロセス内で `SPI_SET*IDLETIMEOUT` に `uiParam > 0` が渡された場合）
