@@ -229,8 +229,6 @@ template <class F> void WindowApis(F reg, GuiState &g) {
                    : -1;
     });
     reg(681, "GetClipboardDataAlloc", [&g](U f) {
-        if (f != CF_UNICODETEXT && f != CF_TEXT && f != CF_DIB && f != CF_DIBV5 && f < 0xc000)
-            return 0u;
         auto data = GetClipboardData(f);
         auto size = data ? GlobalSize(data) : 0;
         if (!size || size > MaxBuffer)

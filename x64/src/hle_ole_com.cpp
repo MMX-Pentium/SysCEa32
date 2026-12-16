@@ -1,5 +1,7 @@
 #include "minimal_hle.h"
 #include "abi_marshal.h"
+#include "hle_gui_state.h"
+#include "wce_vfs_x64.h"
 #include <windows.h>
 #include <ole2.h>
 #include <oleauto.h>
@@ -82,10 +84,11 @@ struct Ole {
     GuestMemory& mem;
     GuestHeap& heap;
     GuestLoader& loader;
+    MinimalHle& hle;
     std::recursive_mutex mutex;
     std::unordered_map<U, Object> objects;
     U table{};
-    explicit Ole(MinimalHle& h) : mem(h.Memory()), heap(h.Heap()), loader(h.Loader()) {}
+    explicit Ole(MinimalHle& h) : mem(h.Memory()), heap(h.Heap()), loader(h.Loader()), hle(h) {}
     template <class T = U> T read(U p) {
         T v{};
         if (!p || !mem.ReadBytes(p, &v, sizeof v)) throw E_POINTER;
@@ -119,6 +122,16 @@ struct Ole {
         return heap.ReAlloc(p, n);
     }
     std::wstring str(U p) { return ReadWide(mem, p); }
+    std::wstring guestPath(U p, bool forWrite) {
+        if (!p) return {};
+        std::wstring raw = str(p);
+        if (raw.empty()) return {};
+        auto r = hle.Vfs().Resolve(raw, forWrite ? VfsIntent::Create : VfsIntent::Lookup);
+        if (r.win32Error != ERROR_SUCCESS) return raw;
+        if (forWrite && r.needMaterializeParents && !r.hostPath.empty())
+            WceVfsX64::MaterializeParents(r.hostPath);
+        return r.hostPath.empty() ? raw : r.hostPath;
+    }
     U wide(const wchar_t* s) {
         if (!s) return 0;
         U n = U((wcslen(s) + 1) * 2), p = alloc(n);
@@ -204,6 +217,19 @@ struct Ole {
             throw E_NOINTERFACE;
         return static_cast<T*>(it->second.ptr.get());
     }
+    IDispatch* dispatch(U p) {
+        auto it = objects.find(p);
+        if (it == objects.end()) throw E_NOINTERFACE;
+        if (IsEqualGUID(it->second.iid, __uuidof(IDispatch))) {
+            auto* disp = static_cast<IDispatch*>(it->second.ptr.get());
+            disp->AddRef();
+            return disp;
+        }
+        IDispatch* disp = nullptr;
+        check(it->second.ptr->QueryInterface(__uuidof(IDispatch),
+                                             reinterpret_cast<void**>(&disp)));
+        return disp;
+    }
     U release(U p) {
         auto it = objects.find(p);
         if (it == objects.end()) return 0;
@@ -262,9 +288,12 @@ struct Ole {
         if (v.vt == VT_BSTR)
             h.bstrVal = toHost(v.lo);
         else if (v.vt == VT_DISPATCH || v.vt == VT_UNKNOWN) {
-            h.punkVal = v.lo ? get<IUnknown>(v.lo) : nullptr;
-            if (v.vt == VT_DISPATCH && v.lo) get<IDispatch>(v.lo);
-            if (h.punkVal) h.punkVal->AddRef();
+            if (v.vt == VT_DISPATCH)
+                h.punkVal = v.lo ? dispatch(v.lo) : nullptr;
+            else if (v.lo) {
+                h.punkVal = get<IUnknown>(v.lo);
+                h.punkVal->AddRef();
+            }
         } else if (v.vt <= VT_NULL || (width(v.vt) && width(v.vt) <= 8 && v.vt != VT_FILETIME))
             memcpy(&h.llVal, &v.lo, 8);
         else
@@ -672,7 +701,13 @@ struct Ole {
         HRESULT hr;
         U slot = 1;
         if constexpr (std::is_same_v<In, IDispatch*>) {
-            auto obj = get<IDispatch>(x[0]);
+            IDispatch* obj = dispatch(x[0]);
+            struct DispatchRelease {
+                IDispatch* p;
+                ~DispatchRelease() {
+                    if (p) p->Release();
+                }
+            } release{obj};
             if constexpr (sizeof...(Rest) == 3) {
                 hr = fn(obj, x[1], x[2], &value);
                 slot = 3;
@@ -1296,7 +1331,8 @@ struct Ole {
         case 3:
         case 16: {
             ICreateTypeLib2* o{};
-            auto hr = CreateTypeLib2(SYSKIND(a), str(b).c_str(), &o);
+            auto file = guestPath(b, true);
+            auto hr = CreateTypeLib2(SYSKIND(a), file.c_str(), &o);
             return output(c, o, hr);
         }
         case 4:
@@ -1338,12 +1374,14 @@ struct Ole {
         }
         case 15: {
             ITypeLib* o{};
-            auto hr = LoadTypeLib(str(a).c_str(), &o);
+            auto file = guestPath(a, false);
+            auto hr = LoadTypeLib(file.c_str(), &o);
             return output(b, o, hr);
         }
         case 19: {
-            auto file = str(b), help = str(c);
-            return RegisterTypeLib(get<ITypeLib>(a), file.data(), c ? help.data() : nullptr);
+            auto file = guestPath(b, false);
+            auto help = c ? guestPath(c, false) : std::wstring{};
+            return RegisterTypeLib(get<ITypeLib>(a), file.c_str(), c ? help.c_str() : nullptr);
         }
         case 41:
             return SetErrorInfo(a, b ? get<IErrorInfo>(b) : nullptr);
@@ -1564,12 +1602,12 @@ struct Ole {
                 fmt.tymed = read(d + 16);
             }
             auto hr = OleCreate(read<GUID>(a), iid, c, d ? &fmt : nullptr,
-                                e ? get<IOleClientSite>(e) : nullptr, get<IStorage>(f), &obj);
+                                e ? get<IOleClientSite>(e) : nullptr, f ? get<IStorage>(f) : nullptr, &obj);
             return unknown(g, obj, iid, hr);
         }
         case 22: {
             auto rc = read<RECT>(d);
-            return OleDraw(get<IUnknown>(a), b, reinterpret_cast<HDC>(uintptr_t(c)), &rc);
+            return OleDraw(get<IUnknown>(a), b, ToHostHandle<HDC>(c), &rc);
         }
         case 23:
             return a ? OleIsRunning(get<IOleObject>(a)) : FALSE;
@@ -1581,8 +1619,8 @@ struct Ole {
             return OleSetContainedObject(get<IUnknown>(a), BOOL(b));
         case 27:
             return OleSetMenuDescriptor(
-                reinterpret_cast<HOLEMENU>(uintptr_t(a)), reinterpret_cast<HWND>(uintptr_t(b)),
-                reinterpret_cast<HWND>(uintptr_t(c)), d ? get<IOleInPlaceFrame>(d) : nullptr,
+                ToHostHandle<HOLEMENU>(a), ToHostHandle<HWND>(b), ToHostHandle<HWND>(c),
+                d ? get<IOleInPlaceFrame>(d) : nullptr,
                 e ? get<IOleInPlaceActiveObject>(e) : nullptr);
         case 28:
         case 36:
@@ -1607,10 +1645,16 @@ struct Ole {
             U med = read(a), p = read(a + 4), owner = read(a + 8);
             if (owner)
                 release(owner);
-            else if (med == TYMED_HGLOBAL || med == TYMED_FILE)
-                heap.Free(p);
-            else if (med == TYMED_ISTREAM || med == TYMED_ISTORAGE)
-                release(p);
+            else if (p) {
+                if (med == TYMED_HGLOBAL || med == TYMED_FILE)
+                    heap.Free(p);
+                else if (med == TYMED_ISTREAM || med == TYMED_ISTORAGE)
+                    release(p);
+                else if (med == TYMED_GDI)
+                    DeleteObject(ToHostHandle<HGDIOBJ>(p));
+                else if (med == TYMED_ENHMF)
+                    DeleteEnhMetaFile(ToHostHandle<HENHMETAFILE>(p));
+            }
             put(a, std::array<U, 3>{});
             return S_OK;
         }
@@ -1619,7 +1663,11 @@ struct Ole {
         case 34:
         case 35: {
             IStorage* obj{};
-            auto path = (op == 32 || op == 34) ? str(a) : std::wstring{};
+            bool forWrite = false;
+            if (op == 34) forWrite = (c & (STGM_WRITE | STGM_READWRITE)) != 0;
+            auto path = (op == 32 || op == 34)
+                ? guestPath(a, op == 32 || forWrite)
+                : std::wstring{};
             HRESULT hr;
             if (op == 32)
                 hr = StgCreateDocfile(a ? path.c_str() : nullptr, b, c, &obj);

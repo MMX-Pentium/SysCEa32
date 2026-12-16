@@ -28,6 +28,8 @@
 
 #include "minimal_hle.h"
 #include "abi_marshal.h"
+#include "hle_handle.h"
+#include "wce_vfs_x64.h"
 
 namespace wcecl {
 namespace {
@@ -53,6 +55,16 @@ std::string ReadAnsi(GuestMemory& mem, U va) {
         s.push_back(ch);
     }
     return s;
+}
+
+std::wstring WidenAnsi(const std::string& s) {
+    if (s.empty()) return {};
+    const int n = MultiByteToWideChar(CP_ACP, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    if (n <= 0) return {};
+    std::wstring out(static_cast<size_t>(n), L'\0');
+    if (MultiByteToWideChar(CP_ACP, 0, s.data(), static_cast<int>(s.size()), out.data(), n) <= 0)
+        return {};
+    return out;
 }
 
 struct ImageBuilder {
@@ -948,9 +960,15 @@ void MinimalHle::RegisterIpHlpUrl() {
         return send_echo(c, h, d, q, s, o, r, rs, t);
     });
     regIp(49, "IcmpSendEcho2",
-          [send_echo](GuestCpu& c, U h, U, U, U, U d, U q, U s, U o,
-                      U r, U rs, U t) -> U {
-        return send_echo(c, h, d, q, s, o, r, rs, t);
+          [this, send_echo](GuestCpu& c, U h, U eventId, U, U, U d, U q, U s, U o,
+                            U r, U rs, U t) -> U {
+        const U rc = send_echo(c, h, d, q, s, o, r, rs, t);
+        if (eventId) {
+            auto ev = Lookup(eventId);
+            if (ev && ev->kind == MinimalHle::Handle::Event && ev->value)
+                ::SetEvent(ev->value);
+        }
+        return rc;
     });
     regIp(50, "IpReleaseAddress", [this](U mapPtr) -> U {
         if (!mapPtr) return ERROR_INVALID_PARAMETER;
@@ -1152,7 +1170,15 @@ void MinimalHle::RegisterIpHlpUrl() {
             std::string u = ReadAnsi(mem_, urlPtr);
             std::string fA = ReadAnsi(mem_, filePtr);
             if (fA.empty()) return E_INVALIDARG;
-            return ::URLDownloadToFileA(nullptr, u.c_str(), fA.c_str(),
+            std::wstring fW = WidenAnsi(fA);
+            if (fW.empty()) return E_INVALIDARG;
+            VfsResult r = Vfs().Resolve(fW, VfsIntent::Create);
+            if (r.win32Error != ERROR_SUCCESS || r.hostPath.empty()) return E_INVALIDARG;
+            if (r.needMaterializeParents && !WceVfsX64::MaterializeParents(r.hostPath))
+                return E_INVALIDARG;
+            std::wstring uW = WidenAnsi(u);
+            if (!u.empty() && uW.empty()) return E_INVALIDARG;
+            return ::URLDownloadToFileW(nullptr, uW.c_str(), r.hostPath.c_str(),
                                         static_cast<DWORD>(reserved), nullptr);
         };
     };

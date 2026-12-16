@@ -1,5 +1,6 @@
 #include "minimal_hle.h"
 #include "abi_marshal.h"
+#include "wce_vfs_x64.h"
 
 #include <windows.h>
 #include <wininet.h>
@@ -7,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -122,8 +124,9 @@ bool WritePod(GuestMemory& mem, U addr, const T& value) {
 }
 
 template <class Ch>
-std::basic_string<Ch> ReadGuestString(GuestMemory& mem, U addr, U len = 0) {
+std::basic_string<Ch> ReadGuestString(GuestMemory& mem, U addr, U len = 0, bool* readOk = nullptr) {
     std::basic_string<Ch> out;
+    if (readOk) *readOk = false;
     if (!addr) return out;
     constexpr size_t kMaxChars = 65536;
     if (len == 0 || len == 0xFFFFFFFFu) {
@@ -135,10 +138,15 @@ std::basic_string<Ch> ReadGuestString(GuestMemory& mem, U addr, U len = 0) {
             if (ch == Ch{}) break;
             out.push_back(ch);
         }
+        if (readOk) *readOk = true;
     } else {
         const size_t count = size_t(len) > kMaxChars ? kMaxChars : size_t(len);
         out.resize(count);
-        if (count && !mem.ReadBytes(addr, out.data(), count * sizeof(Ch))) out.clear();
+        if (count && !mem.ReadBytes(addr, out.data(), count * sizeof(Ch))) {
+            out.clear();
+            return out;
+        }
+        if (readOk) *readOk = true;
     }
     return out;
 }
@@ -207,7 +215,10 @@ static U CrackUrlImpl(GuestCpu& cpu, GuestMemory& mem, U urlAddr, DWORD urlLen, 
                       U compAddr, BOOL(WINAPI* hostFn)(const Ch*, DWORD, DWORD, HostComp*)) {
     GuestUrlComponents g{};
     if (!ReadPod(mem, compAddr, g)) return SetError(cpu, ERROR_NOACCESS);
-    std::basic_string<Ch> url = ReadGuestString<Ch>(mem, urlAddr, urlLen);
+    const bool explicitLen = urlLen != 0 && urlLen != 0xFFFFFFFFu;
+    bool urlOk = true;
+    std::basic_string<Ch> url = ReadGuestString<Ch>(mem, urlAddr, urlLen, &urlOk);
+    if (explicitLen && !urlOk) return SetError(cpu, ERROR_NOACCESS);
     HostComp h{};
     h.dwStructSize = sizeof(HostComp);
     using Ptr = decltype(h.lpszScheme);
@@ -234,7 +245,7 @@ static U CrackUrlImpl(GuestCpu& cpu, GuestMemory& mem, U urlAddr, DWORD urlLen, 
     prep(4, h.lpszUrlPath, h.dwUrlPathLength);
     prep(5, h.lpszExtraInfo, h.dwExtraInfoLength);
     h.nPort = static_cast<INTERNET_PORT>(g.nPort & 0xFFFFu);
-    BOOL ok = hostFn(url.c_str(), urlLen, flags, &h);
+    BOOL ok = hostFn(url.c_str(), DWORD(url.size()), flags, &h);
     const DWORD hostErr = ok ? 0 : GetLastError();
     Ptr outPtrs[6] = {h.lpszScheme, h.lpszHostName, h.lpszUserName,
                       h.lpszPassword, h.lpszUrlPath, h.lpszExtraInfo};
@@ -301,36 +312,47 @@ static U CreateUrlImpl(GuestCpu& cpu, GuestMemory& mem, U compAddr, DWORD flags,
                       g.lpszPassword, g.lpszUrlPath, g.lpszExtraInfo};
     DWORD guestLens[6] = {g.dwSchemeLength, g.dwHostNameLength, g.dwUserNameLength,
                           g.dwPasswordLength, g.dwUrlPathLength, g.dwExtraInfoLength};
-    auto load = [&](int i, Ptr& hptr, DWORD& hlen) {
+    auto load = [&](int i, Ptr& hptr, DWORD& hlen) -> bool {
         if (guestPtrs[i]) {
-            store[size_t(i)] = ReadGuestString<Ch>(mem, guestPtrs[i], guestLens[i]);
+            bool readOk = false;
+            store[size_t(i)] = ReadGuestString<Ch>(mem, guestPtrs[i], guestLens[i], &readOk);
+            if (guestLens[i] != 0 && guestLens[i] != 0xFFFFFFFFu && !readOk) return false;
             hptr = store[size_t(i)].data();
-            hlen = guestLens[i];
+            hlen = DWORD(store[size_t(i)].size());
         } else {
             hptr = nullptr;
             hlen = 0;
         }
+        return true;
     };
-    load(0, h.lpszScheme, h.dwSchemeLength);
-    load(1, h.lpszHostName, h.dwHostNameLength);
-    load(2, h.lpszUserName, h.dwUserNameLength);
-    load(3, h.lpszPassword, h.dwPasswordLength);
-    load(4, h.lpszUrlPath, h.dwUrlPathLength);
-    load(5, h.lpszExtraInfo, h.dwExtraInfoLength);
+    if (!load(0, h.lpszScheme, h.dwSchemeLength) ||
+        !load(1, h.lpszHostName, h.dwHostNameLength) ||
+        !load(2, h.lpszUserName, h.dwUserNameLength) ||
+        !load(3, h.lpszPassword, h.dwPasswordLength) ||
+        !load(4, h.lpszUrlPath, h.dwUrlPathLength) ||
+        !load(5, h.lpszExtraInfo, h.dwExtraInfoLength))
+        return SetError(cpu, ERROR_NOACCESS);
     h.nScheme = static_cast<INTERNET_SCHEME>(g.nScheme);
     h.nPort = static_cast<INTERNET_PORT>(g.nPort & 0xFFFFu);
-    const DWORD alloc = cap ? cap : 2048u;
-    std::basic_string<Ch> out(size_t(alloc) + 1, Ch{});
-    DWORD outLen = alloc;
+    if (cap == 0 || !urlAddr) {
+        DWORD outLen = 0;
+        BOOL ok = hostFn(&h, flags, nullptr, &outLen);
+        const DWORD hostErr = ok ? 0 : GetLastError();
+        WritePod(mem, lenAddr, outLen);
+        if (!ok) return SetError(cpu, hostErr ? hostErr : ERROR_INSUFFICIENT_BUFFER);
+        return 1;
+    }
+    std::basic_string<Ch> out(size_t(cap) + 1, Ch{});
+    DWORD outLen = cap;
     BOOL ok = hostFn(&h, flags, out.data(), &outLen);
     const DWORD hostErr = ok ? 0 : GetLastError();
     WritePod(mem, lenAddr, outLen);
-    if (ok && urlAddr) {
+    if (ok) {
         size_t n = 0;
-        while (n < size_t(alloc) && out[n] != Ch{}) ++n;
+        while (n < size_t(cap) && out[n] != Ch{}) ++n;
         if (n) mem.WriteBytes(urlAddr, out.data(), n * sizeof(Ch));
         const Ch zero{};
-        if (n < size_t(alloc)) mem.WriteBytes(urlAddr + U(n * sizeof(Ch)), &zero, sizeof(Ch));
+        if (n < size_t(cap)) mem.WriteBytes(urlAddr + U(n * sizeof(Ch)), &zero, sizeof(Ch));
     }
     if (!ok) return SetError(cpu, hostErr);
     return 1;
@@ -440,12 +462,16 @@ static U InternetOpenUrlImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U urlAdd
     HINTERNET h = LookupInternetHandle(cpu, hGuest);
     if (!h) return 0;
     auto url = ReadGuestString<Ch>(mem, urlAddr);
-    auto headers = ReadGuestString<Ch>(mem, headersAddr, headersLen);
+    bool headersOk = true;
+    auto headers = ReadGuestString<Ch>(mem, headersAddr, headersLen, &headersOk);
+    if (headersAddr && headersLen != 0 && headersLen != 0xFFFFFFFFu && !headersOk)
+        return SetError(cpu, ERROR_NOACCESS);
+    const DWORD actualHeadersLen = headersAddr ? DWORD(headers.size()) : 0;
     HINTERNET out = nullptr;
     if constexpr (sizeof(Ch) == 1)
-        out = InternetOpenUrlA(h, url.c_str(), CStrOrNull(headers, headersAddr), headersLen, flags, context);
+        out = InternetOpenUrlA(h, url.c_str(), CStrOrNull(headers, headersAddr), actualHeadersLen, flags, context);
     else
-        out = InternetOpenUrlW(h, url.c_str(), CStrOrNull(headers, headersAddr), headersLen, flags, context);
+        out = InternetOpenUrlW(h, url.c_str(), CStrOrNull(headers, headersAddr), actualHeadersLen, flags, context);
     if (!out) return SetLastErrorFromHost(cpu);
     const U id = Handles().AddInternet(out);
     if (!id) {
@@ -582,11 +608,14 @@ static bool InitBuffersIn(GuestMemory& mem, U gAddr, GuestInternetBuffers& g, HB
     if (!ReadPod(mem, gAddr, g)) return false;
     h = {};
     h.dwStructSize = sizeof(HB);
-    h.dwHeadersLength = g.dwHeadersLength;
+    h.dwHeadersLength = 0;
     h.dwHeadersTotal = g.dwHeadersTotal;
     if (g.lpcszHeader && g.dwHeadersLength) {
-        hdr = ReadGuestString<Ch>(mem, g.lpcszHeader, g.dwHeadersLength);
+        bool hdrOk = false;
+        hdr = ReadGuestString<Ch>(mem, g.lpcszHeader, g.dwHeadersLength, &hdrOk);
+        if (!hdrOk) return false;
         h.lpcszHeader = hdr.data();
+        h.dwHeadersLength = DWORD(hdr.size());
     }
     if (g.lpvBuffer && g.dwBufferLength) {
         data.resize(size_t(g.dwBufferLength));
@@ -606,11 +635,14 @@ static bool InitBuffersOut(GuestMemory& mem, U gAddr, GuestInternetBuffers& g, H
     if (!ReadPod(mem, gAddr, g)) return false;
     h = {};
     h.dwStructSize = sizeof(HB);
-    h.dwHeadersLength = g.dwHeadersLength;
+    h.dwHeadersLength = 0;
     h.dwHeadersTotal = g.dwHeadersTotal;
     if (g.lpcszHeader && g.dwHeadersLength) {
-        hdr = ReadGuestString<Ch>(mem, g.lpcszHeader, g.dwHeadersLength);
+        bool hdrOk = false;
+        hdr = ReadGuestString<Ch>(mem, g.lpcszHeader, g.dwHeadersLength, &hdrOk);
+        if (!hdrOk) return false;
         h.lpcszHeader = hdr.data();
+        h.dwHeadersLength = DWORD(hdr.size());
     }
     if (g.lpvBuffer && g.dwBufferLength) {
         data.resize(size_t(g.dwBufferLength));
@@ -681,6 +713,47 @@ static U WriteFileExViaWriteFile(GuestCpu& cpu, GuestMemory& mem, U hGuest, U bu
     return 1;
 }
 
+static bool AnsiToWideHost(const std::string& in, std::wstring& out) {
+    out.clear();
+    if (in.empty()) return true;
+    const int needed = MultiByteToWideChar(CP_ACP, 0, in.data(), static_cast<int>(in.size()), nullptr, 0);
+    if (needed <= 0) return false;
+    out.resize(static_cast<size_t>(needed));
+    return MultiByteToWideChar(CP_ACP, 0, in.data(), static_cast<int>(in.size()), out.data(), needed) > 0;
+}
+
+static bool WideToAnsiHost(const std::wstring& in, std::string& out) {
+    out.clear();
+    if (in.empty()) return true;
+    const int needed = WideCharToMultiByte(CP_ACP, 0, in.data(), static_cast<int>(in.size()),
+                                           nullptr, 0, nullptr, nullptr);
+    if (needed <= 0) return false;
+    out.resize(static_cast<size_t>(needed));
+    return WideCharToMultiByte(CP_ACP, 0, in.data(), static_cast<int>(in.size()), out.data(), needed,
+                               nullptr, nullptr) > 0;
+}
+
+struct GuestProxyInfo32 {
+    U dwAccessType;
+    U lpszProxy;
+    U lpszProxyBypass;
+};
+static_assert(sizeof(GuestProxyInfo32) == 12);
+
+template <class Ch>
+struct HostProxyInfo {
+    DWORD dwAccessType;
+    const Ch* lpszProxy;
+    const Ch* lpszProxyBypass;
+};
+static_assert(sizeof(HostProxyInfo<char>) == 24);
+static_assert(sizeof(HostProxyInfo<wchar_t>) == 24);
+static_assert(offsetof(HostProxyInfo<char>, lpszProxy) == 8);
+static_assert(offsetof(HostProxyInfo<char>, lpszProxyBypass) == 16);
+static_assert(offsetof(HostProxyInfo<wchar_t>, lpszProxy) == 8);
+static_assert(offsetof(HostProxyInfo<wchar_t>, lpszProxyBypass) == 16);
+
+template <class Ch>
 static U QueryOptionImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, DWORD option, U bufAddr, U lenAddr,
                          BOOL(WINAPI* hostFn)(HINTERNET, DWORD, LPVOID, LPDWORD)) {
     HINTERNET h = nullptr;
@@ -690,6 +763,84 @@ static U QueryOptionImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, DWORD option
     }
     DWORD cap = 0;
     if (!ReadPod(mem, lenAddr, cap)) return SetError(cpu, ERROR_NOACCESS);
+    if (option == INTERNET_OPTION_PROXY) {
+        DWORD hostLen = 0;
+        BOOL ok = ::InternetQueryOptionA(h, option, nullptr, &hostLen);
+        DWORD err = ok ? 0 : GetLastError();
+        if (!ok && err != ERROR_INSUFFICIENT_BUFFER && err != ERROR_MORE_DATA)
+            return SetError(cpu, err);
+        constexpr DWORD kMaxProxyBytes = 1024u * 1024u;
+        std::vector<uint8_t> hostBuf;
+        DWORD gotLen = 0;
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            if (hostLen < DWORD(sizeof(HostProxyInfo<char>))) hostLen = DWORD(sizeof(HostProxyInfo<char>));
+            if (hostLen > kMaxProxyBytes) return SetError(cpu, ERROR_NOT_ENOUGH_MEMORY);
+            hostBuf.assign(size_t(hostLen), 0);
+            gotLen = hostLen;
+            ok = ::InternetQueryOptionA(h, option, hostBuf.data(), &gotLen);
+            err = ok ? 0 : GetLastError();
+            if (ok) break;
+            if (err != ERROR_INSUFFICIENT_BUFFER && err != ERROR_MORE_DATA)
+                return SetError(cpu, err);
+            if (gotLen <= hostLen) return SetError(cpu, err);
+            hostLen = gotLen;
+        }
+        if (!ok) return SetError(cpu, err ? err : ERROR_INSUFFICIENT_BUFFER);
+        const size_t hostBytes = hostBuf.size();
+        if (hostBytes < sizeof(HostProxyInfo<char>)) return SetError(cpu, ERROR_INVALID_DATA);
+        HostProxyInfo<char> hpi{};
+        std::memcpy(&hpi, hostBuf.data(), sizeof(hpi));
+        const uintptr_t hostBase = reinterpret_cast<uintptr_t>(hostBuf.data());
+        auto readHostString = [&](const char* p, std::string& out) -> bool {
+            out.clear();
+            if (!p) return true;
+            const uintptr_t ptr = reinterpret_cast<uintptr_t>(p);
+            if (ptr < hostBase || ptr >= hostBase + hostBytes) return false;
+            const size_t offset = size_t(ptr - hostBase);
+            const size_t avail = hostBytes - offset;
+            for (size_t i = 0; i < avail; ++i) {
+                const char ch = static_cast<char>(hostBuf[offset + i]);
+                if (!ch) return true;
+                out.push_back(ch);
+            }
+            return false;
+        };
+        std::string proxyAnsi, bypassAnsi;
+        if (!readHostString(hpi.lpszProxy, proxyAnsi) ||
+            !readHostString(hpi.lpszProxyBypass, bypassAnsi))
+            return SetError(cpu, ERROR_INVALID_DATA);
+        std::basic_string<Ch> proxy, bypass;
+        if constexpr (sizeof(Ch) == 1) {
+            proxy = proxyAnsi;
+            bypass = bypassAnsi;
+        } else {
+            if (!AnsiToWideHost(proxyAnsi, proxy) || !AnsiToWideHost(bypassAnsi, bypass))
+                return SetError(cpu, ERROR_NO_UNICODE_TRANSLATION);
+        }
+        const bool hasProxy = hpi.lpszProxy != nullptr;
+        const bool hasBypass = hpi.lpszProxyBypass != nullptr;
+        size_t need = sizeof(GuestProxyInfo32);
+        const size_t proxyOff = need;
+        if (hasProxy) need += (proxy.size() + 1) * sizeof(Ch);
+        const size_t bypassOff = need;
+        if (hasBypass) need += (bypass.size() + 1) * sizeof(Ch);
+        if (need > size_t(0xFFFFFFFFu)) return SetError(cpu, ERROR_NOT_ENOUGH_MEMORY);
+        const DWORD need32 = DWORD(need);
+        WritePod(mem, lenAddr, need32);
+        if (!bufAddr || size_t(cap) < need) return SetError(cpu, ERROR_INSUFFICIENT_BUFFER);
+        std::vector<uint8_t> outBuf(need, 0);
+        GuestProxyInfo32 gi{};
+        gi.dwAccessType = hpi.dwAccessType;
+        gi.lpszProxy = hasProxy ? bufAddr + U(proxyOff) : 0;
+        gi.lpszProxyBypass = hasBypass ? bufAddr + U(bypassOff) : 0;
+        std::memcpy(outBuf.data(), &gi, sizeof(gi));
+        if (hasProxy && !proxy.empty())
+            std::memcpy(outBuf.data() + proxyOff, proxy.data(), proxy.size() * sizeof(Ch));
+        if (hasBypass && !bypass.empty())
+            std::memcpy(outBuf.data() + bypassOff, bypass.data(), bypass.size() * sizeof(Ch));
+        if (!mem.WriteBytes(bufAddr, outBuf.data(), need32)) return SetError(cpu, ERROR_NOACCESS);
+        return 1;
+    }
     std::vector<uint8_t> buf(size_t(cap ? cap : 1));
     DWORD outLen = cap;
     BOOL ok = hostFn(h, option, cap ? buf.data() : nullptr, &outLen);
@@ -704,6 +855,7 @@ static U QueryOptionImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, DWORD option
     return 1;
 }
 
+template <class Ch>
 static U SetOptionImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, DWORD option, U bufAddr, DWORD len,
                        BOOL(WINAPI* hostFn)(HINTERNET, DWORD, LPVOID, DWORD)) {
     HINTERNET h = nullptr;
@@ -711,8 +863,36 @@ static U SetOptionImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, DWORD option, 
         h = LookupInternetHandle(cpu, hGuest);
         if (!h) return 0;
     }
+    if (option == INTERNET_OPTION_PROXY) {
+        if (!bufAddr || len < DWORD(sizeof(GuestProxyInfo32)))
+            return SetError(cpu, ERROR_INVALID_PARAMETER);
+        GuestProxyInfo32 gi{};
+        if (!mem.ReadBytes(bufAddr, &gi, sizeof(gi))) return SetError(cpu, ERROR_NOACCESS);
+        bool proxyOk = true, bypassOk = true;
+        std::basic_string<Ch> proxy = ReadGuestString<Ch>(mem, gi.lpszProxy, 0, &proxyOk);
+        std::basic_string<Ch> bypass = ReadGuestString<Ch>(mem, gi.lpszProxyBypass, 0, &bypassOk);
+        if ((gi.lpszProxy && !proxyOk) || (gi.lpszProxyBypass && !bypassOk))
+            return SetError(cpu, ERROR_NOACCESS);
+        std::string proxyAnsi, bypassAnsi;
+        if constexpr (sizeof(Ch) == 1) {
+            proxyAnsi = proxy;
+            bypassAnsi = bypass;
+        } else {
+            if ((gi.lpszProxy && !WideToAnsiHost(proxy, proxyAnsi)) ||
+                (gi.lpszProxyBypass && !WideToAnsiHost(bypass, bypassAnsi)))
+                return SetError(cpu, ERROR_NO_UNICODE_TRANSLATION);
+        }
+        HostProxyInfo<char> hpi{};
+        hpi.dwAccessType = gi.dwAccessType;
+        hpi.lpszProxy = gi.lpszProxy ? proxyAnsi.c_str() : nullptr;
+        hpi.lpszProxyBypass = gi.lpszProxyBypass ? bypassAnsi.c_str() : nullptr;
+        BOOL ok = ::InternetSetOptionA(h, option, &hpi, static_cast<DWORD>(sizeof(hpi)));
+        if (!ok) return SetLastErrorFromHost(cpu);
+        return 1;
+    }
+    if (len && !bufAddr) return SetError(cpu, ERROR_NOACCESS);
     std::vector<uint8_t> buf(static_cast<size_t>(len));
-    if (len && bufAddr && !mem.ReadBytes(bufAddr, buf.data(), len)) return SetError(cpu, ERROR_NOACCESS);
+    if (len && !mem.ReadBytes(bufAddr, buf.data(), len)) return SetError(cpu, ERROR_NOACCESS);
     BOOL ok = hostFn(h, option, buf.empty() ? nullptr : buf.data(), len);
     if (!ok) return SetLastErrorFromHost(cpu);
     return 1;
@@ -797,15 +977,16 @@ static U HttpOpenRequestImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U verbAd
     auto version = ReadGuestString<Ch>(mem, verAddr);
     auto referrer = ReadGuestString<Ch>(mem, refAddr);
     std::vector<std::basic_string<Ch>> acceptStore;
-    std::vector<const Ch*> acceptPtrs;
     if (acceptAddr) {
         for (U i = 0; i < 256; ++i) {
             U p = 0;
             if (!ReadPod(mem, acceptAddr + i * 4u, p) || !p) break;
             acceptStore.push_back(ReadGuestString<Ch>(mem, p));
-            acceptPtrs.push_back(acceptStore.back().c_str());
         }
     }
+    std::vector<const Ch*> acceptPtrs;
+    acceptPtrs.reserve(acceptStore.size() + 1);
+    for (const auto& s : acceptStore) acceptPtrs.push_back(s.c_str());
     acceptPtrs.push_back(nullptr);
     HINTERNET out = nullptr;
     if constexpr (sizeof(Ch) == 1)
@@ -831,12 +1012,16 @@ static U HttpAddRequestHeadersImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U 
                                    DWORD hdrLen, DWORD modifiers) {
     HINTERNET h = LookupInternetHandle(cpu, hGuest);
     if (!h) return 0;
-    auto headers = ReadGuestString<Ch>(mem, hdrAddr, hdrLen);
+    bool hdrOk = true;
+    auto headers = ReadGuestString<Ch>(mem, hdrAddr, hdrLen, &hdrOk);
+    if (hdrAddr && hdrLen != 0 && hdrLen != 0xFFFFFFFFu && !hdrOk)
+        return SetError(cpu, ERROR_NOACCESS);
+    const DWORD actualLen = hdrAddr ? DWORD(headers.size()) : 0;
     BOOL ok;
     if constexpr (sizeof(Ch) == 1)
-        ok = HttpAddRequestHeadersA(h, headers.c_str(), hdrLen, modifiers);
+        ok = HttpAddRequestHeadersA(h, headers.c_str(), actualLen, modifiers);
     else
-        ok = HttpAddRequestHeadersW(h, headers.c_str(), hdrLen, modifiers);
+        ok = HttpAddRequestHeadersW(h, headers.c_str(), actualLen, modifiers);
     if (!ok) return SetLastErrorFromHost(cpu);
     return 1;
 }
@@ -846,16 +1031,22 @@ static U HttpSendRequestImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U hdrAdd
                              U dataAddr, DWORD dataLen) {
     HINTERNET h = LookupInternetHandle(cpu, hGuest);
     if (!h) return 0;
-    auto headers = ReadGuestString<Ch>(mem, hdrAddr, hdrLen);
+    bool hdrOk = true;
+    auto headers = ReadGuestString<Ch>(mem, hdrAddr, hdrLen, &hdrOk);
+    if (hdrAddr && hdrLen != 0 && hdrLen != 0xFFFFFFFFu && !hdrOk)
+        return SetError(cpu, ERROR_NOACCESS);
+    if (dataLen && !dataAddr) return SetError(cpu, ERROR_NOACCESS);
     std::vector<uint8_t> data(static_cast<size_t>(dataLen));
-    if (dataLen && dataAddr && !mem.ReadBytes(dataAddr, data.data(), dataLen)) return SetError(cpu, ERROR_NOACCESS);
+    if (dataLen && !mem.ReadBytes(dataAddr, data.data(), dataLen)) return SetError(cpu, ERROR_NOACCESS);
+    const DWORD actualHdrLen = hdrAddr ? DWORD(headers.size()) : 0;
+    const DWORD actualDataLen = data.empty() ? 0u : dataLen;
     BOOL ok;
     if constexpr (sizeof(Ch) == 1)
-        ok = HttpSendRequestA(h, CStrOrNull(headers, hdrAddr), hdrLen,
-                              data.empty() ? nullptr : data.data(), dataLen);
+        ok = HttpSendRequestA(h, CStrOrNull(headers, hdrAddr), actualHdrLen,
+                              data.empty() ? nullptr : data.data(), actualDataLen);
     else
-        ok = HttpSendRequestW(h, CStrOrNull(headers, hdrAddr), hdrLen,
-                              data.empty() ? nullptr : data.data(), dataLen);
+        ok = HttpSendRequestW(h, CStrOrNull(headers, hdrAddr), actualHdrLen,
+                              data.empty() ? nullptr : data.data(), actualDataLen);
     if (!ok) return SetLastErrorFromHost(cpu);
     return 1;
 }
@@ -1008,28 +1199,75 @@ static U FtpOpenFileImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U fileAddr, 
 }
 
 template <class Ch>
-static U FtpGetFileImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U remoteAddr, U localAddr,
-                        U failIfExists, DWORD localFlags, DWORD internetFlags, U context,
+static bool ResolveLocalFilePath(WceVfsX64& vfs, const std::basic_string<Ch>& local, bool forWrite,
+                                 std::basic_string<Ch>& resolved, DWORD& err) {
+    resolved.clear();
+    err = ERROR_SUCCESS;
+    if (local.empty()) {
+        err = ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    std::wstring wide;
+    if constexpr (sizeof(Ch) == 1) {
+        if (!AnsiToWideHost(local, wide)) {
+            err = ERROR_NO_UNICODE_TRANSLATION;
+            return false;
+        }
+    } else {
+        wide = local;
+    }
+    const VfsResult r = vfs.Resolve(wide, forWrite ? VfsIntent::Create : VfsIntent::Lookup);
+    if (r.win32Error != ERROR_SUCCESS || r.hostPath.empty()) {
+        err = r.win32Error ? r.win32Error : ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    if (forWrite && r.needMaterializeParents && !WceVfsX64::MaterializeParents(r.hostPath)) {
+        err = GetLastError();
+        if (!err) err = ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    if constexpr (sizeof(Ch) == 1) {
+        if (!WideToAnsiHost(r.hostPath, resolved)) {
+            err = ERROR_NO_UNICODE_TRANSLATION;
+            return false;
+        }
+    } else {
+        resolved = r.hostPath;
+    }
+    return true;
+}
+
+template <class Ch>
+static U FtpGetFileImpl(GuestCpu& cpu, GuestMemory& mem, WceVfsX64& vfs, U hGuest, U remoteAddr,
+                        U localAddr, U failIfExists, DWORD localFlags, DWORD internetFlags, U context,
                         BOOL(WINAPI* hostFn)(HINTERNET, const Ch*, const Ch*, BOOL, DWORD, DWORD, DWORD_PTR)) {
     HINTERNET h = LookupInternetHandle(cpu, hGuest);
     if (!h) return 0;
     auto remote = ReadGuestString<Ch>(mem, remoteAddr);
     auto local = ReadGuestString<Ch>(mem, localAddr);
-    BOOL ok = hostFn(h, remote.c_str(), local.c_str(), failIfExists ? TRUE : FALSE,
+    std::basic_string<Ch> hostLocal;
+    DWORD resolveErr = ERROR_SUCCESS;
+    if (!ResolveLocalFilePath<Ch>(vfs, local, true, hostLocal, resolveErr))
+        return SetError(cpu, resolveErr);
+    BOOL ok = hostFn(h, remote.c_str(), hostLocal.c_str(), failIfExists ? TRUE : FALSE,
                      localFlags, internetFlags, context);
     if (!ok) return SetLastErrorFromHost(cpu);
     return 1;
 }
 
 template <class Ch>
-static U FtpPutFileImpl(GuestCpu& cpu, GuestMemory& mem, U hGuest, U localAddr, U remoteAddr,
+static U FtpPutFileImpl(GuestCpu& cpu, GuestMemory& mem, WceVfsX64& vfs, U hGuest, U localAddr, U remoteAddr,
                         DWORD flags, U context,
                         BOOL(WINAPI* hostFn)(HINTERNET, const Ch*, const Ch*, DWORD, DWORD_PTR)) {
     HINTERNET h = LookupInternetHandle(cpu, hGuest);
     if (!h) return 0;
     auto local = ReadGuestString<Ch>(mem, localAddr);
     auto remote = ReadGuestString<Ch>(mem, remoteAddr);
-    BOOL ok = hostFn(h, local.c_str(), remote.c_str(), flags, context);
+    std::basic_string<Ch> hostLocal;
+    DWORD resolveErr = ERROR_SUCCESS;
+    if (!ResolveLocalFilePath<Ch>(vfs, local, false, hostLocal, resolveErr))
+        return SetError(cpu, resolveErr);
+    BOOL ok = hostFn(h, hostLocal.c_str(), remote.c_str(), flags, context);
     if (!ok) return SetLastErrorFromHost(cpu);
     return 1;
 }
@@ -1369,17 +1607,17 @@ void MinimalHle::RegisterWinInet() {
     REG(144, FtpGetCurrentDirectoryW, [](GuestCpu& cpu, GuestMemory& mem, U h, U buf, U len) -> U {
         return FtpGetCurrentDirectoryImpl<wchar_t>(cpu, mem, h, buf, len, FtpGetCurrentDirectoryW);
     });
-    REG(145, FtpGetFileA, [](GuestCpu& cpu, GuestMemory& mem, U h, U remote, U local, U failIf,
-                             U localFlags, U netFlags, U ctx) -> U {
-        return FtpGetFileImpl<char>(cpu, mem, h, remote, local, failIf, localFlags, netFlags, ctx, FtpGetFileA);
+    REG(145, FtpGetFileA, [this](GuestCpu& cpu, GuestMemory& mem, U h, U remote, U local, U failIf,
+                                 U localFlags, U netFlags, U ctx) -> U {
+        return FtpGetFileImpl<char>(cpu, mem, Vfs(), h, remote, local, failIf, localFlags, netFlags, ctx, FtpGetFileA);
     });
     REG(146, FtpGetFileEx, stub);
     REG(147, FtpGetFileSize, [](GuestCpu& cpu, GuestMemory& mem, U h, U high) -> U {
         return FtpGetFileSizeImpl(cpu, mem, h, high);
     });
-    REG(148, FtpGetFileW, [](GuestCpu& cpu, GuestMemory& mem, U h, U remote, U local, U failIf,
-                             U localFlags, U netFlags, U ctx) -> U {
-        return FtpGetFileImpl<wchar_t>(cpu, mem, h, remote, local, failIf, localFlags, netFlags, ctx, FtpGetFileW);
+    REG(148, FtpGetFileW, [this](GuestCpu& cpu, GuestMemory& mem, U h, U remote, U local, U failIf,
+                                 U localFlags, U netFlags, U ctx) -> U {
+        return FtpGetFileImpl<wchar_t>(cpu, mem, Vfs(), h, remote, local, failIf, localFlags, netFlags, ctx, FtpGetFileW);
     });
     REG(149, FtpOpenFileA, [](GuestCpu& cpu, GuestMemory& mem, U h, U file, U access,
                               U flags, U ctx) -> U {
@@ -1389,14 +1627,14 @@ void MinimalHle::RegisterWinInet() {
                               U flags, U ctx) -> U {
         return FtpOpenFileImpl<wchar_t>(cpu, mem, h, file, access, flags, ctx, FtpOpenFileW);
     });
-    REG(151, FtpPutFileA, [](GuestCpu& cpu, GuestMemory& mem, U h, U local, U remote,
-                             U flags, U ctx) -> U {
-        return FtpPutFileImpl<char>(cpu, mem, h, local, remote, flags, ctx, FtpPutFileA);
+    REG(151, FtpPutFileA, [this](GuestCpu& cpu, GuestMemory& mem, U h, U local, U remote,
+                                 U flags, U ctx) -> U {
+        return FtpPutFileImpl<char>(cpu, mem, Vfs(), h, local, remote, flags, ctx, FtpPutFileA);
     });
     REG(152, FtpPutFileEx, stub);
-    REG(153, FtpPutFileW, [](GuestCpu& cpu, GuestMemory& mem, U h, U local, U remote,
-                             U flags, U ctx) -> U {
-        return FtpPutFileImpl<wchar_t>(cpu, mem, h, local, remote, flags, ctx, FtpPutFileW);
+    REG(153, FtpPutFileW, [this](GuestCpu& cpu, GuestMemory& mem, U h, U local, U remote,
+                                 U flags, U ctx) -> U {
+        return FtpPutFileImpl<wchar_t>(cpu, mem, Vfs(), h, local, remote, flags, ctx, FtpPutFileW);
     });
     REG(154, FtpRemoveDirectoryA, [](GuestCpu& cpu, GuestMemory& mem, U h, U path) -> U {
         return FtpOnePathImpl<char>(cpu, mem, h, path, FtpRemoveDirectoryA);
@@ -1589,11 +1827,11 @@ void MinimalHle::RegisterWinInet() {
     });
     REG(219, InternetQueryOptionA, [](GuestCpu& cpu, GuestMemory& mem, U h, U opt,
                                       U buf, U len) -> U {
-        return QueryOptionImpl(cpu, mem, h, opt, buf, len, InternetQueryOptionA);
+        return QueryOptionImpl<char>(cpu, mem, h, opt, buf, len, InternetQueryOptionA);
     });
     REG(220, InternetQueryOptionW, [](GuestCpu& cpu, GuestMemory& mem, U h, U opt,
                                       U buf, U len) -> U {
-        return QueryOptionImpl(cpu, mem, h, opt, buf, len, InternetQueryOptionW);
+        return QueryOptionImpl<wchar_t>(cpu, mem, h, opt, buf, len, InternetQueryOptionW);
     });
     REG(221, InternetReadFile, [](GuestCpu& cpu, GuestMemory& mem, U h, U buf, U len, U read) -> U {
         return InternetReadFileImpl(cpu, mem, h, buf, len, read);
@@ -1625,21 +1863,21 @@ void MinimalHle::RegisterWinInet() {
     });
     REG(229, InternetSetOptionA, [](GuestCpu& cpu, GuestMemory& mem, U h, U opt,
                                     U buf, U len) -> U {
-        return SetOptionImpl(cpu, mem, h, opt, buf, len, InternetSetOptionA);
+        return SetOptionImpl<char>(cpu, mem, h, opt, buf, len, InternetSetOptionA);
     });
     REG(230, InternetSetOptionExA, [](GuestCpu& cpu, GuestMemory& mem, U h, U opt,
                                       U buf, U len, U flags) -> U {
         (void)flags;
-        return SetOptionImpl(cpu, mem, h, opt, buf, len, InternetSetOptionA);
+        return SetOptionImpl<char>(cpu, mem, h, opt, buf, len, InternetSetOptionA);
     });
     REG(231, InternetSetOptionExW, [](GuestCpu& cpu, GuestMemory& mem, U h, U opt,
                                       U buf, U len, U flags) -> U {
         (void)flags;
-        return SetOptionImpl(cpu, mem, h, opt, buf, len, InternetSetOptionW);
+        return SetOptionImpl<wchar_t>(cpu, mem, h, opt, buf, len, InternetSetOptionW);
     });
     REG(232, InternetSetOptionW, [](GuestCpu& cpu, GuestMemory& mem, U h, U opt,
                                     U buf, U len) -> U {
-        return SetOptionImpl(cpu, mem, h, opt, buf, len, InternetSetOptionW);
+        return SetOptionImpl<wchar_t>(cpu, mem, h, opt, buf, len, InternetSetOptionW);
     });
     auto statusCbStub = [](GuestCpu& cpu) -> U {
         SetError(cpu, ERROR_CALL_NOT_IMPLEMENTED);

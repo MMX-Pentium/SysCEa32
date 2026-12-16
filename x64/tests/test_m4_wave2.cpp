@@ -326,6 +326,67 @@ int main() {
 
     CHECK(core(265, {hBorder}) == 1); // DestroyWindow
 
+    // 8. CE WS_EX_* style round-trip, stale child window sweep, and custom clipboard formats.
+    constexpr U kCeExStyleMask = 0xF4000000u;
+    write(buf + 2048, L"STATIC");
+    write(buf + 2080, L"Wave2Ex");
+    U hEx = core(246, {kCeExStyleMask | U(WS_EX_TRANSPARENT), buf + 2048, buf + 2080, WS_BORDER,
+                       0, 0, 120, 80, 0, 0, 0, 0});
+    CHECK(hEx != 0);
+    HWND wEx = reinterpret_cast<HWND>(uintptr_t(hEx));
+    CHECK((core(259, {hEx, U(GWL_EXSTYLE)}) & kCeExStyleMask) == kCeExStyleMask);
+    CHECK((U(GetWindowLongW(wEx, GWL_EXSTYLE)) & kCeExStyleMask) == 0);
+
+    const U newEx = 0x84000000u | U(WS_EX_TRANSPARENT);
+    U oldEx = core(258, {hEx, U(GWL_EXSTYLE), newEx});
+    CHECK((oldEx & kCeExStyleMask) == kCeExStyleMask);
+    CHECK((oldEx & U(WS_EX_TRANSPARENT)) != 0);
+    CHECK((core(259, {hEx, U(GWL_EXSTYLE)}) & kCeExStyleMask) == (newEx & kCeExStyleMask));
+    CHECK((U(GetWindowLongW(wEx, GWL_EXSTYLE)) & kCeExStyleMask) == 0);
+
+    oldEx = core(258, {hEx, U(GWL_EXSTYLE), kCeExStyleMask | U(WS_EX_TRANSPARENT)});
+    CHECK((oldEx & kCeExStyleMask) == (newEx & kCeExStyleMask));
+    CHECK((core(259, {hEx, U(GWL_EXSTYLE)}) & kCeExStyleMask) == kCeExStyleMask);
+    CHECK((U(GetWindowLongW(wEx, GWL_EXSTYLE)) & kCeExStyleMask) == 0);
+    CHECK(core(265, {hEx}) == 1);
+
+    write(buf + 2112, L"Parent");
+    U hParent2 = core(246, {0, buf + 2048, buf + 2112, WS_BORDER, 0, 0, 160, 100, 0, 0, 0, 0});
+    CHECK(hParent2 != 0);
+    U hChild2 = core(246, {kCeExStyleMask | U(WS_EX_TRANSPARENT), buf + 2048, 0,
+                           WS_CHILD | WS_VISIBLE, 10, 10, 40, 20, hParent2, 0, 0, 0});
+    CHECK(hChild2 != 0);
+    CHECK((core(259, {hChild2, U(GWL_EXSTYLE)}) & kCeExStyleMask) == kCeExStyleMask);
+    CHECK(core(265, {hParent2}) == 1);
+    CHECK(!IsWindow(reinterpret_cast<HWND>(uintptr_t(hChild2))));
+    CHECK((core(259, {hChild2, U(GWL_EXSTYLE)}) & kCeExStyleMask) == 0);
+
+    write(buf + 2144, L"WCECL.Wave2.CustomFmt");
+    U clipFmt = core(673, {buf + 2144});
+    CHECK(clipFmt >= 0xC000u);
+    bool clipOpen = false;
+    for (int attempt = 0; attempt < 50 && !clipOpen; ++attempt) {
+        clipOpen = core(668, {0}) != 0;
+        if (!clipOpen) Sleep(10);
+    }
+    CHECK(clipOpen);
+    CHECK(core(677, {}) == 1); // EmptyClipboard
+    U clipSrc = hle.Heap().Alloc(64);
+    CHECK(clipSrc != 0);
+    U clipPattern[16]{};
+    for (U i = 0; i < 16u; ++i) clipPattern[i] = 0xC0DE0000u + i;
+    write(clipSrc, clipPattern);
+    CHECK(core(671, {clipFmt, clipSrc}) == clipSrc); // SetClipboardData
+    U clipGot = core(672, {clipFmt});                // GetClipboardData
+    CHECK(clipGot != 0);
+    CHECK(hle.Heap().Size(clipGot) >= 64u);
+    for (U i = 0; i < 16u; ++i)
+        CHECK(read32(clipGot + i * 4) == clipPattern[i]);
+    CHECK(hle.Heap().Free(clipGot));
+    CHECK(hle.Heap().Free(clipSrc));
+    CHECK(core(677, {}) == 1); // EmptyClipboard
+    CHECK(core(669, {}) == 1); // CloseClipboard
+
     CHECK(loader.UnimplSummary().empty());
     std::puts("test_m4_wave2: PASS");
     return 0;

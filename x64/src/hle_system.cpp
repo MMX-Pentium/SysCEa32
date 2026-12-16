@@ -6,6 +6,8 @@
 #include <windows.h>
 #include <algorithm>
 #include <atomic>
+#include <map>
+#include <set>
 
 namespace wcecl {
 namespace {
@@ -91,13 +93,43 @@ void MinimalHle::RegisterSystem() {
         if (id == 0x41 || id == U(-2)) return GetCurrentThread();
         return h && h->kind == Handle::Thread ? h->native_thread : nullptr;
     };
-    reg(514, "SetThreadPriority", [this, threadHandle](U id, int level) {
+    reg(514, "SetThreadPriority", [this, threadHandle](GuestCpu& c, U id, int level) {
+        int host_priority;
+        switch (level) {
+        case 0: host_priority = THREAD_PRIORITY_TIME_CRITICAL; break;
+        case 1: host_priority = THREAD_PRIORITY_HIGHEST; break;
+        case 2: host_priority = THREAD_PRIORITY_ABOVE_NORMAL; break;
+        case 3: host_priority = THREAD_PRIORITY_NORMAL; break;
+        case 4: host_priority = THREAD_PRIORITY_BELOW_NORMAL; break;
+        case 5:
+        case 6: host_priority = THREAD_PRIORITY_LOWEST; break;
+        case 7: host_priority = THREAD_PRIORITY_IDLE; break;
+        default:
+            c.SetLastError(ERROR_INVALID_PARAMETER);
+            return FALSE;
+        }
         auto h = Lookup(id);
-        return SetThreadPriority(threadHandle(id, h), level);
+        if (!::SetThreadPriority(threadHandle(id, h), host_priority)) {
+            c.SetLastError(::GetLastError());
+            return FALSE;
+        }
+        return TRUE;
     });
-    reg(515, "GetThreadPriority", [this, threadHandle](U id) {
+    reg(515, "GetThreadPriority", [this, threadHandle](GuestCpu& c, U id) -> int {
         auto h = Lookup(id);
-        return GetThreadPriority(threadHandle(id, h));
+        const int priority = ::GetThreadPriority(threadHandle(id, h));
+        if (priority == THREAD_PRIORITY_ERROR_RETURN) {
+            c.SetLastError(::GetLastError());
+            return priority;
+        }
+        if (priority >= THREAD_PRIORITY_TIME_CRITICAL) return 0;
+        if (priority >= THREAD_PRIORITY_HIGHEST) return 1;
+        if (priority >= THREAD_PRIORITY_ABOVE_NORMAL) return 2;
+        if (priority == THREAD_PRIORITY_NORMAL) return 3;
+        if (priority == THREAD_PRIORITY_BELOW_NORMAL) return 4;
+        if (priority == THREAD_PRIORITY_LOWEST) return 5;
+        if (priority <= THREAD_PRIORITY_IDLE) return 7;
+        return priority > THREAD_PRIORITY_NORMAL ? 2 : 5;
     });
     reg(213, "GetSystemDefaultLCID", [] { return GetSystemDefaultLCID(); });
     reg(215, "GetUserDefaultLCID", [] { return GetUserDefaultLCID(); });
@@ -106,43 +138,85 @@ void MinimalHle::RegisterSystem() {
     reg(186, "GetACP", [] { return GetACP(); });
     reg(187, "GetOEMCP", [] { return GetOEMCP(); });
 
-    auto heaps = std::make_shared<std::pair<std::mutex, std::pair<U, std::vector<U>>>>();
-    heaps->second.first = process_heap;
-    auto valid_heap = [heaps](GuestCpu& c, U h) {
-        if (h == process_heap) return true;
-        std::lock_guard lock(heaps->first);
-        if (std::find(heaps->second.second.begin(), heaps->second.second.end(), h) != heaps->second.second.end())
-            return true;
-        c.SetLastError(ERROR_INVALID_HANDLE);
-        return false;
+    struct HeapRegistry {
+        std::mutex mutex;
+        U next = process_heap;
+        std::map<U, std::set<U>> owned;
     };
+    auto heaps = std::make_shared<HeapRegistry>();
     reg(44, "HeapCreate", [heaps](U, U, U) {
-        std::lock_guard lock(heaps->first);
-        U id = ++heaps->second.first;
-        heaps->second.second.push_back(id);
+        std::lock_guard lock(heaps->mutex);
+        U id = ++heaps->next;
+        heaps->owned.try_emplace(id);
         return id;
     });
-    reg(45, "HeapDestroy", [heaps](GuestCpu& c, U h) {
-        std::lock_guard lock(heaps->first);
-        auto& list = heaps->second.second;
-        auto it = std::find(list.begin(), list.end(), h);
-        if (it == list.end()) {
+    reg(45, "HeapDestroy", [this, heaps](GuestCpu& c, U h) {
+        std::lock_guard lock(heaps->mutex);
+        auto it = heaps->owned.find(h);
+        if (it == heaps->owned.end()) {
             c.SetLastError(ERROR_INVALID_HANDLE);
             return false;
         }
-        list.erase(it);
+        for (U p : it->second) heap_.Free(p);
+        heaps->owned.erase(it);
         return true;
     });
     reg(50, "GetProcessHeap", [] { return process_heap; });
-    reg(46, "HeapAlloc", [this, valid_heap](GuestCpu& c, U h, U flags, U size) {
-        return valid_heap(c, h) ? heap_.Alloc(size, (flags & 8) != 0) : 0;
+    reg(46, "HeapAlloc", [this, heaps](GuestCpu& c, U h, U flags, U size) -> U {
+        std::lock_guard lock(heaps->mutex);
+        if (h != process_heap && !heaps->owned.contains(h)) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return 0;
+        }
+        const U p = heap_.Alloc(size, (flags & 8) != 0);
+        if (p) {
+            for (auto& entry : heaps->owned) entry.second.erase(p);
+            if (h != process_heap) heaps->owned[h].insert(p);
+        }
+        return p;
     });
-    reg(47, "HeapReAlloc", [this, valid_heap](GuestCpu& c, U h, U flags, U p, U size) {
-        return valid_heap(c, h) ? heap_.ReAlloc(p, size, (flags & 8) != 0, (flags & 16) != 0) : 0;
+    reg(47, "HeapReAlloc", [this, heaps](GuestCpu& c, U h, U flags, U p, U size) -> U {
+        std::lock_guard lock(heaps->mutex);
+        if (h != process_heap && !heaps->owned.contains(h)) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return 0;
+        }
+        bool tracked = false;
+        for (const auto& entry : heaps->owned) {
+            if (entry.second.contains(p)) {
+                tracked = true;
+                break;
+            }
+        }
+        const U result = heap_.ReAlloc(p, size, (flags & 8) != 0, (flags & 16) != 0);
+        if (result) {
+            for (auto& entry : heaps->owned) entry.second.erase(p);
+            if (tracked && h != process_heap) heaps->owned[h].insert(result);
+        }
+        return result;
     });
-    reg(48, "HeapSize",
-        [this, valid_heap](GuestCpu& c, U h, U, U p) { return valid_heap(c, h) ? heap_.Size(p) : UINT32_MAX; });
-    reg(49, "HeapFree", [this, valid_heap](GuestCpu& c, U h, U, U p) { return valid_heap(c, h) && heap_.Free(p); });
+    reg(48, "HeapSize", [this, heaps](GuestCpu& c, U h, U, U p) -> U {
+        std::lock_guard lock(heaps->mutex);
+        if (h != process_heap && !heaps->owned.contains(h)) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return UINT32_MAX;
+        }
+        const U size = heap_.Size(p);
+        if (size == UINT32_MAX && p) {
+            for (auto& entry : heaps->owned) entry.second.erase(p);
+        }
+        return size;
+    });
+    reg(49, "HeapFree", [this, heaps](GuestCpu& c, U h, U, U p) {
+        std::lock_guard lock(heaps->mutex);
+        if (h != process_heap && !heaps->owned.contains(h)) {
+            c.SetLastError(ERROR_INVALID_HANDLE);
+            return false;
+        }
+        if (!heap_.Free(p)) return false;
+        for (auto& entry : heaps->owned) entry.second.erase(p);
+        return true;
+    });
     auto rng_state = std::make_shared<std::atomic<U>>(GetTickCount() ^ 0x9E3779B9u);
     reg(80, "Random", [rng_state]() {
         U x = rng_state->load(std::memory_order_relaxed);
@@ -164,15 +238,15 @@ void MinimalHle::RegisterSystem() {
         return n == UINT32_MAX ? 0 : n;
     });
     reg(36, "LocalFree", [this](U p) { return heap_.Free(p) ? 0 : p; });
-    reg(1041, "malloc", [this](U n) { return heap_.Alloc(n); });
+    reg(1041, "malloc", [this](U n) { return heap_.Alloc(n, true); });
     reg(1054, "realloc", [this](U p, U n) {
-        if (!p) return heap_.Alloc(n);
-        if (n) return heap_.ReAlloc(p, n);
+        if (!p) return heap_.Alloc(n, true);
+        if (n) return heap_.ReAlloc(p, n, true);
         heap_.Free(p);
         return 0u;
     });
     auto release = [this](U p) { heap_.Free(p); };
-    auto alloc_new = [this](U n) { return heap_.Alloc(n ? n : 1u); };
+    auto alloc_new = [this](U n) { return heap_.Alloc(n ? n : 1u, true); };
     reg(1018, "free", release);
     reg(1094, "delete", release);
     reg(1095, "new", alloc_new);

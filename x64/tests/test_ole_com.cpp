@@ -1,4 +1,6 @@
 #include "minimal_hle.h"
+#include "wce_vfs_x64.h"
+#include "hle_gui_state.h"
 #include "x64_exports_table.h"
 #include <windows.h>
 #include <ole2.h>
@@ -6,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 using namespace wcecl;
 using U = uint32_t;
@@ -199,6 +202,73 @@ int main() {
     CHECK(com(20, {stream, out}) == S_OK);
     U handle = read(out);
     CHECK(handle && read(handle) == read(p));
+
+    // OleCreate with a null storage pointer.
+    {
+        write(p, GUID{});
+        write(q, __uuidof(IUnknown));
+        write(out, 0xdeadbeefu);
+        const U hr = com(21, {p, q, U(CLSCTX_INPROC_SERVER), 0, 0, 0, out});
+        CHECK(hr != U(E_NOINTERFACE));
+        CHECK(read(out) == 0);
+    }
+
+    // OleDraw accepts a sign-extended guest HDC.
+    {
+        const HDC dc = CreateCompatibleDC(nullptr);
+        CHECK(dc);
+        write(r, RECT{0, 0, 10, 10});
+        const U hr = com(22, {stream, U(DVASPECT_CONTENT), ToGuestHandle(dc), r});
+        CHECK(hr != U(E_POINTER));
+        CHECK(hr != U(E_NOINTERFACE));
+        DeleteDC(dc);
+    }
+
+    // ReleaseStgMedium releases GDI and enhanced-metafile handles.
+    {
+        const U med = p;
+        const HBITMAP bmp = CreateBitmap(2, 2, 1, 1, nullptr);
+        CHECK(bmp);
+        write(med, U(TYMED_GDI));
+        write(med + 4, ToGuestHandle(bmp));
+        write(med + 8, 0u);
+        CHECK(com(31, {med}) == S_OK);
+        CHECK(read(med) == 0 && read(med + 4) == 0 && read(med + 8) == 0);
+        BITMAP bm{};
+        CHECK(GetObjectW(bmp, int(sizeof(bm)), &bm) == 0);
+
+        const HDC emfDc = CreateEnhMetaFileW(nullptr, nullptr, nullptr, nullptr);
+        CHECK(emfDc);
+        const HENHMETAFILE emf = CloseEnhMetaFile(emfDc);
+        CHECK(emf);
+        write(med, U(TYMED_ENHMF));
+        write(med + 4, ToGuestHandle(emf));
+        write(med + 8, 0u);
+        CHECK(com(31, {med}) == S_OK);
+        CHECK(read(med) == 0 && read(med + 4) == 0 && read(med + 8) == 0);
+        CHECK(GetEnhMetaFileHeader(emf, 0, nullptr) == 0);
+    }
+
+    // StgCreateDocfile resolves guest paths through the VFS.
+    {
+        const std::wstring hostPath =
+            hle.Vfs().TempDir() + L"\\wcecl_ole_docfile_9381.stg";
+        ::DeleteFileW(hostPath.c_str());
+        write(p, L"\\Temp\\wcecl_ole_docfile_9381.stg");
+        write(out, 0xdeadbeefu);
+        const U hr = com(
+            32, {p, U(STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE), 0, out});
+        CHECK(hr == S_OK);
+        const U storage = read(out);
+        CHECK(storage && hle.Heap().Contains(storage));
+        CHECK(GetFileAttributesW(hostPath.c_str()) != INVALID_FILE_ATTRIBUTES);
+        const U entry = read(read(storage) + 2 * 4);
+        CHECK(entry && !(entry & 1));
+        CHECK(call(entry, {storage}) == 0);
+        CHECK(!hle.Heap().Contains(storage));
+        ::DeleteFileW(hostPath.c_str());
+    }
+
     CHECK(method(2, {}) == 0 && !hle.Heap().Contains(stream) && !hle.Heap().Contains(handle));
     if (init != U(RPC_E_CHANGED_MODE)) com(15, {});
     CHECK(loader.UnimplSummary().empty());

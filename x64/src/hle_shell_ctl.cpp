@@ -2,6 +2,7 @@
 #include "guest_dpa_dsa.h"
 #include "guest_rsrc.h"
 #include "wce_ui_helpers.h"
+#include "wce_dib_conv.h"
 #include "wce_vfs_x64.h"
 
 #include <commctrl.h>
@@ -240,6 +241,35 @@ bool DoFileDialog(GuestMemory& mem, WceVfsX64& vfs, U p, bool save) {
     a[13] = ofn.Flags;
     a[14] = U(file_offset) | (U(file_ext) << 16);
     return mem.WriteBytes(p, a.data(), 76);
+}
+
+bool RegisterGuestDibShadow(GuiState& g, HGDIOBJ bmp) {
+    if (!bmp)
+        return false;
+    DIBSECTION ds{};
+    if (GetObjectW(bmp, int(sizeof ds), &ds) != int(sizeof ds) || !ds.dsBm.bmBits)
+        return false;
+    const BITMAPINFOHEADER& hdr = ds.dsBmih;
+    const int height = WceValidDibHeight(hdr);
+    const int bpp = hdr.biBitCount;
+    if (!height || (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32))
+        return false;
+    const int stride = WceDibStride(hdr.biWidth, bpp);
+    const uint64_t size = uint64_t(stride) * uint64_t(height);
+    if (!size || size > UINT32_MAX)
+        return false;
+    GdiFlush();
+    U va = g.mem.Allocate(size_t(size), kRead | kWrite);
+    if (!va)
+        return false;
+    if (!g.mem.WriteBytes(va, ds.dsBm.bmBits, size_t(size))) {
+        g.mem.Free(va);
+        return false;
+    }
+    DibShadow shadow{ds.dsBm.bmBits, va, U(size), hdr.biWidth, hdr.biHeight, bpp, stride, true};
+    std::lock_guard lock(g.gdi_mutex);
+    g.shadows[bmp] = shadow;
+    return true;
 }
 
 } // namespace
@@ -868,6 +898,8 @@ void MinimalHle::RegisterShellControls() {
         if (resolved.empty()) return 0u;
         HANDLE bmp = ::LoadImageW(nullptr, resolved.c_str(), IMAGE_BITMAP, 0, 0,
                                   LR_LOADFROMFILE | LR_CREATEDIBSECTION);
+        if (!bmp) return 0u;
+        RegisterGuestDibShadow(*gui_, bmp);
         return ToGuestHandle(bmp);
     };
     reg_dll(core, 295, "SHGetSpecialFolderPath", special_folder);

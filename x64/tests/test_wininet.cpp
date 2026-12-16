@@ -134,6 +134,17 @@ int main() {
     CHECK(created.find(L"example.com") != std::wstring::npos);
     CHECK(created.find(L"/dir/test") != std::wstring::npos);
 
+    writeW(out, L"SENTINEL");
+    write32(lenAddr, 0);
+    CHECK(wapi("InternetCreateUrlW", {comp, 0, out, lenAddr}) == 0);
+    CHECK(cpu.LastError() == ERROR_INSUFFICIENT_BUFFER);
+    const U requiredUrlBytes = read32(lenAddr);
+    CHECK(requiredUrlBytes > 0);
+    CHECK(readW(out) == L"SENTINEL");
+    write32(lenAddr, requiredUrlBytes);
+    CHECK(wapi("InternetCreateUrlW", {comp, 0, out, lenAddr}) == 1);
+    CHECK(readW(out).find(L"/dir/test") != std::wstring::npos);
+
     writeW(url, L"http://example.com/a b");
     write32(lenAddr, 512);
     CHECK(wapi("InternetCanonicalizeUrlW", {url, out, lenAddr, 0}) == 1);
@@ -172,6 +183,39 @@ int main() {
     const U connected = wapi("InternetGetConnectedState", {flagsAddr, 0});
     CHECK(connected == 0 || connected == 1);
     if (connected) CHECK(read32(flagsAddr) != 0x12345678u);
+
+    const U server = base + 0x7000;
+    const U verb = base + 0x7100;
+    const U object = base + 0x7200;
+    const U accept1 = base + 0x7300;
+    const U accept2 = base + 0x7340;
+    const U accept3 = base + 0x7380;
+    const U accept4 = base + 0x73C0;
+    const U acceptList = base + 0x7400;
+    writeW(server, L"127.0.0.1");
+    writeW(verb, L"GET");
+    writeW(object, L"/index.html");
+    writeW(accept1, L"text/html");
+    writeW(accept2, L"application/json");
+    writeW(accept3, L"text/plain");
+    writeW(accept4, L"*/*");
+    write32(acceptList + 0, accept1);
+    write32(acceptList + 4, accept2);
+    write32(acceptList + 8, accept3);
+    write32(acceptList + 12, accept4);
+    write32(acceptList + 16, 0);
+
+    const U internet = wapi("InternetOpenW", {agent, INTERNET_OPEN_TYPE_DIRECT, 0, 0, 0});
+    CHECK(internet != 0);
+    const U connect = wapi("InternetConnectW",
+                           {internet, server, 80, 0, 0, INTERNET_SERVICE_HTTP, 0, 0});
+    CHECK(connect != 0);
+    const U request = wapi("HttpOpenRequestW",
+                           {connect, verb, object, 0, 0, acceptList, 0, 0});
+    CHECK(request != 0);
+    CHECK(wapi("InternetCloseHandle", {request}) == 1);
+    CHECK(wapi("InternetCloseHandle", {connect}) == 1);
+    CHECK(wapi("InternetCloseHandle", {internet}) == 1);
 
     CHECK(loader.UnimplSummary().empty());
     std::puts("test_wininet: PASS");

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <windows.h>
 
 namespace wcecl {
@@ -31,15 +32,17 @@ bool ReadGuestName(GuestMemory& mem, uint32_t va, std::wstring& out) {
     return false;
 }
 
-wchar_t FoldCase(wchar_t ch) {
-    return ch >= L'A' && ch <= L'Z' ? static_cast<wchar_t>(ch - L'A' + L'a') : ch;
-}
+using ResourceKey = std::variant<uint32_t, std::wstring_view>;
 
-bool EqualNameIgnoreCase(const std::wstring& left, const std::wstring& right) {
-    return left.size() == right.size() &&
-           std::equal(left.begin(), left.end(), right.begin(), [](wchar_t a, wchar_t b) {
-               return FoldCase(a) == FoldCase(b);
-           });
+ResourceKey ParseName(std::wstring_view name) {
+    if (name.size() < 2 || name.front() != L'#') return name;
+    uint32_t id = 0;
+    for (wchar_t ch : name.substr(1)) {
+        if (ch < L'0' || ch > L'9') return name;
+        id = id * 10 + uint32_t(ch - L'0');
+        if (id >= kMaxId) return name;
+    }
+    return id;
 }
 
 class ResourceReader {
@@ -68,8 +71,13 @@ public:
         return mem_.ReadBytes(root_ + rel, &entry, sizeof(entry));
     }
 
-    bool FindEntry(uint32_t dir_rel, uint32_t wanted,
+    bool FindEntry(uint32_t dir_rel, ResourceKey wanted,
                    IMAGE_RESOURCE_DIRECTORY_ENTRY& out) const {
+        std::wstring storage;
+        if (auto value = std::get_if<uint32_t>(&wanted); value && *value >= kMaxId) {
+            if (!ReadGuestName(mem_, *value, storage)) return false;
+            wanted = ParseName(storage);
+        }
         IMAGE_RESOURCE_DIRECTORY dir{};
         if (!ReadDirectory(dir_rel, dir)) return false;
         const uint32_t count = uint32_t(dir.NumberOfNamedEntries) + dir.NumberOfIdEntries;
@@ -84,23 +92,24 @@ public:
     }
 
 private:
-    bool Matches(const IMAGE_RESOURCE_DIRECTORY_ENTRY& entry, uint32_t wanted) const {
+    bool Matches(const IMAGE_RESOURCE_DIRECTORY_ENTRY& entry, ResourceKey wanted) const {
         const bool named = (entry.Name & kDirectoryBit) != 0;
-        if (wanted < kMaxId) return !named && entry.Name == wanted;
+        if (auto id = std::get_if<uint32_t>(&wanted)) return !named && entry.Name == *id;
+        auto text = std::get<std::wstring_view>(wanted);
         if (!named) return false;
         const uint32_t rel = entry.Name & kOffsetMask;
         WORD length{};
         if (!Fits(rel, sizeof(length), size_) ||
             !mem_.ReadBytes(root_ + rel, &length, sizeof(length)))
             return false;
+        if (length != text.size()) return false;
         const uint64_t chars = length;
         if (!Fits(uint64_t(rel) + sizeof(length), chars * sizeof(wchar_t), size_)) return false;
         std::wstring name(size_t(chars), L'\0');
         if (chars && !mem_.ReadBytes(root_ + rel + sizeof(length), name.data(),
                                      uint32_t(chars * sizeof(wchar_t))))
             return false;
-        std::wstring wanted_name;
-        return ReadGuestName(mem_, wanted, wanted_name) && EqualNameIgnoreCase(name, wanted_name);
+        return !length || CompareStringOrdinal(name.data(), length, text.data(), length, TRUE) == CSTR_EQUAL;
     }
 
     GuestMemory& mem_;
@@ -137,42 +146,37 @@ std::optional<uint32_t> FindLanguageEntry(const ResourceReader& reader, uint32_t
     IMAGE_RESOURCE_DIRECTORY dir{};
     if (!reader.ReadDirectory(dir_rel, dir)) return std::nullopt;
     const uint32_t count = uint32_t(dir.NumberOfNamedEntries) + dir.NumberOfIdEntries;
-    bool have_first = false;
-    bool have_exact = false;
-    bool have_primary = false;
-    uint32_t first = 0;
-    uint32_t exact = 0;
-    uint32_t primary = 0;
+    const uint16_t preferred = lang == 0 ? uint16_t(::GetUserDefaultLangID()) : lang;
+    bool have_chosen = false;
+    int chosen_rank = 4;
+    uint32_t chosen = 0;
     for (uint32_t i = 0; i < count; ++i) {
         IMAGE_RESOURCE_DIRECTORY_ENTRY entry{};
         if (!reader.ReadEntry(dir_rel, i, entry)) return std::nullopt;
-        const uint32_t rel = entry.OffsetToData & kOffsetMask;
-        if (!have_first) {
-            first = rel;
-            have_first = true;
+        if ((entry.Name & kDirectoryBit) != 0 || entry.DataIsDirectory) continue;
+        const uint16_t entry_lang = uint16_t(entry.Name & 0xFFFFu);
+        int rank = 3;
+        if (entry_lang == preferred) {
+            rank = 0;
+        } else if (uint16_t(entry_lang & kPrimaryLangMask) ==
+                   uint16_t(preferred & kPrimaryLangMask)) {
+            rank = 1;
+        } else if (entry_lang == 0) {
+            rank = 2;
         }
-        if ((entry.Name & kDirectoryBit) != 0 || lang == 0) continue;
-        if (entry.Name == lang) {
-            exact = rel;
-            have_exact = true;
-            break;
-        }
-        if (!have_primary &&
-            uint16_t(entry.Name & kPrimaryLangMask) == uint16_t(lang & kPrimaryLangMask)) {
-            primary = rel;
-            have_primary = true;
+        if (rank < chosen_rank) {
+            chosen_rank = rank;
+            chosen = entry.OffsetToData & kOffsetMask;
+            have_chosen = true;
+            if (rank == 0) break;
         }
     }
-    if (have_exact) return exact;
-    if (have_primary) return primary;
-    if (have_first) return first;
+    if (have_chosen) return chosen;
     return std::nullopt;
 }
 
-}  // namespace
-
-std::optional<GuestResource> FindGuestResource(GuestMemory& mem, uint32_t module_base,
-                                               uint32_t name_or_id, uint32_t type_or_id,
+std::optional<GuestResource> FindResourceImpl(GuestMemory& mem, uint32_t module_base,
+                                               ResourceKey name_or_id, uint32_t type_or_id,
                                                uint16_t lang) {
     uint32_t rsrc_rva{};
     uint32_t rsrc_size{};
@@ -196,6 +200,20 @@ std::optional<GuestResource> FindGuestResource(GuestMemory& mem, uint32_t module
         uint64_t(module_base) + data.OffsetToData + data.Size > 0x100000000ull)
         return std::nullopt;
     return GuestResource{module_base + data.OffsetToData, data.Size};
+}
+
+}  // namespace
+
+std::optional<GuestResource> FindGuestResource(GuestMemory& mem, uint32_t module_base,
+                                               uint32_t name_or_id, uint32_t type_or_id,
+                                               uint16_t lang) {
+    return FindResourceImpl(mem, module_base, name_or_id, type_or_id, lang);
+}
+
+std::optional<GuestResource> FindGuestResource(GuestMemory& mem, uint32_t module_base,
+                                               std::wstring_view name, uint32_t type_or_id,
+                                               uint16_t lang) {
+    return FindResourceImpl(mem, module_base, ParseName(name), type_or_id, lang);
 }
 
 std::optional<std::wstring> LoadGuestString(GuestMemory& mem, uint32_t module_base,

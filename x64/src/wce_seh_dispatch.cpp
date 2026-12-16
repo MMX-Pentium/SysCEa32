@@ -119,7 +119,8 @@ struct DispatchGuard {
 } // namespace
 
 bool DispatchGuestException(GuestCpu& cpu, GuestLoader& loader, GuestHeap& heap,
-                            uint32_t code, uint32_t fault_pc, uint32_t fault_va, bool is_write) {
+                            uint32_t code, uint32_t fault_pc, uint32_t fault_va, bool is_write,
+                            uint32_t exception_flags, uint32_t num_args, const uint32_t* args) {
     if (dispatching) return false;
     DispatchGuard guard;
     auto& mem = cpu.Memory();
@@ -157,12 +158,18 @@ bool DispatchGuestException(GuestCpu& cpu, GuestLoader& loader, GuestHeap& heap,
                         ExceptionData data;
                         if (!scratch.va) scratch.va = heap.Alloc(sizeof(data));
                         if (!scratch.va) return false;
+                        const uint32_t arg_count = std::min<uint32_t>(num_args, 15u);
                         data.record[0] = code;
+                        data.record[1] = exception_flags;
                         data.record[3] = fault_pc;
-                        if (code == 0xC0000005u) {
+                        if (code == 0xC0000005u && arg_count == 0) {
                             data.record[4] = 2;
                             data.record[5] = is_write;
                             data.record[6] = fault_va;
+                        } else {
+                            data.record[4] = arg_count;
+                            for (uint32_t j = 0; j < arg_count; ++j)
+                                data.record[5 + j] = args ? args[j] : 0u;
                         }
                         data.regs = cpu.Regs();
                         data.regs[15] = fault_pc;

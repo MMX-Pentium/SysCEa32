@@ -1,6 +1,8 @@
 #include "minimal_hle.h"
+#include "wce_vfs_x64.h"
 #include "x64_exports_table.h"
 #include <windows.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,6 +13,22 @@
 using namespace wcecl;
 using U = uint32_t;
 using Words = std::vector<U>;
+
+struct TestParsedUrl {
+    U cbSize;
+    U pszProtocol;
+    U cchProtocol;
+    U pszSuffix;
+    U cchSuffix;
+    U nScheme;
+};
+static_assert(sizeof(TestParsedUrl) == 24);
+static_assert(offsetof(TestParsedUrl, cbSize) == 0);
+static_assert(offsetof(TestParsedUrl, pszProtocol) == 4);
+static_assert(offsetof(TestParsedUrl, cchProtocol) == 8);
+static_assert(offsetof(TestParsedUrl, pszSuffix) == 12);
+static_assert(offsetof(TestParsedUrl, cchSuffix) == 16);
+static_assert(offsetof(TestParsedUrl, nScheme) == 20);
 
 #define CHECK(expr)                                                                                          \
     do {                                                                                                     \
@@ -191,6 +209,70 @@ int main() {
     CHECK(api(105, {w1, w4, aux, 0}) == 0);               // UrlUnescapeW
     CHECK(readW(w4) == L"http://example.com/a b");
 
+    // ParseURLA / ParseURLW PARSEDURL offsets and scheme.
+    {
+        TestParsedUrl parsed{};
+        parsed.cbSize = 28;
+        writeA(a1, "http://example.com/path");
+        write(aux, parsed);
+        CHECK(api(1, {a1, aux}) == 0);                    // ParseURLA
+        CHECK(readU(aux + 0) == 28);
+        CHECK(readU(aux + 4) == a1);
+        CHECK(readU(aux + 8) == 4);
+        CHECK(readU(aux + 12) == a1 + 5);
+        CHECK(readU(aux + 16) == 18);
+        CHECK(readU(aux + 20) == 2);                      // URL_SCHEME_HTTP
+        writeW(w1, L"http://example.com/path");
+        write(aux, parsed);
+        CHECK(api(2, {w1, aux}) == 0);                    // ParseURLW
+        CHECK(readU(aux + 0) == 28);
+        CHECK(readU(aux + 4) == w1);
+        CHECK(readU(aux + 8) == 4);
+        CHECK(readU(aux + 12) == w1 + 5 * 2);
+        CHECK(readU(aux + 16) == 18);
+        CHECK(readU(aux + 20) == 2);
+        parsed.cbSize = 8;
+        write(aux, parsed);
+        CHECK(api(2, {w1, aux}) == U(E_INVALIDARG));
+    }
+
+    // %p consumes one 32-bit argument and formats eight uppercase hex digits.
+    writeW(w3, L"%p:%d");
+    CHECK(api(107, {w4, 64, w3, 0x1234ABCDu, 42}) == 11);
+    CHECK(readW(w4) == L"1234ABCD:42");
+    writeA(a2, "%p:%d");
+    CHECK(api(106, {a3, 64, a2, 0x1234ABCDu, 42}) == 11);
+    CHECK(readA(a3) == "1234ABCD:42");
+
+    // PathFileExistsA resolves through the VFS.
+    {
+        const std::wstring hostFile = hle.Vfs().TempDir() + L"\\wcecl_path_exists_a_9381.dat";
+        HANDLE file = ::CreateFileW(hostFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+        CHECK(file != INVALID_HANDLE_VALUE);
+        ::CloseHandle(file);
+        writeA(a1, "\\Temp\\wcecl_path_exists_a_9381.dat");
+        CHECK(api(9, {a1}) == 1);
+        ::DeleteFileW(hostFile.c_str());
+        CHECK(api(9, {a1}) == 0);
+    }
+
+    // StrRetToBufW STRRET_OFFSET and truncation status.
+    {
+        const U strRet = aux;
+        const U pidl = aux + 16;
+        write(strRet, U(1));
+        write(strRet + 4, U(6));
+        write(pidl, uint16_t(17));
+        writeA(pidl + 6, "offset.txt");
+        CHECK(api(81, {strRet, pidl, w4, 64}) == 0);
+        CHECK(readW(w4) == L"offset.txt");
+        writeW(w4, L"sentinel");
+        CHECK(api(81, {strRet, pidl, w4, 5}) ==
+              U(HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)));
+        CHECK(readW(w4) == L"offs");
+    }
+
     writeW(aux, L"Software\\WCECL\\TestShlwapi");
     const U subKey = aux;
     writeW(aux + 128, L"TestValue");
@@ -213,6 +295,33 @@ int main() {
     writeA(base + 0x1E000, "RegDeleteKeyW");
     U coreDelete = loader.GetProcAddressA(GuestLoader::kCore, base + 0x1E000);
     if (coreDelete) (void)call(coreDelete, {0x80000001u, subKey});
+
+    // SHRegGetUSValueW: HKCU miss falls back to HKLM.
+    writeW(w1, L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment");
+    writeW(w2, L"OS");
+    write(aux, 0u);
+    write(aux + 4, 512u);
+    writeW(w3, L"");
+    CHECK(api(53, {w1, w2, aux, w3, aux + 4, 0, 0, 0}) == ERROR_SUCCESS);
+    CHECK(!readW(w3).empty());
+
+    // SHRegGetUSValueW: default data sizing and copy semantics.
+    writeW(w1, L"Software\\WCECL\\NoSuchKey_9381");
+    writeW(w2, L"MissingValue_9381");
+    writeW(w4, L"default");
+    write(aux, 0u);
+    write(aux + 4, 0u);
+    CHECK(api(53, {w1, w2, aux, 0, aux + 4, 1, w4, 16}) == ERROR_SUCCESS);
+    CHECK(readU(aux + 4) == 16);
+    write(aux + 4, 4u);
+    writeW(w3, L"keep");
+    CHECK(api(53, {w1, w2, aux, w3, aux + 4, 1, w4, 16}) == ERROR_MORE_DATA);
+    CHECK(readU(aux + 4) == 16);
+    CHECK(readW(w3) == L"keep");
+    write(aux + 4, 64u);
+    CHECK(api(53, {w1, w2, aux, w3, aux + 4, 1, w4, 16}) == ERROR_SUCCESS);
+    CHECK(readU(aux + 4) == 16);
+    CHECK(readW(w3) == L"default");
 
     CHECK(loader.UnimplSummary().empty());
     return 0;

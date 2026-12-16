@@ -115,7 +115,7 @@ template <class T> U Format(GuestCpu& c, bool bounded, bool indirect) {
             precision = number();
         }
         if (precision > limit) return UINT32_MAX;
-        bool large = false, l = false, h = false;
+        bool large = false, l = false, h = false, hhalf = false;
         if (fmt[i] == 'l') {
             l = true;
             ++i;
@@ -126,6 +126,10 @@ template <class T> U Format(GuestCpu& c, bool bounded, bool indirect) {
         } else if (fmt[i] == 'h') {
             h = true;
             ++i;
+            if (fmt[i] == 'h') {
+                hhalf = true;
+                ++i;
+            }
         } else if (fmt[i] == 'I' && i + 2 < fmt.size() && fmt[i + 1] == '6' && fmt[i + 2] == '4') {
             large = true;
             i += 3;
@@ -188,9 +192,28 @@ template <class T> U Format(GuestCpu& c, bool bounded, bool indirect) {
         if (floating) {
             if (!emit(std::bit_cast<double>(args.Pair()))) return UINT32_MAX;
         } else if (spec == 'd' || spec == 'i') {
-            if (!emit(large ? int64_t(args.Pair()) : int64_t(int32_t(args.Word())))) return UINT32_MAX;
-        } else if (!emit(large ? args.Pair() : uint64_t(args.Word())))
-            return UINT32_MAX;
+            int64_t value{};
+            if (hhalf)
+                value = int64_t(int8_t(args.Word()));
+            else if (h)
+                value = int64_t(int16_t(args.Word()));
+            else if (large)
+                value = int64_t(args.Pair());
+            else
+                value = int64_t(int32_t(args.Word()));
+            if (!emit(value)) return UINT32_MAX;
+        } else {
+            uint64_t value{};
+            if (hhalf)
+                value = uint64_t(uint8_t(args.Word()));
+            else if (h)
+                value = uint64_t(uint16_t(args.Word()));
+            else if (large)
+                value = args.Pair();
+            else
+                value = uint64_t(args.Word());
+            if (!emit(value)) return UINT32_MAX;
+        }
     }
     if (!args.ok || !args.slots.ok() || out.size() >= limit) return UINT32_MAX;
     size_t cap = bounded ? r[1] : UINT32_MAX;
@@ -224,43 +247,178 @@ void MinimalHle::RegisterStrings() {
                 continue;
             }
             ++f;
+            bool suppress = (*f == L'*');
+            if (suppress) ++f;
             U width = 0;
             while (iswdigit(*f))
                 width = std::min<U>(limit, width * 10 + U(*f++ - L'0'));
-            bool large = *f == 'l';
-            if (large) ++f;
-            if (*f != 'c')
+            bool large = false, ll = false, half = false, hhalf = false;
+            if (*f == L'l') {
+                large = true;
+                ++f;
+                if (*f == L'l') {
+                    ll = true;
+                    ++f;
+                }
+            } else if (*f == L'h') {
+                half = true;
+                ++f;
+                if (*f == L'h') {
+                    hhalf = true;
+                    ++f;
+                }
+            } else if (*f == L'I') {
+                ++f;
+                if (f[0] == L'6' && f[1] == L'4') {
+                    ll = true;
+                    f += 2;
+                } else if (f[0] == L'3' && f[1] == L'2') {
+                    f += 2;
+                }
+            }
+            if (!*f) break;
+            if (*f == L'n') {
+                if (!suppress) {
+                    U dst = args.Next();
+                    if (!args.ok()) break;
+                    const int64_t pos = int64_t(p - text.c_str());
+                    if (ll) {
+                        if (!mem_.WriteBytes(dst, &pos, 8)) break;
+                    } else if (hhalf) {
+                        const int8_t v8 = int8_t(pos);
+                        if (!mem_.WriteBytes(dst, &v8, 1)) break;
+                    } else if (half) {
+                        const int16_t v16 = int16_t(pos);
+                        if (!mem_.WriteBytes(dst, &v16, 2)) break;
+                    } else {
+                        const int32_t v32 = int32_t(pos);
+                        if (!mem_.WriteBytes(dst, &v32, 4)) break;
+                    }
+                }
+                continue;
+            }
+            if (*f != L'c' && *f != L'C' && *f != L'[')
                 while (iswspace(*p))
                     ++p;
             if (!*p) return count ? count : -1;
-            auto dst = args.Next();
-            if (!args.ok()) break;
-            if (*f == 's' || *f == 'c') {
+            U dst = 0;
+            if (!suppress) {
+                dst = args.Next();
+                if (!args.ok()) break;
+            }
+            if (*f == L's' || *f == L'S' || *f == L'c' || *f == L'C') {
+                const bool isString = *f == L's' || *f == L'S';
+                const bool narrow = *f == L'S' || *f == L'C' || half || hhalf;
                 auto start = p;
-                if (!width) width = *f == 'c' ? 1u : U(limit);
-                while (width-- && *p && (*f == 'c' || !iswspace(*p)))
+                if (!width) width = isString ? U(limit) : 1u;
+                while (width-- && *p && (!isString || !iswspace(*p)))
                     ++p;
                 std::wstring value(start, p);
-                if (!mem_.WriteBytes(dst, value.c_str(), (value.size() + (*f == 's')) * 2)) break;
+                if (!suppress) {
+                    if (narrow) {
+                        const auto s = Narrow(value);
+                        if (!mem_.WriteBytes(dst, s.c_str(), s.size() + (isString ? 1u : 0u))) break;
+                    } else if (!mem_.WriteBytes(dst, value.c_str(),
+                                                (value.size() + (isString ? 1u : 0u)) * sizeof(wchar_t))) {
+                        break;
+                    }
+                }
+            } else if (*f == L'[') {
+                const wchar_t* scanset = f + 1;
+                bool negate = false;
+                if (*scanset == L'^') {
+                    negate = true;
+                    ++scanset;
+                }
+                std::wstring set;
+                if (*scanset == L']') set.push_back(*scanset++);
+                while (*scanset && *scanset != L']') {
+                    if (*scanset == L'-' && !set.empty() && scanset[1] && scanset[1] != L']') {
+                        using UT = std::make_unsigned_t<wchar_t>;
+                        const uint32_t lo = static_cast<UT>(set.back());
+                        const uint32_t hi = static_cast<UT>(scanset[1]);
+                        for (uint32_t ch = lo + 1; ch <= hi; ++ch)
+                            set.push_back(wchar_t(ch));
+                        scanset += 2;
+                    } else {
+                        set.push_back(*scanset++);
+                    }
+                }
+                if (!*scanset) break;
+                f = scanset;
+                auto start = p;
+                U n = width ? width : U(limit);
+                while (n > 0 && *p) {
+                    const bool in_set = set.find(*p) != std::wstring::npos;
+                    if (in_set == negate) break;
+                    ++p;
+                    --n;
+                }
+                if (p == start) break;
+                if (!suppress) {
+                    std::wstring value(start, p);
+                    if (half || hhalf) {
+                        const auto s = Narrow(value);
+                        if (!mem_.WriteBytes(dst, s.c_str(), s.size() + 1)) break;
+                    } else if (!mem_.WriteBytes(dst, value.c_str(), (value.size() + 1) * sizeof(wchar_t))) {
+                        break;
+                    }
+                }
             } else {
                 std::wstring field;
                 if (width) field.assign(p, std::min<size_t>(width, text.c_str() + text.size() - p));
                 auto start = width ? field.c_str() : p;
                 wchar_t* end{};
-                if (*f == 'f') {
+                if (*f == 'f' || *f == 'F' || *f == 'e' || *f == 'E' || *f == 'g' || *f == 'G') {
                     double d = wcstod(start, &end);
                     float single = float(d);
-                    if (end == start ||
-                        !(large ? mem_.WriteBytes(dst, &d, 8) : mem_.WriteBytes(dst, &single, 4)))
+                    if (end == start) break;
+                    if (!suppress && !(large ? mem_.WriteBytes(dst, &d, 8) : mem_.WriteBytes(dst, &single, 4)))
                         break;
-                } else if (*f == 'd' || *f == 'u' || *f == 'x') {
-                    U v = *f == 'd' ? U(wcstol(start, &end, 10)) : wcstoul(start, &end, *f == 'x' ? 16 : 10);
-                    if (end == start || !mem_.WriteBytes(dst, &v, 4)) break;
+                } else if (*f == 'd' || *f == 'i' || *f == 'u' || *f == 'x' || *f == 'X' || *f == 'o' || *f == 'p') {
+                    const int base = (*f == 'x' || *f == 'X' || *f == 'p') ? 16
+                                   : *f == 'o' ? 8
+                                   : *f == 'i' ? 0 : 10;
+                    if (*f == 'd' || *f == 'i') {
+                        long long v = wcstoll(start, &end, base);
+                        if (end == start) break;
+                        if (!suppress) {
+                            if (ll) {
+                                if (!mem_.WriteBytes(dst, &v, 8)) break;
+                            } else if (hhalf) {
+                                int8_t v8 = static_cast<int8_t>(v);
+                                if (!mem_.WriteBytes(dst, &v8, 1)) break;
+                            } else if (half) {
+                                int16_t v16 = static_cast<int16_t>(v);
+                                if (!mem_.WriteBytes(dst, &v16, 2)) break;
+                            } else {
+                                int32_t v32 = static_cast<int32_t>(v);
+                                if (!mem_.WriteBytes(dst, &v32, 4)) break;
+                            }
+                        }
+                    } else {
+                        unsigned long long v = wcstoull(start, &end, base);
+                        if (end == start) break;
+                        if (!suppress) {
+                            if (ll) {
+                                if (!mem_.WriteBytes(dst, &v, 8)) break;
+                            } else if (hhalf) {
+                                uint8_t v8 = static_cast<uint8_t>(v);
+                                if (!mem_.WriteBytes(dst, &v8, 1)) break;
+                            } else if (half) {
+                                uint16_t v16 = static_cast<uint16_t>(v);
+                                if (!mem_.WriteBytes(dst, &v16, 2)) break;
+                            } else {
+                                U v32 = static_cast<U>(v);
+                                if (!mem_.WriteBytes(dst, &v32, 4)) break;
+                            }
+                        }
+                    }
                 } else
                     break;
                 p += end - start;
             }
-            ++count;
+            if (!suppress) ++count;
         }
         return count;
     });
@@ -347,7 +505,6 @@ void MinimalHle::RegisterStrings() {
     reg(194, "towlower", [](U ch) { return towlower(wint_t(ch)); });
     reg(1091, "toupper", [](int ch) { return ch == EOF ? EOF : toupper(uint8_t(ch)); });
     reg(1090, "tolower", [](int ch) { return ch == EOF ? EOF : tolower(uint8_t(ch)); });
-    reg(1122, "fflush", [] { return 0; });
 
     // In-place heapsort keeps every comparator argument inside the guest array.
     reg(1052, "qsort", [this](GuestCpu& c, U base, U n, U size, U cmp) {
@@ -480,7 +637,9 @@ void MinimalHle::RegisterStrings() {
         });
     reg(198, "CompareStringW", [this, invalid](GuestCpu& c, U locale, U flags, U a, int n, U b, int m) {
         std::wstring x, y;
-        if (!Input(mem_, a, n, x) || !Input(mem_, b, m, y)) return invalid(c);
+        if (!a || !b || (n != 0 && !Input(mem_, a, n, x)) ||
+            (m != 0 && !Input(mem_, b, m, y)))
+            return invalid(c);
         int rc = CompareStringW(locale, flags, x.c_str(), n, y.c_str(), m);
         if (!rc) c.SetLastError(GetLastError());
         return rc;

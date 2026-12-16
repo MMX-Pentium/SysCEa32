@@ -65,6 +65,32 @@ void Nested(GuestMemory& mem) {
     CHECK(cpu.CallGuest(0x9000, {}) == StopReason::MemoryFault);
 }
 
+void ArmV4ReturnsAndFaults(GuestMemory& mem) {
+    GuestCpu cpu(mem);
+    cpu.Regs()[13] = 0x9000;
+    Code(mem, 0x2300, {0x07F000F0, 0xE2800001, bx_lr}); // udfeq, add #1
+    Code(mem, 0x2310, {0x17F000F0, 0xE2800001, bx_lr}); // udfne, add #1
+    Code(mem, 0x2320, {0xE3A00000, 0xE7F000F0, bx_lr});
+    CHECK(Call(cpu, 0x2300, {41}) == 42);
+    cpu.SetCpsr(0x40000010u); // Z set
+    CHECK(Call(cpu, 0x2310, {41}) == 42);
+    CHECK(cpu.CallGuest(0x2300, {}) == StopReason::UndefinedInstruction);
+    CHECK(cpu.Fault().fault_pc == 0x2300);
+    CHECK(cpu.CallGuest(0x2320, {}) == StopReason::UndefinedInstruction);
+    CHECK(cpu.Fault().fault_pc == 0x2324);
+
+    Code(mem, 0x2330, {0xE1B0F00E, 0xE7F000F0});       // movs pc,lr
+    Code(mem, 0x2340, {0x31B0F00E, 0xE2800001, bx_lr}); // movlos pc,lr
+    CHECK(Call(cpu, 0x2330, {42}) == 42);
+    CHECK(Call(cpu, 0x2340, {41}) == 41); // C clear
+    cpu.SetCpsr(0x20000010u); // C set
+    CHECK(Call(cpu, 0x2340, {41}) == 42);
+
+    Code(mem, 0x2350, {0xE8FD8010, 0xE7F000F0}); // ldmia sp!,{r4,pc}^
+    Code(mem, 0x2360, {0xE1A00004, bx_lr});     // mov r0,r4
+    CHECK(Call(cpu, 0x2350, {0, 0, 0, 0, 42, 0x2360}) == 42);
+}
+
 void Contention(GuestMemory& mem, bool byte) {
     Code(mem, 0x4000, {0, 0});
     Code(mem, 0x1300, {
@@ -255,6 +281,7 @@ int main() {
     CHECK(mem.AllocateAt(0x1000, 0x2000, rw | kExec));
     CHECK(mem.AllocateAt(0x4000, 0x5000, rw));
     Nested(mem);
+    ArmV4ReturnsAndFaults(mem);
     Contention(mem, false);
     Contention(mem, true);
     Access(mem);

@@ -203,6 +203,45 @@ int main() {
     CHECK(ReadWide(mem, buf + 640) == L"second.txt");
     cc_name("FreeMRUList", {hmru});
 
+    // 8. PropertySheetW PSCB_PRECREATE guest template round-trip
+    bool sawPreCreate = false;
+    bool styleApplied = false;
+    bool initialized = false;
+    auto sheetProc = loader.RegisterFunction(0, "", [&](GuestCpu& c) {
+        auto& r = c.Regs();
+        if (r[1] == PSCB_PRECREATE) {
+            sawPreCreate = true;
+            CHECK(r[2] != 0);
+            WORD signature{};
+            CHECK(mem.ReadBytes(r[2] + 2, &signature, sizeof signature));
+            const U styleOffset = signature == 0xFFFF ? 12u : 0u;
+            U style{};
+            CHECK(mem.ReadBytes(r[2] + styleOffset, &style, sizeof style));
+            style |= WS_VSCROLL;
+            CHECK(mem.WriteBytes(r[2] + styleOffset, &style, sizeof style));
+        } else if (r[1] == PSCB_INITIALIZED) {
+            CHECK(r[0] != 0);
+            const HWND sheet = reinterpret_cast<HWND>(uintptr_t(r[0]));
+            styleApplied = (GetWindowLongW(sheet, GWL_STYLE) & WS_VSCROLL) != 0;
+            initialized = true;
+            CHECK(PostMessageW(sheet, WM_CLOSE, 0, 0) != FALSE);
+        }
+        r[0] = 0;
+    });
+    U sheetPage = cc(19, {buf + 440});
+    CHECK(sheetPage != 0);
+    write(buf + 800, sheetPage);
+    U psh[10]{};
+    psh[0] = sizeof(psh);
+    psh[1] = PSH_USECALLBACK;
+    psh[2] = hParent;
+    psh[6] = 1;
+    psh[8] = buf + 800;
+    psh[9] = sheetProc;
+    write(buf + 840, psh);
+    CHECK(cc(18, {buf + 840}) != UINT32_MAX);
+    CHECK(sawPreCreate && initialized && styleApplied);
+
     DestroyWindow(parent);
 
     CHECK(loader.UnimplSummary().empty());

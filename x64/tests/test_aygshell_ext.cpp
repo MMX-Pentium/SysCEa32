@@ -1,4 +1,5 @@
 #include "minimal_hle.h"
+#include "wce_vfs_x64.h"
 #include <windows.h>
 #include <commctrl.h>
 #include <cstdio>
@@ -102,6 +103,9 @@ int main() {
     };
     auto call = [&](U ordinal, const std::vector<U>& args) {
         return invoke(loader.GetProcAddress(dll, ordinal), args);
+    };
+    auto core = [&](U ordinal, const std::vector<U>& args) {
+        return invoke(loader.GetProcAddress(GuestLoader::kCore, ordinal), args);
     };
     auto named = [&](const char* name) {
         CHECK(mem.WriteBytes(base, name, strlen(name) + 1));
@@ -307,6 +311,55 @@ int main() {
     call(16, {str});
     call(16, {joined});
 
+    const std::wstring hostBmp = hle.Vfs().TempDir() + L"\\wcecl_ayg_dib_test.bmp";
+    {
+        BITMAPFILEHEADER fh{};
+        fh.bfType = 0x4D42;
+        fh.bfOffBits = DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER));
+        fh.bfSize = fh.bfOffBits + 4;
+        BITMAPINFOHEADER ih{};
+        ih.biSize = LONG(sizeof ih);
+        ih.biWidth = 1;
+        ih.biHeight = 1;
+        ih.biPlanes = 1;
+        ih.biBitCount = 32;
+        ih.biCompression = BI_RGB;
+        ih.biSizeImage = 4;
+        std::vector<BYTE> bytes(fh.bfOffBits + 4, 0);
+        memcpy(bytes.data(), &fh, sizeof fh);
+        memcpy(bytes.data() + sizeof fh, &ih, sizeof ih);
+        bytes[fh.bfOffBits] = 1;
+        bytes[fh.bfOffBits + 1] = 2;
+        bytes[fh.bfOffBits + 2] = 3;
+        HANDLE file = ::CreateFileW(hostBmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+        CHECK(file != INVALID_HANDLE_VALUE);
+        DWORD written{};
+        CHECK(::WriteFile(file, bytes.data(), DWORD(bytes.size()), &written, nullptr) &&
+              written == DWORD(bytes.size()));
+        ::CloseHandle(file);
+    }
+    struct GuestBitmap32 {
+        LONG type, width, height, stride;
+        WORD planes, bpp;
+        U bits;
+    };
+    static_assert(sizeof(GuestBitmap32) == 24);
+    auto guestDibBits = [&](U bitmap) {
+        CHECK(bitmap);
+        put(out + 20, 0u);
+        CHECK(core(918, {bitmap, U(sizeof(DIBSECTION)), out}) == 84);
+        GuestBitmap32 bits{};
+        CHECK(mem.ReadBytes(out, &bits, sizeof bits));
+        return bits.bits;
+    };
+    put(p, L"\\Temp\\wcecl_ayg_dib_test.bmp");
+    U imageFile = call(75, {p});
+    CHECK(guestDibBits(imageFile) && core(912, {imageFile}));
+    U diBitmap = core(487, {p});
+    CHECK(guestDibBits(diBitmap) && core(912, {diBitmap}));
+    ::DeleteFileW(hostBmp.c_str());
+
     HWND child = CreateWindowExW(0, L"STATIC", L"", WS_CHILD, 0, 0, 8, 8, parent, HMENU(UINT_PTR(23)), wc.hInstance,
                                  nullptr);
     CHECK(child);
@@ -335,8 +388,16 @@ int main() {
     put(p + 12, 45u);
     CHECK(call(156, {2, p}) == 0);
     CHECK(call(173, {p + 24, 7, out}) == 0 && get(out + 12) == 45 && get(out + 8) == 1);
+    put(p + 20, 0x600du);
+    CHECK(call(156, {0x200u, p}) == 0);
+    put(out, 56u);
+    CHECK(call(173, {p + 24, 7, out}) == 0 && get(out + 20) == 0x600du && get(out + 12) == 45);
     put(out, 16u);
+    CHECK(call(173, {p + 24, 7, out}) == ERROR_INSUFFICIENT_BUFFER && get(out) == 56);
+    put(out, 0u);
+    put(out + 4, 0xA5A5A5A5u);
     CHECK(call(173, {p + 24, 7, out}) == ERROR_INSUFFICIENT_BUFFER);
+    CHECK(get(out) == 0 && get(out + 4) == 0xA5A5A5A5u);
     CHECK(call(157, {p + 24, 7}) == 0);
     CHECK(call(173, {p + 24, 7, out}) == ERROR_FILE_NOT_FOUND);
     CHECK(call(156, {2, p}) == ERROR_FILE_NOT_FOUND);

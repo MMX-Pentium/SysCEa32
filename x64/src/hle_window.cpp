@@ -55,6 +55,7 @@ struct CeCopy {
 struct CeHdr {
     U from, id, code;
 };
+constexpr U kCeExStyleMask = 0xF4000000u;
 struct CeBand {
     U size, mask, style, fore, back, text, count;
     int image;
@@ -72,11 +73,11 @@ static_assert(offsetof(LVHITTESTINFO, iSubItem) == 16);
 
 // Tree items are 64-bit heap pointers on x64. Map them to unique 32-bit tokens
 // in GuiState (while passing reserved TVI_* values >= 0xFFFF0000 straight through).
-U SaveTree(HTREEITEM item) {
+U SaveTree(HTREEITEM item, HWND owner = nullptr) {
     if (!item)
         return 0;
     if (auto* ctx = ThreadGuiContext::current)
-        return ctx->gui.SaveTreeItem(item);
+        return ctx->gui.SaveTreeItem(item, owner);
     return ToGuestHandle(item);
 }
 HTREEITEM TreeHandle(U key) {
@@ -92,8 +93,8 @@ CeList Pack(const LVITEMW& a, U text) {
     return {a.mask, a.iItem,      a.iSubItem, a.state,     a.stateMask,
             text,   a.cchTextMax, a.iImage,   U(a.lParam), a.iIndent};
 }
-CeTree Pack(const TVITEMW& a, U text) {
-    return {a.mask,       SaveTree(a.hItem), a.state,          a.stateMask, text,
+CeTree Pack(const TVITEMW& a, U text, HWND owner = nullptr) {
+    return {a.mask,       SaveTree(a.hItem, owner), a.state,          a.stateMask, text,
             a.cchTextMax, a.iImage,          a.iSelectedImage, a.cChildren, U(a.lParam)};
 }
 CeHeader Pack(const HDITEMW& a, U text) {
@@ -140,6 +141,67 @@ U Invoke(GuestCpu& cpu, U proc, U h, U msg, U w, U l) {
     U result{};
     cpu.CallGuest(NormalizeWinCeSlot0CodeVa(cpu.Memory(), proc), {h, msg, w, l}, &result);
     return result;
+}
+void SweepDeadWindows(GuiState& g) {
+    {
+        std::lock_guard lock(g.gui_mutex);
+        std::erase_if(g.windows, [](const auto& e) { return !IsWindow(e.first); });
+        std::erase_if(g.timers, [](const auto& e) { return !IsWindow(e.first.first); });
+    }
+    g.ForgetTreeItemsForDeadWindows();
+}
+bool IsHostTranslatedNotify(UINT code) {
+    switch (code) {
+    case LVN_ITEMCHANGING:
+    case LVN_ITEMCHANGED:
+    case LVN_INSERTITEM:
+    case LVN_DELETEITEM:
+    case LVN_COLUMNCLICK:
+    case LVN_BEGINDRAG:
+    case LVN_BEGINRDRAG:
+    case LVN_ITEMACTIVATE:
+    case LVN_GETDISPINFOW:
+    case LVN_SETDISPINFOW:
+    case LVN_BEGINLABELEDITW:
+    case LVN_ENDLABELEDITW:
+    case LVN_KEYDOWN:
+    case LVN_ODFINDITEMW:
+    case TVN_SELCHANGINGW:
+    case TVN_SELCHANGEDW:
+    case TVN_ITEMEXPANDINGW:
+    case TVN_ITEMEXPANDEDW:
+    case TVN_DELETEITEMW:
+    case TVN_BEGINDRAGW:
+    case TVN_BEGINRDRAGW:
+    case TVN_GETDISPINFOW:
+    case TVN_SETDISPINFOW:
+    case TVN_BEGINLABELEDITW:
+    case TVN_ENDLABELEDITW:
+    case TVN_KEYDOWN:
+    case HDN_ITEMCHANGINGW:
+    case HDN_ITEMCHANGEDW:
+    case HDN_ITEMCLICKW:
+    case HDN_ITEMDBLCLICKW:
+    case HDN_DIVIDERDBLCLICKW:
+    case HDN_BEGINTRACKW:
+    case HDN_ENDTRACKW:
+    case HDN_TRACKW:
+    case HDN_GETDISPINFOW:
+    case TTN_GETDISPINFOW:
+    case TBN_GETBUTTONINFOW:
+    case TBN_QUERYINSERT:
+    case TBN_QUERYDELETE:
+    case TBN_DROPDOWN:
+    case NM_CUSTOMDRAW:
+    case NM_CLICK:
+    case NM_DBLCLK:
+    case NM_RCLICK:
+    case NM_RDBLCLK:
+    case NM_KEYDOWN:
+        return true;
+    default:
+        return false;
+    }
 }
 } // namespace
 // A frame owns the temporary CE representation for exactly one callback.
@@ -259,6 +321,37 @@ struct ActiveMessageFrame {
                 Copy(data.data(), 18, false);
             return;
         }
+        case TVN_KEYDOWN: {
+            auto& a = *reinterpret_cast<NMTVKEYDOWN*>(lp);
+            std::array<BYTE, 18> data{};
+            memcpy(data.data(), &head, 12);
+            memcpy(data.data() + 12, &a.wVKey, 2);
+            memcpy(data.data() + 14, &a.flags, 4);
+            if (!toHost)
+                Copy(data.data(), 18, false);
+            return;
+        }
+        case LVN_ODFINDITEMW: {
+            if (toHost)
+                return;
+            auto& a = *reinterpret_cast<NMLVFINDITEMW*>(lp);
+            struct {
+                CeHdr hdr;
+                int start;
+                U flags, text, param;
+                POINT pt;
+                U direction;
+            } data{head, a.iStart, a.lvfi.flags, 0, U(a.lvfi.lParam), a.lvfi.pt, a.lvfi.vkDirection};
+            static_assert(sizeof data == 40);
+            if (a.lvfi.psz && a.lvfi.psz != LPSTR_TEXTCALLBACKW && !IS_INTRESOURCE(a.lvfi.psz)) {
+                size_t n = wcsnlen(a.lvfi.psz, maxChars);
+                if (n < maxChars)
+                    data.text = Text(a.lvfi.psz, int(n) + 1);
+            } else if (a.lvfi.psz)
+                data.text = U(UINT_PTR(a.lvfi.psz));
+            Copy(&data, sizeof data, false);
+            return;
+        }
         case TVN_SELCHANGINGW:
         case TVN_SELCHANGEDW:
         case TVN_ITEMEXPANDINGW:
@@ -270,7 +363,7 @@ struct ActiveMessageFrame {
                 return;
             auto& a = *reinterpret_cast<NMTREEVIEWW*>(lp);
             auto tree = [&](const TVITEMW& t) {
-                return Pack(t, (t.mask & TVIF_TEXT) ? Text(t.pszText, t.cchTextMax) : 0);
+                return Pack(t, (t.mask & TVIF_TEXT) ? Text(t.pszText, t.cchTextMax) : 0, hdr.hwndFrom);
             };
             struct {
                 CeHdr hdr;
@@ -296,7 +389,8 @@ struct ActiveMessageFrame {
             struct {
                 CeHdr hdr;
                 CeTree item;
-            } data{head, Pack(a, toHost || !(a.mask & TVIF_TEXT) ? 0 : Text(a.pszText, a.cchTextMax))};
+            } data{head,
+                   Pack(a, toHost || !(a.mask & TVIF_TEXT) ? 0 : Text(a.pszText, a.cchTextMax), hdr.hwndFrom)};
             if (Transfer(data, toHost)) {
                 if (a.mask & TVIF_TEXT)
                     WriteText(a.pszText, a.cchTextMax, data.item.text);
@@ -344,6 +438,34 @@ struct ActiveMessageFrame {
             }
             if (!toHost)
                 Copy(&data, sizeof data, false);
+            return;
+        }
+        case HDN_GETDISPINFOW: {
+            auto& a = *reinterpret_cast<NMHDDISPINFOW*>(lp);
+            struct {
+                CeHdr hdr;
+                int item;
+                U mask;
+                U text;
+                int count;
+                int image;
+                U param;
+            } data{head,
+                   a.iItem,
+                   a.mask,
+                   toHost || !(a.mask & HDI_TEXT) ? 0 : Text(a.pszText, a.cchTextMax),
+                   a.cchTextMax,
+                   a.iImage,
+                   U(a.lParam)};
+            static_assert(sizeof data == 36);
+            if (Transfer(data, toHost)) {
+                if (data.mask & HDI_TEXT)
+                    WriteText(a.pszText, a.cchTextMax, data.text);
+                a.mask = data.mask;
+                a.cchTextMax = data.count;
+                a.iImage = data.image;
+                a.lParam = int32_t(data.param);
+            }
             return;
         }
         case TTN_GETDISPINFOW: {
@@ -746,7 +868,8 @@ void MapDib3DColors(RGBQUAD* colors, size_t count) {
 }
 } // namespace
 
-HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors) {
+template <class Name>
+HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, Name name, bool map_3d_colors) {
     auto resource = FindGuestResource(mem, base, name, 2 /*RT_BITMAP*/);
     if (!resource || resource->size < sizeof(BITMAPCOREHEADER) || resource->size > 64u * 1024 * 1024)
         return nullptr;
@@ -863,7 +986,12 @@ HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_color
     return bitmap;
 }
 
-HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx, int cy, UINT flags) {
+HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors) {
+    return LoadGuestDibResource<U>(mem, base, name, map_3d_colors);
+}
+
+template <class Name>
+HICON LoadGuestIconResource(GuestMemory& mem, U base, Name name, bool is_icon, int cx, int cy, UINT flags) {
     auto group = FindGuestResource(mem, base, name, is_icon ? 14 : 12);
     if (!group || group->size < 20 || group->size > 6 + 14 * 65535) return nullptr;
     std::vector<BYTE> dir(group->size);
@@ -877,6 +1005,10 @@ HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int 
     std::vector<BYTE> data(image->size);
     if (!mem.ReadBytes(image->data_va, data.data(), data.size())) return nullptr;
     return CreateIconFromResourceEx(data.data(), image->size, is_icon, 0x30000, cx, cy, lookup_flags);
+}
+
+HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx, int cy, UINT flags) {
+    return LoadGuestIconResource<U>(mem, base, name, is_icon, cx, cy, flags);
 }
 
 namespace {
@@ -1064,6 +1196,11 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
         return send(WPARAM(ToHostHandle<HFONT>(w)), l);
     if (m == WM_SETICON)
         return send(w, LPARAM(ToHostHandle<HICON>(l)));
+    if (m == STM_SETICON || m == STM_GETICON || m == STM_SETIMAGE || m == STM_GETIMAGE) {
+        WPARAM wp = m == STM_SETICON ? WPARAM(ToHostHandle<HICON>(w)) : WPARAM(w);
+        LPARAM lp = m == STM_SETIMAGE ? LPARAM(ToHostHandle<HANDLE>(l)) : LPARAM(l);
+        return ToGuestHandle(reinterpret_cast<HANDLE>(sendNative(wp, lp)));
+    }
     if (m == WM_COPYDATA) {
         if (post)
             return reject();
@@ -1297,12 +1434,31 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
             case TVM_GETIMAGELIST:
                 return imageList(m == TVM_SETIMAGELIST);
             case TVM_GETNEXTITEM:
-                return SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(TreeHandle(l)))));
+                return SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(TreeHandle(l)))), hwnd);
             case TVM_DELETEITEM: {
                 auto item = TreeHandle(l);
+                std::vector<HTREEITEM> removed;
+                if (ctx && item && l < 0xffff0000u) {
+                    std::vector<HTREEITEM> pending{item};
+                    while (!pending.empty() && removed.size() < size_t(65536)) {
+                        auto node = pending.back();
+                        pending.pop_back();
+                        removed.push_back(node);
+                        for (auto child = reinterpret_cast<HTREEITEM>(SendMessageW(
+                                 hwnd, TVM_GETNEXTITEM, WPARAM(TVGN_CHILD), LPARAM(node)));
+                             child; child = reinterpret_cast<HTREEITEM>(SendMessageW(
+                                         hwnd, TVM_GETNEXTITEM, WPARAM(TVGN_NEXT), LPARAM(child))))
+                            pending.push_back(child);
+                    }
+                }
                 auto res = send(w, LPARAM(item));
-                if (res && ctx && item && l < 0xffff0000u)
-                    ctx->gui.ForgetTreeItem(item);
+                if (res && ctx) {
+                    if (!l || l == 0xffff0000u)
+                        ctx->gui.ForgetTreeItems(hwnd);
+                    else
+                        for (auto node : removed)
+                            ctx->gui.ForgetTreeItem(node);
+                }
                 return res;
             }
             case TVM_SELECTITEM:
@@ -1333,12 +1489,12 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                     native.hParent = TreeHandle(data.parent);
                     native.hInsertAfter = TreeHandle(data.after);
                     native.item = item;
-                    return SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&native))));
+                    return SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&native))), hwnd);
                 }
                 U result = send(w, LPARAM(&item));
                 if (get && result) {
                     text.Store(item.pszText);
-                    a = Pack(item, item.pszText == LPSTR_TEXTCALLBACKW ? UINT32_MAX : a.text);
+                    a = Pack(item, item.pszText == LPSTR_TEXTCALLBACKW ? UINT32_MAX : a.text, hwnd);
                     mem.WriteBytes(l, &a, sizeof a);
                 }
                 return result;
@@ -1364,9 +1520,9 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
                 if (!mem.ReadBytes(l, &a, sizeof a))
                     return 0;
                 TVHITTESTINFO hit{a.pt, a.flags, TreeHandle(a.item)};
-                U result = SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&hit))));
+                U result = SaveTree(reinterpret_cast<HTREEITEM>(sendNative(w, LPARAM(&hit))), hwnd);
                 a.flags = hit.flags;
-                a.item = SaveTree(hit.hItem);
+                a.item = SaveTree(hit.hItem, hwnd);
                 mem.WriteBytes(l, &a, sizeof a);
                 return result;
             }
@@ -2109,6 +2265,27 @@ U Forward(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false) {
     }
     if (l && m == WM_NOTIFY) {
         auto hdr = ReadGui<std::array<U, 3>>(mem, l);
+        // Preserve the complete guest notification structure when a guest
+        // sends an application-defined notification to another guest window.
+        if (ctx && !proc && !post) {
+            U guest_proc{};
+            bool is_dialog = false;
+            {
+                std::lock_guard lock(ctx->gui.gui_mutex);
+                if (auto it = ctx->gui.windows.find(hwnd); it != ctx->gui.windows.end()) {
+                    is_dialog = it->second.dialog != 0;
+                    guest_proc = is_dialog ? it->second.dialog : it->second.proc;
+                }
+            }
+            if (guest_proc && !IsHostTranslatedNotify(hdr[2])) {
+                if (is_dialog) {
+                    SetWindowLongPtrW(hwnd, DWLP_MSGRESULT, 0);
+                    const U handled = Invoke(cpu, guest_proc, h, m, w, l);
+                    return handled ? U(GetWindowLongPtrW(hwnd, DWLP_MSGRESULT)) : 0u;
+                }
+                return Invoke(cpu, guest_proc, h, m, w, l);
+            }
+        }
         // A guest window may synchronously receive the notification again.
         // Leave room for the derived native fields inspected by Notify().
         struct {
@@ -2169,6 +2346,11 @@ LRESULT Dispatch(HWND h, U m, WPARAM w, LPARAM l, bool dialog) {
             ctx->frame = &frame;
             CreatingWindowCtx* matched_create = (create && create->bound == h) ? create : nullptr;
             frame.Convert(false, matched_create);
+            if (dialog && m == WM_INITDIALOG && matched_create && matched_create->tmpl_bytes &&
+                !matched_create->images_applied) {
+                matched_create->images_applied = true;
+                ApplyDialogTemplateImages(g, h, matched_create->module_base, *matched_create->tmpl_bytes);
+            }
             auto result = Invoke(ctx->cpu, proc, ToGuestHandle(h), m, frame.w, frame.l);
             if (m == WM_NCDESTROY) {
                 {
@@ -2176,7 +2358,9 @@ LRESULT Dispatch(HWND h, U m, WPARAM w, LPARAM l, bool dialog) {
                     g.windows.erase(h);
                     std::erase_if(g.timers, [h](auto& t) { return t.first.first == h; });
                 }
+                g.ForgetTreeItems(h);
                 g.ReleaseToolbarResources(h);
+                SweepDeadWindows(g);
             }
             return int32_t(result);
         }
@@ -2270,9 +2454,10 @@ U GuiState::Long(HWND h, int index, bool set, U value) {
         }
         return old;
     }
-    U old = U(set ? SetWindowLongW(h, index, LONG(value)) : GetWindowLongW(h, index));
+    U old = U(set ? SetWindowLongW(h, index, LONG(index == GWL_EXSTYLE ? value & ~kCeExStyleMask : value))
+                  : GetWindowLongW(h, index));
     if (index == GWL_EXSTYLE) {
-        old |= info.ex & 0x80000000u;
+        old |= info.ex & kCeExStyleMask;
         if (set) {
             std::lock_guard lock(gui_mutex);
             windows[h].ex = value;
@@ -2323,46 +2508,134 @@ bool StoreMsg(GuiState& g, U p, const MSG& msg) {
     }
     return g.mem.WriteBytes(p, &a, sizeof a);
 }
-// Walk standard (CE) variable-length templates, including ordinal names and alignment.
-std::vector<BYTE> Template(GuestMemory& mem, U p) {
-    auto head = ReadGui<DLGTEMPLATE>(mem, p);
-    size_t off = sizeof head;
+struct DialogImage {
+    U index{}, style{}, id{};
+    U ordinal{};
+    std::wstring name;
+};
+
+// Use the same layout for sizing guest templates and inspecting the validated copy.
+template <class Read>
+size_t WalkDialog(size_t limit, Read read, std::vector<DialogImage>* images = nullptr) {
+    size_t pos = 0;
     bool valid = true;
     auto word = [&]() {
-        WORD x{};
-        if (off > 0x100000 || p + off + 2 > 0x100000000ULL || !mem.ReadBytes(U(p + off), &x, 2))
-            valid = false;
-        off += 2;
-        return x;
+        WORD value{};
+        if (!valid || pos > limit || limit - pos < 2 || !read(pos, value)) valid = false;
+        pos += 2;
+        return value;
     };
-    auto field = [&]() {
-        auto x = word();
-        if (x == 0xffff)
-            word();
-        else
-            while (x && valid)
-                x = word();
+    auto dword = [&]() {
+        U low = word();
+        return low | (U(word()) << 16);
     };
+    auto field = [&](std::wstring* text = nullptr) -> U {
+        WORD value = word();
+        if (value == 0xffff) return word();
+        while (valid && value) {
+            if (text) text->push_back(wchar_t(value));
+            value = word();
+        }
+        return UINT32_MAX; // String field, including an empty string.
+    };
+    U style = dword();
+    const bool extended = HIWORD(style) == 0xffff;
+    pos = extended ? 12 : 8;
+    if (extended) style = dword();
+    const WORD count = word();
+    pos += 8;
     field();
     field();
     field();
-    if (head.style & DS_SETFONT) {
-        word();
+    if (style & DS_SETFONT) {
+        pos += extended ? 6 : 2;
         field();
     }
-    for (U i = 0; i < head.cdit && valid; i++) {
-        off = ((off + 3) & ~size_t(3)) + sizeof(DLGITEMTEMPLATE);
-        field();
-        field();
-        auto extra = word();
-        if (extra >= 2)
-            off += extra - 2;
+    for (U i = 0; valid && i < count; ++i) {
+        pos = (pos + 3) & ~size_t(3);
+        if (extended) pos += 8;
+        DialogImage item{};
+        item.index = i;
+        item.style = dword();
+        pos += extended ? 8 : 12;
+        item.id = extended ? dword() : word();
+        const U type = item.style & SS_TYPEMASK;
+        const bool image = images && (type == SS_ICON || type == SS_BITMAP);
+        std::wstring cls;
+        U atom = field(image ? &cls : nullptr);
+        const bool target = image && (atom == 0x82 || !_wcsicmp(cls.c_str(), L"STATIC"));
+        item.ordinal = field(target ? &item.name : nullptr);
+        // Only the standard format includes the count word in the byte count.
+        const WORD extra = word();
+        if (!extended && extra == 1) return 0;
+        if (extra) pos += extended ? extra : extra - 2;
+        if (target && (item.ordinal != UINT32_MAX || !item.name.empty())) images->push_back(std::move(item));
     }
-    std::vector<BYTE> bytes(valid ? off : 0);
-    if (!valid || !mem.ReadBytes(p, bytes.data(), off))
-        return {};
+    return valid && pos <= limit ? pos : 0;
+}
+
+template <class Name>
+void SetStaticImage(GuiState& g, HWND owner, HWND child, U base, U style, Name name) {
+    if ((style & SS_TYPEMASK) == SS_ICON) {
+        UINT flags = style & SS_REALSIZEIMAGE ? 0 : LR_DEFAULTSIZE;
+        if (auto ico = LoadGuestIconResource(g.mem, base, name, true, 0, 0, flags)) {
+            SendMessageW(child, STM_SETICON, WPARAM(ico), 0);
+            g.RetainDialogIcon(owner, ico);
+        }
+    } else if ((style & SS_TYPEMASK) == SS_BITMAP) {
+        if (auto bmp = LoadGuestDibResource(g.mem, base, name, false)) {
+            SendMessageW(child, STM_SETIMAGE, IMAGE_BITMAP, LPARAM(bmp));
+            g.RetainToolbarBitmap(owner, bmp);
+        }
+    }
+}
+} // namespace
+
+std::vector<BYTE> DialogBytes(GuestMemory& mem, U va, U limit) {
+    if (!va) return {};
+    limit = std::min({limit, 16u << 20, U(0 - va)});
+    size_t size = WalkDialog(limit, [&](size_t pos, WORD& value) {
+        return mem.ReadBytes(va + U(pos), &value, sizeof value);
+    });
+    std::vector<BYTE> bytes(size);
+    if (size && !mem.ReadBytes(va, bytes.data(), size)) return {};
     return bytes;
 }
+
+void ApplyDialogTemplateImages(GuiState& g, HWND dlg, U module_base, const std::vector<BYTE>& tmpl_bytes) {
+    std::vector<DialogImage> images;
+    auto read = [&](size_t pos, WORD& value) {
+        std::memcpy(&value, tmpl_bytes.data() + pos, sizeof value);
+        return true;
+    };
+    if (!dlg || !WalkDialog(tmpl_bytes.size(), read, &images) || images.empty()) return;
+
+    std::vector<HWND> children;
+    EnumChildWindows(dlg, [](HWND child, LPARAM param) -> BOOL {
+        reinterpret_cast<std::vector<HWND>*>(param)->push_back(child);
+        return TRUE;
+    }, LPARAM(&children));
+    std::erase_if(children, [dlg](HWND child) { return GetParent(child) != dlg; });
+    for (const auto& item : images) {
+        auto matches = [&](HWND child) {
+            wchar_t cls[32]{};
+            return child && GetClassNameW(child, cls, 32) && !_wcsicmp(cls, L"Static") &&
+                   (U(GetWindowLongW(child, GWL_STYLE)) & SS_TYPEMASK) == (item.style & SS_TYPEMASK);
+        };
+        HWND child = item.index < children.size() ? children[item.index] : nullptr;
+        if (!matches(child)) {
+            if (item.id == 0xffff || item.id == UINT32_MAX) continue;
+            child = GetDlgItem(dlg, int(item.id));
+            if (!matches(child)) continue;
+        }
+        if (item.name.empty())
+            SetStaticImage(g, dlg, child, module_base, item.style, item.ordinal);
+        else
+            SetStaticImage(g, dlg, child, module_base, item.style, std::wstring_view(item.name));
+    }
+}
+
+namespace {
 template <class F> int TextOutBuffer(GuestMemory& mem, U p, U n, F fn) {
     if (!n || n > 0x100000)
         return 0;
@@ -2484,7 +2757,6 @@ void MinimalHle::RegisterWindow() {
     reg(677, "EmptyClipboard", [] { return EmptyClipboard(); });
     reg(678, "IsClipboardFormatAvailable", [](U format) { return IsClipboardFormatAvailable(format); });
     reg(672, "GetClipboardData", [this](U format) {
-        if (format != CF_TEXT && format != CF_UNICODETEXT) return 0u;
         auto data = GetClipboardData(format);
         if (!data) return 0u;
         auto size = GlobalSize(data);
@@ -2500,15 +2772,20 @@ void MinimalHle::RegisterWindow() {
         return dst;
     });
     reg(671, "SetClipboardData", [this](U format, U p) {
-        if (!p || (format != CF_TEXT && format != CF_UNICODETEXT)) return 0u;
-        U unit = format == CF_TEXT ? 1u : 2u;
+        if (!p) return 0u;
         U size = 0;
-        WORD ch{};
-        do {
-            if (size >= 16 * 1024 * 1024 || size > UINT32_MAX - p || !mem_.ReadBytes(p + size, &ch, unit))
-                return 0u;
-            size += unit;
-        } while (ch);
+        if (format == CF_TEXT || format == CF_UNICODETEXT) {
+            U unit = format == CF_TEXT ? 1u : 2u;
+            WORD ch{};
+            do {
+                if (size >= 16 * 1024 * 1024 || size > UINT32_MAX - p || !mem_.ReadBytes(p + size, &ch, unit))
+                    return 0u;
+                size += unit;
+            } while (ch);
+        } else {
+            size = heap_.Size(p);
+            if (!size || size == UINT32_MAX) return 0u;
+        }
         auto data = GlobalAlloc(GMEM_MOVEABLE, size);
         if (!data) return 0u;
         auto dst = GlobalLock(data);
@@ -2608,7 +2885,7 @@ void MinimalHle::RegisterWindow() {
         return g.mem.WriteBytes(out, &a, sizeof a);
     });
     reg(246, "CreateWindowExW",
-        [&g](U ex, U cls, U title, U style, int x, int y, int cx, int cy, U parent, U menu, U inst, U param) {
+        [this, &g](U ex, U cls, U title, U style, int x, int y, int cx, int cy, U parent, U menu, U inst, U param) {
             ResourceName name(g.mem, cls);
             if (!_wcsicmp(name.text.c_str(), L"DIALOG"))
                 name.text = L"#32770";
@@ -2619,7 +2896,7 @@ void MinimalHle::RegisterWindow() {
             // Strip WinCE-only high WS_EX_* bits (WS_EX_CAPTIONOKBTN 0x80000000,
             // WS_EX_NODRAG 0x40000000, WS_EX_ABOVESTARTUP 0x20000000,
             // WS_EX_INK 0x10000000, WS_EX_NOANIMATION 0x04000000) rejected by desktop Win32.
-            U host_ex = ex & ~0xF4000000u;
+            U host_ex = ex & ~kCeExStyleMask;
             U host_style = style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
             int host_x = x, host_y = y, host_cx = cx, host_cy = cy;
             if (parent && !(style & (WS_CHILD | WS_POPUP | WS_CAPTION)) &&
@@ -2706,6 +2983,8 @@ void MinimalHle::RegisterWindow() {
             auto h = CreateWindowExW(host_ex, name, title ? text.c_str() : nullptr,
                                      host_style, host_x, host_y, host_cx, host_cy, Win(parent),
                                      Menu(menu), Instance(), ToHostHandle<void*>(param));
+            if (h && inst && title && !_wcsicmp(name.text.c_str(), L"STATIC"))
+                SetStaticImage(g, h, h, ModuleBase(inst), style, title);
             if (h && !a[1]) {
                 std::lock_guard lock(g.gui_mutex);
                 g.windows[h] = {0, inst, ex};
@@ -2795,7 +3074,9 @@ void MinimalHle::RegisterWindow() {
                 std::lock_guard lock(g.gui_mutex);
                 g.windows.erase(hwnd);
             }
+            g.ForgetTreeItems(hwnd);
             g.ReleaseToolbarResources(hwnd);
+            SweepDeadWindows(g);
         }
         return ok;
     });
@@ -2939,7 +3220,11 @@ void MinimalHle::RegisterWindow() {
     });
     reg(855, "GetSubMenu", [](U menu, int pos) { return ToGuestHandle(GetSubMenu(Menu(menu), pos)); });
     reg(856, "DrawMenuBar", [](U h) { return DrawMenuBar(Win(h)); });
-    reg(691, "EndDialog", [](U h, int result) { return EndDialog(Win(h), result); });
+    reg(691, "EndDialog", [&g](U h, int result) {
+        auto ok = EndDialog(Win(h), result);
+        SweepDeadWindows(g);
+        return ok;
+    });
     reg(692, "GetDlgItem", [](U h, int id) { return ToGuestHandle(GetDlgItem(Win(h), id)); });
     reg(700, "SetDlgItemInt",
         [](U h, int id, U value, int sign) { return SetDlgItemInt(Win(h), id, value, sign); });
@@ -2983,20 +3268,31 @@ void MinimalHle::RegisterWindow() {
     for (bool modal : {true, false}) {
         reg(modal ? 690 : 688, modal ? "DialogBoxIndirectParamW" : "CreateDialogIndirectParamW",
             [this, modal](U inst, U p, U parent, U proc, U param) {
-                auto bytes = Template(mem_, p);
+                auto bytes = DialogBytes(mem_, p, 1u << 20);
                 if (bytes.size() < sizeof(DLGTEMPLATE))
                     return modal ? UINT32_MAX : 0u;
                 auto t = reinterpret_cast<DLGTEMPLATE*>(bytes.data());
-                U orig_ex = t->dwExtendedStyle;
-                t->dwExtendedStyle &= ~0xF4000000u;
-                if (!parent && !(t->style & WS_CHILD) && (t->style & WS_CAPTION) == WS_CAPTION &&
-                    !(t->dwExtendedStyle & WS_EX_TOOLWINDOW)) {
-                    t->style |= WS_SYSMENU;
-                    if (!(t->style & DS_MODALFRAME) && !(t->dwExtendedStyle & WS_EX_DLGMODALFRAME))
-                        t->style |= WS_MINIMIZEBOX;
-                    t->dwExtendedStyle &= ~DWORD(WS_EX_CONTEXTHELP);
+                WORD signature{};
+                std::memcpy(&signature, bytes.data() + 2, sizeof signature);
+                const bool extended = signature == 0xffff;
+                BYTE* ex_ptr = bytes.data() + (extended ? 8 : 4);
+                BYTE* style_ptr = bytes.data() + (extended ? 12 : 0);
+                U orig_ex{}, style{};
+                std::memcpy(&orig_ex, ex_ptr, sizeof orig_ex);
+                std::memcpy(&style, style_ptr, sizeof style);
+                U ex = orig_ex & ~kCeExStyleMask;
+                if (!parent && !(style & WS_CHILD) && (style & WS_CAPTION) == WS_CAPTION &&
+                    !(ex & WS_EX_TOOLWINDOW)) {
+                    style |= WS_SYSMENU;
+                    if (!(style & DS_MODALFRAME) && !(ex & WS_EX_DLGMODALFRAME))
+                        style |= WS_MINIMIZEBOX;
+                    ex &= ~DWORD(WS_EX_CONTEXTHELP);
                 }
+                std::memcpy(ex_ptr, &ex, sizeof ex);
+                std::memcpy(style_ptr, &style, sizeof style);
                 Creating scope(*ThreadGuiContext::current, {{0, inst, orig_ex, proc}, param});
+                scope.data.module_base = ModuleBase(inst);
+                scope.data.tmpl_bytes = &bytes;
                 if (modal)
                     return U(
                         DialogBoxIndirectParamW(Instance(), t, Win(parent), WceHostDlgProc, int32_t(param)));

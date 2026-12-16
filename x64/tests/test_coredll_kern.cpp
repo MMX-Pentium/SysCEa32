@@ -302,6 +302,39 @@ int main() {
     CHECK(api(1998, {heap}));
     CHECK(!api(51, {heap, 0, 0}) && cpu.LastError() == ERROR_INVALID_HANDLE);
 
+    // Custom heap ownership: HeapDestroy releases live allocations.
+    U ownedHeap = api(44, {0, 0, 0});
+    U ownedBlock = api(46, {ownedHeap, HEAP_ZERO_MEMORY, 64});
+    CHECK(ownedHeap && ownedBlock && hle.Heap().Contains(ownedBlock));
+    CHECK(api(48, {ownedHeap, 0, ownedBlock}) >= 64u);
+    CHECK(api(45, {ownedHeap}));
+    CHECK(!hle.Heap().Contains(ownedBlock));
+    CHECK(api(48, {ownedHeap, 0, ownedBlock}) == UINT32_MAX && cpu.LastError() == ERROR_INVALID_HANDLE);
+
+    // HeapReAlloc moves ownership to the resized block.
+    U reallocHeap = api(44, {0, 0, 0});
+    U reallocSmall = api(46, {reallocHeap, 0, 32});
+    U reallocBig = api(47, {reallocHeap, 0, reallocSmall, 0x10000});
+    CHECK(reallocHeap && reallocSmall && reallocBig && reallocBig != reallocSmall);
+    CHECK(hle.Heap().Contains(reallocBig) && !hle.Heap().Contains(reallocSmall));
+    CHECK(api(45, {reallocHeap}));
+    CHECK(!hle.Heap().Contains(reallocBig));
+
+    // Freeing a custom-heap block through another valid heap untracks it.
+    U processHeap = api(50, {});
+    U crossHeap = api(44, {0, 0, 0});
+    U crossBlock = api(46, {crossHeap, 0, 0x10000});
+    CHECK(processHeap && crossHeap && crossBlock && hle.Heap().Contains(crossBlock));
+    CHECK(api(49, {processHeap, 0, crossBlock}));
+    CHECK(!hle.Heap().Contains(crossBlock));
+    U reusedBlock = api(46, {processHeap, 0, 0x10000});
+    CHECK(reusedBlock == crossBlock && hle.Heap().Contains(reusedBlock));
+    CHECK(api(45, {crossHeap}));
+    CHECK(hle.Heap().Contains(reusedBlock));
+    CHECK(api(48, {processHeap, 0, reusedBlock}) == 0x10000u);
+    CHECK(api(49, {processHeap, 0, reusedBlock}));
+    CHECK(!hle.Heap().Contains(reusedBlock));
+
     api(29, {time});
     call(named(L"GetSystemTimeAsFileTime"), {time + 8});
     CHECK(read(time + 4) && read(time + 12));
@@ -317,6 +350,22 @@ int main() {
     CHECK(api(1148, {0x41, data}) && read(data + 4) == 0x41 && read(data + 64) == kReturnSentinel);
     CHECK(api(1186, {0x41, data, data + 8, data + 16, data + 24}));
     CHECK(!api(621, {0x41, 256}) && cpu.LastError() == ERROR_INVALID_PARAMETER);
+
+    // WinCE 0..7 thread priorities map onto the host THREAD_PRIORITY_* scale.
+    const int savedPriority = ::GetThreadPriority(::GetCurrentThread());
+    CHECK(savedPriority != THREAD_PRIORITY_ERROR_RETURN);
+    const int ceHostPriority[] = {THREAD_PRIORITY_TIME_CRITICAL, THREAD_PRIORITY_HIGHEST,
+                                  THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_NORMAL,
+                                  THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_LOWEST,
+                                  THREAD_PRIORITY_LOWEST, THREAD_PRIORITY_IDLE};
+    for (U level = 0; level < 8; ++level) {
+        CHECK(api(514, {0x41, level}));
+        CHECK(::GetThreadPriority(::GetCurrentThread()) == ceHostPriority[size_t(level)]);
+        CHECK(api(515, {0x41}) == (level == 6 ? 5u : level));
+    }
+    CHECK(::SetThreadPriority(::GetCurrentThread(), savedPriority));
+    CHECK(!api(514, {0x41, 8u}) && cpu.LastError() == ERROR_INVALID_PARAMETER);
+    CHECK(!api(514, {0x41, UINT32_MAX}) && cpu.LastError() == ERROR_INVALID_PARAMETER);
 
     wide(src, L"a?*.TXT");
     wide(dst, L"Abc.txt");
@@ -362,6 +411,143 @@ int main() {
     CHECK(read(count) == sizeof(VS_FIXEDFILEINFO) && read(dst) >= block);
     CHECK(read(dst) - block <= size - read(count) && read(read(dst)) == 0xfeef04bd);
     CHECK(hle.Heap().Free(block));
+
+    // GetUserNameExW writes exactly the reported character count without overrunning the guest buffer.
+    U userNameSize = base + 0x3000;
+    U userNameBuf = base + 0x3010;
+    write(userNameSize, 0u);
+    CHECK(!api(1503, {2u, 0u, userNameSize}) && cpu.LastError() == ERROR_MORE_DATA);
+    U userNameNeeded = read(userNameSize);
+    CHECK(userNameNeeded > 1u && userNameNeeded < 0x1000u);
+    const U userNameGuard = 8u;
+    const U userNameBytes = userNameNeeded * 2u + userNameGuard;
+    std::vector<BYTE> userNameInitial(userNameBytes, BYTE{0xA5});
+    CHECK(mem.WriteBytes(userNameBuf, userNameInitial.data(), userNameInitial.size()));
+    write(userNameSize, userNameNeeded);
+    CHECK(api(1503, {2u, userNameBuf, userNameSize}));
+    const U userNameWritten = read(userNameSize);
+    CHECK(userNameWritten > 0u && userNameWritten <= userNameNeeded);
+    uint16_t userNameFirst = 0xA5A5u;
+    CHECK(mem.ReadBytes(userNameBuf, &userNameFirst, 2) && userNameFirst != 0u &&
+          userNameFirst != 0xA5A5u);
+    for (U offset = userNameWritten * 2u; offset < userNameBytes; ++offset) {
+        BYTE guardByte{};
+        CHECK(mem.ReadBytes(userNameBuf + offset, &guardByte, 1) && guardByte == 0xA5);
+    }
+
+    // WaitForMultipleObjects supports bWaitAll = TRUE with zero, finite, and infinite timeouts.
+    U waitEventA = api(495, {0, 1, 0, 0});
+    U waitEventB = api(495, {0, 1, 0, 0});
+    U waitEvents = base + 0x6000;
+    CHECK(waitEventA && waitEventB);
+    write(waitEvents, waitEventA);
+    write(waitEvents + 4, waitEventB);
+    CHECK(api(498, {2u, waitEvents, 1u, 0u}) == WAIT_TIMEOUT);
+    CHECK(api(498, {2u, waitEvents, 1u, 25u}) == WAIT_TIMEOUT);
+    CHECK(api(494, {waitEventA, 3u}));
+    CHECK(api(498, {2u, waitEvents, 1u, 0u}) == WAIT_TIMEOUT);
+    CHECK(api(494, {waitEventB, 3u}));
+    CHECK(api(498, {2u, waitEvents, 1u, 0u}) == WAIT_OBJECT_0);
+    CHECK(api(498, {2u, waitEvents, 1u, INFINITE}) == WAIT_OBJECT_0);
+    CHECK(api(553, {waitEventA}) && api(553, {waitEventB}));
+
+    // Shared executable region for thread payloads and synthetic SEH pdata.
+    U executable = mem.Allocate(0x20000, kRead | kWrite | kExec, 0x40000000u, 0x5FFFFFFFu);
+    CHECK(executable);
+
+    // CREATE_SUSPENDED threads wait for resume events and report suspend counts.
+    U threadEntry = executable + 0x10000;
+    U threadMarker = executable + 0x10400;
+    const U threadCode[]{0xE3A0205Au, 0xE5802000u, 0xE3A0004Du, 0xE12FFF1Eu};
+    CHECK(mem.WriteBytes(threadEntry, threadCode, sizeof threadCode));
+    write(threadMarker, 0u);
+    U guestThread = api(492, {0u, 0u, threadEntry, threadMarker, CREATE_SUSPENDED, 0u});
+    CHECK(guestThread);
+    CHECK(api(497, {guestThread, 0u}) == WAIT_TIMEOUT && read(threadMarker) == 0);
+    CHECK(api(499, {guestThread}) == 1u);
+    CHECK(api(500, {guestThread}) == 2u);
+    CHECK(api(497, {guestThread, 0u}) == WAIT_TIMEOUT);
+    CHECK(api(500, {guestThread}) == 1u);
+    CHECK(api(497, {guestThread, 5000u}) == WAIT_OBJECT_0);
+    CHECK(read(threadMarker) == 0x5A);
+    write(count, 0u);
+    CHECK(api(518, {guestThread, count}) && read(count) == 0x4Du);
+    CHECK(api(553, {guestThread}));
+
+    // RaiseException / _CxxThrowException populate EXCEPTION_RECORD flags and arguments.
+    const U sehFn = executable + 0x1000;
+    const U sehFilter = executable + 0x2000;
+    const U sehTarget = executable + 0x3000;
+    const U sehTable = executable + 0x4000;
+    const U sehSnapshot = executable + 0x5000;
+    const U sehArgs = executable + 0x6000;
+    const U sehPdata = executable + 0x8000;
+    const U sehFunctionCode[]{0xE92D4000u, 0xE12FFF3Cu, 0xE8BD8000u};
+    CHECK(mem.WriteBytes(sehFn, sehFunctionCode, sizeof sehFunctionCode));
+    const U sehTargetCode[]{0xE3A0005Au, 0xE8BD8000u};
+    CHECK(mem.WriteBytes(sehTarget, sehTargetCode, sizeof sehTargetCode));
+    std::vector<U> sehFilterCode{0xE5902000u, 0xE3A00001u};
+    for (U offset = 0; offset < 80; offset += 4) {
+        sehFilterCode.push_back(0xE5923000u | offset);
+        sehFilterCode.push_back(0xE5813000u | offset);
+    }
+    sehFilterCode.push_back(0xE12FFF1Eu);
+    CHECK(mem.WriteBytes(sehFilter, sehFilterCode.data(), sehFilterCode.size() * sizeof(U)));
+    const U sehHandlers[]{sehFilter, sehTable};
+    CHECK(mem.WriteBytes(sehFn - 8, sehHandlers, sizeof sehHandlers));
+    const U sehScopes[]{1u, sehFn + 4, sehFn + 8, sehFilter, sehTarget};
+    CHECK(mem.WriteBytes(sehTable, sehScopes, sizeof sehScopes));
+    const U sehPdataWords[]{sehFn, 1u | (3u << 8) | (1u << 30) | (1u << 31)};
+    CHECK(mem.WriteBytes(sehPdata, sehPdataWords, sizeof sehPdataWords));
+    CHECK(loader.RegisterSyntheticPdata(executable, 0x10000, sehPdata, 8));
+    U sehEmptyRecord[20]{};
+    U sehRawArgs[16]{};
+    for (U i = 0; i < 16; ++i) sehRawArgs[i] = 0xA0000000u + i;
+    CHECK(mem.WriteBytes(sehArgs, sehRawArgs, sizeof sehRawArgs));
+    U sehRecord[20]{};
+    const U sehExceptionCode = 0xE0001234u;
+    CHECK(mem.WriteBytes(sehSnapshot, sehEmptyRecord, sizeof sehEmptyRecord));
+    cpu.Regs()[11] = sehSnapshot;
+    cpu.Regs()[12] = loader.GetProcAddress(GuestLoader::kCore, 543);
+    CHECK(cpu.Regs()[12]);
+    CHECK(call(sehFn, {sehExceptionCode, 3u, 16u, sehArgs}) == 0x5A);
+    CHECK(mem.ReadBytes(sehSnapshot, sehRecord, sizeof sehRecord));
+    CHECK(sehRecord[0] == sehExceptionCode && sehRecord[1] == 3u && sehRecord[2] == 0u &&
+          sehRecord[3] == sehFn + 4 && sehRecord[4] == 15u);
+    for (U i = 0; i < 15; ++i) CHECK(sehRecord[5 + i] == sehRawArgs[i]);
+
+    CHECK(mem.WriteBytes(sehSnapshot, sehEmptyRecord, sizeof sehEmptyRecord));
+    cpu.Regs()[11] = sehSnapshot;
+    CHECK(call(sehFn, {sehExceptionCode, 2u, 5u, 0u}) == 0x5A);
+    CHECK(mem.ReadBytes(sehSnapshot, sehRecord, sizeof sehRecord) && sehRecord[4] == 0u);
+
+    const U sehObject = 0x1234ABCDu;
+    const U sehThrowInfo = 0x5678EF01u;
+    CHECK(mem.WriteBytes(sehSnapshot, sehEmptyRecord, sizeof sehEmptyRecord));
+    cpu.Regs()[11] = sehSnapshot;
+    cpu.Regs()[12] = loader.GetProcAddress(GuestLoader::kCore, 1551);
+    CHECK(cpu.Regs()[12]);
+    CHECK(call(sehFn, {sehObject, sehThrowInfo}) == 0x5A);
+    CHECK(mem.ReadBytes(sehSnapshot, sehRecord, sizeof sehRecord));
+    CHECK(sehRecord[0] == 0xE06D7363u && sehRecord[1] == 1u && sehRecord[2] == 0u &&
+          sehRecord[3] == sehFn + 4 && sehRecord[4] == 3u);
+    CHECK(sehRecord[5] == 0x19930520u && sehRecord[6] == sehObject && sehRecord[7] == sehThrowInfo);
+    for (U i = 8; i < 20; ++i) CHECK(sehRecord[i] == 0u);
+
+    // coredll new/delete and malloc/free must zero-initialize recycled blocks.
+    constexpr U kObjSize = 0xB8u;
+    for (U ordAlloc : {1095u, 1041u}) {
+        const U ordFree = ordAlloc == 1095u ? 1094u : 1018u;
+        U obj = api(ordAlloc, {kObjSize});
+        CHECK(obj);
+        for (U off = 0; off < kObjSize; off += 4) write(obj + off, 0x0061006Du);
+        api(ordFree, {obj});
+        U recycled = api(ordAlloc, {kObjSize});
+        CHECK(recycled);
+        for (U off = 0; off < kObjSize; off += 4) CHECK(read(recycled + off) == 0);
+        api(ordFree, {recycled});
+    }
+
     CHECK(loader.UnimplSummary().empty());
     return 0;
 }

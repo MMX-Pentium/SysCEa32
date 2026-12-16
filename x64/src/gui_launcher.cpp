@@ -113,6 +113,47 @@ bool DirectoryExists(const std::wstring& path) {
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+size_t CompleteUtf8PrefixLength(const std::string& pending) {
+    const size_t len = pending.size();
+    if (len == 0) return 0;
+
+    size_t scan = len;
+    size_t continuation_count = 0;
+    while (scan > 0 && continuation_count < 3) {
+        const unsigned char byte = static_cast<unsigned char>(pending[scan - 1]);
+        if ((byte & 0xC0) != 0x80) break;
+        --scan;
+        ++continuation_count;
+    }
+    if (scan == 0) return len;
+
+    const unsigned char lead = static_cast<unsigned char>(pending[scan - 1]);
+    size_t expected = 0;
+    if (lead >= 0xC2 && lead <= 0xDF) {
+        expected = 2;
+    } else if (lead >= 0xE0 && lead <= 0xEF) {
+        expected = 3;
+    } else if (lead >= 0xF0 && lead <= 0xF4) {
+        expected = 4;
+    } else {
+        return len;
+    }
+
+    const size_t actual = continuation_count + 1;
+    if (actual >= expected) return len;
+
+    if (continuation_count > 0) {
+        const unsigned char first = static_cast<unsigned char>(pending[scan]);
+        if ((lead == 0xE0 && first < 0xA0) ||
+            (lead == 0xED && first > 0x9F) ||
+            (lead == 0xF0 && first < 0x90) ||
+            (lead == 0xF4 && first > 0x8F)) {
+            return len;
+        }
+    }
+    return scan - 1;
+}
+
 std::wstring DecodeOutputChunk(const char* data, int size) {
     if (!data || size <= 0) return {};
     int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, data, size, nullptr, 0);
@@ -263,9 +304,9 @@ void BrowseForWorkingDir(LauncherState& st) {
     bi.lpszTitle = L"Select Working Directory (leave blank to use executable directory)";
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     if (PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi)) {
-        wchar_t dir[MAX_PATH]{};
-        if (SHGetPathFromIDListW(pidl, dir)) {
-            SetWindowTextW(GetDlgItem(st.hwnd, IDC_WORKDIR_EDIT), dir);
+        std::wstring dir(4096, L'\0');
+        if (SHGetPathFromIDListEx(pidl, dir.data(), static_cast<DWORD>(dir.size()), GPFIDL_DEFAULT)) {
+            SetWindowTextW(GetDlgItem(st.hwnd, IDC_WORKDIR_EDIT), dir.c_str());
             UpdateDynamicState(st);
         }
         CoTaskMemFree(pidl);
@@ -406,19 +447,37 @@ void LaunchTarget(LauncherState& st) {
     HANDLE h_pipe = st.pipe_read;
     HANDLE h_proc = st.child_process;
     st.reader_thread = std::thread([&st, target_hwnd, h_pipe, h_proc]() {
+        auto emit_chunk = [target_hwnd](const char* data, size_t size) -> bool {
+            if (!data || size == 0) return true;
+            auto chunk = std::make_unique<std::wstring>(
+                DecodeOutputChunk(data, static_cast<int>(size)));
+            if (chunk->empty()) return true;
+            if (!PostMessageW(target_hwnd, WM_APP_LOG, 0, reinterpret_cast<LPARAM>(chunk.get()))) {
+                return false;
+            }
+            chunk.release();
+            return true;
+        };
+
         char buf[2048];
+        std::string pending;
         DWORD read_bytes = 0;
+        bool stream_ok = true;
         while (!st.closing.load() &&
                ReadFile(h_pipe, buf, sizeof(buf), &read_bytes, nullptr) &&
                read_bytes > 0) {
             if (st.closing.load()) break;
-            auto chunk = std::make_unique<std::wstring>(DecodeOutputChunk(buf, static_cast<int>(read_bytes)));
-            if (!chunk->empty()) {
-                if (!PostMessageW(target_hwnd, WM_APP_LOG, 0, reinterpret_cast<LPARAM>(chunk.get()))) {
-                    break;
-                }
-                chunk.release();
+            pending.append(buf, static_cast<size_t>(read_bytes));
+            const size_t prefix_len = CompleteUtf8PrefixLength(pending);
+            if (prefix_len == 0) continue;
+            if (!emit_chunk(pending.data(), prefix_len)) {
+                stream_ok = false;
+                break;
             }
+            pending.erase(0, prefix_len);
+        }
+        if (stream_ok && !st.closing.load() && !pending.empty()) {
+            emit_chunk(pending.data(), pending.size());
         }
         while (!st.closing.load()) {
             const DWORD wait_rc = WaitForSingleObject(h_proc, 100);
@@ -614,24 +673,24 @@ LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         const int code = HIWORD(wp);
         switch (id) {
         case IDC_TARGET_BROWSE:
-            BrowseForExecutable(*st);
+            if (code == BN_CLICKED) BrowseForExecutable(*st);
             return 0;
         case IDC_WORKDIR_BROWSE:
-            BrowseForWorkingDir(*st);
+            if (code == BN_CLICKED) BrowseForWorkingDir(*st);
             return 0;
         case IDC_BTN_LAUNCH:
         case IDOK:
-            LaunchTarget(*st);
+            if (code == BN_CLICKED) LaunchTarget(*st);
             return 0;
         case IDC_BTN_TERMINATE:
-            TerminateTarget(*st);
+            if (code == BN_CLICKED) TerminateTarget(*st);
             return 0;
         case IDC_BTN_CLEAR:
-            SetWindowTextW(GetDlgItem(hwnd, IDC_LOG_EDIT), L"");
+            if (code == BN_CLICKED) SetWindowTextW(GetDlgItem(hwnd, IDC_LOG_EDIT), L"");
             return 0;
         case IDC_BTN_CLOSE:
         case IDCANCEL:
-            DestroyWindow(hwnd);
+            if (code == BN_CLICKED) DestroyWindow(hwnd);
             return 0;
         case IDC_CHK_WINDOWED:
             if (code == BN_CLICKED) {

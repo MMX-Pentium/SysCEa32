@@ -210,11 +210,11 @@ int main() {
     uint32_t ids[]{ev, other};
     auto list = scratch + 128;
     CHECK(mem.WriteBytes(list, ids, sizeof(ids)));
-    CHECK(call(498, {2, list, 1, 0}) == WAIT_FAILED && cpu.LastError() == ERROR_INVALID_PARAMETER);
+    CHECK(call(498, {2, list, 1, 0}) == WAIT_TIMEOUT);
     CHECK(call(498, {2, list, 0, 0}) == 1);
     CHECK(call(497, {other, 0}) == WAIT_TIMEOUT);
     CHECK(call(494, {dup, 3}) && call(494, {other, 3}));
-    CHECK(call(498, {2, list, 1, 0}) == WAIT_FAILED && cpu.LastError() == ERROR_INVALID_PARAMETER);
+    CHECK(call(498, {2, list, 1, 0}) == WAIT_OBJECT_0);
     CHECK(call(497, {ev, 0}) == WAIT_OBJECT_0);
     CHECK(call(494, {ev, 2}) && call(494, {ev, 1}));
     CHECK(call(497, {ev, 0}) == WAIT_TIMEOUT);
@@ -224,7 +224,7 @@ int main() {
     CHECK(mem.WriteBytes(list, many, sizeof(many)));
     CHECK(call(494, {many[MAXIMUM_WAIT_OBJECTS - 1], 3}));
     CHECK(call(498, {MAXIMUM_WAIT_OBJECTS, list, 0, 100}) == MAXIMUM_WAIT_OBJECTS - 1);
-    CHECK(call(498, {MAXIMUM_WAIT_OBJECTS, list, 1, 1}) == WAIT_FAILED && cpu.LastError() == ERROR_INVALID_PARAMETER);
+    CHECK(call(498, {MAXIMUM_WAIT_OBJECTS, list, 1, 1}) == WAIT_TIMEOUT);
     CHECK(mem.WriteBytes(scratch, L"mutex", 12));
     auto mutex = call(555, {0, 1, scratch});
     CHECK(mutex && call(555, {0, 0, scratch}) && cpu.LastError() == ERROR_ALREADY_EXISTS);
