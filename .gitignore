@@ -1,6 +1,9 @@
 # Build outputs
 build/
 dist/
+dist.zip
+x64/build/
+x64/out/
 *.o
 *.obj
 *.res
@@ -18,6 +21,7 @@ dist/
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Editor / OS
 .vscode/

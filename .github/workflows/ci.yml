@@ -1,4 +1,4 @@
-name: WCECL x64 Backend CI
+name: WCECL CI (ARMNT & x64)
 
 on:
   push:
@@ -7,7 +7,25 @@ on:
     branches: [main, momoka-x64]
 
 jobs:
-  build-ce-diff-probe:
+  api-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit .def, api_status.json, stub candidates, strict reference coverage, and report freshness
+        run: python3 scripts/api_audit.py --stub-candidates --strict-reference --check-report
+      - name: Run Python differential comparator & static audit unit tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Run x64 export generator unit tests
+        run: python3 -m unittest x64/tests/test_gen_x64_exports.py -v
+      - name: Validate CE 6.0 reference baselines
+        run: |
+          python3 scripts/ce_diff_compare.py --ref tests/ce_diff/baselines/navi_ce6.jsonl --target tests/ce_diff/baselines/navi_ce6.jsonl
+          python3 scripts/ce_diff_compare.py --ref tests/ce_diff/baselines/demu_ce6.jsonl --target tests/ce_diff/baselines/demu_ce6.jsonl
+
+  build-armnt-and-probe:
     runs-on: ubuntu-latest
     env:
       LLVM_MINGW_VERSION: "20261202"
@@ -17,8 +35,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify x64 export generator unit tests
-        run: python3 -m unittest x64/tests/test_gen_x64_exports.py -v
       - name: Cache llvm-mingw toolchain
         id: cache-llvm-mingw
         uses: actions/cache@v4
@@ -33,11 +49,12 @@ jobs:
           sudo mkdir -p /opt/llvm-mingw
           sudo tar -xJf "/tmp/${LLVM_MINGW_TARBALL}" --strip-components=1 -C /opt/llvm-mingw
           rm -f "/tmp/${LLVM_MINGW_TARBALL}"
-      - name: Build ARMNT targets and verify no regressions
-        run: |
-          make -j4
-          make test
-          python3 scripts/api_audit.py --stub-candidates --strict-reference --check-report
+      - name: Build all ARMNT targets
+        run: make -j4
+      - name: Run ARMNT host unit tests
+        run: make test
+      - name: Audit built DLL EATs and A32 entry veneers
+        run: python3 scripts/api_audit.py --dist dist
       - name: Build real WinCE ARMv4 ce_diff_probe.exe + ce_diff_helper.dll
         run: python3 tests/ce_diff/build.py
       - name: Upload ce_diff_probe artifacts
@@ -51,7 +68,7 @@ jobs:
 
   build-and-test-x64:
     runs-on: windows-latest
-    needs: build-ce-diff-probe
+    needs: build-armnt-and-probe
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -65,7 +82,7 @@ jobs:
         with:
           path: x64/build/_deps
           key: x64-deps-boost187-dynarmic-a4660158-${{ hashFiles('x64/cmake/FetchBoost.cmake', 'x64/patches/dynarmic_swp_atomic.patch') }}
-      - name: Configure and build wcecl_x64
+      - name: Configure and build SysCEa32 & wcecl_x64
         shell: cmd
         run: |
           cmake -S x64 -B x64/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo

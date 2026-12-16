@@ -139,7 +139,7 @@ Windows x64 の公式 32-bit 相互運用仕様により、`HWND` / `HDC` / `HBI
 
 ## 7. テストおよび GitHub Actions CI パイプライン
 
-[.github/workflows/x64-ci.yml](../../.github/workflows/x64-ci.yml) が毎プッシュ・毎 PR で以下の 2 段階検証を自動実行します：
+[.github/workflows/ci.yml](../../.github/workflows/ci.yml) が毎プッシュ・毎 PR で以下の 2 段階検証を自動実行します：
 
 1. **`build-ce-diff-probe` (`ubuntu-latest`)**:
    - `x64/tests/test_gen_x64_exports.py`（18 仮想 DLL / 3,556 エクスポート生成検証）
