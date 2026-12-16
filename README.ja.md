@@ -1,23 +1,23 @@
-# WCECL-and-PELauncher-for-ARMNT
+# SysCEa32
 
 [English](README.md) | **日本語**
 
-モダンな Windows 上で、未改変の **Windows CE ARM (`ARMv4` `0x01C0` / `ARMv4I` `0x01C2`)** アプリケーションを実行するための互換レイヤーおよびランチャー群です。単一リポジトリ内で **2 つのバックエンド** を提供します。
+**SysCEa32** は、モダンな Windows 上で未改変の **Windows CE ARM (`ARMv4` `0x01C0` / `ARMv4I` `0x01C2`)** アプリケーションを実行するための互換レイヤーおよびランチャー群です。単一リポジトリ内で **2 つのバックエンド** を提供します。
 
-1. **ARMNT ネイティブバックエンド** (`pelauncher/` + `wcecl/`) — Windows 10/11 on ARM64 (**SysArm32**) および **ネイティブ ARM32 Windows**（Canchan 等の外部 A32 有効化ドライバを導入した Windows RT 8.1 等）上で、**CPU エミュレーションなしのネイティブ実行**を行います。
-2. **Windows x64 バックエンド — `SysCEa32` / `wcecl_x64`** (`x64/`) — 一般的な **Windows 10/11 x64** PC 上で、ユーザーモード ARMv4T 動的再コンパイラ（`azahar-emu/dynarmic` + `fastmem` + `.pdata` SEH）と 18 個の仮想 WinCE DLL を内蔵した 32-bit↔64-bit Win32 HLE ブリッジにより実行します。
+1. **Windows x64 バックエンド — `SysCEa32` / `wcecl_x64`** (`x64/`) — 一般的な **Windows 10/11 x64** PC 上で、ユーザーモード ARMv4T 動的再コンパイラ（`azahar-emu/dynarmic` + `fastmem` + `.pdata` SEH）と 18 個の仮想 WinCE DLL を内蔵した 32-bit↔64-bit Win32 HLE ブリッジにより実行します。
+2. **ARMNT ネイティブバックエンド — `WCECL-and-PELauncher-for-ARMNT`** (`pelauncher/` + `wcecl/`) — Windows 10/11 on ARM64 (**SysArm32**) および **ネイティブ ARM32 Windows**（Canchan 等の外部 A32 有効化ドライバを導入した Windows RT 8.1 等）上で、**CPU エミュレーションなしのネイティブ実行**を行います。
 
 ---
 
 ## バックエンド比較
 
-| 観点 | ARMNT バックエンド (`pelauncher/` + `wcecl/`) | Windows x64 バックエンド — `SysCEa32` (`x64/`) |
+| 観点 | Windows x64 バックエンド — `SysCEa32` (`x64/`) | ARMNT ネイティブバックエンド — `WCECL-and-PELauncher-for-ARMNT` (`pelauncher/` + `wcecl/`) |
 |---|---|---|
-| **対象ホスト OS** | Windows 10/11 on ARM64 (SysArm32)、ネイティブ ARM32 Windows（RT 8.1 / IoT / Mobile） | 一般的な **Windows 10/11 x64 (AMD64)** |
-| **実行方式** | ハードウェアネイティブ実行（RunPE + PE パッチ + A32 veneer + VEH） | ユーザーモード ARMv4T JIT（`azahar-emu/dynarmic` + `fastmem`）+ `.pdata` SEH 巻戻し |
-| **出力バイナリ** | `pelauncher.exe`、`pelauncher_cli.exe`、`pelauncher_stub.exe` + **18 個のネイティブ ARMNT DLL**（`COREDLL.dll` + 17 シム） | **`SysCEa32.exe`**（クラシック Win32 GUI ランチャー）+ **`wcecl_x64.exe`**（18 仮想 DLL 内蔵の単一 CLI ランタイム） |
-| **ビルド環境** | `llvm-mingw` (`armv7-w64-mingw32`) + GNU Make + Python 3 | Visual Studio 2022/2026 (MSVC x64 C++20) + CMake 3.24+ + Ninja + Python 3 + Git |
-| **詳細ドキュメント** | [ARMNT ドキュメント索引 (`docs/README.md`)](docs/README.md) | [x64 / SysCEa32 ドキュメント索引 (`x64/docs_x64/README.md`)](x64/docs_x64/README.md) |
+| **対象ホスト OS** | 一般的な **Windows 10/11 x64 (AMD64)** | Windows 10/11 on ARM64 (SysArm32)、ネイティブ ARM32 Windows（RT 8.1 / IoT / Mobile） |
+| **実行方式** | ユーザーモード ARMv4T JIT（`azahar-emu/dynarmic` + `fastmem`）+ `.pdata` SEH 巻戻し | ハードウェアネイティブ実行（RunPE + PE パッチ + A32 veneer + VEH） |
+| **出力バイナリ** | **`SysCEa32.exe`**（GUI ランチャー）+ **`wcecl_x64.exe`**（18 仮想 DLL 内蔵の単一 CLI ランタイム） | `pelauncher.exe`、`pelauncher_cli.exe`、`pelauncher_stub.exe` + **18 個のネイティブ ARMNT DLL**（`COREDLL.dll` + 17 シム） |
+| **ビルド環境** | Visual Studio 2022/2026 (MSVC x64 C++20、静的 CRT `/MT`) + CMake 3.24+ + Ninja + Python 3 + Git | `llvm-mingw` (`armv7-w64-mingw32`, `-static`) + GNU Make + Python 3 |
+| **詳細ドキュメント** | [x64 / SysCEa32 ドキュメント索引 (`x64/docs_x64/README.md`)](x64/docs_x64/README.md) | [ARMNT ドキュメント索引 (`docs/README.md`)](docs/README.md) |
 
 両バックエンドは [`common/`](common/) 配下のポータブル互換コア（256 色 CE システムパレット・2bpp/パレット DIB 変換、VFS ルール、`wcecl.ini`・ウィンドウ化設定、ARM ソフト浮動小数点演算、`.pdata` SEH 解析、ポータブル PE 解析）を共有し、CI 上で実 Windows CE 6.0 差分ベースライン（`ce_diff_probe.exe` 全 12 グループ / 133 ケース）に対して継続検証されています。
 
@@ -43,7 +43,7 @@
 
 実行原理・設計・CLI オプション（`--high-dpi`, `--trace-unimpl` 等）の詳細は [`x64/docs_x64/README.md`](x64/docs_x64/README.md) を参照してください。
 
-### 方法 B: Windows on ARM — SysArm32 / ネイティブ ARM32 (`pelauncher` + WCECL)
+### 方法 B: Windows on ARM — `WCECL-and-PELauncher-for-ARMNT` (SysArm32 / ネイティブ ARM32)
 
 **ビルド**（`/opt/llvm-mingw` または `LLVM_MINGW=/path/to/llvm-mingw` を使用）:
 
@@ -101,7 +101,7 @@ ARMNT / x64 の両バックエンドで、[`wcecl.ini.example`](wcecl.ini.exampl
 
 ## 詳細ドキュメント
 
-### ARMNT ネイティブバックエンド (`docs/`)
+### ARMNT ネイティブバックエンド — `WCECL-and-PELauncher-for-ARMNT` (`docs/`)
 - [ARMNT ドキュメント索引](docs/README.md)
 - [Windows RT 8.1 導入ガイド](docs/WINDOWS_RT81_SETUP.md)
 - [Windows CE ARM PE 読み込み・ネイティブ実行の基本原理](docs/pe_loading_principles.md)
@@ -125,10 +125,10 @@ ARMNT / x64 の両バックエンドで、[`wcecl.ini.example`](wcecl.ini.exampl
 
 ## 既知の制約・対象外
 
-- **Windows 11 24H2 以降の ARM64 環境**: 24H2 で `SysArm32` サブシステムが廃止されたため、ARMNT ネイティブバックエンドは 23H2 以前（またはネイティブ ARM32 Windows）が必要です。x64 PC では `SysCEa32` (`x64/`) バックエンドを使用してください（ARM64 ネイティブ JIT 対応は [Issue #60](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/60) で追跡）。
+- **Windows 11 24H2 以降の ARM64 環境**: 24H2 で `SysArm32` サブシステムが廃止されたため、ARMNT ネイティブバックエンド（`WCECL-and-PELauncher-for-ARMNT`）は 23H2 以前（またはネイティブ ARM32 Windows）が必要です。x64 PC では `SysCEa32` (`x64/`) バックエンドを使用してください（ARM64 ネイティブ JIT 対応は [Issue #60](https://github.com/MMX-Pentium/SysCEa32/issues/60) で追跡）。
 - **SysArm32（ARMNT）環境での日本語入力 IME**: 32-bit ARM (`SysArm32`) 非対応のサードパーティ製 IME（**Google 日本語入力**等）は SysArm32 プロセスへアタッチできず半角固定になります。標準の **Microsoft IME** を使用してください。
 - **アンチウイルス / SmartScreen**: 未署名の RunPE (`pelauncher`) や JIT バイナリは Windows Defender / SmartScreen の誤検知対象となる場合があります。
-- **対象外**: **`.NET Compact Framework`** (`.NET CF` / `ILONLY`) マネージドアセンブリ、単一アプリ固有の欠損アセット、WinCE カーネルドライバ／物理メモリ直マップ（[Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51)）、CEDB / DirectShow / PIM 等の深い CE 固有 COM スタック（[Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52)）。
+- **対象外**: **`.NET Compact Framework`** (`.NET CF` / `ILONLY`) マネージドアセンブリ、単一アプリ固有の欠損アセット、WinCE カーネルドライバ／物理メモリ直マップ（[Issue #51](https://github.com/MMX-Pentium/SysCEa32/issues/51)）、CEDB / DirectShow / PIM 等の深い CE 固有 COM スタック（[Issue #52](https://github.com/MMX-Pentium/SysCEa32/issues/52)）。
 
 ---
 

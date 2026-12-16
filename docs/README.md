@@ -32,5 +32,5 @@ Windows 10/11 on ARM (**SysArm32 / ARMNT**) および**ネイティブ ARM32 Win
   - **`.NET Compact Framework` (`IMAGE_COR20_HEADER` / `ILONLY` CLR) アプリ**: CLR ランタイムを持たないため非対応（起動前に `ERROR_NOT_SUPPORTED` として明示終了）。
   - **単一アプリ固有の事象・欠損アセット**: 汎用的な WinCE 互換性に寄与しない個別対応は対象外とし、複数アプリに共通する課題解決を優先しています。
 - **長期ロードマップ（基盤確立後に検討）**:
-  - WinCE カーネルドライバ／物理メモリ直叩きエミュレーション → [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51)
-  - 未移植 WinCE 固有サブシステム／深い CE COM スタック（CEDB, DirectShow, PIM/HTMLView 等） → [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52)
+  - WinCE カーネルドライバ／物理メモリ直叩きエミュレーション → [Issue #51](https://github.com/MMX-Pentium/SysCEa32/issues/51)
+  - 未移植 WinCE 固有サブシステム／深い CE COM スタック（CEDB, DirectShow, PIM/HTMLView 等） → [Issue #52](https://github.com/MMX-Pentium/SysCEa32/issues/52)

@@ -219,7 +219,7 @@ BatteryIdleTimeout=300
 ```
 
 ### 4.5 レジストリオーバーレイ（HKLM VirtualStore / [winreg_wcecl.cpp](../wcecl/COREDLL/winreg_wcecl.cpp)）
-多くの WinCE アプリは管理者権限なしで `HKEY_LOCAL_MACHINE` (`HKLM`) へ設定を書き込みますが、Desktop Windows では通常 `ERROR_ACCESS_DENIED (5)` で拒否されます。これに対し `COREDLL.dll` は SysWOW64 の Registry Virtualization と同様の **`HKCU\Software\WCECL\VirtualStore\HKLM\<relPath>` オーバーレイ** を実装しています（[#72](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/72)）。
+多くの WinCE アプリは管理者権限なしで `HKEY_LOCAL_MACHINE` (`HKLM`) へ設定を書き込みますが、Desktop Windows では通常 `ERROR_ACCESS_DENIED (5)` で拒否されます。これに対し `COREDLL.dll` は SysWOW64 の Registry Virtualization と同様の **`HKCU\Software\WCECL\VirtualStore\HKLM\<relPath>` オーバーレイ** を実装しています（[#72](https://github.com/MMX-Pentium/SysCEa32/issues/72)）。
 
 - **仮想ハンドルテーブル**: `SRWLOCK`（`g_regLock`）で保護された `g_regTable` により、開かれた `HKLM` サブツリーごとに `VirtualRegEntry { nativeKey, virtKey, relPath, nativeWritable }` を保持し、以降のハンドル相対操作でも仮想パスを追跡します。
 - **11 個の `Reg*` エクスポートへの適用**:
@@ -277,5 +277,5 @@ WinCE アプリは一般に DPI 非対応で描画するため、**既定は DPI
 | **対象** | ネイティブ WinCE ARMv4 (`0x01C0`) / ARMv4I (`0x01C2`) PE32 アプリケーション全般 | — |
 | **対応ホスト** | Windows 10/11 on ARM64 SysArm32（WOW64）、native ARM32（Windows RT 8.1 + 外部 A32 イネーブラ、Windows 10 Mobile / IoT ARM32）。Windows RT 8.0 は NT 6.2 API 相当のベストエフォート | [common/wce_host_platform.h](../common/wce_host_platform.h) |
 | **明示的対象外** | `.NET Compact Framework`（`IMAGE_COR20_HEADER` / `ILONLY`）マネージドアプリ（CLR ランタイム非搭載のため起動前に拒否）、および他アプリに波及しない単一アプリ固有の問題・欠損データ | [README.md#scope--non-goals](../README.md) |
-| **長期課題（基盤完成後）** | WinCE カーネルドライバ／物理メモリ直叩きエミュレーション（`VirtualCopy`, `wavedev.dll`, `ATADisk.dll` 等） | [Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51) |
-| **長期課題（基盤完成後）** | 未移植 WinCE 固有サブシステム／深い CE COM スタック（CEDB, DirectShow, PIM/HTMLView 等） | [Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52) |
+| **長期課題（基盤完成後）** | WinCE カーネルドライバ／物理メモリ直叩きエミュレーション（`VirtualCopy`, `wavedev.dll`, `ATADisk.dll` 等） | [Issue #51](https://github.com/MMX-Pentium/SysCEa32/issues/51) |
+| **長期課題（基盤完成後）** | 未移植 WinCE 固有サブシステム／深い CE COM スタック（CEDB, DirectShow, PIM/HTMLView 等） | [Issue #52](https://github.com/MMX-Pentium/SysCEa32/issues/52) |

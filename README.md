@@ -1,23 +1,23 @@
-# WCECL-and-PELauncher-for-ARMNT
+# SysCEa32
 
 **English** | [日本語](README.ja.md)
 
-A Windows CE ARM (`ARMv4` `0x01C0` / `ARMv4I` `0x01C2`) compatibility layer and launcher suite for modern Windows, providing **two backends** in a single repository:
+**SysCEa32** is a Windows CE ARM (`ARMv4` `0x01C0` / `ARMv4I` `0x01C2`) compatibility layer and launcher suite for modern Windows, providing **two backends** in a single repository:
 
-1. **ARMNT Native Backend** (`pelauncher/` + `wcecl/`) — Runs unmodified WinCE ARM binaries **natively without CPU emulation** on Windows 10/11 on ARM64 (**SysArm32**) and **Native ARM32 Windows** (e.g. Windows RT 8.1 with an A32 kernel enabler such as Canchan).
-2. **Windows x64 Backend — `SysCEa32` / `wcecl_x64`** (`x64/`) — Runs unmodified WinCE ARM binaries on standard **Windows 10/11 x64** PCs using user-mode ARMv4T dynamic recompilation (`azahar-emu/dynarmic` + `fastmem` + `.pdata` SEH) and a 32-bit↔64-bit Win32 HLE bridge covering all 18 WinCE system DLLs.
+1. **Windows x64 Backend — `SysCEa32` / `wcecl_x64`** (`x64/`) — Runs unmodified WinCE ARM binaries on standard **Windows 10/11 x64** PCs using user-mode ARMv4T dynamic recompilation (`azahar-emu/dynarmic` + `fastmem` + `.pdata` SEH) and a 32-bit↔64-bit Win32 HLE bridge covering all 18 WinCE system DLLs.
+2. **ARMNT Native Backend — `WCECL-and-PELauncher-for-ARMNT`** (`pelauncher/` + `wcecl/`) — Runs unmodified WinCE ARM binaries **natively without CPU emulation** on Windows 10/11 on ARM64 (**SysArm32**) and **Native ARM32 Windows** (e.g. Windows RT 8.1 with an A32 kernel enabler such as Canchan).
 
 ---
 
 ## Backend Comparison
 
-| Aspect | ARMNT Backend (`pelauncher/` + `wcecl/`) | Windows x64 Backend — `SysCEa32` (`x64/`) |
+| Aspect | Windows x64 Backend — `SysCEa32` (`x64/`) | ARMNT Native Backend — `WCECL-and-PELauncher-for-ARMNT` (`pelauncher/` + `wcecl/`) |
 |---|---|---|
-| **Target Host OS** | Windows 10/11 on ARM64 (SysArm32), Native ARM32 Windows (RT 8.1 / IoT / Mobile) | Standard **Windows 10/11 x64 (AMD64)** |
-| **Execution Model** | Native hardware execution (RunPE + PE patching + A32 veneers + VEH) | User-mode ARMv4T JIT (`azahar-emu/dynarmic` + `fastmem`) + `.pdata` SEH unwind |
-| **Shipped Binaries** | `pelauncher.exe`, `pelauncher_cli.exe`, `pelauncher_stub.exe` + **18 native ARMNT DLLs** (`COREDLL.dll` + 17 shims) | **`SysCEa32.exe`** (classic Win32 GUI launcher) + **`wcecl_x64.exe`** (single CLI runtime with 18 built-in virtual DLLs) |
-| **Build Toolchain** | `llvm-mingw` (`armv7-w64-mingw32`) + GNU Make + Python 3 | Visual Studio 2022/2026 (MSVC x64 C++20) + CMake 3.24+ + Ninja + Python 3 + Git |
-| **Detailed Docs** | [ARMNT Documentation Index (`docs/README.md`)](docs/README.md) | [x64 / SysCEa32 Documentation Index (`x64/docs_x64/README.md`)](x64/docs_x64/README.md) |
+| **Target Host OS** | Standard **Windows 10/11 x64 (AMD64)** | Windows 10/11 on ARM64 (SysArm32), Native ARM32 Windows (RT 8.1 / IoT / Mobile) |
+| **Execution Model** | User-mode ARMv4T JIT (`azahar-emu/dynarmic` + `fastmem`) + `.pdata` SEH unwind | Native hardware execution (RunPE + PE patching + A32 veneers + VEH) |
+| **Shipped Binaries** | **`SysCEa32.exe`** (GUI launcher) + **`wcecl_x64.exe`** (single CLI runtime with 18 built-in virtual DLLs) | `pelauncher.exe`, `pelauncher_cli.exe`, `pelauncher_stub.exe` + **18 native ARMNT DLLs** (`COREDLL.dll` + 17 shims) |
+| **Build Toolchain** | Visual Studio 2022/2026 (MSVC x64 C++20, static CRT `/MT`) + CMake 3.24+ + Ninja + Python 3 + Git | `llvm-mingw` (`armv7-w64-mingw32`, `-static`) + GNU Make + Python 3 |
+| **Detailed Docs** | [x64 / SysCEa32 Documentation Index (`x64/docs_x64/README.md`)](x64/docs_x64/README.md) | [ARMNT Documentation Index (`docs/README.md`)](docs/README.md) |
 
 Both backends share core WinCE compatibility logic under [`common/`](common/) (256-color CE system palette & 2bpp/palette DIB converters, VFS rules, `wcecl.ini` & window-mode config, ARM soft-float math, `.pdata` SEH parsing, and portable PE parsing) and are continuously verified against real Windows CE 6.0 differential baselines (`ce_diff_probe.exe`, 12 groups / 133 cases) in CI.
 
@@ -43,7 +43,7 @@ Both backends share core WinCE compatibility logic under [`common/`](common/) (2
 
 See [`x64/docs_x64/README.md`](x64/docs_x64/README.md) for x64 execution principles, architecture, and CLI options (`--high-dpi`, `--trace-unimpl`, etc.).
 
-### Option B: Windows on ARM — SysArm32 / Native ARM32 (`pelauncher` + WCECL)
+### Option B: Windows on ARM — `WCECL-and-PELauncher-for-ARMNT` (SysArm32 / Native ARM32)
 
 **Build** (with `llvm-mingw` at `/opt/llvm-mingw` or `LLVM_MINGW=/path/to/llvm-mingw`):
 
@@ -101,7 +101,7 @@ Both ARMNT and x64 backends support a unified configuration model via [`wcecl.in
 
 ## Detailed Documentation
 
-### ARMNT Native Backend (`docs/`)
+### ARMNT Native Backend — `WCECL-and-PELauncher-for-ARMNT` (`docs/`)
 - [ARMNT Documentation Index (Japanese)](docs/README.md)
 - [Windows RT 8.1 Setup Guide (Japanese)](docs/WINDOWS_RT81_SETUP.md)
 - [Windows CE ARM PE Loading & Native Execution Principles](docs/pe_loading_principles.md)
@@ -125,10 +125,10 @@ Both ARMNT and x64 backends support a unified configuration model via [`wcecl.in
 
 ## Known Limitations & Scope
 
-- **Windows 11 24H2+ on ARM64**: Microsoft removed the `SysArm32` subsystem in Windows 11 24H2, so the ARMNT native backend requires 23H2 or earlier (or Native ARM32 Windows). On x64 PCs use the `SysCEa32` (`x64/`) backend; native ARM64 JIT support is tracked in [Issue #60](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/60).
+- **Windows 11 24H2+ on ARM64**: Microsoft removed the `SysArm32` subsystem in Windows 11 24H2, so the ARMNT native backend (`WCECL-and-PELauncher-for-ARMNT`) requires 23H2 or earlier (or Native ARM32 Windows). On x64 PCs use the `SysCEa32` (`x64/`) backend; native ARM64 JIT support is tracked in [Issue #60](https://github.com/MMX-Pentium/SysCEa32/issues/60).
 - **Japanese IME on SysArm32 (ARMNT)**: Third-party IMEs without 32-bit ARM support (e.g. Google Japanese Input / Google 日本語入力) cannot attach to SysArm32 processes. Use **Microsoft IME**.
 - **Antivirus / SmartScreen**: Unsigned RunPE (`pelauncher`) or JIT binaries may trigger heuristic warnings in Windows Defender / SmartScreen; build from source or inspect via CI artifacts if needed.
-- **Out of Scope**: Managed **`.NET Compact Framework`** (`.NET CF` / `ILONLY`) assemblies, single-app proprietary missing assets, WinCE kernel drivers / physical memory mapping ([Issue #51](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/51)), and deep CE-proprietary COM stacks such as CEDB / DirectShow / PIM ([Issue #52](https://github.com/MMX-Pentium/WCECL-and-PELauncher-for-ARMNT/issues/52)).
+- **Out of Scope**: Managed **`.NET Compact Framework`** (`.NET CF` / `ILONLY`) assemblies, single-app proprietary missing assets, WinCE kernel drivers / physical memory mapping ([Issue #51](https://github.com/MMX-Pentium/SysCEa32/issues/51)), and deep CE-proprietary COM stacks such as CEDB / DirectShow / PIM ([Issue #52](https://github.com/MMX-Pentium/SysCEa32/issues/52)).
 
 ---
 
