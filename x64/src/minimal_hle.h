@@ -3,6 +3,7 @@
 #include "guest_loader.h"
 #include "guest_heap.h"
 #include "wce_ini_config.h"
+#include <minwindef.h>
 #include <atomic>
 #include <bitset>
 #include <thread>
@@ -31,7 +32,8 @@ public:
     const wce_cfg::ResolvedConfig& Config() const { return config_; }
     std::wstring DebugLog();
     uint32_t CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size,
-                               uint32_t creation_flags = 0);
+                               uint32_t creation_flags = 0, uint32_t* out_tid = nullptr);
+    HANDLE StopEvent() const;
     void SetWindowMode(std::optional<bool> force_windowed,
                        std::optional<std::pair<int, int>> screen_size);
     void SetHighDpi(std::optional<bool> high_dpi);
@@ -83,6 +85,12 @@ private:
     void RegisterStrings();
     std::wstring Path(uint32_t addr, bool for_write = false);
     struct MappingObj;
+    struct MappedView {
+        std::shared_ptr<MappingObj> obj;
+        uint32_t offset{}, length{};
+        bool writable{};
+    };
+    uint32_t FlushMappingView(GuestCpu& c, uint32_t p, uint32_t n);
     SocketTable sockets_;
     void Stop();
     void Join();
@@ -106,7 +114,7 @@ private:
     std::mutex reg_mutex_;
     std::mutex map_mutex_;
     std::map<std::wstring, std::weak_ptr<MappingObj>> mappings_;
-    std::map<uint32_t, std::pair<std::shared_ptr<MappingObj>, unsigned>> views_;
+    std::map<uint32_t, std::vector<MappedView>> views_;
     std::map<std::pair<uint32_t, uint32_t>, uint32_t> resources_;
     std::mutex thread_gates_mutex_;
     std::map<const Handle*, std::shared_ptr<ThreadGate>> thread_gates_;

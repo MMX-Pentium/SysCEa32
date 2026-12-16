@@ -1283,10 +1283,38 @@ void MinimalHle::RegisterWindow() {
         }
         return ok;
     });
-    reg(861, "GetMessageW", [&g](U p, U h, U lo, U hi) {
+    reg(861, "GetMessageW", [&g](GuestCpu& c, U p, U h, U lo, U hi) {
+        HWND hwnd = Win(h);
+        if (h && !IsWindow(hwnd)) {
+            c.SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+            return -1;
+        }
         MSG msg{};
-        int result = GetMessageW(&msg, Win(h), lo, hi);
-        return StoreMsg(g, p, msg) ? result : -1;
+        HANDLE stop = g.hle.StopEvent();
+        if (!stop) {
+            int result = ::GetMessageW(&msg, hwnd, lo, hi);
+            return StoreMsg(g, p, msg) ? result : -1;
+        }
+        for (;;) {
+            if (PeekMessageW(&msg, hwnd, lo, hi, PM_REMOVE)) {
+                if (!StoreMsg(g, p, msg)) return -1;
+                return msg.message == WM_QUIT ? 0 : 1;
+            }
+            // Wait for new input so previously seen, filtered messages cannot spin the loop.
+            DWORD result = WaitForSingleObject(stop, 0);
+            if (result == WAIT_TIMEOUT)
+                result = MsgWaitForMultipleObjects(1, &stop, FALSE, INFINITE, QS_ALLINPUT);
+            if (result == WAIT_OBJECT_0) {
+                MSG quit{};
+                quit.message = WM_QUIT;
+                StoreMsg(g, p, quit);
+                return 0;
+            }
+            if (result == WAIT_FAILED) {
+                c.SetLastError(GetLastError());
+                return -1;
+            }
+        }
     });
     reg(864, "PeekMessageW", [&g](U p, U h, U lo, U hi, U flags) {
         MSG msg{};

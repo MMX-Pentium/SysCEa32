@@ -128,6 +128,7 @@ GuestLoader::GuestLoader(GuestMemory& mem) : mem_(mem) {
         mod.name = Key(dll.name);
         if (dll.alias) mod.alias = Key(dll.alias);
         mod.is_dll = mod.is_virtual = true;
+        mod.initialized = true;
         for (uint32_t i = 0; i < dll.export_count; ++i) {
             const auto& e = generated::kVirtualExports[dll.export_offset + i];
             mod.metadata[e.name] = &e;
@@ -449,6 +450,64 @@ bool GuestLoader::LoadDll(const std::wstring& name, GuestCpu& cpu, bool call_mai
     return false;
 }
 
+bool GuestLoader::EnsureInitialized(uint32_t base, GuestCpu& cpu, std::string& error) {
+    std::vector<uint32_t> dependencies;
+    uint32_t entry_va{};
+    {
+        std::lock_guard lock(mutex_);
+        auto it = modules_.find(base);
+        if (it == modules_.end()) {
+            error = "module not found";
+            return false;
+        }
+        auto& mod = it->second;
+        if (!mod.is_dll || mod.is_virtual || mod.initialized) return true;
+        if (mod.loading_cpu == &cpu) return true;
+        if (mod.loading_cpu && mod.loading_cpu != &cpu) {
+            error = "module is initializing";
+            return false;
+        }
+        mod.loading_cpu = &cpu;
+        dependencies = mod.dependencies;
+        entry_va = mod.entry_va;
+    }
+    for (uint32_t dep : dependencies) {
+        if (!EnsureInitialized(dep, cpu, error)) {
+            {
+                std::lock_guard lock(mutex_);
+                auto it = modules_.find(base);
+                if (it != modules_.end()) it->second.loading_cpu = nullptr;
+            }
+            return false;
+        }
+    }
+    if (entry_va) {
+        uint32_t ok{};
+        if (cpu.CallGuest(entry_va, {base, 1, 0}, &ok) != StopReason::ReturnSentinel || !ok) {
+            {
+                std::lock_guard lock(mutex_);
+                auto it = modules_.find(base);
+                if (it != modules_.end()) it->second.loading_cpu = nullptr;
+            }
+            error = "DllMain attach failed";
+            return false;
+        }
+    }
+    {
+        std::lock_guard lock(mutex_);
+        auto it = modules_.find(base);
+        if (it == modules_.end()) {
+            error = "module not found";
+            return false;
+        }
+        auto& mod = it->second;
+        mod.loading_cpu = nullptr;
+        mod.initialized = true;
+        mod.attached = entry_va != 0;
+    }
+    return true;
+}
+
 bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
                        uint32_t& base, std::string& error) {
     base = 0;
@@ -457,13 +516,22 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
     try {
         if (path.empty()) throw std::runtime_error("missing module name");
         {
-            std::lock_guard lock(mutex_);
+            std::unique_lock lock(mutex_);
             if (dll) {
                 if (auto found = FindModule(path.wstring())) {
                     auto& existing = modules_.at(found);
                     if (!existing.ref_count || (existing.loading_cpu && existing.loading_cpu != &cpu))
                         throw std::runtime_error("module is initializing or unloading");
                     ++existing.ref_count;
+                    if (call_main && !existing.initialized && !existing.is_virtual) {
+                        lock.unlock();
+                        if (!EnsureInitialized(found, cpu, error)) {
+                            lock.lock();
+                            auto it = modules_.find(found);
+                            if (it != modules_.end()) --it->second.ref_count;
+                            return false;
+                        }
+                    }
                     base = found;
                     return true;
                 }
@@ -601,6 +669,7 @@ bool GuestLoader::Load(fs::path path, GuestCpu& cpu, bool dll, bool call_main,
         auto& loaded = modules_.at(mod.base);
         loaded.loading_cpu = nullptr;
         loaded.dependencies.insert(loaded.dependencies.end(), mod.dependencies.begin(), mod.dependencies.end());
+        loaded.initialized = !dll || call_main;
         loaded.attached = dll && call_main && !no_entry;
         base = mod.base;
         return true;

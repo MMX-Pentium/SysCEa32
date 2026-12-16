@@ -74,7 +74,7 @@ private:
         std::filesystem::path path;
         std::wstring name;
         unsigned ref_count = 1;
-        bool is_dll{}, is_virtual{}, attached{};
+        bool is_dll{}, is_virtual{}, attached{}, initialized{};
         GuestCpu* loading_cpu{};
         std::map<std::string, uint32_t> exports;
         std::wstring alias;
@@ -87,6 +87,7 @@ private:
 
     uint32_t Resolve(uint32_t base, const std::string& symbol, GuestCpu* cpu,
                      unsigned depth = 0, bool call_main = true);
+    bool EnsureInitialized(uint32_t base, GuestCpu& cpu, std::string& error);
     bool Load(std::filesystem::path path, GuestCpu& cpu, bool dll, bool call_main,
               uint32_t& base, std::string& error);
     GuestCpu::FaultHandler fault_handler_;

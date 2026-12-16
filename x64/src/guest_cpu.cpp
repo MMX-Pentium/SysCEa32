@@ -175,6 +175,7 @@ void GuestCpu::ExceptionRaised(uint32_t pc, Dynarmic::A32::Exception ex) {
         } else {
             fault_ = {pc, pc, false, 4, true};
             pending_stop_ = StopReason::MemoryFault;
+            mem_.MarkExecFaulted(pc);
         }
     } else {
         fault_ = {pc};

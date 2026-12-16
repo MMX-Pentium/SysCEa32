@@ -327,6 +327,25 @@ void WinCeMsvcAbi(GuestMemory& mem) {
     });
     CHECK(Call(cpu, 0x22C0, {0x100u, 1u, 2u, 3u, 4u, 0x200u}) == 0x30Au);
 }
+
+void ExecFaultAllocation(GuestMemory& mem) {
+    GuestCpu cpu(mem);
+    constexpr uint32_t p = 0x0C100000u;
+    CHECK(cpu.CallGuest(p, {}) == StopReason::MemoryFault);
+    CHECK(cpu.Fault().is_exec && cpu.Fault().fault_pc == p);
+    CHECK(mem.AllocateAt(p, 4096, rw)); // Without kExec, as WinCE non-NX allows.
+    Code(mem, p, {0xE3A0002Au, bx_lr}); // mov r0, #42; bx lr
+    uint32_t result{};
+    CHECK(cpu.CallGuest(p, {}, &result) == StopReason::ReturnSentinel && result == 42);
+    CHECK(mem.Free(p));
+
+    constexpr uint32_t data = 0x6F000000u;
+    CHECK(cpu.CallGuest(data, {}) == StopReason::MemoryFault);
+    CHECK(cpu.Fault().is_exec && cpu.Fault().fault_pc == data);
+    CHECK(mem.AllocateAt(data, 4096, rw));
+    CHECK(cpu.CallGuest(data, {}) == StopReason::MemoryFault);
+    CHECK(mem.Free(data));
+}
 }  // namespace
 
 int main() {
@@ -344,5 +363,6 @@ int main() {
     KData(mem);
     Traps(mem);
     WinCeMsvcAbi(mem);
+    ExecFaultAllocation(mem);
     std::puts("Runtime core passed");
 }

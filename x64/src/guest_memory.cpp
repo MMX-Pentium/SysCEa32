@@ -24,6 +24,11 @@ bool Special(size_t addr) {
     return addr == kKDataPageBase || addr == kReturnSentinel / kPage * kPage ||
            (addr >= 0xF0000000u && addr < 0xF1000000u);
 }
+
+bool IsWinCeCodeReadable(size_t page_addr, uint8_t prot) {
+    return (prot & kExec) ||
+           ((prot & kRead) && !(page_addr >= 0x6F000000u && page_addr <= 0x6FFFFFFFu));
+}
 }  // namespace
 
 GuestMemory::GuestMemory() {
@@ -86,7 +91,8 @@ bool GuestMemory::Contains(uint32_t addr, size_t size) {
 }
 
 // The caller holds mutex_ and supplies a page-aligned range.
-bool GuestMemory::Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit) {
+bool GuestMemory::Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit,
+                      bool* need_invalidate) {
     if (reserve) {
         auto next = regions_.lower_bound(addr);
         if (next != regions_.end() && next->first < addr + size) return false;
@@ -104,7 +110,13 @@ bool GuestMemory::Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bo
     }
     for (size_t a = addr; a < addr + size; a += kPage) {
         auto& p = pages_[a / kPage];
-        if (!p.committed) p = {prot, true, false};
+        const bool was_faulted = p.exec_faulted;
+        if (!p.committed) p = {prot, true, false, was_faulted};
+        if (was_faulted && IsWinCeCodeReadable(a, prot)) {
+            p.exec_faulted = false;
+            if (need_invalidate) *need_invalidate = true;
+        }
+        if ((prot & kExec) && need_invalidate) *need_invalidate = true;
         Refresh(a / kPage);
     }
     SyncProtection(addr / kPage, (addr + size) / kPage, true);
@@ -116,20 +128,23 @@ uint32_t GuestMemory::AllocateVirtual(uint32_t addr, size_t size, uint8_t prot, 
     if (!addr) return AllocateRange(size, prot, 0x10000000, 0x6FFFFFFF, commit);
     auto start = addr & ~0xFFFu;
     size = RoundUp(addr + size) - start;
+    bool need_invalidate = false;
     std::unique_lock lock(mutex_);
-    if (!start || !Map(start, size, prot, reserve, commit)) return 0;
+    if (!start || !Map(start, size, prot, reserve, commit, &need_invalidate)) return 0;
     lock.unlock();
-    if (commit && (prot & kExec)) InvalidateCodeRange(start, size);
+    if (need_invalidate) InvalidateCodeRange(start, size);
     return start;
 }
 
 bool GuestMemory::AllocateAt(uint32_t addr, size_t size, uint8_t prot) {
     if (addr % kPage || !size || size > kSpace - addr) return false;
+    const size_t rounded = RoundUp(size);
+    bool need_invalidate = false;
     std::unique_lock lock(mutex_);
-    if (!Map(addr, RoundUp(size), prot, true, true)) return false;
+    if (!Map(addr, rounded, prot, true, true, &need_invalidate)) return false;
     lock.unlock();
     // Dynarmic can cache a NoExecuteFault for a previously unmapped address.
-    if (prot & kExec) InvalidateCodeRange(addr, RoundUp(size));
+    if (need_invalidate) InvalidateCodeRange(addr, rounded);
     return true;
 }
 
@@ -140,6 +155,7 @@ uint32_t GuestMemory::Allocate(size_t size, uint8_t prot, uint32_t min_addr, uin
 uint32_t GuestMemory::AllocateRange(size_t size, uint8_t prot, uint32_t min_addr,
                                     uint32_t max_addr, bool commit) {
     if (!size || size > kSpace) return 0;
+    bool need_invalidate = false;
     std::unique_lock lock(mutex_);
     size = RoundUp(size);
     size_t addr = std::max(kPage, RoundUp(min_addr));
@@ -147,9 +163,10 @@ uint32_t GuestMemory::AllocateRange(size_t size, uint8_t prot, uint32_t min_addr
         if (addr + size <= start) break;
         addr = std::max(addr, start + length);
     }
-    if (addr + size > size_t(max_addr) + 1 || !Map(uint32_t(addr), size, prot, true, commit)) return 0;
+    if (addr + size > size_t(max_addr) + 1 ||
+        !Map(uint32_t(addr), size, prot, true, commit, &need_invalidate)) return 0;
     lock.unlock();
-    if (prot & kExec) InvalidateCodeRange(static_cast<uint32_t>(addr), size);
+    if (need_invalidate) InvalidateCodeRange(static_cast<uint32_t>(addr), size);
     return static_cast<uint32_t>(addr);
 }
 
@@ -214,6 +231,10 @@ bool GuestMemory::Protect(uint32_t addr, size_t size, uint8_t prot) {
     bool changed = false;
     for (size_t i = first; i < end; ++i) {
         changed |= ((pages_[i].prot ^ prot) & (kRead | kExec)) != 0;
+        if (pages_[i].exec_faulted && IsWinCeCodeReadable(i * kPage, prot)) {
+            pages_[i].exec_faulted = false;
+            changed = true;
+        }
         pages_[i].prot = prot;
         Refresh(i);
     }
@@ -250,6 +271,11 @@ void GuestMemory::MarkExecuted(size_t i) {
 void GuestMemory::MarkExecutedPage(uint32_t addr) {
     std::unique_lock lock(mutex_);
     MarkExecuted(addr / kPage);
+}
+
+void GuestMemory::MarkExecFaulted(uint32_t vaddr) {
+    std::unique_lock lock(mutex_);
+    pages_[vaddr / kPage].exec_faulted = true;
 }
 
 bool GuestMemory::ReadBytes(uint32_t addr, void* dst, size_t size) {

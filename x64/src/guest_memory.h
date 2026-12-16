@@ -40,6 +40,7 @@ public:
     void RegisterJit(Dynarmic::A32::Jit* jit);
     void UnregisterJit(Dynarmic::A32::Jit* jit);
     void MarkExecutedPage(uint32_t vaddr);
+    void MarkExecFaulted(uint32_t vaddr);
     void InvalidateCodeRange(uint32_t vaddr, size_t size);
 
     bool ReadBytes(uint32_t vaddr, void* dst, size_t size);
@@ -74,6 +75,7 @@ private:
         uint8_t prot{};
         bool committed{};
         bool executed{};
+        bool exec_faulted{};
     };
     using Table = std::array<std::uint8_t*, 1 << 20>;
     std::unique_ptr<Table> table_ = std::make_unique<Table>();
@@ -85,7 +87,8 @@ private:
     std::mutex jit_mutex_;
     std::set<Dynarmic::A32::Jit*> jits_;
 
-    bool Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit);
+    bool Map(uint32_t addr, size_t size, uint8_t prot, bool reserve, bool commit,
+             bool* need_invalidate = nullptr);
     bool Contains(uint32_t addr, size_t size);
     bool Unmap(uint32_t addr, size_t size, bool release);
     uint32_t AllocateRange(size_t size, uint8_t prot, uint32_t low, uint32_t high, bool commit);

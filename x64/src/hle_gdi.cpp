@@ -160,6 +160,22 @@ HDC CeMode(HDC dc) {
         SetStretchBltMode(dc, COLORONCOLOR);
     return dc;
 }
+bool IdentityDcMapping(HDC dc) {
+    if (GetMapMode(dc) != MM_TEXT)
+        return false;
+    POINT vp{}, wo{};
+    if (!GetViewportOrgEx(dc, &vp) || vp.x != 0 || vp.y != 0 || !GetWindowOrgEx(dc, &wo) || wo.x != 0 ||
+        wo.y != 0)
+        return false;
+    const int graphics_mode = GetGraphicsMode(dc);
+    if (graphics_mode == GM_COMPATIBLE)
+        return true;
+    if (graphics_mode != GM_ADVANCED)
+        return false;
+    XFORM xf{};
+    return GetWorldTransform(dc, &xf) && xf.eM11 == 1.0f && xf.eM12 == 0.0f && xf.eM21 == 0.0f &&
+           xf.eM22 == 1.0f && xf.eDx == 0.0f && xf.eDy == 0.0f;
+}
 struct FontEnumContext {
     GuestCpu& cpu;
     MinimalHle& hle;
@@ -207,7 +223,7 @@ void GuiState::SyncDcToHost(HDC dc, int y, int h) {
         return;
     GdiFlush();
     auto& s = obj->second;
-    if (h >= 0 && s.owns_va && s.bpp != 2) {
+    if (h >= 0 && s.owns_va && s.bpp != 2 && IdentityDcMapping(dc)) {
         const int abs_h = std::abs(s.height);
         const int y0 = std::clamp(y, 0, abs_h);
         const int y1 = int(std::clamp<int64_t>(int64_t(y) + h, 0, abs_h));
