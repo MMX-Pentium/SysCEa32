@@ -124,44 +124,6 @@ uint64_t seed() {
 }
 } // namespace
 
-// Keep this definition identical to hle_fs_reg.cpp until MappingObj has a shared header.
-struct MinimalHle::MappingObj {
-    Ref file;
-    U size{}, base{}, refs{};
-    bool writable{}, dirty{};
-    std::vector<BYTE> saved;
-
-    bool Transfer(GuestMemory &mem, bool write) {
-        if (!file) {
-            if (write)
-                saved.resize(size);
-            if (saved.empty())
-                return true;
-            return write ? mem.ReadBytes(base, saved.data(), size) : mem.WriteBytes(base, saved.data(), size);
-        }
-        auto h = file->value;
-        LARGE_INTEGER zero{}, old{};
-        if (!SetFilePointerEx(h, zero, &old, FILE_CURRENT) || !SetFilePointerEx(h, zero, nullptr, FILE_BEGIN))
-            return false;
-        std::array<BYTE, 65536> buf;
-        bool ok = true;
-        for (U off = 0; off < size;) {
-            DWORD n = std::min<U>(size - off, U(buf.size())), done{};
-            if (write)
-                ok = mem.ReadBytes(base + off, buf.data(), n) &&
-                     WriteFile(h, buf.data(), n, &done, nullptr) && done == n;
-            else
-                ok = ReadFile(h, buf.data(), n, &done, nullptr) &&
-                     (!done || mem.WriteBytes(base + off, buf.data(), done));
-            if (!ok || done < n)
-                break;
-            off += done;
-        }
-        SetFilePointerEx(h, old, nullptr, FILE_BEGIN);
-        return ok && (!write || FlushFileBuffers(h));
-    }
-};
-
 void MinimalHle::RegisterCoreDllKern() {
     auto reg = [this](uint16_t ord, const char *name, auto fn) {
         loader_.RegisterFunction(ord, name, BindApi(fn));
@@ -492,19 +454,7 @@ void MinimalHle::RegisterCoreDllKern() {
         c.SetLastError(0);
         return id;
     });
-    auto flush = [this](Cpu &c, U p, U n) {
-        std::lock_guard lock(map_mutex_);
-        for (auto &entry : views_) {
-            auto &obj = *entry.second.first;
-            if (p < entry.first || p - obj.base >= obj.size || n > obj.size - (p - obj.base))
-                continue;
-            if (!obj.dirty || !obj.file)
-                return 1u;
-            // Transfer uses the same backing file and file-position preservation as UnmapViewOfFile.
-            return obj.Transfer(mem_, true) ? 1u : fail(c, ERROR_WRITE_FAULT);
-        }
-        return fail(c, ERROR_INVALID_ADDRESS);
-    };
+    auto flush = [this](Cpu &c, U p, U n) { return FlushMappingView(c, p, n); };
     reg(551, "FlushViewOfFile", flush);
     reg(1215, "FlushViewOfFileMaybe", flush);
     struct Overlap32 {

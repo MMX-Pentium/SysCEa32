@@ -2,8 +2,10 @@
 #include "minimal_hle.h"
 #include "abi_marshal.h"
 #include <algorithm>
+#include <atomic>
 #include <vector>
 #include <windows.h>
+#include <commctrl.h>
 #undef GetModuleFileName
 
 namespace wcecl {
@@ -69,8 +71,9 @@ struct GuiState {
     U Long(HWND, int, bool, U);
     std::mutex gdi_mutex;
     std::map<HGDIOBJ, DibShadow> shadows;
+    std::atomic<uint32_t> shadow_count_{0};
     std::map<HDC, HGDIOBJ> selected;
-    void SyncDcToHost(HDC);
+    void SyncDcToHost(HDC, int y = 0, int h = -1);
     void SyncDcToGuest(HDC);
     std::mutex imagelist_mutex;
     std::map<U, void*> imagelists;
@@ -216,6 +219,78 @@ void ApplyDialogTemplateImages(GuiState& g, HWND dlg, U module_base, const std::
 HBITMAP LoadGuestDibResource(GuestMemory& mem, U base, U name, bool map_3d_colors = false);
 HICON LoadGuestIconResource(GuestMemory& mem, U base, U name, bool is_icon, int cx = 0, int cy = 0,
                             UINT flags = 0);
+void SetStaticImage(GuiState& g, HWND owner, HWND child, U base, U style, U name);
+
+U InvokeGuestProc(GuestCpu& cpu, U proc, U h, U msg, U w, U l);
+U ForwardGuiMessage(GuestCpu& cpu, WNDPROC proc, U h, U m, U w, U l, bool post = false);
+
+// CE records and conversions shared by callback frames and message forwarding.
+namespace gui_message {
+using Pos = std::array<U, 7>;
+inline Pos Pack(const WINDOWPOS& p) {
+    return {
+        ToGuestHandle(p.hwnd), ToGuestHandle(p.hwndInsertAfter), U(p.x), U(p.y), U(p.cx), U(p.cy), p.flags};
+}
+inline WINDOWPOS Unpack(const Pos& p) {
+    return {Win(p[0]), Win(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), p[6]};
+}
+
+struct CeButton {
+    int bitmap, command;
+    BYTE state, style, reserved[2];
+    U data, text;
+};
+struct CeList {
+    U mask;
+    int item, sub;
+    U state, stateMask, text;
+    int count, image;
+    U param;
+    int indent;
+};
+struct CeTree {
+    U mask, handle, state, stateMask, text;
+    int count, image, selected, children;
+    U param;
+};
+struct CeHeader {
+    U mask;
+    int width;
+    U text, bitmap;
+    int count, format;
+    U param;
+    int image, order;
+};
+struct CeCopy {
+    U tag, size, data;
+};
+constexpr U maxChars = 0x100000;
+
+CeList Pack(const LVITEMW& a, U text);
+CeTree Pack(const TVITEMW& a, U text, HWND owner = nullptr);
+CeHeader Pack(const HDITEMW& a, U text);
+CeButton Pack(const TBBUTTON& a);
+TBBUTTON NativeButton(const CeButton& b);
+bool StringIn(U m);
+bool StringOut(U m);
+bool IsControlProc(WNDPROC proc);
+
+struct NativeMessage {
+    HWND hwnd;
+    WNDPROC proc;
+    U m;
+    bool post;
+    LRESULT operator()(WPARAM a, LPARAM b) const {
+        if (post)
+            return PostMessageW(hwnd, m, a, b);
+        if (proc)
+            return CallWindowProcW(proc, hwnd, m, a, b);
+        return SendMessageW(hwnd, m, a, b);
+    }
+};
+bool TryForwardFrame(NativeMessage& message, U w, U l, U& result);
+} // namespace gui_message
+
 struct ActiveMessageFrame;
 struct ThreadGuiContext {
     inline static thread_local ThreadGuiContext* current{};

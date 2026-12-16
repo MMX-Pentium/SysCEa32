@@ -720,7 +720,7 @@ void MinimalHle::RegisterNetSysExt() {
                     U n = std::min<U>(sizeof buf, total - done);
                     if (write && !mem_.ReadBytes(p + done, buf, n))
                         break;
-                    U actual = U(write ? fwrite(buf, 1, n, f) : fread(buf, 1, n, f));
+                    U actual = U(write ? _fwrite_nolock(buf, 1, n, f) : _fread_nolock(buf, 1, n, f));
                     if (!write && actual && !mem_.WriteBytes(p + done, buf, actual))
                         break;
                     done += actual;
@@ -769,7 +769,7 @@ void MinimalHle::RegisterNetSysExt() {
         auto slot = CrtFiles().Lookup(id);
         if (!slot) return U(WEOF);
         std::lock_guard io_lock(slot->io_mutex);
-        return slot->file ? U(fgetwc(slot->file)) : U(WEOF);
+        return slot->file ? U(_fgetwc_nolock(slot->file)) : U(WEOF);
     });
     reg(1109, "fgets", [this](U p, int n, U id) {
         auto slot = CrtFiles().Lookup(id);
@@ -783,7 +783,7 @@ void MinimalHle::RegisterNetSysExt() {
         U done = 0, used = 0;
         // Count bytes explicitly so embedded NULs do not truncate binary input.
         while (done + used < U(n - 1)) {
-            int ch = fgetc(f);
+            int ch = _fgetc_nolock(f);
             if (ch == EOF) {
                 if ((!done && !used) || ferror(f))
                     return 0u;

@@ -3,6 +3,7 @@
 #include "wce_vfs_x64.h"
 #include <algorithm>
 #include <cwchar>
+#include <ranges>
 
 namespace wcecl {
 namespace {
@@ -27,36 +28,77 @@ std::wstring MinimalHle::Path(U addr, bool for_write) {
 struct MinimalHle::MappingObj {
     Ref file;
     U size{}, base{}, refs{};
-    bool writable{}, dirty{};
-    std::vector<BYTE> saved;
+    bool writable{}, snapshot_pending{};
+    std::vector<BYTE> saved, baseline;
 
-    bool Transfer(GuestMemory& mem, bool write) {
-        if (!file) {
-            if (write) saved.resize(size);
-            if (saved.empty()) return true;
-            return write ? mem.ReadBytes(base, saved.data(), size) : mem.WriteBytes(base, saved.data(), size);
-        }
+    bool Load(GuestMemory& mem) {
+        if (!file) return saved.empty() || mem.WriteBytes(base, saved.data(), size);
+        baseline.assign(size, 0);
         auto h = file->value;
         LARGE_INTEGER zero{}, old{};
         if (!SetFilePointerEx(h, zero, &old, FILE_CURRENT) || !SetFilePointerEx(h, zero, nullptr, FILE_BEGIN))
             return false;
-        std::array<BYTE, 65536> buf;
         bool ok = true;
         for (U off = 0; off < size;) {
-            DWORD n = std::min<U>(size - off, U(buf.size())), done{};
-            if (write)
-                ok = mem.ReadBytes(base + off, buf.data(), n) &&
-                     WriteFile(h, buf.data(), n, &done, nullptr) && done == n;
-            else
-                ok = ReadFile(h, buf.data(), n, &done, nullptr) &&
-                     (!done || mem.WriteBytes(base + off, buf.data(), done));
-            if (!ok || done < n) break;
+            DWORD n = std::min<U>(size - off, 65536), done{};
+            ok = ReadFile(h, baseline.data() + off, n, &done, nullptr);
+            if (!ok || !done) break;
             off += done;
         }
-        SetFilePointerEx(h, old, nullptr, FILE_BEGIN);
-        return ok && (!write || FlushFileBuffers(h));
+        return SetFilePointerEx(h, old, nullptr, FILE_BEGIN) && ok && mem.WriteBytes(base, baseline.data(), size);
+    }
+
+    bool TransferRange(GuestMemory& mem, U off, U len, bool flush_buffers) {
+        auto h = file->value;
+        LARGE_INTEGER zero{}, old{};
+        if (!SetFilePointerEx(h, zero, &old, FILE_CURRENT)) return false;
+        std::array<BYTE, 65536> buf;
+        bool ok = true;
+        while (ok && len) {
+            U n = std::min(len, U(buf.size()));
+            if (!mem.ReadBytes(base + off, buf.data(), n)) {
+                ok = false;
+                break;
+            }
+            // Another mapping may have updated even the unchanged bytes inside this view.
+            auto original = baseline.data() + off;
+            for (U i = 0; ok && i < n;) {
+                while (i < n && buf[i] == original[i]) ++i;
+                U start = i;
+                while (i < n && buf[i] != original[i]) ++i;
+                if (start == i) break;
+                LARGE_INTEGER pos{};
+                pos.QuadPart = off + start;
+                DWORD done{};
+                ok = SetFilePointerEx(h, pos, nullptr, FILE_BEGIN) &&
+                     WriteFile(h, buf.data() + start, i - start, &done, nullptr);
+                std::copy_n(buf.data() + start, done, original + start);
+                ok = ok && done == i - start;
+            }
+            off += n;
+            len -= n;
+        }
+        return SetFilePointerEx(h, old, nullptr, FILE_BEGIN) && ok && (!flush_buffers || FlushFileBuffers(h));
     }
 };
+
+uint32_t MinimalHle::FlushMappingView(GuestCpu& c, U p, U n) {
+    std::lock_guard lock(map_mutex_);
+    for (auto it = views_.upper_bound(p); it != views_.begin();) {
+        --it;
+        U delta = p - it->first;
+        for (auto& view : std::views::reverse(it->second)) {
+            if (delta >= view.length || n > view.length - delta) continue;
+            if (!view.writable || !view.obj->file) return 1;
+            if (view.obj->TransferRange(mem_, view.offset + delta, n ? n : view.length - delta, true))
+                return 1;
+            c.SetLastError(ERROR_WRITE_FAULT);
+            return 0;
+        }
+    }
+    c.SetLastError(ERROR_INVALID_ADDRESS);
+    return 0;
+}
 
 void MinimalHle::RegisterFiles() {
     loader_.RegisterFunction(168, "CreateFileW", [this](GuestCpu& c) {
@@ -469,18 +511,16 @@ void MinimalHle::RegisterFiles() {
                 c.SetLastError(ERROR_NOT_ENOUGH_MEMORY);
                 return 0u;
             }
-            if (!obj.Transfer(mem_, false)) {
+            if (!obj.Load(mem_)) {
                 mem_.Free(obj.base);
                 c.SetLastError(ERROR_READ_FAULT);
                 return 0u;
             }
             if (!obj.writable) mem_.Protect(obj.base, obj.size, kRead);
         }
-        obj.dirty |= write;
+        views_[obj.base + off].push_back({h->mapping, off, n ? n : obj.size - off, write});
+        if (!obj.file && write) obj.snapshot_pending = true;
         ++obj.refs;
-        auto& view = views_[obj.base + off];
-        view.first = h->mapping;
-        ++view.second;
         return obj.base + off;
     });
     reg(550, "UnmapViewOfFile", [this](GuestCpu& c, U va) {
@@ -490,19 +530,22 @@ void MinimalHle::RegisterFiles() {
             c.SetLastError(ERROR_INVALID_ADDRESS);
             return false;
         }
-        auto obj = it->second.first;
-        bool write_failed = false;
-        // Only the last pagefile view needs a snapshot for subsequent maps.
-        if (obj->dirty && (obj->file || obj->refs == 1) && !obj->Transfer(mem_, true)) {
-            write_failed = true;
-            c.SetLastError(ERROR_WRITE_FAULT);
+        auto view = it->second.back();
+        it->second.pop_back();
+        if (it->second.empty()) views_.erase(it);
+        auto& obj = *view.obj;
+        bool ok = true;
+        if (obj.file && view.writable) {
+            ok = obj.TransferRange(mem_, view.offset, view.length, true);
+        } else if (obj.refs == 1 && obj.snapshot_pending) {
+            // A writable alias may have been unmapped before the final reader.
+            obj.snapshot_pending = false;
+            obj.saved.resize(obj.size);
+            ok = mem_.ReadBytes(obj.base, obj.saved.data(), obj.size);
         }
-        if (!--it->second.second) views_.erase(it);
-        if (!--obj->refs) {
-            mem_.Free(obj->base);
-            obj->dirty = false;
-        }
-        return !write_failed;
+        if (!--obj.refs) mem_.Free(obj.base);
+        if (!ok) c.SetLastError(ERROR_WRITE_FAULT);
+        return ok;
     });
 }
 

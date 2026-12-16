@@ -18,8 +18,11 @@ constexpr uint32_t preferred = 0x200000;
 constexpr uint32_t scratch = 0x500000;
 constexpr uint32_t bx_lr = 0xE12FFF1E;
 
+enum class DllMainMode { Normal, Tracked, FailAttach };
+
 // One RX section at RVA 1000, file offset 200.
-void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool terminate = false) {
+void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool terminate = false,
+               DllMainMode dll_mode = DllMainMode::Normal) {
     std::vector<BYTE> bytes(0x1200);
     auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(bytes.data());
     dos->e_magic = IMAGE_DOS_SIGNATURE;
@@ -56,8 +59,18 @@ void MakeImage(const fs::path& path, bool dll, bool import_helper = false, bool 
     words(0x500, {0x1000, 12, 0x3080});
     words(0x80, {preferred + 0x1040});
     if (dll) {
-        // DllMain stores the reason outside its mapping, then returns TRUE.
-        words(0, {0xE59F2008, 0xE5821000, 0xE3A00001, bx_lr, scratch});
+        switch (dll_mode) {
+        case DllMainMode::Normal:
+            words(0, {0xE59F2008, 0xE5821000, 0xE3A00001, bx_lr, scratch});
+            break;
+        case DllMainMode::Tracked:
+            words(0, {0xE59F2018, 0xE5923000, 0xE3510001, 0x02833001, 0x12433001,
+                      0xE5823000, 0xE3A00001, bx_lr, scratch});
+            break;
+        case DllMainMode::FailAttach:
+            words(0, {0xE59F200C, 0xE3A03001, 0xE5823000, 0xE3A00000, bx_lr, scratch});
+            break;
+        }
         words(0x40, {0xE3A0002A, bx_lr});
         oh.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT] = {0x1200, 0x100};
         auto d = reinterpret_cast<IMAGE_EXPORT_DIRECTORY*>(p + 0x200);
@@ -262,6 +275,51 @@ void TestApis(const fs::path& dir) {
     call(api(541), {wide(L"guest debug")});
     CHECK(hle.DebugLog() == L"guest debug");
 }
+
+void TestDllInitialization(const fs::path& dir) {
+    MakeImage(dir / "counted.dll", true, false, false, DllMainMode::Tracked);
+    MakeImage(dir / "fail_attach.dll", true, false, false, DllMainMode::FailAttach);
+    GuestMemory mem;
+    GuestCpu cpu(mem);
+    GuestLoader loader(mem);
+    loader.Bind(cpu);
+    CHECK(mem.AllocateAt(scratch, 4096, kRead | kWrite));
+    auto counter = [&]() {
+        uint32_t value{};
+        CHECK(mem.ReadBytes(scratch, &value, sizeof(value)));
+        return value;
+    };
+    auto refCount = [&](uint32_t base) {
+        for (const auto& module : loader.LoadedModules())
+            if (module.base == base) return module.ref_count;
+        return 0u;
+    };
+
+    uint32_t datafile{};
+    CHECK(loader.LoadDll((dir / "counted.dll").wstring(), cpu, false, datafile));
+    CHECK(datafile && counter() == 0);
+    uint32_t first{};
+    CHECK(loader.LoadDll((dir / "counted.dll").wstring(), cpu, true, first));
+    CHECK(first == datafile && counter() == 1 && refCount(first) == 2);
+    uint32_t second{};
+    CHECK(loader.LoadDll((dir / "counted.dll").wstring(), cpu, true, second));
+    CHECK(second == first && counter() == 1 && refCount(second) == 3);
+    CHECK(loader.FreeLibrary(second, cpu) && counter() == 1 && refCount(first) == 2);
+    CHECK(loader.FreeLibrary(first, cpu) && counter() == 1 && refCount(datafile) == 1);
+    CHECK(loader.FreeLibrary(datafile, cpu) && counter() == 0);
+    CHECK(loader.FindModule(L"counted.dll") == 0);
+
+    uint32_t zero{};
+    CHECK(mem.WriteBytes(scratch, &zero, sizeof(zero)));
+    uint32_t failed_datafile{};
+    CHECK(loader.LoadDll((dir / "fail_attach.dll").wstring(), cpu, false, failed_datafile));
+    CHECK(failed_datafile && counter() == 0);
+    uint32_t failed_handle{};
+    CHECK(!loader.LoadDll((dir / "fail_attach.dll").wstring(), cpu, true, failed_handle));
+    CHECK(failed_handle == 0 && counter() == 1 && refCount(failed_datafile) == 1);
+    CHECK(loader.FreeLibrary(failed_datafile, cpu));
+    CHECK(counter() == 1 && loader.FindModule(L"fail_attach.dll") == 0);
+}
 }  // namespace
 
 int main() {
@@ -271,6 +329,7 @@ int main() {
     MakeImage(dir / "helper.dll", true);
     TestFallbacks();
     TestApis(dir);
+    TestDllInitialization(dir);
     MakeImage(dir / "linked.exe", false, true);
     MinimalHle process;
     CHECK(process.Memory().AllocateAt(scratch, 4096, kRead | kWrite));

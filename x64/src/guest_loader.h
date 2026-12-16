@@ -3,7 +3,10 @@
 #include "guest_cpu.h"
 #include "wce_seh_pdata.h"
 
+#include <array>
+#include <atomic>
 #include <filesystem>
+#include <memory>
 #include <span>
 
 #ifdef GetModuleFileName
@@ -71,7 +74,7 @@ private:
         std::filesystem::path path;
         std::wstring name;
         unsigned ref_count = 1;
-        bool is_dll{}, is_virtual{}, attached{};
+        bool is_dll{}, is_virtual{}, attached{}, initialized{};
         GuestCpu* loading_cpu{};
         std::map<std::string, uint32_t> exports;
         std::wstring alias;
@@ -84,6 +87,7 @@ private:
 
     uint32_t Resolve(uint32_t base, const std::string& symbol, GuestCpu* cpu,
                      unsigned depth = 0, bool call_main = true);
+    bool EnsureInitialized(uint32_t base, GuestCpu& cpu, std::string& error);
     bool Load(std::filesystem::path path, GuestCpu& cpu, bool dll, bool call_main,
               uint32_t& base, std::string& error);
     GuestCpu::FaultHandler fault_handler_;
@@ -96,8 +100,16 @@ private:
     std::recursive_mutex mutex_;
     std::map<uint32_t, Module> modules_;
     std::vector<std::filesystem::path> paths_;
-    std::vector<Handler> handlers_;
-    std::vector<std::string> handler_names_;
+    static constexpr size_t kHandlerChunkShift = 10;
+    static constexpr size_t kHandlerChunkSize = size_t(1) << kHandlerChunkShift;
+    static constexpr size_t kMaxHandlerChunks = 64;
+    struct HandlerChunk {
+        std::array<Handler, kHandlerChunkSize> handlers;
+        std::array<std::string, kHandlerChunkSize> names;
+    };
+    std::array<std::atomic<HandlerChunk*>, kMaxHandlerChunks> handler_chunks_{};
+    std::vector<std::unique_ptr<HandlerChunk>> owned_handler_chunks_;
+    std::atomic<size_t> handler_count_{0};
     uint32_t exe_{};
 };
 

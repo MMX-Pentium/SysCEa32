@@ -291,18 +291,8 @@ struct PageTable {
         std::lock_guard lock(mutex);
         auto key = std::make_pair(base, group->data_va);
         if (auto it = icons.find(key); it != icons.end()) return it->second;
-        std::vector<BYTE> dir(group->size);
-        if (!mem.ReadBytes(group->data_va, dir.data(), dir.size())) return nullptr;
-        U count = dir[4] | (U(dir[5]) << 8);
-        if (!count || 6 + count * 14 > dir.size()) return nullptr;
         int cx = GetSystemMetrics(SM_CXSMICON), cy = GetSystemMetrics(SM_CYSMICON);
-        int id = LookupIconIdFromDirectoryEx(dir.data(), TRUE, cx, cy, 0);
-        if (!id) return nullptr;
-        auto image = FindGuestResource(mem, base, U(id), 3);
-        if (!image || !image->size || image->size > (16u << 20)) return nullptr;
-        std::vector<BYTE> bytes(image->size);
-        if (!mem.ReadBytes(image->data_va, bytes.data(), bytes.size())) return nullptr;
-        auto icon = CreateIconFromResourceEx(bytes.data(), image->size, TRUE, 0x30000, cx, cy, 0);
+        auto icon = LoadGuestIconResource(mem, base, name, true, cx, cy, 0);
         if (icon) icons.emplace(key, icon);
         return icon;
     }
@@ -329,20 +319,15 @@ struct MruTable {
 
 bool ReadAcp(GuestMemory& mem, U va, std::wstring& text) {
     std::string bytes;
-    for (U i = 0; i < (1u << 20) && va + i >= va; ++i) {
-        char c{};
-        if (!mem.ReadBytes(va + i, &c, 1)) return false;
-        if (!c) {
-            int n = MultiByteToWideChar(CP_ACP, 0, bytes.c_str(), -1, nullptr, 0);
-            if (!n) return false;
-            text.resize(n);
-            MultiByteToWideChar(CP_ACP, 0, bytes.c_str(), -1, text.data(), n);
-            text.pop_back();
-            return true;
-        }
-        bytes.push_back(c);
-    }
-    return false;
+    constexpr U limit = 1u << 20;
+    // ReadStringA also succeeds when it consumes the limit without a NUL.
+    if (!mem.ReadStringA(va, bytes, limit) || bytes.size() == limit) return false;
+    int n = MultiByteToWideChar(CP_ACP, 0, bytes.c_str(), -1, nullptr, 0);
+    if (!n) return false;
+    text.resize(n);
+    MultiByteToWideChar(CP_ACP, 0, bytes.c_str(), -1, text.data(), n);
+    text.pop_back();
+    return true;
 }
 
 struct ArrayView {

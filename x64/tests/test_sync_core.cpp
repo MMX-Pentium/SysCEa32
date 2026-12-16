@@ -1,6 +1,7 @@
 #include "minimal_hle.h"
 #include "x64_exports_table.h"
 #include <windows.h>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -119,6 +120,67 @@ void TestLoader(GuestLoader& loader, GuestCpu& cpu) {
     fs::remove_all(dir);
 }
 
+void TestThreadMessages(bool shutdown) {
+    constexpr uint32_t buf = scratch + 64;
+    const uint32_t filter = WM_APP + (shutdown ? 18 : 17);
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    CHECK(ready);
+    std::atomic<DWORD> workerId{};
+    auto hle = std::make_unique<MinimalHle>();
+    auto& mem = hle->Memory();
+    auto& loader = hle->Loader();
+    CHECK(mem.AllocateAt(scratch, 0x4000, kRead | kWrite));
+    auto api = [&](uint16_t ord) { return loader.GetProcAddress(GuestLoader::kCore, ord); };
+    const auto getMessage = api(861);
+    auto entry = loader.RegisterFunction(0, "", [&](GuestCpu& worker) {
+        MSG msg{};
+        PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE); // Create the host queue before posting.
+        workerId = GetCurrentThreadId();
+        CHECK(SetEvent(ready));
+        uint32_t result{};
+        auto reason = worker.CallGuest(getMessage, {buf, 0, filter, filter}, &result);
+        if (!shutdown) CHECK(reason == StopReason::ReturnSentinel && result == 1);
+    });
+    HANDLE native{};
+    {
+        GuestCpu cpu(mem);
+        loader.Bind(cpu);
+        cpu.SetTlsBase(scratch + 4096);
+        cpu.Regs()[13] = scratch + 0x4000;
+        auto th = Call(cpu, api(492), {0, 0, entry, 0, 0, scratch});
+        CHECK(th && WaitForSingleObject(ready, 5000) == WAIT_OBJECT_0);
+        uint32_t tid{};
+        CHECK(mem.ReadBytes(scratch, &tid, 4) && tid && tid == workerId.load());
+        native = OpenThread(SYNCHRONIZE | THREAD_QUERY_INFORMATION, FALSE, tid);
+        CHECK(native && Call(cpu, api(553), {th}));
+        CHECK(Call(cpu, api(290), {tid, WM_APP + 17, 12, 34}));
+    }
+    CloseHandle(ready);
+    if (!shutdown) {
+        CHECK(WaitForSingleObject(native, 5000) == WAIT_OBJECT_0);
+        uint32_t msg[4]{};
+        CHECK(mem.ReadBytes(buf, msg, sizeof msg));
+        CHECK(msg[1] == filter && msg[2] == 12 && msg[3] == 34);
+    } else {
+        auto cpuTime = [&] {
+            FILETIME start{}, end{}, kernel{}, user{};
+            CHECK(GetThreadTimes(native, &start, &end, &kernel, &user));
+            auto ticks = [](FILETIME t) { return (uint64_t(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+            return ticks(kernel) + ticks(user);
+        };
+        // The unmatched post must leave the worker asleep. Allow for timer granularity.
+        auto before = cpuTime();
+        CHECK(WaitForSingleObject(native, 100) == WAIT_TIMEOUT);
+        CHECK(cpuTime() - before < 500000); // 50 ms in 100 ns units
+        std::thread watchdog([&] { CHECK(WaitForSingleObject(native, 5000) == WAIT_OBJECT_0); });
+        auto start = std::chrono::steady_clock::now();
+        hle.reset();
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(200));
+        watchdog.join();
+    }
+    CloseHandle(native);
+}
+
 void TestContention(GuestLoader& loader, GuestMemory& mem) {
     auto enter = loader.GetProcAddress(GuestLoader::kCore, 4);
     auto leave = loader.GetProcAddress(GuestLoader::kCore, 5);
@@ -153,6 +215,8 @@ void TestContention(GuestLoader& loader, GuestMemory& mem) {
 }  // namespace
 
 int main() {
+    TestThreadMessages(false);
+    TestThreadMessages(true);
     MinimalHle hle;
     auto& mem = hle.Memory();
     auto& loader = hle.Loader();

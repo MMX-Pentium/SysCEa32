@@ -181,6 +181,48 @@ int main() {
     CHECK(api(940, {dc, info, 3}) && pixel(6, 16) == 0xff0000);
     CHECK(api(939, {dc, info, 3}) && pixel(6, 20) == 0xff0000);
     CHECK(api(921, {dc, oldPen}) == indirect && api(912, {indirect}) && api(912, {pen}));
+    struct OriginCase {
+        U ordinal;
+        int origin;
+        int sy;
+    };
+    const OriginCase originCases[] = {
+        {983u, 1, 0},
+        {983u, -1, 2},
+        {1984u, 1, 2},
+    };
+    BITMAPINFOHEADER originHeader{};
+    originHeader.biSize = 40;
+    originHeader.biWidth = 4;
+    originHeader.biPlanes = 1;
+    originHeader.biBitCount = 32;
+    for (int sign : {-1, 1}) {
+        originHeader.biHeight = 4 * sign;
+        write(info, originHeader);
+        for (const auto& originCase : originCases) {
+            CHECK(api(983, {src, 0, 0, 0}) && api(1984, {src, 0, 0, 0}));
+            U source = api(90, {src, info, 0, buf, 0, 0}), sourceBits = read(buf);
+            CHECK(source && sourceBits);
+            const U sourceRow1 = sourceBits + 4u * 4u * (sign < 0 ? 1u : 2u);
+            write(sourceRow1, 0u);
+            CHECK(api(921, {src, source}) == prev);
+            write(sourceRow1, 0x123456u);
+            CHECK(api(originCase.ordinal, {src, 0, U(originCase.origin), 0}));
+            for (U op : {903u, 905u, 906u}) {
+                write(bits, 0u);
+                const U sy = U(originCase.sy);
+                if (op == 903)
+                    CHECK(api(op, {dc, 0, 0, 1, 1, src, 0, sy, SRCCOPY}));
+                else if (op == 905)
+                    CHECK(api(op, {dc, 0, 0, 1, 1, src, 0, sy, 1, 1, SRCCOPY}));
+                else
+                    CHECK(api(op, {dc, 0, 0, 1, 1, src, 0, sy, 1, 1, 0xffffffu}));
+                CHECK(pixel(0, 0) == 0x123456u);
+            }
+            CHECK(api(983, {src, 0, 0, 0}) && api(1984, {src, 0, 0, 0}));
+            CHECK(api(921, {src, prev}) == source && api(912, {source}));
+        }
+    }
     CHECK(api(921, {dc, old}) == target && api(912, {target}));
     CHECK(api(911, {dc}) && api(911, {src}));
     api(263, {0, screen});

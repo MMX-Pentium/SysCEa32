@@ -1,8 +1,7 @@
 #include "guest_heap.h"
 
 #include <algorithm>
-#include <array>
-#include <cstring>
+#include <bit>
 
 namespace wcecl {
 namespace {
@@ -24,6 +23,8 @@ struct GuestHeap::Block {
     bool free{};
     Block* prev{};
     Block* next{};
+    Block* free_prev{};
+    Block* free_next{};
 };
 
 struct GuestHeap::Slab {
@@ -61,26 +62,71 @@ GuestHeap::Slab* GuestHeap::NewSlabLocked() {
     if (!base) return nullptr;
     // Fresh CE small blocks can contain stale bytes. Use a deterministic
     // fill for new slabs, then honor explicit zero-init requests at allocation.
-    std::array<uint8_t, kPageSize> initial;
-    initial.fill(0xCD);
-    for (uint32_t off = 0; off < kSlabSize; off += kPageSize) {
-        if (!mem_.WriteBytes(base + off, initial.data(), initial.size())) {
-            mem_.Free(base);
-            return nullptr;
-        }
+    if (!mem_.FillBytes(base, 0xCD, kSlabSize)) {
+        mem_.Free(base);
+        return nullptr;
     }
     slabs_.push_back(std::make_unique<Slab>(base, kSlabSize));
+    InsertFree(slabs_.back()->head);
     return slabs_.back().get();
 }
 
-uint32_t GuestHeap::CarveLocked(Slab* slab, Block* block, uint32_t requested, uint32_t need) {
-    if (block->size - need >= kAlign) {
-        Block* tail = new Block{slab, block->offset + need, block->size - need, 0, true, block,
-                                block->next};
-        if (block->next) block->next->prev = tail;
-        block->next = tail;
-        block->size = need;
+uint32_t GuestHeap::BinIndex(uint32_t size) {
+    // Larger spans can satisfy every small request, so share the final bin.
+    static_assert(kMaxSmall / kAlign == 64 * 64);
+    return std::min(size, kMaxSmall) / kAlign - 1;
+}
+
+void GuestHeap::InsertFree(Block* block) {
+    const auto bin = BinIndex(block->size);
+    Block*& head = free_bins_[bin];
+    block->free_prev = nullptr;
+    block->free_next = head;
+    if (head) head->free_prev = block;
+    head = block;
+    free_masks_[bin / 64] |= 1ULL << (bin % 64);
+    free_groups_ |= 1ULL << (bin / 64);
+}
+
+void GuestHeap::UnlinkFree(Block* block) {
+    const auto bin = BinIndex(block->size);
+    if (block->free_prev) block->free_prev->free_next = block->free_next;
+    else free_bins_[bin] = block->free_next;
+    if (block->free_next) block->free_next->free_prev = block->free_prev;
+    block->free_prev = block->free_next = nullptr;
+    if (!free_bins_[bin]) {
+        auto& mask = free_masks_[bin / 64];
+        mask &= ~(1ULL << (bin % 64));
+        if (!mask) free_groups_ &= ~(1ULL << (bin / 64));
     }
+}
+
+GuestHeap::Block* GuestHeap::FindFree(uint32_t need) const {
+    const auto bin = BinIndex(need);
+    auto group = bin / 64;
+    auto candidates = free_masks_[group] & (~0ULL << (bin % 64));
+    if (!candidates) {
+        const auto higher = free_groups_ & ((~1ULL) << group);
+        if (!higher) return nullptr;
+        group = std::countr_zero(higher);
+        candidates = free_masks_[group];
+    }
+    return free_bins_[group * 64 + std::countr_zero(candidates)];
+}
+
+void GuestHeap::SplitTail(Block* block, uint32_t need) {
+    if (block->size == need) return;
+    Block* tail = new Block{block->slab, block->offset + need, block->size - need, 0,
+                            true, block, block->next};
+    if (block->next) block->next->prev = tail;
+    block->next = tail;
+    block->size = need;
+    InsertFree(tail);
+}
+
+uint32_t GuestHeap::CarveLocked(Slab* slab, Block* block, uint32_t requested, uint32_t need) {
+    UnlinkFree(block);
+    SplitTail(block, need);
     block->free = false;
     block->requested = requested;
     const uint32_t va = slab->base + block->offset;
@@ -99,20 +145,14 @@ uint32_t GuestHeap::AllocLargeLocked(uint32_t size, bool zero_init) {
 
 uint32_t GuestHeap::AllocLocked(uint32_t size, bool zero_init) {
     if (size > kMaxSmall) return AllocLargeLocked(size, zero_init);
-    uint64_t need = AlignUp(size, kAlign);
-    if (need == 0) need = kAlign;
-    if (need > kSlabSize) return 0;
-    for (const auto& slab : slabs_) {
-        for (Block* block = slab->head; block; block = block->next) {
-            if (!block->free || block->size < need) continue;
-            const uint32_t va = CarveLocked(slab.get(), block, size, uint32_t(need));
-            if (zero_init) ZeroRangeLocked(va, size);
-            return va;
-        }
+    const auto need = uint32_t(AlignUp(std::max(size, kAlign), kAlign));
+    Block* block = FindFree(need);
+    if (!block) {
+        Slab* slab = NewSlabLocked();
+        if (!slab) return 0;
+        block = slab->head;
     }
-    Slab* slab = NewSlabLocked();
-    if (!slab) return 0;
-    const uint32_t va = CarveLocked(slab, slab->head, size, uint32_t(need));
+    const uint32_t va = CarveLocked(block->slab, block, size, need);
     if (zero_init) ZeroRangeLocked(va, size);
     return va;
 }
@@ -125,6 +165,7 @@ uint32_t GuestHeap::Alloc(uint32_t size, bool zero_init) {
 void GuestHeap::MergeNext(Block* block) {
     Block* next = block->next;
     if (!next || !next->free) return;
+    UnlinkFree(next);
     block->size += next->size;
     block->next = next->next;
     if (block->next) block->next->prev = block;
@@ -132,18 +173,11 @@ void GuestHeap::MergeNext(Block* block) {
 }
 
 bool GuestHeap::Extend(Block* block, uint32_t need) {
-    uint64_t avail = block->size;
-    for (Block* cur = block->next; cur && cur->free && avail < need; cur = cur->next)
-        avail += cur->size;
-    if (avail < need) return false;
-    while (block->size < need && block->next && block->next->free) MergeNext(block);
-    if (block->size - need >= kAlign) {
-        Block* tail = new Block{block->slab, block->offset + need, block->size - need, 0, true,
-                                block, block->next};
-        if (block->next) block->next->prev = tail;
-        block->next = tail;
-        block->size = need;
-    }
+    // Free neighbors are always coalesced.
+    Block* next = block->next;
+    if (!next || !next->free || block->size + next->size < need) return false;
+    MergeNext(block);
+    SplitTail(block, need);
     return true;
 }
 
@@ -155,9 +189,12 @@ bool GuestHeap::FreeLocked(uint32_t va) {
         block->free = true;
         block->requested = 0;
         MergeNext(block);
+        InsertFree(block);
         if (block->prev && block->prev->free) {
             block = block->prev;
+            UnlinkFree(block);
             MergeNext(block);
+            InsertFree(block);
         }
         return true;
     }
@@ -235,26 +272,11 @@ bool GuestHeap::Contains(uint32_t va) {
 }
 
 void GuestHeap::ZeroRangeLocked(uint32_t va, uint32_t size) {
-    static const std::array<uint8_t, 4096> zeros{};
-    while (size) {
-        const uint32_t chunk = std::min<uint32_t>(size, uint32_t(zeros.size()));
-        if (!mem_.WriteBytes(va, zeros.data(), chunk)) return;
-        va += chunk;
-        size -= chunk;
-    }
+    mem_.FillBytes(va, 0, size);
 }
 
 void GuestHeap::CopyRangeLocked(uint32_t dst, uint32_t src, uint32_t size) {
-    std::array<uint8_t, 4096> buffer{};
-    while (size) {
-        const uint32_t chunk = std::min<uint32_t>(size, uint32_t(buffer.size()));
-        if (!mem_.ReadBytes(src, buffer.data(), chunk) ||
-            !mem_.WriteBytes(dst, buffer.data(), chunk))
-            return;
-        src += chunk;
-        dst += chunk;
-        size -= chunk;
-    }
+    mem_.MoveBytes(dst, src, size);
 }
 
 }  // namespace wcecl

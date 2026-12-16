@@ -14,18 +14,19 @@ struct Display {
     HWND target{};
     U fb{}, width{240}, height{320}, top{}, rows{320};
     bool suspended{};
+    mutable std::vector<BYTE> bits_;
 
     void Present(GuestMemory& mem) const {
         RECT rc{};
-        if (!fb || suspended || !target || !GetClientRect(target, &rc)) return;
+        if (!fb || suspended || !target || !width || !rows || !GetClientRect(target, &rc)) return;
         const U pitch = width * 2;
         const U stride = (pitch + 3) & ~3u;
-        std::vector<BYTE> bits(size_t(stride) * rows);
-        if (!mem.ReadBytes(fb + top * pitch, bits.data(), size_t(pitch) * rows)) return;
+        bits_.resize(size_t(stride) * rows);
+        if (!mem.ReadBytes(fb + top * pitch, bits_.data(), size_t(pitch) * rows)) return;
         // GDI requires DWORD-aligned scanlines even for odd guest widths.
         if (stride != pitch) {
             for (U i = rows - 1; i; --i)
-                std::memmove(bits.data() + size_t(i) * stride, bits.data() + size_t(i) * pitch, pitch);
+                std::memmove(bits_.data() + size_t(i) * stride, bits_.data() + size_t(i) * pitch, pitch);
         }
         struct {
             BITMAPINFOHEADER header;
@@ -40,7 +41,7 @@ struct Display {
         const int y = MulDiv(int(top), rc.bottom, int(height));
         const int end = MulDiv(int(top + rows), rc.bottom, int(height));
         if (HDC dc = GetDC(target)) {
-            StretchDIBits(dc, 0, y, rc.right, end - y, 0, 0, int(width), int(rows), bits.data(),
+            StretchDIBits(dc, 0, y, rc.right, end - y, 0, 0, int(width), int(rows), bits_.data(),
                           reinterpret_cast<const BITMAPINFO*>(&info), DIB_RGB_COLORS, SRCCOPY);
             ReleaseDC(target, dc);
         }
@@ -253,12 +254,8 @@ void MinimalHle::RegisterMediaGx() {
         return g->screen.suspended ? 0u : g->screen.fb;
     });
     game(4, "GXEndDraw", [this, g] {
-        Display snapshot;
-        {
-            std::lock_guard lock(g->mutex);
-            snapshot = g->screen;
-        }
-        snapshot.Present(mem_);
+        std::lock_guard lock(g->mutex);
+        g->screen.Present(mem_);
         return 1;
     });
     // CE returns both aggregates through the hidden address in r0.

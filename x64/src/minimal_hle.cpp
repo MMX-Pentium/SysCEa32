@@ -345,6 +345,8 @@ std::wstring MinimalHle::DebugLog() {
     return debug_;
 }
 
+HANDLE MinimalHle::StopEvent() const { return stop_ ? stop_->value : nullptr; }
+
 void MinimalHle::Stop() {
     std::lock_guard lock(mutex_);
     SetEvent(stop_->value);
@@ -399,7 +401,7 @@ StopReason MinimalHle::RunThread(GuestCpu& cpu, uint32_t stack_size, uint32_t& c
 }
 
 uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t stack_size,
-                                       uint32_t creation_flags) {
+                                       uint32_t creation_flags, uint32_t* out_tid) {
     HANDLE completion = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!completion) return 0;
     std::shared_ptr<Handle> thread(new Handle(completion, Handle::Thread), [this](Handle* handle) {
@@ -445,6 +447,8 @@ uint32_t MinimalHle::CreateGuestThread(uint32_t entry, uint32_t param, uint32_t 
             }
             SetEvent(thread->value);
         });
+        const uint32_t native_tid = ::GetThreadId(workers_.back().native_handle());
+        if (out_tid) *out_tid = native_tid;
         DuplicateHandle(GetCurrentProcess(), workers_.back().native_handle(), GetCurrentProcess(),
                         &thread->native_thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
     } catch (const std::system_error&) {
@@ -663,9 +667,10 @@ void MinimalHle::RegisterApis() {
             r[0] = 0;
             return;
         }
-        r[0] = CreateGuestThread(r[2], r[3], r[1], flags);
+        uint32_t native_tid{};
+        r[0] = CreateGuestThread(r[2], r[3], r[1], flags, &native_tid);
         // Keep the live thread handle if the guest unmapped tid during creation.
-        if (tid && !mem_.WriteBytes(tid, &r[0], 4)) c.SetLastError(ERROR_NOACCESS);
+        if (tid && !mem_.WriteBytes(tid, &native_tid, 4)) c.SetLastError(ERROR_NOACCESS);
     });
     reg(6, "ExitThread", [](GuestCpu& c) { c.ExitThread(); });
     reg(553, "CloseHandle", [this](GuestCpu& c) {
@@ -939,34 +944,15 @@ void MinimalHle::RegisterCrt() {
     };
     auto copy = [this](GuestCpu& c) {
         auto& r = c.Regs();
-        std::array<BYTE, 65536> buffer;
-        for (uint32_t left = r[2]; left;) {
-            auto n = std::min(left, uint32_t(buffer.size()));
-            auto off = r[0] > r[1] ? left - n : r[2] - left;
-            if (!mem_.ReadBytes(r[1] + off, buffer.data(), n) ||
-                !mem_.WriteBytes(r[0] + off, buffer.data(), n)) {
-                r[0] = 0;
-                break;
-            }
-            left -= n;
-        }
+        if (!mem_.MoveBytes(r[0], r[1], r[2])) r[0] = 0;
     };
     reg(1044, "memcpy", copy);
     reg(1046, "memmove", copy);
     reg(1047, "memset", [this](GuestCpu& c) {
         auto& r = c.Regs();
-        std::array<BYTE, 4096> buffer;
-        buffer.fill(BYTE(r[1]));
-        for (uint32_t left = r[2]; left;) {
-            auto n = std::min(left, uint32_t(buffer.size()));
-            if (!mem_.WriteBytes(r[0] + (r[2] - left), buffer.data(), n)) {
-                r[0] = 0;
-                break;
-            }
-            left -= n;
-        }
+        if (!mem_.FillBytes(r[0], BYTE(r[1]), r[2])) r[0] = 0;
     });
-    reg(63, "wcslen", [this](GuestCpu& c) { c.Regs()[0] = uint32_t(ReadWide(mem_, c.Regs()[0]).size()); });
+    reg(63, "wcslen", [this](GuestCpu& c) { c.Regs()[0] = uint32_t(mem_.StrLenW(c.Regs()[0])); });
     auto data = [this](uint16_t ord, const char* name, auto value) {
         loader_.RegisterData(ord, name, std::as_bytes(std::span(&value, 1)));
     };

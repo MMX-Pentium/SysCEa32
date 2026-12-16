@@ -394,6 +394,42 @@ int main() {
           !read(count));
     BY_HANDLE_FILE_INFORMATION fi{};
     CHECK(mem.ReadBytes(data, &fi, sizeof fi) && fi.nFileSizeLow == 12 && fi.nFileSizeHigh == 0);
+    constexpr U span = 65536;
+    auto putWord = [&](U offset, U value) {
+        write(src, value);
+        CHECK(api(718, {file, src, 4, count, 0, offset, 0}) && read(count) == 4);
+    };
+    auto fileWord = [&](U offset) {
+        CHECK(api(243, {file, dst, 4, count, 0, offset, 0}) && read(count) == 4);
+        return read(dst);
+    };
+    putWord(2 * span - 4, 0);
+    for (bool reverse : {false, true}) {
+        putWord(0, 0);
+        putWord(4, 0);
+        putWord(12, 0);
+        putWord(span, 0);
+        U mapA = api(548, {file, 0, PAGE_READWRITE, 0, 0, 0});
+        U mapB = api(548, {file, 0, PAGE_READWRITE, 0, 0, 0});
+        CHECK(mapA && mapB && mapA != mapB);
+        U a = api(549, {mapA, FILE_MAP_WRITE, 0, 0, span});
+        U b = api(549, {mapB, FILE_MAP_WRITE, 0, span, 0});
+        CHECK(a && b);
+        write(a, 0x11111111u);
+        write(a + 12, 0x33333333u);
+        write(b, 0x22222222u);
+        putWord(4, 0x44444444u);
+        CHECK(!api(551, {a + span - 1, 2}) && cpu.LastError() == ERROR_INVALID_ADDRESS);
+        CHECK(api(551, {a, 8}));
+        CHECK(fileWord(0) == 0x11111111 && fileWord(4) == 0x44444444 && !fileWord(12));
+        CHECK(api(1215, {b, 0}));
+        CHECK(fileWord(0) == 0x11111111 && fileWord(span) == 0x22222222);
+        CHECK(api(550, {reverse ? b : a}));
+        CHECK(api(550, {reverse ? a : b}));
+        CHECK(fileWord(0) == 0x11111111 && fileWord(span) == 0x22222222);
+        CHECK(fileWord(4) == 0x44444444 && fileWord(12) == 0x33333333);
+        CHECK(api(553, {mapA}) && api(553, {mapB}));
+    }
     CHECK(api(553, {file}));
     CHECK(!api(174, {file, data}) && cpu.LastError() == ERROR_INVALID_HANDLE);
 

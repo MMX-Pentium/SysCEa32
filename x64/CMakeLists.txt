@@ -79,6 +79,8 @@ add_library(wcecl_x64_core STATIC
     src/hle_arm_rt.cpp
     src/hle_system.cpp
     src/hle_window.cpp
+    src/hle_rsrc_image.cpp
+    src/hle_msg_forward.cpp
     src/hle_gdi.cpp
     src/hle_shell_ctl.cpp
     src/hle_commctrl_ext.cpp
