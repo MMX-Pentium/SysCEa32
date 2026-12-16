@@ -50,7 +50,7 @@ Windows on ARM（SysArm32 / ARMNT）向けのネイティブ実行ドキュメ�
 
 ### GUI ランチャー（`SysCEa32.exe`）での実行
 
-`x64\build\SysCEa32.exe` を起動すると、クラシックな Win32 API フォームが開きます（対象 `.exe` のドラッグ＆ドロップや `SysCEa32.exe <guest.exe>` による初期入力にも対応）。
+`x64\build\SysCEa32.exe` を起動すると、　GUI ランチャーが開きます（対象 `.exe` のドラッグ＆ドロップや `SysCEa32.exe <guest.exe>` による初期入力にも対応）。
 
 - **Target WinCE ARM Executable**: 実行ファイル選択（`Browse...` / Drag & Drop）、ゲストコマンドライン引数、作業ディレクトリ（未指定時は対象 `.exe` のフォルダ）
 - **Display & Window Options**:
