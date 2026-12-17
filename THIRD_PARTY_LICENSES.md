@@ -1,6 +1,8 @@
 # Third-Party Licenses & Upstream Attribution
 
-This repository builds upon the following open-source projects, both released under the MIT License:
+This repository incorporates or builds upon the following
+open-source projects and dependencies, each distributed
+under its respective license.
 
 ## 1. WCECL (Windows CE Compatibility Layer)
 
