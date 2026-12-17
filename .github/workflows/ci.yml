@@ -81,12 +81,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: x64/build/_deps
-          key: x64-deps-boost187-dynarmic-a4660158-${{ hashFiles('x64/cmake/FetchBoost.cmake', 'x64/patches/dynarmic_swp_atomic.patch') }}
+          key: x64-deps-v2-${{ github.repository }}-boost187-dynarmic-a4660158-${{ hashFiles('x64/cmake/FetchBoost.cmake', 'x64/patches/dynarmic_swp_atomic.patch') }}
       - name: Configure and build SysCEa32 & wcecl_x64
         shell: cmd
-        run: |
-          cmake -S x64 -B x64/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build x64/build
+        run: cmake -S x64 -B x64/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build x64/build
       - name: Run x64 CTest suite
         shell: cmd
         run: ctest --test-dir x64/build --output-on-failure
